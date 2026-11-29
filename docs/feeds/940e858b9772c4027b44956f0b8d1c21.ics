@@ -53,17 +53,17 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 END:VEVENT
 BEGIN:VEVENT
 UID:6465f27e41a62747bdf7813a64ff046d87d50711@esrw.de
-SEQUENCE:0
-DTSTAMP:20261129T101533Z
-LAST-MODIFIED:20261129T101533Z
+SEQUENCE:1
+DTSTAMP:20261129T120057Z
+LAST-MODIFIED:20261129T120057Z
 DTSTART:20261129T160000Z
 DTEND:20261129T193000Z
 SUMMARY:HSR · Senioren RLW: Ratinger Ice Aliens – ESV Bergisch Gladbach
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 18:00 Uhr\nTreff
  punkt: 17:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Ratingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Eng
- ler\, Gerhard (LSR) / Leibfried\, Raphael (LSR)\nVergütung lt. Ordnung: 1
- 60 €\n\nQuelle: https://www.esrw.de/einteilungen.html
+ ler\, Gerhard (LSR) / Schöche\, Gian Carlo (LSR)\nVergütung lt. Ordnung:
+  160 €\n\nQuelle: https://www.esrw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
