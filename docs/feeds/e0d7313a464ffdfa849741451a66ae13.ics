@@ -52,18 +52,6 @@ GEO:51.49525;7.458288
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
   Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
  rum Westfalen":geo:51.49525,7.458288
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen Pokal Gr.A: Eisadle
- r Dortmund – EHV NRW U15w · Eissportzentrum Westfalen
-END:VALARM
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-P1D
-DESCRIPTION:Morgen Spiel - SR · Frauen Pokal Gr.A: Eisadler Dortmund – E
- HV NRW U15w · Eissportzentrum Westfalen
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:b3f5d6ef2bcc2e594fa7b662724fd79a20f865cd@esrw.de
