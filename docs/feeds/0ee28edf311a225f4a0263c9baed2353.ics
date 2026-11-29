@@ -8,28 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:f3877ff7f82f358a0b50c4ebae2decdd7fff496a@esrw.de
-SEQUENCE:1
-DTSTAMP:20261116T080049Z
-LAST-MODIFIED:20261116T080049Z
-DTSTART:20261122T160000Z
-DTEND:20261122T193000Z
-SUMMARY:LSR · Senioren RLW: Ratinger Ice Aliens – Eisadler Dortmund
-DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
-  17:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
- lle Ratingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Perlitz\,
-  Christian (HSR) / Quint\, Sascha (LSR)\nVergütung lt. Ordnung: 110 €\n
- \nQuelle: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Ratingen\, Am Sandbach 12\, 40878 Ratingen
-GEO:51.295808;6.834624
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
-  Sandbach 12, 40878 Ratingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Ra
- tingen":geo:51.295808,6.834624
-END:VEVENT
-BEGIN:VEVENT
 UID:9b67f2efd8a782dbe67ef74bfc2c254b3aeafa00@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
