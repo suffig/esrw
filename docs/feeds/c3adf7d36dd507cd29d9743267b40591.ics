@@ -8,72 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:67af7865cdfbc15b28b15e35619d870bcf218957@esrw.de
-SEQUENCE:0
-DTSTAMP:20261111T143043Z
-LAST-MODIFIED:20261111T143043Z
-DTSTART:20261122T161500Z
-DTEND:20261122T194500Z
-SUMMARY:SR · U13 RLA: Kölner Junghaie – Düsseldorfer EG
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:15 Uhr\nTreffpunkt:
-  17:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLA\nHalle: Kölnarena 2\nA
- dresse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Scholz\, Udo\nVerg
- ütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilungen.htm
- l
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Kölnarena 2\, Gummersbacher Straße 4\, 50679 Köln
-GEO:50.937979;6.98935
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Kölnarena 2, Gummersbache
- r Straße 4, 50679 Köln";X-APPLE-RADIUS=100;X-TITLE="Kölnarena 2":geo:50
- .937979,6.98935
-END:VEVENT
-BEGIN:VEVENT
-UID:4dcebc8b0e8b4ded8263eade30121f99f80ae3b9@esrw.de
-SEQUENCE:0
-DTSTAMP:20261111T143043Z
-LAST-MODIFIED:20261111T143043Z
-DTSTART:20261122T161500Z
-DTEND:20261122T194500Z
-SUMMARY:LSR · Senioren RLW: GSC Moers – Lauterbach Luchse
-DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:15 Uhr\nTreffpunkt:
-  17:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
- lle Moers\nAdresse: Filderstraße 140\, 47447 Moers\nGespann: Stocker\, Qu
- irin (HSR) / Lindemans\, Pepe (LSR)\nVergütung lt. Ordnung: 110 €\n\nQu
- elle: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Moers\, Filderstraße 140\, 47447 Moers
-GEO:51.43973;6.6198
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Moers, Filde
- rstraße 140, 47447 Moers";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Moers
- ":geo:51.43973,6.6198
-END:VEVENT
-BEGIN:VEVENT
-UID:ba3f9f66bfaef7f2ccff756b16acd6b83f35da28@esrw.de
-SEQUENCE:0
-DTSTAMP:20261111T143043Z
-LAST-MODIFIED:20261111T143043Z
-DTSTART:20261122T161500Z
-DTEND:20261122T194500Z
-SUMMARY:SR · U13 BZL Gr.B: Aachener EC – ESV Bergisch Gladbach
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:15 Uhr\nTreffpunkt:
-  17:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: 100'5 Aren
- a Aachen\nAdresse: Hubert-Wienen-Straße 8\, 52070 Aachen\nGespann: Schwar
- z\, Kjell (N)\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.
- de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:100'5 Arena Aachen\, Hubert-Wienen-Straße 8\, 52070 Aachen
-GEO:50.79546;6.100933
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="100'5 Arena Aachen, Hubert
- -Wienen-Straße 8, 52070 Aachen";X-APPLE-RADIUS=100;X-TITLE="100'5 Arena A
- achen":geo:50.79546,6.100933
-END:VEVENT
-BEGIN:VEVENT
 UID:4023e42cd19fcef9e88f2a1606596bbcff477c0c@esrw.de
 SEQUENCE:0
 DTSTAMP:20261111T143043Z
@@ -1737,12 +1671,6 @@ GEO:50.79546;6.100933
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="100'5 Arena Aachen, Hubert
  -Wienen-Straße 8, 52070 Aachen";X-APPLE-RADIUS=100;X-TITLE="100'5 Arena A
  achen":geo:50.79546,6.100933
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 BZL: Aachener EC – S
- pG Neusser EV 1b / GSC Moers 1b
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:0772eb3eb084eec27ca19ecc47b3fd5b0e725222@esrw.de
