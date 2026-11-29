@@ -9,17 +9,17 @@ REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
 UID:87c083a02d22662a09c85f7ceaa277691f2dedcd@esrw.de
-SEQUENCE:0
-DTSTAMP:20261120T094530Z
-LAST-MODIFIED:20261120T094530Z
+SEQUENCE:1
+DTSTAMP:20261129T101533Z
+LAST-MODIFIED:20261129T101533Z
 DTSTART:20261129T160000Z
 DTEND:20261129T193000Z
 SUMMARY:LSR · Senioren RLW: Ratinger Ice Aliens – ESV Bergisch Gladbach
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
- lle Ratingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Licau\, S
- ebastian (HSR) / Engler\, Gerhard (LSR)\nVergütung lt. Ordnung: 110 €\n
- \nQuelle: https://www.esrw.de/einteilungen.html
+ lle Ratingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Krawinkel
+ \, Markus (HSR) / Engler\, Gerhard (LSR)\nVergütung lt. Ordnung: 110 €\
+ n\nQuelle: https://www.esrw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
