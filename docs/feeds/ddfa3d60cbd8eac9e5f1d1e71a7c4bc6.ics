@@ -8,29 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:b2ed5b285282fe6c1342512f2a6d05e4792fd3ef@esrw.de
-SEQUENCE:0
-DTSTAMP:20261117T093042Z
-LAST-MODIFIED:20261117T093042Z
-DTSTART:20261122T170000Z
-DTEND:20261122T203000Z
-SUMMARY:SR · Frauen LL: Eisadler Dortmund – ESV Bergisch Gladbach · Eis
- sportzentrum Westfalen
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
-  18:00 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen LL\nHalle: Eissportzentr
- um Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Arntz\, 
- Florian (N)\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www.esrw.de
- /einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
-GEO:51.49525;7.458288
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
-  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
- rum Westfalen":geo:51.49525,7.458288
-END:VEVENT
-BEGIN:VEVENT
 UID:498f2fe2846877ff23f96a15e88197dd9a9d515d@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
