@@ -103,17 +103,17 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:7e0408a490d2901949b17ef0eae3d83574f25891@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
+SEQUENCE:1
+DTSTAMP:20261130T100053Z
+LAST-MODIFIED:20261130T100053Z
 DTSTART:20261206T151500Z
 DTEND:20261206T184500Z
 SUMMARY:SR · U11 RL: Kölner Junghaie
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
   16:15 Uhr (60 Min vor Spielbeginn)\nLiga: U11 RL\nHalle: Kölnarena 2\nAd
- resse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Kuriata\, Nina\nVer
- gütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.de/einteilungen.ht
- ml
+ resse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Kuriata\, Florian\n
+ Vergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.de/einteilungen
+ .html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
