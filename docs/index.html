@@ -4240,6 +4240,68 @@
   a.reihe-link { color:inherit; text-decoration:none; min-height:44px; align-content:center; border-radius:8px; }
   a.reihe-link > div::after { content:" ›"; color:var(--dim); }
   .spiel-id { text-align:center; margin:14px 0 4px; }
+  /* ===== Fassung 323 ===== */
+  /* Seitenwechsel: kurz einblenden, ohne Bewegung fuer wer sie abgeschaltet hat */
+  /* Nur Bewegung, keine Deckkraft: haelt der Browser die Animation an (Seite im Hintergrund), bliebe sonst alles unsichtbar */
+  @keyframes ansicht-rein-an { from { transform:translateY(8px); } to { transform:none; } }
+  .ansicht-rein { animation:ansicht-rein-an .22s ease-out both; }
+  @media (prefers-reduced-motion: reduce) { .ansicht-rein { animation:none; } }
+  /* Bin unterwegs / Bin da */
+  .held-status { margin-top:10px; }
+  .held-status-knoepfe { display:flex; gap:8px; }
+  .held-status-knoepfe button { flex:1 1 0; min-height:44px; border-radius:12px; font-weight:700;
+    background:rgba(255,255,255,.12); color:inherit; border:1px solid rgba(255,255,255,.25); }
+  .held-status-knoepfe button.aktiv { background:#fff; color:#111; border-color:#fff; }
+  .held-status-andere { display:block; margin-top:6px; opacity:.85; font-size:var(--s-xs); }
+  /* Abzeichen */
+  .abz-gitter { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:8px; }
+  .abz-stueck { padding:10px; border-radius:12px; background:var(--flaeche, rgba(127,127,127,.08)); opacity:.6;
+    display:flex; flex-direction:column; gap:2px; }
+  .abz-stueck.da { opacity:1; background:var(--fh); box-shadow:inset 0 0 0 1px var(--f); }
+  .abz-stueck:not(.da) .abz-zeichen { filter:grayscale(1); }
+  .abz-zeichen { font-size:1.6rem; line-height:1.2; }
+  .abz-stueck b { font-size:var(--s-s); }
+  .abz-stueck small { color:var(--dim); font-size:var(--s-xs); line-height:1.3; }
+  .abz-anpassen { margin-top:10px; }
+  .abz-anpassen summary { min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--dim); font-weight:600; }
+  .abz-anpassen .mg-check { min-height:44px; display:flex; align-items:center; }
+  /* Saison-Rueckblick als Story */
+  .rb-knopf { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:52px; margin:0 0 10px;
+    padding:0 16px; border:0; border-radius:14px; font-weight:800; font-size:var(--s-l); cursor:pointer; color:#fff;
+    background:linear-gradient(135deg, var(--akzent), #7b3fd0); }
+  .rb-story { position:fixed; inset:0; z-index:60; background:#0c0d10; display:flex; flex-direction:column; }
+  .rb-spur { flex:1; display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+  .rb-spur::-webkit-scrollbar { display:none; }
+  .rb-folie { flex:0 0 100%; scroll-snap-align:start; display:flex; flex-direction:column; justify-content:center;
+    padding:calc(48px + env(safe-area-inset-top)) 28px 80px; color:#fff; gap:10px;
+    background:linear-gradient(160deg, var(--f), #0c0d10 85%); }
+  .rb-folie small { text-transform:uppercase; letter-spacing:.08em; font-weight:700; opacity:.8; }
+  .rb-folie b { font-size:clamp(2.2rem, 11vw, 3.6rem); line-height:1.05; font-weight:800; overflow-wrap:anywhere; }
+  .rb-folie p { font-size:var(--s-xl); opacity:.92; margin:0; }
+  .rb-folie button { align-self:flex-start; min-height:48px; padding:0 22px; border-radius:14px; border:0; font-weight:800;
+    background:#fff; color:#111; margin-top:8px; }
+  .rb-punkte { position:absolute; left:0; right:0; top:calc(14px + env(safe-area-inset-top)); display:flex; gap:4px; padding:0 64px 0 16px; }
+  .rb-punkte i { flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.3); }
+  .rb-punkte i.an { background:#fff; }
+  .rb-zu { position:absolute; top:calc(4px + env(safe-area-inset-top)); right:8px; width:44px; height:44px; border:0;
+    background:transparent; color:#fff; font-size:1.3rem; cursor:pointer; }
+  /* App-Fehler (Pflege) */
+  .fehler-zeile { border-top:1px solid var(--linie); padding:6px 0; }
+  .fehler-zeile summary { min-height:44px; cursor:pointer; display:flex; flex-direction:column; justify-content:center; }
+  .fehler-zeile summary b { overflow-wrap:anywhere; }
+  .fehler-zeile summary small { color:var(--dim); }
+  .fehler-stapel { white-space:pre-wrap; overflow-wrap:anywhere; font-size:var(--s-xs); background:var(--karte);
+    padding:8px; border-radius:8px; max-height:220px; overflow:auto; }
+  /* Fassung 324: Hallen bewerten */
+  .bewertung { margin:0 0 10px; }
+  .bewertung-mittel { display:flex; gap:8px; flex-wrap:wrap; }
+  .bewertung-wert { flex:1 1 80px; padding:8px 10px; border-radius:12px; background:var(--karte); display:flex; flex-direction:column; }
+  .bewertung-wert small { color:var(--dim); font-size:var(--s-xs); }
+  .bewertung-wert b { font-size:var(--s-xl); color:#d99a00; }
+  .bewertung-reihe { display:flex; align-items:center; gap:2px; }
+  .bewertung-reihe > span { flex:0 0 64px; font-weight:600; font-size:var(--s-s); }
+  .bewertung-reihe .stern { width:44px; height:44px; border:0; background:none; font-size:1.5rem; color:var(--linie); cursor:pointer; padding:0; }
+  .bewertung-reihe .stern.an { color:#f5b301; }
   /* Fassung 322: Meilenstein-Karte und Kartenwechsel */
   .meilenstein { padding:16px; background:linear-gradient(135deg, var(--akzent), #7b3fd0); color:#fff; border:0; }
   .meilenstein b { display:block; font-size:var(--s-3xl); font-weight:800; }
@@ -4513,6 +4575,7 @@
           <button id="teilen" class="versteckt">Teilen</button>
         </div>
         <button type="button" class="mg-neben versteckt" id="abfahrt-ics" style="width:100%;margin-top:8px">Kalenderdatei mit Abfahrtsalarm laden</button>
+        <button type="button" class="mg-neben versteckt" id="familie-kalender" style="width:100%;margin-top:8px">Kalender für die Familie teilen</button>
         <div class="kal-kurz" id="kalender-kurz"></div>
         <p class="meta" id="feed-pruefung" style="margin:10px 0 0"></p>
     <div class="melde unterpunkt versteckt" id="melde">
@@ -4751,6 +4814,7 @@
       <div class="aktionen" id="halle-knoepfe"></div>
     </div>
     <div id="halle-strecke"></div>
+    <div id="halle-bewertung"></div>
     <div id="halle-hinweise"></div>
     <h3 class="abschnitt">Spiele in dieser Halle</h3>
     <div id="halle-spiele"></div>
@@ -4798,6 +4862,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=322"></script>
+<script src="app.js?v=324"></script>
 </body>
 </html>

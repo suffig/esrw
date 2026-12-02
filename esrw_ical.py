@@ -2879,7 +2879,8 @@ def main():
 
     # Feeds, die es nicht mehr gibt, entfernen - sonst bleiben veraltete
     # Kalender fuer Leute stehen, die gar nicht mehr eingeteilt werden.
-    gewollt = {feed_name(p["slug"], p["slug"]) for p in personen} | {feed_name("alle", "alle")}
+    gewollt = ({feed_name(p["slug"], p["slug"]) for p in personen} | {feed_name("alle", "alle")}
+               | {feed_name("familie:" + p["slug"], p["slug"] + "-familie") for p in personen})
     for datei in os.listdir(feeds):
         if datei.endswith(".ics") and datei not in gewollt:
             os.remove(os.path.join(feeds, datei))
@@ -2891,6 +2892,26 @@ def main():
                   encoding="utf-8", newline="") as f:
             f.write(baue_ics(p["termine"], muster.format(name=p["name"]), cfg, stand,
                              wuensche.get(p["slug"])))
+        # Fuer die Familie (Fassung 324): nur wann und wo - keine Liga,
+        # keine Paarung, kein Gespann, keine Aenderungstexte (die nennen
+        # Namen), keine Erinnerungen. Eigene UIDs, damit ein Kalender, der
+        # beide abonniert, sie nicht fuer dieselben Termine haelt.
+        familie = []
+        for t in p["termine"]:
+            k = dict(t)
+            k["uid"] = hashlib.sha1(("familie|" + t["uid"]).encode("utf-8")).hexdigest() + "@esrw.de"
+            k["paarung"] = ""
+            k["titel"] = "Eishockey: Schiedsrichter-Einsatz"
+            k["aenderung"] = None
+            k["beschreibung"] = "Treffpunkt %s Uhr, Anstoß %s Uhr%s." % (
+                t["treffpunkt"].strftime("%H:%M"), t["anstoss"].strftime("%H:%M"),
+                (" in " + t["halle_name"]) if t.get("halle_name") else "")
+            familie.append(k)
+        vorname = (p["name"].split(",")[1] if "," in p["name"] else p["name"]).strip().split(" ")[0]
+        with open(os.path.join(feeds, feed_name("familie:" + p["slug"], p["slug"] + "-familie")), "w",
+                  encoding="utf-8", newline="") as f:
+            f.write(baue_ics(familie, "Schiri-Termine von %s" % vorname, cfg, stand,
+                             dict(KALENDER_STANDARD, alarme=[], beginn="treffpunkt")))
 
     # Gesamtkalender: jedes Spiel einmal, ohne Rollenbezug
     gesamt, gesehen = [], set()
@@ -2938,6 +2959,8 @@ def main():
             "erste": s["erste"], "letzte": s["letzte"],
             # Alle Hallen mit Zahl, fuer die Hallenkarte (Fassung 322)
             "hallen_alle": s["hallen"].most_common(),
+            # Alle Ligen, fuer die Abzeichen (Fassung 323)
+            "ligen_alle": s["ligen"].most_common(),
         }
 
     # Die Statistik je Person liegt seit Fassung 322 in der Datenbank

@@ -3225,3 +3225,105 @@ end;
 $$;
 revoke all on function public.speicher_stand() from public;
 grant execute on function public.speicher_stand() to authenticated, service_role;
+
+
+-- ======================================================================
+-- v65: Fehlerberichte aus der App, "Bin unterwegs" / "Bin da"
+-- ======================================================================
+--
+-- 1. app_fehler: Tritt bei einem Mitglied ein Fehler in der App auf,
+--    schreibt die App Meldung, Seite, Fassung und Geraet hierher. Bis
+--    Fassung 322 erfuhr der Betreiber davon nur, wenn jemand Bescheid
+--    sagte - "seit is not defined" lag so zwoelf Fassungen lang draussen.
+--    Schreiben: jeder Angemeldete, nur als er selbst. Lesen und
+--    Aufraeumen: nur der Betreiber. Die Laengen sind begrenzt, damit
+--    niemand die Tabelle als Ablage missbraucht; die App schickt
+--    hoechstens fuenf Meldungen je Sitzung.
+create table if not exists public.app_fehler (
+  id       bigserial primary key,
+  zeit     timestamptz not null default now(),
+  user_id  uuid default auth.uid() references auth.users (id) on delete set null,
+  slug     text,
+  fassung  text,
+  seite    text,
+  meldung  text not null,
+  stapel   text,
+  geraet   text,
+  constraint app_fehler_laengen check (length(meldung) <= 300 and coalesce(length(stapel), 0) <= 2000
+    and coalesce(length(geraet), 0) <= 200 and coalesce(length(seite), 0) <= 120
+    and coalesce(length(fassung), 0) <= 20 and coalesce(length(slug), 0) <= 80)
+);
+create index if not exists app_fehler_zeit on public.app_fehler (zeit desc);
+alter table public.app_fehler enable row level security;
+drop policy if exists "Fehler melden"     on public.app_fehler;
+drop policy if exists "Fehler lesen"      on public.app_fehler;
+drop policy if exists "Fehler aufraeumen" on public.app_fehler;
+create policy "Fehler melden" on public.app_fehler for insert to authenticated
+  with check (user_id = auth.uid());
+create policy "Fehler lesen" on public.app_fehler for select to authenticated
+  using (public.ist_admin());
+create policy "Fehler aufraeumen" on public.app_fehler for delete to authenticated
+  using (public.ist_admin());
+
+-- 2. spiel_status: am Spieltag ein Tipp "Bin unterwegs" oder "Bin da" -
+--    kein Standort, nur dieser Stand. Sehen darf ihn das Gespann des
+--    Spiels (gespann: die Slugs, wie sie die App beim Setzen mitgibt)
+--    und der Betreiber. Der Workflow schickt dem Gespann einen Push und
+--    setzt danach "gemeldet".
+create table if not exists public.spiel_status (
+  kennung   text not null,
+  user_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  slug      text not null,
+  name      text,
+  status    text not null check (status in ('unterwegs', 'da')),
+  gespann   text[] not null default '{}',
+  zeit      timestamptz not null default now(),
+  gemeldet  boolean not null default false,
+  primary key (kennung, user_id)
+);
+alter table public.spiel_status enable row level security;
+drop policy if exists "Status lesen"     on public.spiel_status;
+drop policy if exists "Status setzen"    on public.spiel_status;
+drop policy if exists "Status aendern"   on public.spiel_status;
+drop policy if exists "Status loeschen"  on public.spiel_status;
+create policy "Status lesen" on public.spiel_status for select to authenticated
+  using (public.ist_freigeschaltet() and (public.mein_slug() = any (gespann) or public.ist_admin()));
+create policy "Status setzen" on public.spiel_status for insert to authenticated
+  with check (user_id = auth.uid() and public.ist_freigeschaltet());
+create policy "Status aendern" on public.spiel_status for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and public.ist_freigeschaltet());
+create policy "Status loeschen" on public.spiel_status for delete to authenticated
+  using (user_id = auth.uid() or public.ist_admin());
+
+
+-- ======================================================================
+-- v66: Hallen bewerten
+-- ======================================================================
+--
+-- Nach dem Spiel ein bis fuenf Sterne fuer Kabine, Parken und Eis. Eine
+-- Bewertung je Person und Halle - wer wieder dort war, aendert sie. Die
+-- Hallenseite zeigt den Mittelwert. Lesen: alle Freigeschalteten (wie
+-- die Hallen-Hinweise), schreiben nur fuer sich selbst.
+create table if not exists public.hallen_bewertung (
+  halle    text not null,
+  user_id  uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  kabine   smallint check (kabine between 1 and 5),
+  parken   smallint check (parken between 1 and 5),
+  eis      smallint check (eis between 1 and 5),
+  kennung  text,
+  zeit     timestamptz not null default now(),
+  primary key (halle, user_id)
+);
+alter table public.hallen_bewertung enable row level security;
+drop policy if exists "Bewertungen lesen"     on public.hallen_bewertung;
+drop policy if exists "Bewertung abgeben"     on public.hallen_bewertung;
+drop policy if exists "Bewertung aendern"     on public.hallen_bewertung;
+drop policy if exists "Bewertung loeschen"    on public.hallen_bewertung;
+create policy "Bewertungen lesen" on public.hallen_bewertung for select to authenticated
+  using (public.ist_freigeschaltet());
+create policy "Bewertung abgeben" on public.hallen_bewertung for insert to authenticated
+  with check (user_id = auth.uid() and public.ist_freigeschaltet());
+create policy "Bewertung aendern" on public.hallen_bewertung for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and public.ist_freigeschaltet());
+create policy "Bewertung loeschen" on public.hallen_bewertung for delete to authenticated
+  using (user_id = auth.uid() or public.ist_admin());

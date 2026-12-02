@@ -1161,6 +1161,39 @@ window.Mitglieder = (function () {
     }).catch(function () { return null; });
   }
 
+  // Fehlerberichte (v65): nur einfuegen, lesen darf sie allein der Betreiber
+  function fehlerMelden(liste) {
+    if (!sb || !session || !liste || !liste.length) return Promise.resolve(false);
+    var zeilen = liste.map(function (f) {
+      return Object.assign({ user_id: session.user.id, slug: (profil && profil.slug) || null }, f);
+    });
+    return Promise.resolve(sb.from("app_fehler").insert(zeilen)).then(function (r) { return !(r && r.error); }, function () { return false; });
+  }
+  // "Bin unterwegs" / "Bin da" (v65)
+  function spielStatusLaden(kennung) {
+    return bereit().then(function () {
+      if (!sb || !session) return [];
+      return sb.from("spiel_status").select("slug,name,status,zeit").eq("kennung", kennung)
+        .then(function (r) { return (r && !r.error && r.data) || []; });
+    }).catch(function () { return []; });
+  }
+  function spielStatusSetzen(spiel, status) {
+    return ladeProfil().then(function () {
+      if (!sb || !session || !profil) return false;
+      var gespann = ((spiel.gespann || spiel.besetzung || []).map(function (g) { return g.slug; }).filter(Boolean));
+      if (gespann.indexOf(profil.slug) < 0) gespann.push(profil.slug);
+      return speichern(sb.from("spiel_status").upsert({
+        kennung: spiel.id || (spiel.beginn + "|" + spiel.paarung), user_id: session.user.id, slug: profil.slug,
+        name: profil.name || profil.slug, status: status, gespann: gespann, zeit: new Date().toISOString(), gemeldet: false
+      }, { onConflict: "kennung,user_id" })).then(function (r) {
+        if (r && r.error) {
+          meldung(fehlerText(r.error) + (/spiel_status/.test(r.error.message || "") ? ", schema.sql (v65) ausführen." : ""), "warn");
+          return false;
+        }
+        return true;
+      });
+    }).catch(function () { return false; });
+  }
   // Statistik je Person (v64). Die Zugriffsregel gibt jedem nur die
   // eigene Zeile, dem Betreiber (Recht "archiv") alle.
   function statistikLaden() {
@@ -9726,6 +9759,10 @@ window.Mitglieder = (function () {
        "Platz in der Datenbank und die tägliche Sicherung"],
       ["abo", "Abo", "i-euro", aboRendern, null,
        "Kosten und Grenzen des Supabase-Plans"],
+      ["fehler", "App-Fehler", "i-bell", fehlerRendern, null,
+       "Was bei Mitgliedern schiefging – mit Seite, Fassung und Gerät"],
+      ["abzeichen", "Abzeichen", "i-check", abzeichenRendern, "funktionen",
+       "Welche Abzeichen es gibt – einzeln an- und ausschalten"],
       // Wirkt auf die Termine aller Kollegen - kein delegierbares Recht.
       ["betrieb", "Betrieb", "i-clock", betriebRendern, null,
        "Vorlauf, Termindauer und wie weit zurück gelesen wird"]
@@ -9736,7 +9773,7 @@ window.Mitglieder = (function () {
     ["Konten und Rechte", "i-users", ["freischaltung", "funktionen", "ansehen"]],
     ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "einsaetze"]],
     ["Stammdaten", "i-pin", ["hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
-    ["System", "i-shield", ["betrieb", "push", "speicher", "abo"]]
+    ["System", "i-shield", ["betrieb", "push", "speicher", "abo", "fehler", "abzeichen"]]
   ];
   var ADMIN_FUSS = "Freigeschaltete sehen Tauschbörse, Verfügbarkeiten, Hallen-Hinweise, Kontakte und Mitfahrten. "
     + "Admins können außerdem freischalten und weitere Admins ernennen. Das eigene Admin-Recht lässt sich hier "
@@ -9882,7 +9919,8 @@ window.Mitglieder = (function () {
       adminStandHolen(),
       // Mit in die Zaehlung: bis Fassung 281 kam die Zeile nachgeladen
       // und fehlte in "x von y".
-      istAdminAn() ? verdachtLaden() : Promise.resolve(null)
+      istAdminAn() ? verdachtLaden() : Promise.resolve(null),
+      istAdminAn() ? speichern(sb.from("app_fehler").select("meldung").limit(500)) : Promise.resolve(null)
     ]).then(function (r) {
       if (!karte.isConnected) return;
       var profile = (r[0] && r[0].data) || null;
@@ -9972,6 +10010,12 @@ window.Mitglieder = (function () {
 
       // Auskunft, keine Aufgabe - eine hinterlegte Korrektur soll ja so
       // bleiben, bis der Betreiber sie zuruecknimmt.
+      var appFehler = r[6] && !r[6].error ? (r[6].data || []) : null;
+      if (appFehler) {
+        var fArten = {}; appFehler.forEach(function (z) { fArten[z.meldung] = 1; });
+        var fn = Object.keys(fArten).length;
+        zeile(fn, "App-Fehler", fn ? fn + (fn === 1 ? " Meldung" : " verschiedene Meldungen") + " von Mitgliedern" : "nichts gemeldet", "fehler");
+      }
       if (korrekturen) zeile(korrekturen.length, "Korrekturen",
         korrekturen.length ? "hinterlegt und gültig" : "keine hinterlegt",
         "korrekturen", "auskunft");
@@ -11397,6 +11441,85 @@ window.Mitglieder = (function () {
     }).catch(function () { return { staerken: [], einsatz: [] }; });
   }
 
+  // Admin -> App-Fehler (v65): gleiche Meldungen zusammengefasst, die
+  // neueste oben. "Erledigt" loescht alle Zeilen dieser Meldung.
+  function fehlerRendern(box) {
+    function neu() { fehlerRendern(box); }
+    leeren(box);
+    box.appendChild(h("h4", {}, [ikone("i-bell"), " App-Fehler"]));
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
+      "Fehler, die bei Mitgliedern in der App aufgetreten sind – höchstens fünf je Sitzung, jede Meldung einmal. "
+      + "Netzaussetzer und Browser-Erweiterungen bleiben draußen." }));
+    var innen = h("div", {}, [skelett(1)]);
+    box.appendChild(innen);
+    speichern(sb.from("app_fehler").select("id,zeit,slug,fassung,seite,meldung,stapel,geraet").order("zeit", { ascending: false }).limit(500))
+      .then(function (r) {
+        if (!box.isConnected) return;
+        leeren(innen);
+        if (r && r.error) {
+          innen.appendChild(h("p", { class: "achtung", text: /app_fehler/.test(r.error.message || "") ? "Tabelle fehlt – schema.sql (v65) ausführen." : fehlerText(r.error) }));
+          return;
+        }
+        var gruppen = {}, reihe = [];
+        (r.data || []).forEach(function (z) {
+          var g = gruppen[z.meldung];
+          if (!g) { g = gruppen[z.meldung] = { meldung: z.meldung, zeilen: [], leute: {}, fassungen: {} }; reihe.push(g); }
+          g.zeilen.push(z); if (z.slug) g.leute[z.slug] = 1; if (z.fassung) g.fassungen[z.fassung] = 1;
+        });
+        if (!reihe.length) { innen.appendChild(h("p", { class: "meta", text: "Keine Fehler gemeldet ✓" })); return; }
+        reihe.forEach(function (g) {
+          var letzte = g.zeilen[0];
+          var det = h("details", { class: "fehler-zeile" }, [
+            h("summary", {}, [h("b", { text: g.meldung }),
+              h("small", { text: g.zeilen.length + "× · " + Object.keys(g.leute).length + " Person(en) · zuletzt "
+                + new Date(letzte.zeit || letzte.angelegt || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+                + " · Fassung " + Object.keys(g.fassungen).join(", ") })])]);
+          det.appendChild(h("p", { class: "meta", text: "Seite " + (letzte.seite || "?") + " · " + (letzte.geraet || "") }));
+          if (letzte.stapel) det.appendChild(h("pre", { class: "fehler-stapel", text: letzte.stapel }));
+          det.appendChild(h("button", { type: "button", class: "mg-neben", text: "Erledigt – alle " + g.zeilen.length + " löschen", onclick: function () {
+            speichern(sb.from("app_fehler").delete().eq("meldung", g.meldung)).then(function (r2) {
+              if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
+              kurzMeldung("Erledigt ✓", "gut"); neu();
+            });
+          } }));
+          innen.appendChild(det);
+        });
+      });
+  }
+  // Admin -> Abzeichen: einzeln an- und ausschalten. Gespeichert wie die
+  // Funktionen (Tabelle funktionen, Schluessel "abz:<id>") - so braucht es
+  // keine eigene Tabelle, und die App liest sie mit demselben Abruf.
+  function abzeichenRendern(box) {
+    var liste = (ctx && ctx.abzeichen) || [];
+    leeren(box);
+    box.appendChild(h("h4", {}, [ikone("i-check"), " Abzeichen"]));
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
+      "Die Abzeichen rechnet die App aus der Statistik jedes Mitglieds. Abgeschaltete verschwinden für alle; "
+      + "jedes Mitglied kann außerdem selbst einzelne oder alle ausblenden. Den ganzen Bereich schaltest du unter „Funktionen“." }));
+    var innen = h("div", {}, [skelett(1)]);
+    box.appendChild(innen);
+    sb.from("funktionen").select("schluessel,aktiv").then(function (r) {
+      if (!box.isConnected) return;
+      leeren(innen);
+      var stand = {}; ((r && r.data) || []).forEach(function (z) { stand[z.schluessel] = !!z.aktiv; });
+      liste.forEach(function (a) {
+        var k = "abz:" + a[0];
+        var c = h("input", { type: "checkbox" }); c.checked = stand[k] !== false;
+        c.addEventListener("change", function () {
+          c.disabled = true;
+          sb.from("funktionen").upsert({ schluessel: k, aktiv: c.checked, geaendert: new Date().toISOString() }, { onConflict: "schluessel" }).then(function (r2) {
+            c.disabled = false;
+            if (r2 && r2.error) { c.checked = !c.checked; meldung(fehlerText(r2.error), "warn"); return; }
+            stand[k] = c.checked;
+            var alle = {}; Object.keys(stand).forEach(function (x) { alle[x] = stand[x]; });
+            document.dispatchEvent(new CustomEvent("mg-funktionen", { detail: alle }));
+            kurzMeldung(a[1] + (c.checked ? " an ✓" : " aus"), "gut");
+          });
+        });
+        innen.appendChild(h("label", { class: "mg-funktion" }, [h("span", {}, [h("b", { text: a[3] + " " + a[1] }), h("small", { text: a[2] })]), c]));
+      });
+    });
+  }
   // Admin -> Funktionen: Schalter je Funktion, Tabelle "funktionen"
   function funktionenRendern(box) {
     var liste = (ctx && ctx.funktionen) || [];
@@ -12208,6 +12331,70 @@ window.Mitglieder = (function () {
     inhalt.appendChild(h("div", { class: "karte fahrtenbuch", style: "padding:4px 14px 12px" }, [box]));
   }
 
+  // ---- Hallen bewerten (Fassung 324, v66) --------------------------------
+  // Mittelwert aller Bewertungen und, wer ueber die Spielseite kommt, die
+  // eigene zum Antippen. Eine Bewertung je Person und Halle; nochmal
+  // tippen aendert sie.
+  var BEWERTUNG = [["kabine", "Kabine"], ["parken", "Parken"], ["eis", "Eis"]];
+  function hallenBewertung(halle, ziel, kennung, eigeneZeigen) {
+    leeren(ziel);
+    if (!halle || !session || !frei()) return;
+    sb.from("hallen_bewertung").select("user_id,kabine,parken,eis").eq("halle", halle).then(function (r) {
+      if (!ziel.isConnected) return;
+      if (r && r.error) {
+        if (eigeneZeigen) ziel.appendChild(h("p", { class: "meta", text: /hallen_bewertung/.test(r.error.message || "") ? "Bewerten geht nach schema.sql (v66)." : fehlerText(r.error) }));
+        return;
+      }
+      var zeilen = (r && r.data) || [], meine = zeilen.filter(function (z) { return z.user_id === session.user.id; })[0] || {};
+      function zeichnen() {
+        leeren(ziel);
+        var box = h("div", { class: "bewertung" });
+        var anzahl = zeilen.length;
+        if (anzahl) {
+          var mittel = h("div", { class: "bewertung-mittel" });
+          BEWERTUNG.forEach(function (b) {
+            var w = zeilen.map(function (z) { return z[b[0]]; }).filter(function (x) { return x; });
+            if (!w.length) return;
+            var m = w.reduce(function (a, x) { return a + x; }, 0) / w.length;
+            mittel.appendChild(h("span", { class: "bewertung-wert" }, [h("small", { text: b[1] }),
+              h("b", { text: "★ " + m.toFixed(1).replace(".", ",") })]));
+          });
+          box.appendChild(mittel);
+          box.appendChild(h("small", { class: "meta", text: anzahl + (anzahl === 1 ? " Bewertung" : " Bewertungen") + " von Kollegen" }));
+        } else if (!eigeneZeigen) {
+          box.appendChild(h("small", { class: "meta", text: "Noch keine Bewertung – die gibt man nach einem Spiel auf der Spielseite ab." }));
+        }
+        if (eigeneZeigen) {
+          box.appendChild(h("p", { class: "meta", style: "margin:10px 0 4px", text: meine.kabine || meine.parken || meine.eis
+            ? "Deine Bewertung – antippen ändert sie:" : "Wie war es? Ein Tipp je Zeile reicht." }));
+          BEWERTUNG.forEach(function (b) {
+            var reihe = h("div", { class: "bewertung-reihe" }, [h("span", { text: b[1] })]);
+            for (var n = 1; n <= 5; n++) (function (n) {
+              var knopf = h("button", { type: "button", class: "stern" + ((meine[b[0]] || 0) >= n ? " an" : ""),
+                "aria-label": b[1] + ": " + n + " von 5", text: "★" });
+              knopf.addEventListener("click", function () {
+                var zeile = { halle: halle, user_id: session.user.id, kennung: kennung || null, zeit: new Date().toISOString() };
+                BEWERTUNG.forEach(function (x) { zeile[x[0]] = meine[x[0]] || null; });
+                zeile[b[0]] = n;
+                speichern(sb.from("hallen_bewertung").upsert(zeile, { onConflict: "halle,user_id" })).then(function (r2) {
+                  if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
+                  meine = zeile;
+                  zeilen = zeilen.filter(function (z) { return z.user_id !== session.user.id; }).concat([zeile]);
+                  kurzMeldung(b[1] + ": " + n + " Sterne ✓", "gut");
+                  zeichnen();
+                });
+              });
+              reihe.appendChild(knopf);
+            })(n);
+            box.appendChild(reihe);
+          });
+        }
+        ziel.appendChild(box);
+      }
+      zeichnen();
+    }, function () {});
+  }
+
   // ---- Hallen-Hinweise fuer die Hallen-Seite (index.html)
 
   function hallenHinweise(halle, ziel) {
@@ -12712,7 +12899,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist

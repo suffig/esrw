@@ -715,6 +715,35 @@ def main():
     except Exception as e:
         print("Push: Gespann-Notizen nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
 
+    # "Bin unterwegs" / "Bin da" (v65): das Gespann bekommt Bescheid. Nur
+    # Meldungen der letzten 90 Minuten - der Workflow laeuft nicht jede
+    # Stunde, und "ist unterwegs" von heute Mittag hilft abends niemandem.
+    if an("gespann"):
+        try:
+            frisch = (jetzt - timedelta(minutes=90)).astimezone(timezone.utc).isoformat()
+            st_neu = api(url, service, "spiel_status?select=kennung,user_id,slug,name,status,gespann&gemeldet=eq.false&zeit=gte."
+                         + urllib.parse.quote(frisch)) or []
+            if st_neu:
+                gslugs = sorted({g for z in st_neu for g in (z.get("gespann") or [])
+                                 if isinstance(g, str) and re.fullmatch(r"[a-z0-9-]{1,80}", g)})
+                zu_uid = {p["slug"]: p["id"] for p in (api(url, service, "profile?select=id,slug&slug=in.(%s)" % ",".join(
+                    '"%s"' % g for g in gslugs)) if gslugs else []) or []}
+                for z in st_neu:
+                    wer = (z.get("name") or z.get("slug") or "?").split(",")[-1].strip()
+                    titel = "%s ist unterwegs" % wer if z.get("status") == "unterwegs" else "%s ist an der Halle" % wer
+                    for g in z.get("gespann") or []:
+                        uid = zu_uid.get(g)
+                        if not uid or uid == z.get("user_id"):
+                            continue
+                        nachrichten.setdefault(uid, []).append((None, {
+                            "titel": titel, "text": "Gerade eben, für euer Spiel heute.",
+                            "url": "./#spiel/" + urllib.parse.quote(z.get("kennung") or "", safe=""), "tag": "status"}))
+                    nachtragen.append(("spiel_status?kennung=eq.%s&user_id=eq.%s" % (
+                        urllib.parse.quote(z.get("kennung") or "", safe=""), urllib.parse.quote(z.get("user_id") or "")),
+                        {"gemeldet": True}))
+        except Exception as e:
+            print("Push: Status nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
+
     # Zusage an einer Mitfahrt (v61): wer anbietet, erfaehrt, wer
     # mitfaehrt - wer sucht, wer ihn mitnimmt. Gemerkt in push_gesendet
     # als "zusage:<id>"; eine eigene Spalte braeuchte einen weiteren

@@ -1,0 +1,71 @@
+name: Klicktest
+
+# Nach jeder Freigabe einmal alle Seiten durchklicken (tests/klicktest/).
+# Laeuft gegen eine Kopie von docs/ mit Testdaten - ohne Supabase, ohne
+# Secrets. Findet er einen Fehler im Seitencode oder waagerechten
+# Ueberlauf, entsteht ein Issue mit dem Label "klicktest"; GitHub schickt
+# dafuer eine E-Mail. Die Seite selbst ist dann schon draussen - der Lauf
+# sagt nur schnell, dass etwas zurueckgenommen oder nachgebessert gehoert.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**.js"
+      - "docs/index.html"
+      - "tests/klicktest/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: klicktest
+  cancel-in-progress: true
+
+jobs:
+  klicken:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Seite mit Testdaten
+        run: |
+          cp -r docs /tmp/seite
+          python tests/klicktest/attrappe.py /tmp/seite
+
+      - name: Playwright
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.47.2
+          npx playwright install --with-deps chromium
+
+      - name: Durchklicken
+        run: |
+          python -m http.server 8099 --directory /tmp/seite > /tmp/server.log 2>&1 &
+          sleep 2
+          node tests/klicktest/klicktest.mjs
+
+      - name: Bei Fehlern ein Issue anlegen
+        if: failure() && hashFiles('klicktest_alarm.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITEL=$(head -n 1 klicktest_alarm.txt)
+          tail -n +2 klicktest_alarm.txt > rumpf.txt
+          echo "" >> rumpf.txt
+          echo "Commit: ${{ github.sha }}" >> rumpf.txt
+          OFFEN=$(gh issue list --label klicktest --state open --limit 1 --json number --jq 'length')
+          if [ "$OFFEN" = "0" ]; then
+            gh issue create --title "$TITEL" --body-file rumpf.txt --label klicktest \
+              || gh issue create --title "$TITEL" --body-file rumpf.txt
+          else
+            echo "Issue ist schon offen."
+          fi
