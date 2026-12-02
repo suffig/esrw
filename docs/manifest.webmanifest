@@ -11,20 +11,9 @@
   "theme_color": "#0c0d10",
   "shortcuts": [
     {
-      "name": "Spielplan",
-      "short_name": "Spielplan",
-      "url": "./#plan",
-      "icons": [
-        {
-          "src": "icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Tauschbörse",
-      "short_name": "Tausch",
-      "url": "./#mitglieder/tausch",
+      "name": "Nächstes Spiel",
+      "short_name": "Nächstes Spiel",
+      "url": "./#naechstes",
       "icons": [
         {
           "src": "icon-192.png",
@@ -36,6 +25,28 @@
       "name": "Abrechnung",
       "short_name": "Abrechnung",
       "url": "./#mitglieder/abrechnung",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Strafrechner",
+      "short_name": "Strafrechner",
+      "url": "./#rechner",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Spielplan",
+      "short_name": "Spielplan",
+      "url": "./#plan",
       "icons": [
         {
           "src": "icon-192.png",

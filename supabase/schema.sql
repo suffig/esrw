@@ -3327,3 +3327,118 @@ create policy "Bewertung aendern" on public.hallen_bewertung for update to authe
   using (user_id = auth.uid()) with check (user_id = auth.uid() and public.ist_freigeschaltet());
 create policy "Bewertung loeschen" on public.hallen_bewertung for delete to authenticated
   using (user_id = auth.uid() or public.ist_admin());
+
+
+
+-- ======================================================================
+-- v67: Abzeichen ausstellen
+-- ======================================================================
+--
+-- Jeder kann bis zu drei seiner Abzeichen neben dem Namen zeigen
+-- (Profil -> Abzeichen). Die Abzeichen selbst rechnet die App aus der
+-- eigenen Statistik; gespeichert wird nur, welche jemand zeigen will.
+-- Lesen: alle Freigeschalteten (wie Bild und Rufname in "kontakte"),
+-- schreiben nur fuer sich selbst. Mehr als drei verhindert die Tabelle,
+-- nicht nur die App.
+create table if not exists public.abzeichen_vitrine (
+  user_id     uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  slug        text not null,
+  ausgestellt text[] not null default '{}' check (cardinality(ausgestellt) <= 3),
+  geaendert   timestamptz not null default now()
+);
+alter table public.abzeichen_vitrine enable row level security;
+drop policy if exists "Vitrinen lesen"     on public.abzeichen_vitrine;
+drop policy if exists "Vitrine anlegen"    on public.abzeichen_vitrine;
+drop policy if exists "Vitrine aendern"    on public.abzeichen_vitrine;
+drop policy if exists "Vitrine loeschen"   on public.abzeichen_vitrine;
+create policy "Vitrinen lesen" on public.abzeichen_vitrine for select to authenticated
+  using (public.ist_freigeschaltet());
+-- Der Slug muss der eigene sein - sonst koennte jemand Abzeichen unter
+-- fremdem Namen ausstellen.
+create policy "Vitrine anlegen" on public.abzeichen_vitrine for insert to authenticated
+  with check (user_id = auth.uid() and public.ist_freigeschaltet()
+              and slug = (select p.slug from public.profile p where p.id = auth.uid()));
+create policy "Vitrine aendern" on public.abzeichen_vitrine for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and public.ist_freigeschaltet()
+              and slug = (select p.slug from public.profile p where p.id = auth.uid()));
+create policy "Vitrine loeschen" on public.abzeichen_vitrine for delete to authenticated
+  using (user_id = auth.uid() or public.ist_admin());
+
+
+-- ======================================================================
+-- v68: Seltenheit der Abzeichen, Sammel-Haken zuruecknehmen
+-- ======================================================================
+--
+-- 1) Wer die Abzeichen eingeschaltet hat, meldet seine verdienten. Damit
+--    zeigt die App "haben 3 von 40" und einen Rahmen in Gold, Silber oder
+--    Bronze. Lesen kann jeder nur seine eigene Zeile; die Zahlen je
+--    Abzeichen kommen aus abzeichen_seltenheit() - nie, wer es hat.
+create table if not exists public.abzeichen_verdient (
+  user_id   uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  ids       text[] not null default '{}' check (cardinality(ids) <= 100),
+  geaendert timestamptz not null default now()
+);
+alter table public.abzeichen_verdient enable row level security;
+drop policy if exists "Eigene Abzeichen lesen"    on public.abzeichen_verdient;
+drop policy if exists "Eigene Abzeichen melden"   on public.abzeichen_verdient;
+drop policy if exists "Eigene Abzeichen aendern"  on public.abzeichen_verdient;
+drop policy if exists "Eigene Abzeichen loeschen" on public.abzeichen_verdient;
+create policy "Eigene Abzeichen lesen" on public.abzeichen_verdient for select to authenticated
+  using (user_id = auth.uid());
+create policy "Eigene Abzeichen melden" on public.abzeichen_verdient for insert to authenticated
+  with check (user_id = auth.uid() and public.ist_freigeschaltet());
+create policy "Eigene Abzeichen aendern" on public.abzeichen_verdient for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and public.ist_freigeschaltet());
+create policy "Eigene Abzeichen loeschen" on public.abzeichen_verdient for delete to authenticated
+  using (user_id = auth.uid());
+
+create or replace function public.abzeichen_seltenheit()
+returns table (id text, anzahl integer, gesamt integer)
+language sql stable security definer set search_path = public as $$
+  select x.id, count(*)::int,
+         (select count(*)::int from public.abzeichen_verdient)
+    from public.abzeichen_verdient v, unnest(v.ids) as x(id)
+   where public.ist_freigeschaltet()
+   group by x.id;
+$$;
+revoke all on function public.abzeichen_seltenheit() from public, anon;
+grant execute on function public.abzeichen_seltenheit() to authenticated;
+
+-- 2) "Alle abhaken" in der Abrechnung setzt bei allen Spielen dieselbe
+--    Uhrzeit in einsaetze.bezahlt. Ging das daneben, nimmt dieser Befehl
+--    es im SQL-Editor zurueck - fuer eine Person, ueber ihren Namen
+--    (Slug, wie in der Adresse der App, z. B. 'mustermann-max'):
+--
+--      select public.abhaken_zuruecknehmen('mustermann-max');
+--          -> der letzte Sammel-Haken (juengste Uhrzeit an mehr als
+--             einem Spiel); Ergebnis = Zahl der zurueckgesetzten Spiele
+--      select public.abhaken_zuruecknehmen('mustermann-max', '2026-12-01');
+--          -> jeder Haken ab diesem Tag, auch einzeln gesetzte
+--
+--    Nur fuer den Betreiber: die App darf die Funktion nicht aufrufen.
+create or replace function public.abhaken_zuruecknehmen(p_slug text, p_seit timestamptz default null)
+returns integer language plpgsql set search_path = public as $$
+declare
+  uid  uuid;
+  wann timestamptz;
+  n    integer;
+begin
+  select p.id into uid from public.profile p where p.slug = p_slug;
+  if uid is null then
+    raise exception 'Kein Konto mit dem Namen %', p_slug;
+  end if;
+  if p_seit is null then
+    select e.bezahlt into wann from public.einsaetze e
+     where e.user_id = uid and e.bezahlt is not null
+     group by e.bezahlt having count(*) > 1
+     order by e.bezahlt desc limit 1;
+    if wann is null then return 0; end if;
+    update public.einsaetze set bezahlt = null where user_id = uid and bezahlt = wann;
+  else
+    update public.einsaetze set bezahlt = null where user_id = uid and bezahlt >= p_seit;
+  end if;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.abhaken_zuruecknehmen(text, timestamptz) from public, anon, authenticated;

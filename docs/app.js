@@ -76,7 +76,7 @@
     ["obmann", "Obmann per E-Mail", "Obmann-Adresse im Profil, Absage und Fragen von der Spielseite, Mail bei einem Tausch", true],
     ["bild", "Profilbilder", "eigenes Bild hochladen und Bilder der Kollegen sehen", true],
     ["aenderungen", "Änderungen", "was sich an den Einteilungen getan hat, mit Vorher/Nachher", true],
-    ["abzeichen", "Abzeichen", "kleine Auszeichnungen auf der Statistikseite", true]
+    ["abzeichen", "Abzeichen", "kleine Auszeichnungen aus der Statistik, drei davon im Profil ausstellen – jeder schaltet sie selbst ein", true]
   ];
   var funktionenStand = null;
   function funktionenLesen() {
@@ -93,7 +93,19 @@
     if (ERBT_VON[k] && f[ERBT_VON[k]] !== undefined) return !!f[ERBT_VON[k]];
     var d = FUNKTIONEN.filter(function (x) { return x[0] === k; })[0]; return d ? d[3] : true;
   }
-  function bereichAus(k) { try { return !!(JSON.parse(lesen("bereiche") || "{}") || {})[k]; } catch (e) { return false; } }
+  // Abzeichen schaltet jeder selbst ein (Fassung 326): wer damit nichts
+  // anfangen kann, soll sie nicht vorgesetzt bekommen. In "bereiche" steht
+  // dafuer "an"; "nein" heisst ausdruecklich abgelehnt - dann fragt auch
+  // die Statistikseite nicht mehr.
+  var SELBST_EIN = { abzeichen: true };
+  function bereicheLesen() { try { return JSON.parse(lesen("bereiche") || "{}") || {}; } catch (e) { return {}; } }
+  function bereichAus(k) { var st = bereicheLesen(); return SELBST_EIN[k] ? st[k] !== "an" : !!st[k]; }
+  function bereichSetzen(k, an) {
+    var st = bereicheLesen();
+    if (SELBST_EIN[k]) st[k] = an ? "an" : "nein";
+    else if (an) delete st[k]; else st[k] = true;
+    schreiben("bereiche", JSON.stringify(st)); einstellungenSync(); funktionenAnwenden(funktionenLesen()); startBausteineRendern();
+  }
   // an, wenn der Betreiber sie eingeschaltet hat UND du sie nicht fuer dich ausgeblendet hast
   function funktion(k) { return funktionGlobal(k) && !bereichAus(k); }
 
@@ -142,9 +154,7 @@
       t.appendChild(bb); t.appendChild(sm);
       var c = document.createElement("input"); c.type = "checkbox"; c.checked = !bereichAus(f[0]);
       c.addEventListener("change", function () {
-        var st = {}; try { st = JSON.parse(lesen("bereiche") || "{}") || {}; } catch (e) {}
-        if (c.checked) delete st[f[0]]; else st[f[0]] = true;
-        schreiben("bereiche", JSON.stringify(st)); einstellungenSync(); funktionenAnwenden(funktionenLesen()); startBausteineRendern();
+        bereichSetzen(f[0], c.checked);
         toast(f[1] + (c.checked ? " wieder eingeblendet" : " für dich ausgeblendet"), "");
       });
       l.appendChild(t); l.appendChild(c); box.appendChild(l);
@@ -557,6 +567,13 @@
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
       .then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.bilder() : null; })
       .then(function (b) { if (!b) return; bilder = b; bilderAnwenden(); })
+      .catch(function () {});
+  }
+  function vitrineLaden() {
+    if (!sitzungVorhanden() || !funktionGlobal("abzeichen")) return;
+    ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+      .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.vitrinen ? window.Mitglieder.vitrinen() : null; })
+      .then(function (v) { if (v && aktuell && !el("detail").classList.contains("versteckt")) personVitrine(aktuell); })
       .catch(function () {});
   }
 
@@ -2686,13 +2703,20 @@
     // Heute: Countdown bis Abfahrt/Treffpunkt, Kollegen anrufen, Checkliste direkt darunter
     var heuteBox = el("heute"); heuteBox.innerHTML = "";
     if (heuteModus) {
-      var cd = document.createElement("div"); cd.className = "countdown"; cd.appendChild(ikone("i-clock"));
+      var cd = document.createElement("div"); cd.className = "countdown";
+      // Fassung 327: der Ring laeuft ueber die letzten drei Stunden ab,
+      // ab einer Viertelstunde vorher orange.
+      var ring = document.createElement("span"); ring.className = "cd-ring"; ring.appendChild(ikone("i-clock")); cd.appendChild(ring);
       var cdt = document.createElement("span"); cd.appendChild(cdt); h.appendChild(cd);
       var abfahrtZeit = null;
       function countdown() {
         if (h._timer && !h.isConnected) { clearInterval(h._timer); return; }
         var ziel = abfahrtZeit || new Date(s.treffpunkt), rest = Math.round((ziel - Date.now()) / 60000), was = abfahrtZeit ? "Abfahrt" : "Treffpunkt";
         var txt;
+        // Abgelaufen: voller roter Ring statt eines leeren
+        ring.style.setProperty("--anteil", rest <= 0 ? "1" : Math.max(0, Math.min(1, rest / 180)).toFixed(3));
+        ring.classList.toggle("knapp", rest > 0 && rest <= 15);
+        ring.classList.toggle("jetzt", rest <= 0);
         if (rest > 0) txt = "<b>" + (rest >= 60 ? Math.floor(rest / 60) + " Std. " + (rest % 60) + " Min." : rest + " Min.") + "</b> bis zur " + (abfahrtZeit ? "Abfahrt" : "Ankunft") + "<small>" + was + " " + uhr(ziel) + " Uhr · Spielbeginn " + uhr(d) + " Uhr</small>";
         else if (new Date(s.beginn) > Date.now()) txt = "<b>" + (abfahrtZeit ? "Jetzt losfahren" : "Jetzt hin") + "</b><small>Spielbeginn " + uhr(d) + " Uhr</small>";
         else txt = "<b>Spiel läuft</b><small>seit " + uhr(d) + " Uhr, gutes Spiel!</small>";
@@ -2896,7 +2920,30 @@
     var weg = document.createElement("button"); weg.type = "button"; weg.textContent = "Ausblenden";
     weg.addEventListener("click", function () { schreiben("meilenstein", String(erreicht)); box.remove(); });
     reihe.appendChild(teilen); reihe.appendChild(weg); box.appendChild(reihe);
+    if (lesen("meilenstein-gefeiert") !== String(erreicht)) {
+      schreiben("meilenstein-gefeiert", String(erreicht));
+      setTimeout(pucksRegen, 450);
+    }
     return box;
+  }
+  // Fassung 327: Pucks und Konfetti, einmal je Meilenstein und Geraet
+  function pucksRegen() {
+    try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+    var feld = document.createElement("div"); feld.className = "konfetti"; feld.setAttribute("aria-hidden", "true");
+    var FARBEN = ["var(--akzent)", "#ffb020", "#3fb950", "#58a6ff", "#ff5a4e"];
+    for (var i = 0; i < 40; i++) {
+      var t = document.createElement("i"), puck = i % 4 === 0;
+      t.className = puck ? "puck" : "schnipsel";
+      t.style.left = (Math.random() * 100).toFixed(1) + "%";
+      t.style.setProperty("--dx", ((Math.random() - 0.5) * 140).toFixed(0) + "px");
+      t.style.setProperty("--dreh", ((Math.random() - 0.5) * 900).toFixed(0) + "deg");
+      t.style.animationDelay = (Math.random() * 0.5).toFixed(2) + "s";
+      t.style.animationDuration = (1.8 + Math.random() * 1.2).toFixed(2) + "s";
+      if (!puck) t.style.background = FARBEN[i % FARBEN.length];
+      feld.appendChild(t);
+    }
+    document.body.appendChild(feld);
+    setTimeout(function () { feld.remove(); }, 3800);
   }
   // Fassung 325: was ansteht, als Chips in einer Zeile - "2 abrechnen",
   // "1 Rechnung offen", "Halle bewerten". Bis 324 stand jedes davon als
@@ -2956,19 +3003,14 @@
         aufgabeChip(leiste, offen.length === 1 ? "1 Spiel abrechnen" : offen.length + " Spiele abrechnen",
           summe ? euroText(summe) + " warten" : "", "#mitglieder", "orange");
       }
-      // Fassung 323: die Zahl offener Spiele auch am App-Symbol (iOS ab
-      // 16.4 auf dem Home-Bildschirm, Android, Desktop-Chrome).
-      try {
-        if (navigator.setAppBadge) {
-          if (offen && offen.length) navigator.setAppBadge(offen.length).catch(function () {});
-          else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
-        }
-      } catch (e) {}
+      lauf.offenN = offen && offen.length ? offen.length : 0;
       // Danach: Rechnungen, auf die seit ueber 30 Tagen kein Geld kam.
       return window.Mitglieder && window.Mitglieder.offeneRechnungen
         ? window.Mitglieder.offeneRechnungen(p.slug, 30) : [];
     }).then(function (rg) {
-      if (!rg || !rg.length || ziel._lauf !== lauf) return;
+      if (ziel._lauf !== lauf) return;
+      appSymbolZahl((lauf.offenN || 0) + (rg && rg.length ? rg.length : 0));
+      if (!rg || !rg.length) return;
       var summe = 0; rg.forEach(function (x) { summe += x.betrag; });
       aufgabeChip(leiste, rg.length === 1 ? "1 Rechnung offen" : rg.length + " Rechnungen offen",
         euroText(summe) + " · über 30 Tage", "#mitglieder/abrechnung", "rot",
@@ -2976,6 +3018,16 @@
     }).catch(function () {});
   }
 
+  // Die Zahl am App-Symbol (iOS ab 16.4 auf dem Home-Bildschirm, Android,
+  // Desktop-Chrome): Spiele zum Abrechnen plus Rechnungen ueber 30 Tage -
+  // dieselben Aufgaben, die als Chips auf der Startseite stehen.
+  function appSymbolZahl(n) {
+    try {
+      if (!navigator.setAppBadge) return;
+      if (n > 0) navigator.setAppBadge(n).catch(function () {});
+      else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+    } catch (e) {}
+  }
   function euroText(n) {
     return (Math.round((n || 0) * 100) / 100).toLocaleString("de-DE",
       { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -3704,8 +3756,100 @@
     ["nacht", "Nachteule", "25 Spiele mit Anstoß ab 19 Uhr", "🦉", function (s) { return (s.stunden || [])[3] || 0; }, 25],
     ["wochenende", "Wochenendheld", "50 Spiele am Samstag oder Sonntag", "📅", abzSaSo, 50],
     ["saisons3", "Treue Seele", "in drei Saisons dabei", "💙", function (s) { return (s.je_saison || []).length; }, 3],
-    ["partner25", "Teamplayer", "mit 25 verschiedenen Kollegen im Gespann", "🤝", function (s) { return (s.anzahl || {}).partner || 0; }, 25]
+    ["partner25", "Teamplayer", "mit 25 verschiedenen Kollegen im Gespann", "🤝", function (s) { return (s.anzahl || {}).partner || 0; }, 25],
+    // Fassung 326
+    ["spiele500", "Halbtausend", "500 Spiele im Archiv", "🏆", function (s) { return s.gesamt || 0; }, 500],
+    ["hallen50", "Weltenbummler", "in 50 verschiedenen Hallen gepfiffen", "🧭", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 50],
+    ["stammgast", "Stammgast", "20 Spiele in derselben Halle", "🏠", function (s) { return abzMax(s.hallen_alle || s.hallen); }, 20],
+    ["hsr100", "Maestro", "100 Spiele als Hauptschiedsrichter", "👑", function (s) { return (s.rollen || {}).HSR || 0; }, 100],
+    ["lsr100", "Linienmeister", "100 Spiele als Linienrichter", "🚩", function (s) { return (s.rollen || {}).LSR || 0; }, 100],
+    ["allround", "Allrounder", "je 10 Spiele als SR, HSR und LSR", "🎭", function (s) { var r = s.rollen || {}; return Math.min(r.SR || 0, r.HSR || 0, r.LSR || 0); }, 10],
+    ["dreier", "Dreiergespann", "50 Spiele im Dreier-System", "🔺", function (s) { return (s.systeme || {})["3"] || 0; }, 50],
+    ["vierer", "Volle Besetzung", "10 Spiele im Vierer-System", "🧩", function (s) { return (s.systeme || {})["4"] || 0; }, 10],
+    ["ligen10", "Vielseitig", "in 10 verschiedenen Ligen gepfiffen", "🎨", function (s) { return (s.anzahl || {}).ligen || (s.ligen_alle || []).length; }, 10],
+    ["partner50", "Netzwerker", "mit 50 verschiedenen Kollegen im Gespann", "🕸️", function (s) { return (s.anzahl || {}).partner || 0; }, 50],
+    ["duo", "Eingespielt", "25 Spiele mit demselben Kollegen", "👯", function (s) { return abzMax(s.partner); }, 25],
+    ["saison40", "Saisonmarathon", "40 Spiele in einer Saison", "🏃", function (s) { return abzMax(s.je_saison); }, 40],
+    ["woche3", "Volle Woche", "drei Spiele in einer Woche", "📆", function (s) { return abzMax(s.wochen); }, 3],
+    ["sonntag", "Sonntagsdienst", "25 Spiele am Sonntag", "☀️", function (s) { return (s.wochentage || [])[6] || 0; }, 25],
+    ["saisons5", "Urgestein", "in fünf Saisons dabei", "🪨", function (s) { return (s.je_saison || []).length; }, 5],
+    ["saisons10", "Legende", "in zehn Saisons dabei", "🏛️", function (s) { return (s.je_saison || []).length; }, 10]
   ];
+  // Groesste Zahl aus einer Liste von [name, zahl, ...]
+  function abzMax(l) { return (l || []).reduce(function (m, x) { return Math.max(m, +x[1] || 0); }, 0); }
+  function abzListe(k) { try { return JSON.parse(lesen(k) || "[]") || []; } catch (e) { return []; } }
+  // Bis zu drei Abzeichen neben dem Namen. Die eigenen liegen auf dem
+  // Geraet (und im Konto), die der Kollegen kommen aus abzeichen_vitrine
+  // (v67). Pruefen, ob ein fremdes wirklich verdient ist, kann die App
+  // nicht - fremde Statistik sieht nur der Betreiber. Wer schummelt,
+  // schummelt sich drei Emojis an den Namen.
+  function vitrineEigen() { return abzListe("abz-vitrine"); }
+  function vitrineSetzen(ids) {
+    schreiben("abz-vitrine", ids && ids.length ? JSON.stringify(ids.slice(0, 3)) : null);
+    einstellungenSync();
+    if (aktuell && !el("detail").classList.contains("versteckt")) personVitrine(aktuell);
+  }
+  function vitrineZeichen(slug) {
+    if (!slug || !funktionGlobal("abzeichen")) return null;
+    var ids = istEigen(slug) ? (funktion("abzeichen") ? vitrineEigen() : [])
+      : (window.Mitglieder && window.Mitglieder.vitrineVon ? window.Mitglieder.vitrineVon(slug) : []);
+    var liste = (ids || []).map(function (id) {
+      return ABZEICHEN.filter(function (a) { return a[0] === id && funktionGlobal("abz:" + id); })[0];
+    }).filter(Boolean).slice(0, 3);
+    if (!liste.length) return null;
+    var sp = document.createElement("span"); sp.className = "vitrine";
+    sp.setAttribute("role", "img");
+    sp.setAttribute("aria-label", "Abzeichen: " + liste.map(function (a) { return a[1]; }).join(", "));
+    liste.forEach(function (a) {
+      var z = document.createElement("span"); z.className = "vitrine-stueck"; z.textContent = a[3]; z.title = a[1] + " – " + a[2];
+      sp.appendChild(z);
+    });
+    return sp;
+  }
+  function personVitrine(p) {
+    var alt = el("person-vitrine"); if (alt) alt.remove();
+    var v = p && vitrineZeichen(p.slug); if (!v) return;
+    v.id = "person-vitrine"; el("person").insertAdjacentElement("afterend", v);
+  }
+  function abzeichenStand() {
+    var ich = profil && profil.slug ? personMit(profil.slug) : null;
+    var s = ich && ich.statistik;
+    return { global: funktionGlobal("abzeichen"), an: funktion("abzeichen"),
+             liste: s ? abzeichenFuer(s) : [], vitrine: vitrineEigen() };
+  }
+  function abzeichenSchalten(an) {
+    bereichSetzen("abzeichen", an);
+    // Wer ausschaltet, zaehlt auch in der Seltenheit nicht mehr mit
+    if (!an) {
+      schreiben("abz-gemeldet", null);
+      if (window.Mitglieder && window.Mitglieder.abzeichenMelden) window.Mitglieder.abzeichenMelden([]);
+    }
+  }
+  // Fassung 327: wie selten ein Abzeichen ist. Wer die Abzeichen
+  // eingeschaltet hat, meldet seine verdienten (abzeichen_verdient, v68);
+  // zurueck kommt nur die Zahl je Abzeichen, nie wer. Unter fuenf
+  // Teilnehmern sagt eine Quote nichts - dann bleibt es still.
+  function abzeichenSeltenheit(box, da) {
+    var ids = da.map(function (a) { return a.id; }).sort(), marke = ids.join(",") || "-";
+    ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
+      if (!st.eingerichtet || !st.session || !window.Mitglieder.abzeichenMelden) return null;
+      var melden = lesen("abz-gemeldet") === marke ? Promise.resolve(true)
+        : window.Mitglieder.abzeichenMelden(ids).then(function (ok) { if (ok) schreiben("abz-gemeldet", marke); return ok; });
+      return melden.then(function () { return window.Mitglieder.abzeichenSeltenheit(); });
+    }).then(function (sel) {
+      if (!sel || !box.isConnected || sel.gesamt < 5) return;
+      [].forEach.call(box.querySelectorAll(".abz-stueck[data-abz]"), function (st) {
+        if (st.querySelector(".abz-selten")) return;
+        var n = sel.je[st.getAttribute("data-abz")] || 0, anteil = n / sel.gesamt;
+        var z = document.createElement("small"); z.className = "abz-selten";
+        z.textContent = !n ? "hat noch niemand" : (n === 1 ? "hat 1" : "haben " + n) + " von " + sel.gesamt;
+        st.appendChild(z);
+        if (!st.classList.contains("da")) return;
+        var stufe = anteil <= 0.1 ? ["abz-gold", "selten"] : anteil <= 0.3 ? ["abz-silber", "nicht häufig"] : ["abz-bronze", "verbreitet"];
+        st.classList.add(stufe[0]); st.title = (st.title ? st.title + " · " : "") + stufe[1];
+      });
+    }).catch(function () {});
+  }
   function abzAus() { try { return JSON.parse(lesen("abz-aus") || "[]") || []; } catch (e) { return []; } }
   function abzeichenFuer(s) {
     var aus = abzAus();
@@ -3713,10 +3857,17 @@
       .map(function (a) { var w = a[4](s); return { id: a[0], titel: a[1], text: a[2], zeichen: a[3], wert: w, ziel: a[5], da: w >= a[5] }; });
   }
   function abzeichenKarte(s, p) {
-    if (!funktion("abzeichen") || !s || !s.gesamt) return null;
+    if (!s || !s.gesamt) return null;
+    var eigen = !!(p && istEigen(p.slug));
+    if (!funktion("abzeichen")) return eigen && funktionGlobal("abzeichen") && bereicheLesen().abzeichen !== "nein" ? abzeichenEinladung(s, p) : null;
     var liste = abzeichenFuer(s);
     if (!liste.length) return null;
     var da = liste.filter(function (a) { return a.da; });
+    // Neu verdient = noch nie auf diesem Konto gesehen. Die bekommen einen
+    // kurzen Auftritt; danach stehen sie still wie die anderen.
+    var gesehen = abzListe("abz-gesehen"), vitrine = eigen ? vitrineEigen() : [];
+    var frisch = eigen ? da.filter(function (a) { return gesehen.indexOf(a.id) < 0; }) : [];
+    var frischNr = 0;
     var box = statKarte("Abzeichen · " + da.length + " von " + liste.length, "lila");
     var gitter = document.createElement("div"); gitter.className = "abz-gitter";
     // Verdiente und die vier naechsten zeigen, der Rest klappt auf - mit
@@ -3726,6 +3877,12 @@
     liste.sort(function (a, b) { return (b.da - a.da) || (b.wert / b.ziel - a.wert / a.ziel); }).forEach(function (a) {
       var gitterHier = a.da || offen++ < 4 ? gitter : rest;
       var st = document.createElement("div"); st.className = "abz-stueck" + (a.da ? " da" : "");
+      st.setAttribute("data-abz", a.id);
+      if (frisch.indexOf(a) >= 0) { st.classList.add("abz-frisch"); st.style.setProperty("--i", frischNr++); }
+      if (a.da && vitrine.indexOf(a.id) >= 0) {
+        st.classList.add("abz-gezeigt");
+        var mk = document.createElement("span"); mk.className = "abz-marke"; mk.textContent = "★"; mk.title = "im Profil ausgestellt"; st.appendChild(mk);
+      }
       st.title = a.text;
       var z = document.createElement("span"); z.className = "abz-zeichen"; z.textContent = a.zeichen; z.setAttribute("aria-hidden", "true");
       var b = document.createElement("b"); b.textContent = a.titel;
@@ -3734,6 +3891,21 @@
       gitterHier.appendChild(st);
     });
     box.appendChild(gitter);
+    if (eigen) abzeichenSeltenheit(box, da);
+    if (eigen && da.length) {
+      var vz = document.createElement("p"); vz.className = "meta abz-vitrine-zeile";
+      var va = document.createElement("a"); va.href = "#mitglieder/profil";
+      va.textContent = vitrine.length ? "Ausgestellt: " + vitrine.length + " von 3 · ändern" : "Bis zu drei im Profil ausstellen";
+      vz.appendChild(va); box.appendChild(vz);
+    }
+    if (frisch.length) {
+      schreiben("abz-gesehen", JSON.stringify(gesehen.concat(frisch.map(function (a) { return a.id; }))));
+      einstellungenSync();
+      setTimeout(function () {
+        toast(frisch.length === 1 ? "Neues Abzeichen: " + frisch[0].zeichen + " " + frisch[0].titel + " ✓"
+          : frisch.length + " neue Abzeichen ✓", "gut");
+      }, 500);
+    }
     if (rest.children.length) {
       var mehr = document.createElement("details"); mehr.className = "abz-anpassen";
       var ms = document.createElement("summary"); ms.textContent = "Noch " + rest.children.length + " weitere Abzeichen"; mehr.appendChild(ms);
@@ -3760,6 +3932,32 @@
       anp.appendChild(hinweis);
       box.appendChild(anp);
     }
+    return box;
+  }
+
+  // Solange die Abzeichen aus sind, steht auf der eigenen Statistik eine
+  // kleine Karte, die sagt, wie viele schon verdient waeren. "Nein danke"
+  // laesst sie verschwinden; einschalten geht dann noch im Profil oder in
+  // Einstellungen -> Bereiche.
+  function abzeichenEinladung(s, p) {
+    var wuerde = abzeichenFuer(s).filter(function (a) { return a.da; });
+    var box = statKarte("Abzeichen", "lila"); box.classList.add("abz-einladung");
+    var vor = document.createElement("div"); vor.className = "abz-vorschau"; vor.setAttribute("aria-hidden", "true");
+    (wuerde.length ? wuerde : abzeichenFuer(s)).slice(0, 5).forEach(function (a) {
+      var z = document.createElement("span"); z.textContent = a.zeichen; vor.appendChild(z);
+    });
+    box.appendChild(vor);
+    var t = document.createElement("p"); t.className = "meta";
+    t.textContent = (wuerde.length ? "Aus deiner Statistik hättest du schon " + wuerde.length + " Abzeichen verdient. "
+      : "Kleine Auszeichnungen aus deiner Statistik, " + ABZEICHEN.length + " Stück. ")
+      + "Sie sind aus, bis du sie einschaltest – drei davon kannst du dann neben deinem Namen ausstellen.";
+    box.appendChild(t);
+    var reihe = document.createElement("div"); reihe.className = "abz-knoepfe";
+    var an = document.createElement("button"); an.type = "button"; an.className = "mg-haupt"; an.textContent = "Abzeichen einschalten";
+    an.addEventListener("click", function () { abzeichenSchalten(true); zeigeStatSeite(p.slug); });
+    var nein = document.createElement("button"); nein.type = "button"; nein.className = "textknopf"; nein.textContent = "Nein danke";
+    nein.addEventListener("click", function () { abzeichenSchalten(false); box.remove(); toast("Abzeichen bleiben aus. Einschalten geht im Profil.", ""); });
+    reihe.appendChild(an); reihe.appendChild(nein); box.appendChild(reihe);
     return box;
   }
 
@@ -4299,6 +4497,7 @@
     var meins = !!(profil && profil.slug === p.slug);
     el("detail").classList.toggle("start-ruhig", meins && startEinstellung("ruhig"));
     el("profil-hinweis").textContent = meins ? "dein Profil" : "fremdes Profil";
+    personVitrine(p);
     // Mit Konto gehoert das Profil zum Konto - dann gibt es nichts zu wechseln
     el("uebernehmen").classList.toggle("versteckt", meins || kontoGebunden());
     el("uebernehmen").onclick = function () { profilSetzen(p); toast("„Start“ zeigt jetzt " + p.name, "gut"); };
@@ -4967,7 +5166,7 @@
     ["auswahl", "detail", "plan", "mitglieder", "halle", "status", "spiel", "mehr", "einstellungen", "karte", "statseite", "aenderungen", "mitfahren", "archiv", "regeln", "rechner", "gesperrt"].forEach(function (id) { el(id).classList.toggle("versteckt", name !== id); });
     // Fassung 323: ein kurzes Einblenden beim Seitenwechsel - nur bei
     // einem echten Wechsel, sonst flackerte jedes Neuzeichnen.
-    if (name !== vorher && el(name) && !document.hidden) {
+    if (name !== vorher && el(name) && !document.hidden && !uebergangLaeuft) {
       var seite = el(name); seite.classList.remove("ansicht-rein");
       void seite.offsetWidth; seite.classList.add("ansicht-rein");
     }
@@ -5073,7 +5272,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { spielNr: spielNr, abzeichen: ABZEICHEN, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -7728,6 +7927,14 @@
     // bleibt er stehen - sonst ginge beim Tippen die Eingabe verloren.
     if (!daten) { if (el("mitglieder").classList.contains("versteckt")) anmeldeschirm(); return; }
     var slug = location.hash.replace(/^#/, "");
+    // Ziel des Schnellzugriffs am App-Symbol (manifest, Fassung 327)
+    if (slug === "naechstes") {
+      var ichN = profil && profil.slug ? personMit(profil.slug) : null;
+      var naechstes = ichN && (ichN.spiele || []).filter(function (s) { return !s.vergangen; })[0];
+      if (!naechstes) toast("Zurzeit keine Einteilung.", "");
+      location.replace(naechstes ? "#spiel/" + encodeURIComponent(kennungVon(naechstes)) : "#start");
+      return;
+    }
     var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "karte/meine": "hallen", "statistik": "statistik" };
     var schl = gesperrt[slug] || (slug.indexOf("statistik/") === 0 ? "statistik" : null);
     if (schl && !funktion(schl)) { toast("Zurzeit abgeschaltet: " + FUNKTIONEN.filter(function (f) { return f[0] === schl; })[0][1] + ".", "warn"); location.hash = slug.indexOf("mitglieder") === 0 ? "mitglieder" : "mehr"; return; }
@@ -8057,7 +8264,9 @@
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
     // gilt fuer alle Geraete desselben Kontos, sonst steht beides nach jedem
     // Abmelden wieder da.
-    "tour-start", "tour-konto", "einrichtung-weg"];
+    "tour-start", "tour-konto", "einrichtung-weg",
+    // Abzeichen: verborgene, ausgestellte und schon gefeierte
+    "abz-aus", "abz-vitrine", "abz-gesehen"];
 
   function einstellungenSammeln() {
     var o = {};
@@ -8425,6 +8634,24 @@
   Array.prototype.forEach.call(el("plan-schnell").querySelectorAll(".chip"), function (c) {
     c.addEventListener("click", function () { var w = c.getAttribute("data-schnell"); schnellWahl = schnellWahl === w ? null : w; zeigePlan(); });
   });
+  // Fassung 327: Ist der grosse Kopf weggescrollt, gleitet oben eine
+  // schmale Leiste mit dem Seitentitel herein; antippen fuehrt nach oben.
+  // Nicht auf Seiten, die oben schon eine eigene feste Leiste haben
+  // (Filter im Spielplan und Archiv, Reiter im Mitgliederbereich).
+  var miniKopf = document.createElement("div"); miniKopf.className = "mini-kopf"; miniKopf.setAttribute("aria-hidden", "true");
+  var miniLogo = document.createElement("img"); miniLogo.src = "logo-96.png"; miniLogo.alt = ""; miniLogo.width = 24; miniLogo.height = 24;
+  var miniTitel = document.createElement("b");
+  miniKopf.appendChild(miniLogo); miniKopf.appendChild(miniTitel);
+  miniKopf.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+  document.body.appendChild(miniKopf);
+  var MINI_NICHT = { plan: 1, archiv: 1, mitglieder: 1, karte: 1, gesperrt: 1 };
+  function miniKopfStand() {
+    var r = document.documentElement;
+    var an = !MINI_NICHT[r.getAttribute("data-ansicht")] && window.scrollY > 90 && !r.classList.contains("abgemeldet");
+    if (an) miniTitel.textContent = (el("titel") && el("titel").textContent) || "ESRW App";
+    if (r.classList.contains("kopf-klein") !== an) r.classList.toggle("kopf-klein", an);
+  }
+  window.addEventListener("scroll", miniKopfStand, { passive: true });
   // Nach oben
   el("hoch").addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   window.addEventListener("scroll", function () { el("hoch").classList.toggle("versteckt", window.scrollY < 700); }, { passive: true });
@@ -8447,7 +8674,48 @@
     l = [basis].concat(l.filter(function (x) { return x !== basis; })).slice(0, 6);
     schreiben("zuletzt-ziele", JSON.stringify(l));
   });
-  window.addEventListener("hashchange", ausHash);
+  // Fassung 327: Seitenwechsel als Uebergang (View Transitions). Eine
+  // angetippte Spielkarte waechst dabei in den Kopf der Spielseite.
+  // Browser ohne die Schnittstelle und "weniger Bewegung" wechseln wie
+  // bisher.
+  var letzterTipp = null, uebergangLaeuft = false;
+  document.addEventListener("click", function (e) {
+    var k = e.target && e.target.closest ? e.target.closest(".spiel, .held") : null;
+    letzterTipp = k ? { el: k, zeit: Date.now() } : null;
+  }, true);
+  function uebergangMoeglich() {
+    if (!document.startViewTransition || document.hidden) return false;
+    try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false; } catch (e) {}
+    return true;
+  }
+  function ausHashMitUebergang() {
+    if (!uebergangMoeglich() || uebergangLaeuft) { ausHash(); miniKopfStand(); return; }
+    var quelle = null, ziel = null, vt;
+    if (location.hash.indexOf("#spiel/") === 0 && letzterTipp && Date.now() - letzterTipp.zeit < 1500 && letzterTipp.el.isConnected) {
+      quelle = letzterTipp.el; quelle.style.viewTransitionName = "spiel-flaeche";
+    }
+    letzterTipp = null;
+    uebergangLaeuft = true;
+    try {
+      vt = document.startViewTransition(function () {
+        if (quelle) quelle.style.viewTransitionName = "";
+        ausHash(); miniKopfStand();
+        if (quelle) { ziel = document.querySelector("#spiel-kopf .spiel-kopf"); if (ziel) ziel.style.viewTransitionName = "spiel-flaeche"; }
+      });
+    } catch (e) {
+      uebergangLaeuft = false; if (quelle) quelle.style.viewTransitionName = "";
+      ausHash(); return;
+    }
+    // Ein Fehler beim Aufbau der Seite soll laut bleiben wie ohne Uebergang;
+    // ein uebersprungener Uebergang dagegen ist keiner.
+    vt.updateCallbackDone.catch(function (e) { setTimeout(function () { throw e; }); });
+    vt.ready.catch(function () {});
+    vt.finished.catch(function () {}).then(function () {
+      uebergangLaeuft = false;
+      if (ziel) ziel.style.viewTransitionName = "";
+    });
+  }
+  window.addEventListener("hashchange", ausHashMitUebergang);
   // Das Blatt liegt im Markup in der Filterleiste; deren backdrop-filter wuerde ein
   // position:fixed-Kind einfangen (verschwommen, falsch positioniert) - also an den Body haengen
   document.body.appendChild(el("plan-filter-blatt"));
@@ -9188,7 +9456,7 @@
       funktionenLaden().then(routen); setTimeout(routen, 1500);
       betreiberLaden(true).then(function () { korrekturenLaden(true); }); zeigeInstallHinweis(); zeigeNeu(); filterHoehe(); netzAnzeigen(); adminKnopfZeigen(); testBalken();
       setTimeout(zaehlerHolen, 1500);
-      setTimeout(bilderLaden, 1200);
+      setTimeout(bilderLaden, 1200); setTimeout(vitrineLaden, 1500);
       // Gehoert das Konto einem Obmann, fragt die App nicht nach einem Namen
       if (sitzungVorhanden()) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
         .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.kontoKurz ? window.Mitglieder.kontoKurz() : null; })

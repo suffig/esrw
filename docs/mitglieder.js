@@ -512,6 +512,12 @@ window.Mitglieder = (function () {
       rpc: function (name, args) {
         // Nachgebaut wie die Funktion in schema.sql (v55): umhaengen,
         // was an der alten Kennung haengt, und die Zuordnung merken.
+        // v68: nur Zahlen je Abzeichen, wie in schema.sql
+        if (name === "abzeichen_seltenheit") {
+          var zeilenV = lies("abzeichen_verdient", []), je = {};
+          zeilenV.forEach(function (z) { (z.ids || []).forEach(function (id) { je[id] = (je[id] || 0) + 1; }); });
+          return Promise.resolve({ data: Object.keys(je).map(function (id) { return { id: id, anzahl: je[id], gesamt: zeilenV.length }; }), error: null });
+        }
         if (name === "spiele_zusammenfuehren") {
           var a = (args || {}).p_alt, b = (args || {}).p_neu;
           if (!a || !b || a === b) return Promise.resolve({ error: { message: "Kennungen muessen verschieden sein" } });
@@ -1709,6 +1715,7 @@ window.Mitglieder = (function () {
       rdBox.appendChild(stammdatenFormular(function () { zeigeReiter("profil"); }));
       ziel.appendChild(rdBox);
     }
+    if (zurueck && !istObmann && ctx.abzeichenStand && ctx.abzeichenStand().global) ziel.appendChild(abzeichenProfil());
     // Das Konto und der Weg hinaus. Stand frueher auf jedem Reiter oben;
     // hierher gehoert es, denn das ist die Profilseite - genau die, zu
     // der der Avatar im Kopf fuehrt.
@@ -5897,6 +5904,18 @@ window.Mitglieder = (function () {
     window.scrollTo(0, wo);
   }
 
+  function alleAbhaken(liste) {
+    var n = liste.length, summe = 0;
+    liste.forEach(function (sp) { summe += betragFuer(sp, einsaetze[sp.kennung] || {}).betrag || 0; });
+    if (!confirm(n + " Spiele" + (summe ? " (" + euro(summe) + ")" : "") + " auf einmal abhaken?\n\n"
+      + "Sie wandern nach „Bezahlt und abgehakt“. Von der App vorgeschlagene Beträge gelten damit als geprüft, "
+      + "Rechnungen bleiben, wie sie sind. Einzeln zurücknehmen geht an jeder Karte mit „Doch nicht bezahlt“.")) return;
+    var wann = new Date().toISOString(), wo = window.scrollY;
+    liste.forEach(function (sp) { speichereEinsatz(sp, { bezahlt: wann, herkunft: null }, true); });
+    kurzMeldung(n + " Spiele abgehakt ✓", "gut");
+    rendereAbrechnung();
+    window.scrollTo(0, wo);
+  }
   function nichtAbgehakt(sp) {
     var e = einsaetze[sp.kennung];
     return new Date(sp.beginn) < new Date() && !(e && e.bezahlt);
@@ -6290,6 +6309,13 @@ window.Mitglieder = (function () {
     // "Abrechnen" stand es als zweiter Hauptknopf unter "Rechnungen
     // schreiben", und man wusste nicht, was zuerst kommt; das Schreiben
     // bestaetigt dort jetzt selbst.
+    // Fassung 327: alles in dieser Stufe auf einmal abhaken - fuer Spiele
+    // ohne Rechnung (bar bezahlt, vom Verband ueberwiesen) und fuer den
+    // Eingang einer Sammelzahlung. Alle bekommen dieselbe Uhrzeit; daran
+    // erkennt abhaken_zuruecknehmen() (schema.sql v68) den Durchgang.
+    var abhakbar = liste.filter(nichtAbgehakt);
+    if (abhakbar.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-alleabhaken",
+      text: "Alle " + abhakbar.length + " abhaken", onclick: function () { alleAbhaken(abhakbar); } }));
     var vorschlaege = st === "fehlt" || st === "abrechnen" ? [] : liste.filter(function (sp) {
       return new Date(sp.beginn) < new Date() && gerechnetText(einsaetze[sp.kennung]) && !hatLuecke(sp);
     });
@@ -8373,6 +8399,8 @@ window.Mitglieder = (function () {
           [bildZeichen(z.name, z.slug, z.bild, "avatar-klein"), h("b", { text: titel })])
       : h("div", { class: "kontakt-kopf" },
           [bildZeichen(z.name, z.slug, z.bild, "avatar-klein"), h("b", { text: titel })]);
+    var vz = ctx && ctx.vitrineZeichen ? ctx.vitrineZeichen(z.slug) : null;
+    if (vz) kopf.appendChild(vz);
     if (z.kommt) kopf.appendChild(h("small", { class: "kontakt-marke",
       text: (z.naechstes ? "am " + datumLang(new Date(z.naechstes)).replace(/(\d{2}\.\d{2})\.\d{4}/, "$1.") + " zusammen" : "kommt zusammen")
         + (z.kommt > 1 ? " · noch " + (z.kommt - 1) + " weitere" : "") }));
@@ -12562,6 +12590,115 @@ window.Mitglieder = (function () {
   function bildVon(slug) { return (bilderCache && bilderCache[slug] && bilderCache[slug].bild) || null; }
   function rufnameVon(slug) { return (bilderCache && bilderCache[slug] && bilderCache[slug].rufname) || null; }
 
+  // Ausgestellte Abzeichen aller Kollegen (v67), wie die Bilder auch auf
+  // dem Geraet zwischengespeichert. Fehlt die Tabelle, bleibt es leer.
+  var vitrinenCache = null;
+  function vitrinen() {
+    if (vitrinenCache) return Promise.resolve(vitrinenCache);
+    try { vitrinenCache = JSON.parse(localStorage.getItem("vitrinen") || "null"); } catch (e) {}
+    var lauf = Promise.resolve(sb.from("abzeichen_vitrine").select("slug,ausgestellt")).then(function (r) {
+      if (!r || r.error || !r.data) return vitrinenCache || {};
+      var aus = {};
+      r.data.forEach(function (z) { if (z.slug && z.ausgestellt && z.ausgestellt.length) aus[z.slug] = z.ausgestellt; });
+      vitrinenCache = aus;
+      try { localStorage.setItem("vitrinen", JSON.stringify(aus)); } catch (e) {}
+      return aus;
+    }, function () { return vitrinenCache || {}; });
+    return vitrinenCache ? Promise.resolve(vitrinenCache) : lauf;
+  }
+  function vitrineVon(slug) { return (vitrinenCache && vitrinenCache[slug]) || []; }
+  function vitrineSpeichern(ids) {
+    if (!session || !profil || !profil.slug) return Promise.resolve(false);
+    var lauf = ids.length
+      ? sb.from("abzeichen_vitrine").upsert({ user_id: session.user.id, slug: profil.slug, ausgestellt: ids,
+                                             geaendert: new Date().toISOString() }, { onConflict: "user_id" })
+      : sb.from("abzeichen_vitrine").delete().eq("user_id", session.user.id);
+    return Promise.resolve(lauf).then(function (r) {
+      if (r && r.error) {
+        kurzMeldung(/abzeichen_vitrine/.test(r.error.message || "") ? "Ausstellen geht nach schema.sql (v67) – auf diesem Gerät steht es schon." : fehlerText(r.error), "warn");
+        return false;
+      }
+      vitrinenCache = vitrinenCache || {};
+      if (ids.length) vitrinenCache[profil.slug] = ids; else delete vitrinenCache[profil.slug];
+      try { localStorage.setItem("vitrinen", JSON.stringify(vitrinenCache)); } catch (e) {}
+      return true;
+    }, function () { return false; });
+  }
+  // Verdiente Abzeichen melden (v68) - nur fuer die Zaehlung, wie selten
+  // eines ist. Leere Liste: Zeile weg, man zaehlt nicht mehr mit.
+  function abzeichenMelden(ids) {
+    if (!session || !profil) return Promise.resolve(false);
+    seltenheitStand = null;
+    var lauf = ids && ids.length
+      ? sb.from("abzeichen_verdient").upsert({ user_id: session.user.id, ids: ids, geaendert: new Date().toISOString() }, { onConflict: "user_id" })
+      : sb.from("abzeichen_verdient").delete().eq("user_id", session.user.id);
+    return Promise.resolve(lauf).then(function (r) { return !(r && r.error); }, function () { return false; });
+  }
+  var seltenheitStand = null;
+  function abzeichenSeltenheit() {
+    if (seltenheitStand) return Promise.resolve(seltenheitStand);
+    return Promise.resolve(sb.rpc("abzeichen_seltenheit")).then(function (r) {
+      if (!r || r.error || !r.data) return null;
+      var aus = { gesamt: 0, je: {} };
+      r.data.forEach(function (z) { aus.je[z.id] = z.anzahl; aus.gesamt = Math.max(aus.gesamt, z.gesamt || 0); });
+      seltenheitStand = aus;
+      return aus;
+    }, function () { return null; });
+  }
+  // Profil -> Abzeichen: einschalten, und bis zu drei verdiente ausstellen.
+  function abzeichenProfil() {
+    var box = h("div", { class: "melde karte abz-profil" });
+    function zeichnen() {
+      box.innerHTML = "";
+      var st = ctx.abzeichenStand();
+      box.appendChild(h("h4", {}, [ikone("i-check"), " Abzeichen"]));
+      if (!st.an) {
+        var wuerde = st.liste.filter(function (a) { return a.da; }).length;
+        box.appendChild(h("p", { class: "meta", text: "Kleine Auszeichnungen aus deiner Statistik – „Hallenkenner“, „Hunderter“, „Nachteule“. "
+          + (wuerde ? "Du hättest schon " + wuerde + " verdient. " : "")
+          + "Sie sind aus, bis du sie einschaltest. Danach kannst du bis zu drei neben deinem Namen ausstellen." }));
+        box.appendChild(h("button", { type: "button", class: "mg-haupt", text: "Abzeichen einschalten", onclick: function () {
+          ctx.abzeichenSchalten(true); zeichnen(); kurzMeldung("Abzeichen eingeschaltet ✓", "gut");
+        } }));
+        return;
+      }
+      var da = st.liste.filter(function (a) { return a.da; });
+      var gewaehlt = st.vitrine.filter(function (id) { return da.some(function (a) { return a.id === id; }); });
+      if (!da.length) {
+        var naechstes = st.liste.slice().sort(function (a, b) { return b.wert / b.ziel - a.wert / a.ziel; })[0];
+        box.appendChild(h("p", { class: "meta", text: "Noch keins verdient." + (naechstes
+          ? " Am nächsten dran: " + naechstes.zeichen + " " + naechstes.titel + " – " + Math.min(naechstes.wert, naechstes.ziel) + " von " + naechstes.ziel + "." : "") }));
+      } else {
+        box.appendChild(h("p", { class: "meta", text: "Tippe bis zu drei an – die Kollegen sehen sie neben deinem Namen. "
+          + gewaehlt.length + " von 3 ausgestellt." }));
+        var gitter = h("div", { class: "abz-wahl" });
+        da.forEach(function (a) {
+          var an = gewaehlt.indexOf(a.id) >= 0;
+          var b = h("button", { type: "button", class: "abz-wahl-stueck" + (an ? " an" : ""), title: a.text, onclick: function () {
+            var neu = gewaehlt.filter(function (x) { return x !== a.id; });
+            if (!an) {
+              if (neu.length >= 3) { kurzMeldung("Höchstens drei – nimm erst eins heraus.", "warn"); return; }
+              neu.push(a.id);
+            }
+            ctx.vitrineSetzen(neu); vitrineSpeichern(neu); zeichnen();
+            if (!an) { var nb = box.querySelector('[data-abz="' + a.id + '"]'); if (nb) nb.classList.add("abz-tipp"); }
+          } }, [h("span", { class: "abz-zeichen", text: a.zeichen }), h("b", { text: a.titel })]);
+          b.setAttribute("aria-pressed", an ? "true" : "false");
+          b.setAttribute("data-abz", a.id);
+          gitter.appendChild(b);
+        });
+        box.appendChild(gitter);
+      }
+      box.appendChild(h("p", { class: "meta abz-fuss" }, [
+        h("a", { href: "#statistik", text: "Alle Abzeichen ansehen" }),
+        h("button", { type: "button", class: "textknopf", text: "Abzeichen ausschalten", onclick: function () {
+          ctx.abzeichenSchalten(false); ctx.vitrineSetzen([]); vitrineSpeichern([]); zeichnen();
+        } })]));
+    }
+    zeichnen();
+    return box;
+  }
+
   function telefonVon(slug) { var k = nummerVon(slug); if (!k) return null; var l = telefonLink(k.telefon); return { telefon: k.telefon, tel: l.tel, wa: l.wa }; }
   // plaetze nur mitschicken, wenn gesetzt - die Spalte kommt mit v61, und
   // ohne sie scheiterte sonst jedes Speichern.
@@ -12914,7 +13051,7 @@ window.Mitglieder = (function () {
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
            kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, meineBewertungen: meineBewertungen, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
-           mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
+           mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
            // die Abrechnungskarte kein Weg mehr.
