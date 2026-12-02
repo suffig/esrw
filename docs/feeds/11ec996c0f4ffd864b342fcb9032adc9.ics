@@ -1,0 +1,239 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Schiri-Termine von Cedric
+X-WR-TIMEZONE:Europe/Berlin
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
+BEGIN:VEVENT
+UID:d616f95ed237c5d7d5ec2c8df1fc8c0f3e7d5a62@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261127T180000Z
+DTEND:20261127T213000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr in Eissportzentrum Wes
+ tfalen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+END:VEVENT
+BEGIN:VEVENT
+UID:65610185847ab560bfb9cee173cfc53c270240df@esrw.de
+SEQUENCE:1
+DTSTAMP:20261120T131534Z
+LAST-MODIFIED:20261120T131534Z
+DTSTART:20261128T153000Z
+DTEND:20261128T190000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 16:30 Uhr\, Anstoß 17:30 Uhr in Eissporthalle Bergk
+ amen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
+GEO:51.602578;7.626858
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
+ äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
+ ergkamen":geo:51.602578,7.626858
+END:VEVENT
+BEGIN:VEVENT
+UID:900324f063d320734f356422143a391077e41121@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261129T070000Z
+DTEND:20261129T103000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 08:00 Uhr\, Anstoß 09:00 Uhr in Eissporthalle am Se
+ ilersee.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle am Seilersee\, Seeuferstraße 25\, 58636 Iserlohn
+GEO:51.384598;7.713829
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle am Seilersee
+ , Seeuferstraße 25, 58636 Iserlohn";X-APPLE-RADIUS=100;X-TITLE="Eissporth
+ alle am Seilersee":geo:51.384598,7.713829
+END:VEVENT
+BEGIN:VEVENT
+UID:2e548e6ae09c1395be66f0fa6bdd93f88f71f4dd@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261129T100000Z
+DTEND:20261129T133000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 11:00 Uhr\, Anstoß 12:00 Uhr in Eissporthalle am Se
+ ilersee.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle am Seilersee\, Seeuferstraße 25\, 58636 Iserlohn
+GEO:51.384598;7.713829
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle am Seilersee
+ , Seeuferstraße 25, 58636 Iserlohn";X-APPLE-RADIUS=100;X-TITLE="Eissporth
+ alle am Seilersee":geo:51.384598,7.713829
+END:VEVENT
+BEGIN:VEVENT
+UID:02b643124f05f8cb8ed17faa2b7473b8c163e866@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261129T164500Z
+DTEND:20261129T201500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 17:45 Uhr\, Anstoß 18:45 Uhr in Eissportzentrum Mö
+ hnesee.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Möhnesee\, Teigelhof 4\, 59519 Möhnesee
+GEO:51.515208;8.159069
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
+  Teigelhof 4, 59519 Möhnesee";X-APPLE-RADIUS=100;X-TITLE="Eissportzentrum
+  Möhnesee":geo:51.515208,8.159069
+END:VEVENT
+BEGIN:VEVENT
+UID:bc4d865163352fe9a7bfb98bd623c22070c8815f@esrw.de
+SEQUENCE:0
+DTSTAMP:20261123T193045Z
+LAST-MODIFIED:20261123T193045Z
+DTSTART:20261205T153000Z
+DTEND:20261205T190000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 16:30 Uhr\, Anstoß 17:30 Uhr in Eissporthalle Bergk
+ amen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
+GEO:51.602578;7.626858
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
+ äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
+ ergkamen":geo:51.602578,7.626858
+END:VEVENT
+BEGIN:VEVENT
+UID:d824c6828843d6fc843d571755e03e7b5e508766@esrw.de
+SEQUENCE:0
+DTSTAMP:20261123T193045Z
+LAST-MODIFIED:20261123T193045Z
+DTSTART:20261206T100000Z
+DTEND:20261206T133000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 11:00 Uhr\, Anstoß 12:00 Uhr in Eissporthalle am Se
+ ilersee.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle am Seilersee\, Seeuferstraße 25\, 58636 Iserlohn
+GEO:51.384598;7.713829
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle am Seilersee
+ , Seeuferstraße 25, 58636 Iserlohn";X-APPLE-RADIUS=100;X-TITLE="Eissporth
+ alle am Seilersee":geo:51.384598,7.713829
+END:VEVENT
+BEGIN:VEVENT
+UID:0bcb805312eb6aca76820de9979ff2ddd5462466@esrw.de
+SEQUENCE:0
+DTSTAMP:20261123T193045Z
+LAST-MODIFIED:20261123T193045Z
+DTSTART:20261206T164500Z
+DTEND:20261206T201500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 17:45 Uhr\, Anstoß 18:45 Uhr in Eissportzentrum Mö
+ hnesee.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Möhnesee\, Teigelhof 4\, 59519 Möhnesee
+GEO:51.515208;8.159069
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
+  Teigelhof 4, 59519 Möhnesee";X-APPLE-RADIUS=100;X-TITLE="Eissportzentrum
+  Möhnesee":geo:51.515208,8.159069
+END:VEVENT
+BEGIN:VEVENT
+UID:6da611fb79fccf8817cad9f5954c960bb80e1b1c@esrw.de
+SEQUENCE:0
+DTSTAMP:20261125T094534Z
+LAST-MODIFIED:20261125T094534Z
+DTSTART:20261211T180000Z
+DTEND:20261211T213000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr in Eissportzentrum Wes
+ tfalen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+END:VEVENT
+BEGIN:VEVENT
+UID:54b73fe616cc7113963cea7b89e0be8cd127bd3d@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T193041Z
+LAST-MODIFIED:20261124T193041Z
+DTSTART:20261212T083000Z
+DTEND:20261212T120000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 09:30 Uhr\, Anstoß 10:30 Uhr in beta FINANZ Eisspor
+ tarena Hamm.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:beta FINANZ Eissportarena Hamm\, Karl-Koßmann-Straße 1\, 59071 H
+ amm
+GEO:51.686934;7.886138
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="beta FINANZ Eissportarena 
+ Hamm, Karl-Koßmann-Straße 1, 59071 Hamm";X-APPLE-RADIUS=100;X-TITLE="bet
+ a FINANZ Eissportarena Hamm":geo:51.686934,7.886138
+END:VEVENT
+BEGIN:VEVENT
+UID:fc1f87bbfb057c43ac13e826f73c473a7fc4f635@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T193041Z
+LAST-MODIFIED:20261124T193041Z
+DTSTART:20261213T070000Z
+DTEND:20261213T103000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 08:00 Uhr\, Anstoß 09:00 Uhr in Eissporthalle Bergk
+ amen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
+GEO:51.602578;7.626858
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
+ äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
+ ergkamen":geo:51.602578,7.626858
+END:VEVENT
+BEGIN:VEVENT
+UID:83a28a6c65f6ea16a5ff8d5f5bfe505bc719b20f@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T193041Z
+LAST-MODIFIED:20261124T193041Z
+DTSTART:20261213T170000Z
+DTEND:20261213T203000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 18:00 Uhr\, Anstoß 19:00 Uhr in Rheiner Eissporthal
+ le.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Rheiner Eissporthalle\, Kopernikusstraße 34\, 48429 Rheine
+GEO:52.281013;7.455599
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheiner Eissporthalle, Kop
+ ernikusstraße 34, 48429 Rheine";X-APPLE-RADIUS=100;X-TITLE="Rheiner Eissp
+ orthalle":geo:52.281013,7.455599
+END:VEVENT
+END:VCALENDAR

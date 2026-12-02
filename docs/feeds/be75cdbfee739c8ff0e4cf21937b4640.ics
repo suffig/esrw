@@ -1,0 +1,88 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Schiri-Termine von Alexander
+X-WR-TIMEZONE:Europe/Berlin
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
+BEGIN:VEVENT
+UID:d770cf5ae48f1eb320766ff4ddd04fc56e7377b1@esrw.de
+SEQUENCE:2
+DTSTAMP:20261121T123043Z
+LAST-MODIFIED:20261121T123043Z
+DTSTART:20261129T080000Z
+DTEND:20261129T113000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 09:00 Uhr\, Anstoß 10:00 Uhr in PreZero Rheinlandha
+ lle Duisburg.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:PreZero Rheinlandhalle Duisburg\, Margaretenstr. 17-19\, 47055 Dui
+ sburg
+GEO:51.405718;6.780082
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
+ sburg, Margaretenstr. 17-19, 47055 Duisburg";X-APPLE-RADIUS=100;X-TITLE="P
+ reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
+END:VEVENT
+BEGIN:VEVENT
+UID:e9b41200b3b86d630245a982daf63fc5615031bf@esrw.de
+SEQUENCE:0
+DTSTAMP:20261127T104230Z
+LAST-MODIFIED:20261127T104230Z
+DTSTART:20261201T173000Z
+DTEND:20261201T210000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 18:30 Uhr\, Anstoß 19:30 Uhr in Eishalle Brehmstra
+ ße.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
+GEO:51.242557;6.802144
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
+ hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
+ hmstraße":geo:51.242557,6.802144
+END:VEVENT
+BEGIN:VEVENT
+UID:2e4bda21d0655c9f60df87c4aa9f8b5a08569a3b@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T090052Z
+LAST-MODIFIED:20261124T090052Z
+DTSTART:20261206T060000Z
+DTEND:20261206T093000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 07:00 Uhr\, Anstoß 08:00 Uhr in Eishalle Brehmstra
+ ße.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
+GEO:51.242557;6.802144
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
+ hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
+ hmstraße":geo:51.242557,6.802144
+END:VEVENT
+BEGIN:VEVENT
+UID:e3bbd9d96741f626c03bc5369bed23fbbe5805da@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T193041Z
+LAST-MODIFIED:20261124T193041Z
+DTSTART:20261213T080000Z
+DTEND:20261213T113000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 09:00 Uhr\, Anstoß 10:00 Uhr in PreZero Rheinlandha
+ lle Duisburg.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:PreZero Rheinlandhalle Duisburg\, Margaretenstr. 17-19\, 47055 Dui
+ sburg
+GEO:51.405718;6.780082
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
+ sburg, Margaretenstr. 17-19, 47055 Duisburg";X-APPLE-RADIUS=100;X-TITLE="P
+ reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
+END:VEVENT
+END:VCALENDAR

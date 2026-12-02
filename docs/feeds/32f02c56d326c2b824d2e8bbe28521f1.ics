@@ -1,0 +1,118 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Schiri-Termine von Andreas
+X-WR-TIMEZONE:Europe/Berlin
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
+BEGIN:VEVENT
+UID:0a3108f4cfd341ec0ca0d7fb0029dfc0adeadb3c@esrw.de
+SEQUENCE:1
+DTSTAMP:20261123T130057Z
+LAST-MODIFIED:20261123T130057Z
+DTSTART:20261128T054500Z
+DTEND:20261128T091500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 06:45 Uhr\, Anstoß 07:45 Uhr in Oetker Eisbahn Biel
+ efeld.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
+GEO:51.979731;8.496038
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
+ Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
+ sbahn Bielefeld":geo:51.979731,8.496038
+END:VEVENT
+BEGIN:VEVENT
+UID:32d62654e12ce623181637e3a32ea33fa1306512@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261129T063000Z
+DTEND:20261129T100000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 07:30 Uhr\, Anstoß 08:30 Uhr in Oetker Eisbahn Biel
+ efeld.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
+GEO:51.979731;8.496038
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
+ Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
+ sbahn Bielefeld":geo:51.979731,8.496038
+END:VEVENT
+BEGIN:VEVENT
+UID:c9f0eafc5a22f6bd0309b1ebf71116709d5b6df7@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261129T180000Z
+DTEND:20261129T213000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr in Oetker Eisbahn Biel
+ efeld.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
+GEO:51.979731;8.496038
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
+ Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
+ sbahn Bielefeld":geo:51.979731,8.496038
+END:VEVENT
+BEGIN:VEVENT
+UID:73606cadef8cc3e9a6aabf070b18c3f0e1ca6387@esrw.de
+SEQUENCE:0
+DTSTAMP:20261123T193045Z
+LAST-MODIFIED:20261123T193045Z
+DTSTART:20261206T180000Z
+DTEND:20261206T213000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr in Oetker Eisbahn Biel
+ efeld.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
+GEO:51.979731;8.496038
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
+ Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
+ sbahn Bielefeld":geo:51.979731,8.496038
+END:VEVENT
+BEGIN:VEVENT
+UID:a55efd8f871cfe1634a69e4e6b1c395ff08e79bb@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T193041Z
+LAST-MODIFIED:20261124T193041Z
+DTSTART:20261213T053000Z
+DTEND:20261213T090000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 06:30 Uhr\, Anstoß 07:30 Uhr.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:08bfe6ed800beeeaaa1eade0789a602b2ed5a368@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T193041Z
+LAST-MODIFIED:20261124T193041Z
+DTSTART:20261213T180000Z
+DTEND:20261213T213000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr in Oetker Eisbahn Biel
+ efeld.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
+GEO:51.979731;8.496038
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
+ Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
+ sbahn Bielefeld":geo:51.979731,8.496038
+END:VEVENT
+END:VCALENDAR

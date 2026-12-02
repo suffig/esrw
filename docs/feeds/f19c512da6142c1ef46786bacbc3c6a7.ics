@@ -1,0 +1,119 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Schiri-Termine von Christoph
+X-WR-TIMEZONE:Europe/Berlin
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
+BEGIN:VEVENT
+UID:bceb28f67247fbc7746acab77cc5fdb074f96f97@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261127T173000Z
+DTEND:20261127T210000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 18:30 Uhr\, Anstoß 19:30 Uhr in beta FINANZ Eisspor
+ tarena Hamm.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:beta FINANZ Eissportarena Hamm\, Karl-Koßmann-Straße 1\, 59071 H
+ amm
+GEO:51.686934;7.886138
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="beta FINANZ Eissportarena 
+ Hamm, Karl-Koßmann-Straße 1, 59071 Hamm";X-APPLE-RADIUS=100;X-TITLE="bet
+ a FINANZ Eissportarena Hamm":geo:51.686934,7.886138
+END:VEVENT
+BEGIN:VEVENT
+UID:a248033c7b4e9e1cf63fb462eedc6161e584243b@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261128T083000Z
+DTEND:20261128T120000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 09:30 Uhr\, Anstoß 10:30 Uhr in Eissporthalle Bergk
+ amen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
+GEO:51.602578;7.626858
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
+ äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
+ ergkamen":geo:51.602578,7.626858
+END:VEVENT
+BEGIN:VEVENT
+UID:a28d4553b85ddbd0570fa4769216c1adc812247d@esrw.de
+SEQUENCE:0
+DTSTAMP:20261120T094530Z
+LAST-MODIFIED:20261120T094530Z
+DTSTART:20261129T164500Z
+DTEND:20261129T201500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 17:45 Uhr\, Anstoß 18:45 Uhr in Eissportzentrum Mö
+ hnesee.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Möhnesee\, Teigelhof 4\, 59519 Möhnesee
+GEO:51.515208;8.159069
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
+  Teigelhof 4, 59519 Möhnesee";X-APPLE-RADIUS=100;X-TITLE="Eissportzentrum
+  Möhnesee":geo:51.515208,8.159069
+END:VEVENT
+BEGIN:VEVENT
+UID:79dedfdff5b271115db96efc04d88e84c52a9792@esrw.de
+SEQUENCE:2
+DTSTAMP:20261128T140255Z
+LAST-MODIFIED:20261128T140255Z
+DTSTART:20261205T090000Z
+DTEND:20261205T123000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 10:00 Uhr\, Anstoß 11:00 Uhr in Eissporthalle am Se
+ ilersee.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle am Seilersee\, Seeuferstraße 25\, 58636 Iserlohn
+GEO:51.384598;7.713829
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle am Seilersee
+ , Seeuferstraße 25, 58636 Iserlohn";X-APPLE-RADIUS=100;X-TITLE="Eissporth
+ alle am Seilersee":geo:51.384598,7.713829
+END:VEVENT
+BEGIN:VEVENT
+UID:26eaf80a6cdf2e138370f364b9cdf45837596438@esrw.de
+SEQUENCE:1
+DTSTAMP:20261127T000057Z
+LAST-MODIFIED:20261127T000057Z
+DTSTART:20261206T160000Z
+DTEND:20261206T193000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 17:00 Uhr\, Anstoß 18:00 Uhr in Der Eisschuppen Lip
+ pstadt.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Der Eisschuppen Lippstadt\, Grasweg 5\, 59557 Lippstadt
+GEO:51.656859;8.354724
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Der Eisschuppen Lippstadt,
+  Grasweg 5, 59557 Lippstadt";X-APPLE-RADIUS=100;X-TITLE="Der Eisschuppen L
+ ippstadt":geo:51.656859,8.354724
+END:VEVENT
+BEGIN:VEVENT
+UID:d4fa84e50656f602a3a28ffbd9e7086238003d9f@esrw.de
+SEQUENCE:0
+DTSTAMP:20261124T193041Z
+LAST-MODIFIED:20261124T193041Z
+DTSTART:20261212T091500Z
+DTEND:20261212T124500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 10:15 Uhr\, Anstoß 11:15 Uhr.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR
