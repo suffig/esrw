@@ -78,6 +78,32 @@
     ["aenderungen", "Änderungen", "was sich an den Einteilungen getan hat, mit Vorher/Nachher", true],
     ["abzeichen", "Abzeichen", "kleine Auszeichnungen aus der Statistik, drei davon im Profil ausstellen – jeder schaltet sie selbst ein", true]
   ];
+  // Fassung 329: duenne Ladeleiste oben, solange Daten unterwegs sind -
+  // erst nach 300 ms, damit schnelle Antworten nicht flackern. Alles, was
+  // die App laedt (Daten, Supabase, Wetter), geht ueber fetch.
+  var ladeOffen = 0, ladeUhr = null, ladeEl = null;
+  function ladeAnzeigen(an) {
+    if (!ladeEl) {
+      if (!an || !document.body) return;
+      ladeEl = document.createElement("div"); ladeEl.className = "ladeleiste"; ladeEl.setAttribute("aria-hidden", "true");
+      document.body.appendChild(ladeEl);
+    }
+    ladeEl.classList.toggle("an", an);
+  }
+  if (window.fetch && !window.fetch._esrw) {
+    var fetchAlt = window.fetch;
+    var fetchMitLeiste = function () {
+      ladeOffen++;
+      if (!ladeUhr) ladeUhr = setTimeout(function () { ladeUhr = null; if (ladeOffen) ladeAnzeigen(true); }, 300);
+      function ende() {
+        ladeOffen = Math.max(0, ladeOffen - 1);
+        if (!ladeOffen) { clearTimeout(ladeUhr); ladeUhr = null; ladeAnzeigen(false); }
+      }
+      return fetchAlt.apply(window, arguments).then(function (r) { ende(); return r; }, function (e) { ende(); throw e; });
+    };
+    fetchMitLeiste._esrw = true;
+    window.fetch = fetchMitLeiste;
+  }
   var funktionenStand = null;
   function funktionenLesen() {
     if (funktionenStand) return funktionenStand;
@@ -573,7 +599,15 @@
     if (!sitzungVorhanden() || !funktionGlobal("abzeichen")) return;
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
       .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.vitrinen ? window.Mitglieder.vitrinen() : null; })
-      .then(function (v) { if (v && aktuell && !el("detail").classList.contains("versteckt")) personVitrine(aktuell); })
+      .then(function (v) {
+        if (!v) return;
+        if (aktuell && !el("detail").classList.contains("versteckt")) personVitrine(aktuell);
+        // Spielseite schon offen (direkt aufgerufen): Abzeichen nachtragen
+        [].forEach.call(document.querySelectorAll("#spiel-inhalt .chips a.chip[href^='#']"), function (c) {
+          if (c.querySelector(".vitrine")) return;
+          var vz = vitrineZeichen(c.getAttribute("href").slice(1)); if (vz) c.appendChild(vz);
+        });
+      })
       .catch(function () {});
   }
 
@@ -1937,7 +1971,7 @@
     var wer = karteAbschnitt(meins ? "Gespann" : "Besetzung");
     var chips = document.createElement("div"); chips.className = "chips";
     var liste = meins && s.gespann ? s.gespann : s.besetzung;
-    if (liste.length) liste.forEach(function (k) { chips.appendChild(chip(k, s.system >= 3)); });
+    if (liste.length) liste.forEach(function (k) { chips.appendChild(chip(k, s.system >= 3, null, true)); });
     else { var o = document.createElement("span"); o.className = "chip offen"; o.textContent = "noch nicht besetzt"; chips.appendChild(o); }
     wer.appendChild(chips);
 
@@ -2131,8 +2165,8 @@
       });
     });
     zw.appendChild(speichern);
-    if (s.manuell) { var loesch = document.createElement("button"); loesch.type = "button"; loesch.style.color = "var(--rot)"; loesch.textContent = "Spiel löschen"; loesch.addEventListener("click", function () {
-      if (!confirm("Dieses vom Betreiber angelegte Spiel löschen? Es verschwindet für alle (Kalender beim nächsten Lauf).")) return;
+    if (s.manuell) { var loesch = document.createElement("button"); loesch.type = "button"; loesch.style.color = "var(--rot)"; loesch.textContent = "Spiel löschen"; loesch.addEventListener("click", function weiter() {
+      if (!gefragt(weiter, this, arguments)("Dieses vom Betreiber angelegte Spiel löschen? Es verschwindet für alle (Kalender beim nächsten Lauf).")) return;
       window.Mitglieder.spielManuellLoeschen(kennungVon(s).slice(2)).then(function (ok) { if (!ok) return; toast("Spiel gelöscht.", "gut"); location.hash = "plan"; setTimeout(function () { location.reload(); }, 400); });
     }); zw.appendChild(loesch); }
     if (s.korrektur && !s.manuell) { var weg = document.createElement("button"); weg.type = "button"; weg.textContent = "Korrektur entfernen"; weg.addEventListener("click", function () {
@@ -2211,8 +2245,8 @@
         var zurueck = document.createElement("button"); zurueck.type = "button";
         zurueck.textContent = "Wieder von esrw.de";
         zurueck.title = "Deine Besetzung verwerfen, ab dem nächsten Lauf gilt wieder esrw.de";
-        zurueck.addEventListener("click", function () {
-          if (!confirm("Dein Gespann verwerfen? Ab dem nächsten Lauf gilt wieder, was auf esrw.de steht.")) return;
+        zurueck.addEventListener("click", function weiter() {
+          if (!gefragt(weiter, this, arguments)("Dein Gespann verwerfen? Ab dem nächsten Lauf gilt wieder, was auf esrw.de steht.")) return;
           window.Mitglieder.korrekturSpeichern(kennungVon(s), { besetzung: null }).then(function (ok) {
             if (!ok) return;
             toast("Freigegeben, esrw.de gilt wieder.", "gut");
@@ -2582,7 +2616,7 @@
     return t.length > 1 ? t.slice(0, -1).join(" ") + ", " + t[t.length - 1] : t[0];
   }
 
-  function chip(person, mitRolle, klasseExtra) {
+  function chip(person, mitRolle, klasseExtra, mitVitrine) {
     var e = document.createElement(person.slug ? "a" : "span");
     e.className = "chip" + (profil && person.slug === profil.slug ? " ich" : "") + (klasseExtra ? " " + klasseExtra : "");
     if (person.slug) e.href = "#" + person.slug;
@@ -2597,6 +2631,10 @@
       var b = document.createElement("b"); b.className = person.rolle; b.textContent = person.rolle;
       b.title = (daten.rollen && daten.rollen[person.rolle]) || person.rolle; e.appendChild(b);
     }
+    // Fassung 329: ausgestellte Abzeichen - nur in der Besetzung der
+    // Spielseite, nicht auf jeder Karte im Plan
+    var vz = mitVitrine && person.slug ? vitrineZeichen(person.slug) : null;
+    if (vz) e.appendChild(vz);
     return e;
   }
 
@@ -2925,6 +2963,93 @@
       setTimeout(pucksRegen, 450);
     }
     return box;
+  }
+  // Fassung 329: Nachfrage als Blatt von unten. o: Text (erster Absatz
+  // wird Titel) oder { titel, text, liste, zahl, ja, nein, art }.
+  // art "gefahr" faerbt den Knopf rot - von selbst bei Loeschen & Co.
+  function nachfrage(o) {
+    if (typeof o === "string") o = { text: o };
+    return new Promise(function (fertig) {
+      var teile = String(o.text || "").split("\n\n").filter(function (t) { return t.trim(); });
+      var titelText = o.titel || teile.shift() || "Sicher?";
+      var alles = titelText + " " + teile.join(" ");
+      var art = o.art || (/lösch|entfern|verwerf|austragen|nehmen\?|zurückziehen/i.test(titelText) ? "gefahr" : "");
+      var jaText = o.ja || (/lösch/i.test(titelText) ? "Löschen" : /entfern/i.test(titelText) ? "Entfernen"
+        : /verwerf/i.test(titelText) ? "Verwerfen" : /austragen/i.test(titelText) ? "Austragen"
+        : /ausblenden/i.test(titelText) ? "Ausblenden" : /zurückziehen/i.test(titelText) ? "Zurückziehen"
+        : /einschalten/i.test(alles) ? "Einschalten" : "Ja");
+      var vorher = document.activeElement;
+      var hg = document.createElement("div"); hg.className = "frage-hg";
+      var blatt = document.createElement("div"); blatt.className = "frage-blatt" + (art ? " " + art : "");
+      blatt.setAttribute("role", "alertdialog"); blatt.setAttribute("aria-modal", "true");
+      var griff = document.createElement("span"); griff.className = "frage-griff"; griff.setAttribute("aria-hidden", "true"); blatt.appendChild(griff);
+      var t = document.createElement("h3"); t.className = "frage-titel"; t.id = "frage-" + Date.now(); t.textContent = titelText;
+      blatt.setAttribute("aria-labelledby", t.id); blatt.appendChild(t);
+      if (o.zahl) { var z = document.createElement("b"); z.className = "frage-zahl"; z.textContent = o.zahl; blatt.appendChild(z); }
+      var liste = (o.liste || []).slice();
+      teile.forEach(function (absatz) {
+        var zeilen = absatz.split("\n");
+        // Zeilen mit "· " vorn sind eine Liste - so kamen sie aus confirm()
+        if (zeilen.every(function (x) { return /^\s*·\s/.test(x); })) { zeilen.forEach(function (x) { liste.push(x.replace(/^\s*·\s*/, "")); }); return; }
+        var p = document.createElement("p"); p.className = "frage-text"; p.textContent = absatz; blatt.appendChild(p);
+      });
+      if (liste.length) {
+        var ul = document.createElement("ul"); ul.className = "frage-liste";
+        liste.slice(0, 6).forEach(function (x) { var li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+        if (liste.length > 6) { var mehr = document.createElement("li"); mehr.className = "frage-mehr"; mehr.textContent = "und " + (liste.length - 6) + " weitere"; ul.appendChild(mehr); }
+        blatt.appendChild(ul);
+      }
+      var reihe = document.createElement("div"); reihe.className = "frage-knoepfe";
+      var nein = document.createElement("button"); nein.type = "button"; nein.className = "frage-nein"; nein.textContent = o.nein || "Abbrechen";
+      var ja = document.createElement("button"); ja.type = "button"; ja.className = "frage-ja"; ja.textContent = jaText;
+      reihe.appendChild(nein); reihe.appendChild(ja); blatt.appendChild(reihe);
+      var zu = false;
+      function schliessen(ok) {
+        if (zu) return; zu = true;
+        document.removeEventListener("keydown", taste, true);
+        hg.classList.remove("offen"); blatt.classList.remove("offen");
+        setTimeout(function () { hg.remove(); blatt.remove(); }, 260);
+        try { if (vorher && vorher.focus) vorher.focus({ preventScroll: true }); } catch (e) {}
+        fertig(!!ok);
+        if (ok && navigator.vibrate && art !== "gefahr") { try { navigator.vibrate(10); } catch (e) {} }
+      }
+      function taste(e) {
+        if (e.key === "Escape") { e.preventDefault(); schliessen(false); }
+        else if (e.key === "Tab") {
+          // Fokus bleibt im Blatt
+          if (document.activeElement === ja && !e.shiftKey) { e.preventDefault(); nein.focus(); }
+          else if (document.activeElement === nein && e.shiftKey) { e.preventDefault(); ja.focus(); }
+        }
+      }
+      ja.addEventListener("click", function () { schliessen(true); });
+      nein.addEventListener("click", function () { schliessen(false); });
+      hg.addEventListener("click", function () { schliessen(false); });
+      document.addEventListener("keydown", taste, true);
+      document.body.appendChild(hg); document.body.appendChild(blatt);
+      requestAnimationFrame(function () {
+        hg.classList.add("offen"); blatt.classList.add("offen");
+        // Bei Gefahr steht der Fokus auf Abbrechen - ein Enter loescht nichts
+        (art === "gefahr" ? nein : ja).focus({ preventScroll: true });
+      });
+    });
+  }
+  // Fassung 329: Nachfragen als Blatt von unten statt confirm(). Weil die
+  // Antwort spaeter kommt, ruft gefragt() die Funktion nach dem "Ja" noch
+  // einmal auf und laesst sie dann durch - so bleibt jede Stelle, wie sie
+  // war:  if (!gefragt(fn, this, arguments)(text)) return;
+  // Vor der Frage darf deshalb nichts stehen, was zweimal laufen nicht
+  // vertraegt.
+  var gefragtDurch = false;
+  function gefragt(fn, self, args, nein) {
+    return function (o) {
+      if (gefragtDurch) { gefragtDurch = false; return true; }
+      nachfrage(o).then(function (ok) {
+        if (!ok) { if (nein) nein(); return; }
+        gefragtDurch = true;
+        try { fn.apply(self, args || []); } finally { gefragtDurch = false; }
+      });
+      return false;
+    };
   }
   // Fassung 327: Pucks und Konfetti, einmal je Meilenstein und Geraet
   function pucksRegen() {
@@ -3402,12 +3527,69 @@
         b.addEventListener("click", function () {
           planFertig();
           var h = el("plan-liste").querySelector('[data-tag="' + key + '"]');
-          if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - (parseInt(getComputedStyle(document.documentElement).getPropertyValue("--filter-hoehe")) || 110) - 4, behavior: "smooth" });
+          if (h) planSprung(h);
           else toast("An dem Tag steht nichts im Plan.", "");
         });
         ziel.appendChild(b);
       })(i);
     }
+  }
+
+  // Sprung zu einer Karte im Plan: unter Filterleiste und - sobald man
+  // weiter als 90 px scrollt - unter die schmale Kopfleiste.
+  function planSprung(h) {
+    var y = h.getBoundingClientRect().top + window.scrollY
+      - (parseInt(getComputedStyle(document.documentElement).getPropertyValue("--filter-hoehe")) || 110) - 4;
+    if (y > 90 && miniKopf) y -= miniKopf.offsetHeight;
+    // Der Zeitraumkopf klebt ueber der Liste und deckte die Karte sonst ab
+    var kopf = el("plan-liste").querySelector(".tag");
+    if (kopf) y -= kopf.offsetHeight;
+    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+  }
+  // Fassung 329: Monatsleiste ueber dem Spielplan - je Monat die Zahl der
+  // Spiele und ein Streifen je Woche; antippen springt zum ersten Spiel.
+  // Der Wochenstreifen darunter reicht nur 14 Tage weit.
+  var MONAT_LANG = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  function zeigeMonatsleiste(spiele) {
+    var ziel = el("plan-monate");
+    if (!ziel) {
+      ziel = document.createElement("div"); ziel.id = "plan-monate"; ziel.className = "plan-monate";
+      el("plan-woche").parentNode.insertBefore(ziel, el("plan-woche"));
+    }
+    ziel.innerHTML = "";
+    var monate = [], idx = {};
+    spiele.forEach(function (s) {
+      var d = new Date(s.beginn), k = d.getFullYear() * 12 + d.getMonth(), m = idx[k];
+      if (!m) { m = idx[k] = { k: k, jahr: d.getFullYear(), monat: d.getMonth(), n: 0, erstes: s, wochen: [0, 0, 0, 0, 0] }; monate.push(m); }
+      m.n++; m.wochen[Math.min(4, Math.floor((d.getDate() - 1) / 7))]++;
+    });
+    ziel.classList.toggle("versteckt", monate.length < 2);
+    if (monate.length < 2) return;
+    var heute = new Date(), jetztK = heute.getFullYear() * 12 + heute.getMonth();
+    var hoch = Math.max.apply(null, monate.map(function (m) { return Math.max.apply(null, m.wochen); })) || 1;
+    monate.forEach(function (m) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "pm-knopf" + (m.k === jetztK ? " jetzt" : "");
+      b.setAttribute("aria-label", MONAT_LANG[m.monat] + " " + m.jahr + ": " + m.n + (m.n === 1 ? " Spiel" : " Spiele"));
+      var kopf = document.createElement("span"); kopf.className = "pm-kopf";
+      var name = document.createElement("b"); name.textContent = MONAT_LANG[m.monat].slice(0, 3) + (m.jahr !== heute.getFullYear() ? " " + String(m.jahr).slice(2) : "");
+      var n = document.createElement("small"); n.textContent = m.n;
+      kopf.appendChild(name); kopf.appendChild(n); b.appendChild(kopf);
+      var st = document.createElement("span"); st.className = "pm-streifen"; st.setAttribute("aria-hidden", "true");
+      m.wochen.forEach(function (w) {
+        var i = document.createElement("i");
+        i.className = w ? "pm-" + Math.max(1, Math.ceil(w / hoch * 3)) : "";
+        st.appendChild(i);
+      });
+      b.appendChild(st);
+      b.addEventListener("click", function () {
+        planFertig();
+        var h = el("plan-liste").querySelector('[data-tag="' + new Date(m.erstes.beginn).toDateString() + '"]');
+        if (h) planSprung(h);
+      });
+      ziel.appendChild(b);
+    });
+    var j = ziel.querySelector(".jetzt");
+    if (j) ziel.scrollLeft = Math.max(0, j.offsetLeft - 16);
   }
 
   function zeigeMonat() {
@@ -3522,6 +3704,7 @@
     filterAktiv();
     aenderungenKnopf();
     var modus = planModus();
+    if (el("plan-monate")) el("plan-monate").classList.add("versteckt");
     Array.prototype.forEach.call(el("plan-modus").querySelectorAll("button"), function (b) { b.classList.toggle("aktiv", b.getAttribute("data-modus") === modus); });
     el("plan-hallen-label").classList.toggle("versteckt", !meineHallen());
     el("plan-meine-label").classList.toggle("versteckt", !(profil && profil.slug));
@@ -3543,6 +3726,7 @@
     var letzteGruppe = null, treffer = 0, heuteGesetzt = false, tagGesetzt = {};
     var heuteNull = new Date(new Date().setHours(0, 0, 0, 0));
     var spiele = planGefiltert(false), gesamt = (daten.spiele || []).filter(function (s) { return !s.vergangen || el("plan-vergangene").checked; }).length;
+    zeigeMonatsleiste(spiele);
     // Der Zeitraum-Kopf nennt die Anzahl, also vorab zaehlen.
     var jeGruppe = {};
     spiele.forEach(function (s) {
@@ -3773,7 +3957,36 @@
     ["woche3", "Volle Woche", "drei Spiele in einer Woche", "📆", function (s) { return abzMax(s.wochen); }, 3],
     ["sonntag", "Sonntagsdienst", "25 Spiele am Sonntag", "☀️", function (s) { return (s.wochentage || [])[6] || 0; }, 25],
     ["saisons5", "Urgestein", "in fünf Saisons dabei", "🪨", function (s) { return (s.je_saison || []).length; }, 5],
-    ["saisons10", "Legende", "in zehn Saisons dabei", "🏛️", function (s) { return (s.je_saison || []).length; }, 10]
+    ["saisons10", "Legende", "in zehn Saisons dabei", "🏛️", function (s) { return (s.je_saison || []).length; }, 10],
+    // Fassung 328: laengere Wege - bis 2000 Spiele, 20 Saisons
+    ["spiele25", "Warmgelaufen", "25 Spiele im Archiv", "🎟️", function (s) { return s.gesamt || 0; }, 25],
+    ["spiele150", "Routinier", "150 Spiele im Archiv", "🛡️", function (s) { return s.gesamt || 0; }, 150],
+    ["spiele750", "Dreiviertel", "750 Spiele im Archiv", "💎", function (s) { return s.gesamt || 0; }, 750],
+    ["spiele1000", "Tausender", "1000 Spiele im Archiv", "🏅", function (s) { return s.gesamt || 0; }, 1000],
+    ["spiele1500", "Eiserner", "1500 Spiele im Archiv", "⚙️", function (s) { return s.gesamt || 0; }, 1500],
+    ["spiele2000", "Unsterblich", "2000 Spiele im Archiv", "🌟", function (s) { return s.gesamt || 0; }, 2000],
+    ["hallen75", "Hallensammler", "in 75 verschiedenen Hallen gepfiffen", "📍", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 75],
+    ["hallen100", "Hallen-Hundert", "in 100 verschiedenen Hallen gepfiffen", "🌍", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 100],
+    ["stammgast50", "Zweites Zuhause", "50 Spiele in derselben Halle", "🛋️", function (s) { return abzMax(s.hallen_alle || s.hallen); }, 50],
+    ["hsr250", "Spielleiter", "250 Spiele als Hauptschiedsrichter", "🎩", function (s) { return (s.rollen || {}).HSR || 0; }, 250],
+    ["hsr500", "Großmeister", "500 Spiele als Hauptschiedsrichter", "🦁", function (s) { return (s.rollen || {}).HSR || 0; }, 500],
+    ["lsr250", "Linienlegende", "250 Spiele als Linienrichter", "📐", function (s) { return (s.rollen || {}).LSR || 0; }, 250],
+    ["lsr500", "Fahnenträger", "500 Spiele als Linienrichter", "🏁", function (s) { return (s.rollen || {}).LSR || 0; }, 500],
+    ["partner100", "Bunter Hund", "mit 100 verschiedenen Kollegen im Gespann", "🐕", function (s) { return (s.anzahl || {}).partner || 0; }, 100],
+    ["duo50", "Unzertrennlich", "50 Spiele mit demselben Kollegen", "🫂", function (s) { return abzMax(s.partner); }, 50],
+    ["doppel25", "Doppelpack", "25 Tage mit zwei Spielen", "⚡", function (s) { return s.doppel || 0; }, 25],
+    ["doppel50", "Akku voll", "50 Tage mit zwei Spielen", "🔋", function (s) { return s.doppel || 0; }, 50],
+    ["nacht100", "Nachtschicht", "100 Spiele mit Anstoß ab 19 Uhr", "🌙", function (s) { return (s.stunden || [])[3] || 0; }, 100],
+    ["frueh50", "Frühschicht", "50 Spiele mit Anstoß vor 12 Uhr", "☕", function (s) { return (s.stunden || [])[0] || 0; }, 50],
+    ["wochenende150", "Wochenendkrieger", "150 Spiele am Samstag oder Sonntag", "🗓️", abzSaSo, 150],
+    ["ligen15", "Ligenkenner", "in 15 verschiedenen Ligen gepfiffen", "🧠", function (s) { return (s.anzahl || {}).ligen || (s.ligen_alle || []).length; }, 15],
+    ["dnl10", "Spitzenklasse", "10 Spiele in DNL, Oberliga oder DFEL", "🌠", abzDnl, 10],
+    ["dnl50", "Topspiel-Profi", "50 Spiele in DNL, Oberliga oder DFEL", "💫", abzDnl, 50],
+    ["vierer50", "Großes Gespann", "50 Spiele im Vierer-System", "🪢", function (s) { return (s.systeme || {})["4"] || 0; }, 50],
+    ["saison50", "Dauerläufer", "50 Spiele in einer Saison", "🚀", function (s) { return abzMax(s.je_saison); }, 50],
+    ["woche4", "Volle Kanne", "vier Spiele in einer Woche", "🌡️", function (s) { return abzMax(s.wochen); }, 4],
+    ["saisons15", "Fels in der Brandung", "in 15 Saisons dabei", "🗿", function (s) { return (s.je_saison || []).length; }, 15],
+    ["saisons20", "Ehrenamt in Person", "in 20 Saisons dabei", "🎗️", function (s) { return (s.je_saison || []).length; }, 20]
   ];
   // Groesste Zahl aus einer Liste von [name, zahl, ...]
   function abzMax(l) { return (l || []).reduce(function (m, x) { return Math.max(m, +x[1] || 0); }, 0); }
@@ -4129,7 +4342,7 @@
   }
   // Saisonverlauf als Saeulen, August bis Mai (Juni und Juli nur, wenn
   // dort wirklich gepfiffen wurde). Ueber alle Saisons gezaehlt.
-  function monatsKarte(monate) {
+  function monatsKarteAlle(monate) {
     if (!monate || !monate.some(function (n) { return n; })) return null;
     var folge = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5];
     if (monate[5]) folge.push(6);
@@ -4152,6 +4365,58 @@
     box.appendChild(saeulen);
     var w = document.createElement("p"); w.className = "meta stat-fuss"; w.textContent = "Spiele je Monat, über alle Saisons.";
     box.appendChild(w);
+    return box;
+  }
+  // Fassung 329: diese Saison als Saeulen, die Vorsaison als Linie
+  // darueber - Monat fuer Monat sieht man, ob man vor oder hinter dem
+  // Vorjahr liegt. Ohne Vorsaison (neu dabei, alte Daten) bleibt es bei
+  // den Saeulen ueber alle Saisons.
+  function monatsKarte(s) {
+    var jetzt = s.monate_saison, vor = s.monate_vorsaison;
+    if (!jetzt || !vor || !vor.some(function (n) { return n; })) return monatsKarteAlle(s.monate);
+    var folge = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5];
+    if (jetzt[5] || vor[5]) folge.push(6);
+    if (jetzt[6] || vor[6]) folge.unshift(7);
+    var KURZ = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+    var hoch = Math.max.apply(null, folge.map(function (m) { return Math.max(jetzt[m - 1], vor[m - 1]); })) || 1;
+    var H = 92, OBEN = 18, posHeute = folge.indexOf(new Date().getMonth() + 1);
+    var box = statKarte("Saisonverlauf", "gruen");
+    if (s.vorsaison_bis_heute != null) {
+      var diff = (s.saison || 0) - s.vorsaison_bis_heute;
+      var satz = document.createElement("p"); satz.className = "verlauf-satz";
+      satz.textContent = diff > 0 ? "▲ " + diff + (diff === 1 ? " Spiel" : " Spiele") + " mehr als zur selben Zeit der Vorsaison"
+        : diff < 0 ? "▼ " + (-diff) + (diff === -1 ? " Spiel" : " Spiele") + " weniger als zur selben Zeit der Vorsaison"
+        : "Genau so viele Spiele wie zur selben Zeit der Vorsaison";
+      box.appendChild(satz);
+    }
+    var flaeche = document.createElement("div"); flaeche.className = "verlauf-flaeche"; flaeche.style.height = (H + OBEN) + "px";
+    var namen = document.createElement("div"); namen.className = "verlauf-namen";
+    var punkte = [];
+    folge.forEach(function (m, i) {
+      var n = jetzt[m - 1], v = vor[m - 1], hBar = n ? Math.max(6, Math.round(n / hoch * H)) : 0;
+      var sp = document.createElement("div");
+      sp.className = "verlauf-spalte" + (posHeute >= 0 && i > posHeute ? " kommt" : "") + (n && n === hoch ? " max" : "");
+      sp.style.setProperty("--i", i);
+      var bar = document.createElement("i"); bar.style.height = hBar + "px"; sp.appendChild(bar);
+      if (n) { var z = document.createElement("small"); z.textContent = n; z.style.bottom = (hBar + 3) + "px"; sp.appendChild(z); }
+      var pk = document.createElement("b"); pk.className = "verlauf-punkt"; pk.style.bottom = (Math.round(v / hoch * H) - 4) + "px"; sp.appendChild(pk);
+      sp.title = KURZ[m - 1] + ": " + n + " diese Saison, " + v + " Vorsaison";
+      flaeche.appendChild(sp);
+      punkte.push((i * 10 + 5) + "," + (H + OBEN - v / hoch * H).toFixed(1));
+      var nm = document.createElement("span"); nm.textContent = KURZ[m - 1]; namen.appendChild(nm);
+    });
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "verlauf-linie");
+    svg.setAttribute("viewBox", "0 0 " + folge.length * 10 + " " + (H + OBEN)); svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("aria-hidden", "true");
+    var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("points", punkte.join(" "));
+    pl.setAttribute("vector-effect", "non-scaling-stroke"); svg.appendChild(pl);
+    flaeche.appendChild(svg);
+    box.appendChild(flaeche); box.appendChild(namen);
+    var leg = document.createElement("div"); leg.className = "verlauf-legende"; leg.setAttribute("aria-hidden", "true");
+    var l1 = document.createElement("span"), i1 = document.createElement("i"); i1.className = "leg-saeule"; l1.appendChild(i1); l1.appendChild(document.createTextNode("diese Saison"));
+    var l2 = document.createElement("span"), i2 = document.createElement("i"); i2.className = "leg-linie"; l2.appendChild(i2); l2.appendChild(document.createTextNode("Vorsaison"));
+    leg.appendChild(l1); leg.appendChild(l2); box.appendChild(leg);
     return box;
   }
   // Die Gespannpartner fuehren zu ihrer Statistik. Der Slug kommt seit
@@ -4178,6 +4443,12 @@
   // Die Saison als Waermekarte (Fassung 325): je Monat eine Zeile, je
   // Woche ein Feld, dunkler je mehr Spiele. Gepfiffene Wochen aus der
   // Statistik (wochen), kommende aus dem eigenen Plan - gestrichelt.
+  // Fassung 328: Monate als Spalten, Wochen darunter - die Saison passt
+  // auf einen Blick wie ein Kalender. Bis 327 stand jeder Monat als eigene
+  // Zeile (zehn Zeilen), leere vergangene Wochen sahen aus wie kommende,
+  // und im dunklen Thema waren volle Wochen heller statt dunkler - "Dunkler
+  // = mehr" stimmte nur im hellen. Die Skala laeuft jetzt von der Karte zur
+  // Kartenfarbe, in beiden Themen gleich herum.
   function waermeKarte(s, p) {
     var gepfiffen = {}; (s.wochen || []).forEach(function (w) { gepfiffen[w[0]] = w[1]; });
     var geplant = {};
@@ -4189,31 +4460,110 @@
     });
     if (!Object.keys(gepfiffen).length && !Object.keys(geplant).length) return null;
     var jahr = parseInt(String(daten.saison || "").slice(0, 4), 10) || (jetzt.getMonth() >= 6 ? jetzt.getFullYear() : jetzt.getFullYear() - 1);
-    var box = statKarte("Deine Saison Woche für Woche", "gruen");
-    var gitter = document.createElement("div"); gitter.className = "waerme";
-    var MON = ["Aug", "Sep", "Okt", "Nov", "Dez", "Jan", "Feb", "Mär", "Apr", "Mai"];
     var heuteMontag = iso(montag(jetzt));
+    var MON = ["Aug", "Sep", "Okt", "Nov", "Dez", "Jan", "Feb", "Mär", "Apr", "Mai"];
+    var spalten = [], alle = [];
     for (var mi = 0; mi < 10; mi++) {
-      var mj = mi < 5 ? jahr : jahr + 1, mm = (mi + 7) % 12;
-      var reihe = document.createElement("div"); reihe.className = "waerme-reihe";
-      var nm = document.createElement("span"); nm.textContent = MON[mi]; reihe.appendChild(nm);
+      var mj = mi < 5 ? jahr : jahr + 1, mm = (mi + 7) % 12, wochen = [];
       // Wochen, deren Montag in diesen Monat faellt
       var d = montag(new Date(mj, mm, 1)); if (d.getMonth() !== mm) d.setDate(d.getDate() + 7);
       for (; d.getMonth() === mm; d.setDate(d.getDate() + 7)) {
-        var k = iso(d), n = gepfiffen[k] || 0, g = geplant[k] || 0;
-        var feld = document.createElement("i");
-        feld.className = "waerme-feld" + (n ? " stufe" + Math.min(3, n) : "") + (!n && g ? " geplant" : "") + (k === heuteMontag ? " jetzt" : "");
-        feld.title = "Woche ab " + d.getDate() + "." + (d.getMonth() + 1) + ".: " + (n ? n + " gepfiffen" : "") + (g ? (n ? ", " : "") + g + " geplant" : "") + (!n && !g ? "kein Spiel" : "");
-        if (n || g) feld.textContent = String(n || g);
-        reihe.appendChild(feld);
+        var k = iso(d);
+        var w = { k: k, tag: d.getDate() + "." + (d.getMonth() + 1) + ".", n: gepfiffen[k] || 0, g: geplant[k] || 0, jetzt: k === heuteMontag, kommt: k > heuteMontag };
+        wochen.push(w); alle.push(w);
       }
-      gitter.appendChild(reihe);
+      spalten.push(wochen);
     }
-    box.appendChild(gitter);
-    var leg = document.createElement("p"); leg.className = "meta stat-fuss";
-    leg.textContent = "Dunkler = mehr Spiele in der Woche. Umrandet: eingeteilt, noch nicht gespielt.";
+    // Kennzahlen: nur Wochen bis heute zaehlen, kommende waeren geschoent
+    var bisher = alle.filter(function (w) { return !w.kommt; });
+    var mitEinsatz = bisher.filter(function (w) { return w.n; }).length;
+    var beste = 0, serie = 0, lauf = 0, geplantN = 0;
+    bisher.forEach(function (w) { beste = Math.max(beste, w.n); lauf = w.n ? lauf + 1 : (w.jetzt ? lauf : 0); serie = Math.max(serie, lauf); });
+    alle.forEach(function (w) { geplantN += w.g; });
+
+    var box = statKarte("Deine Saison Woche für Woche", "gruen");
+    var zahlen = document.createElement("div"); zahlen.className = "sr-zahlen";
+    [[mitEinsatz + "/" + bisher.length, "Wochen mit Einsatz"], [beste || "–", beste === 1 ? "Spiel in der stärksten Woche" : "Spiele in der stärksten Woche"],
+     [serie || "–", serie === 1 ? "Woche am Stück" : "Wochen am Stück"]].forEach(function (z) {
+      var c = document.createElement("div"), bb = document.createElement("b"), sm = document.createElement("small");
+      bb.textContent = z[0]; sm.textContent = z[1]; c.appendChild(bb); c.appendChild(sm); zahlen.appendChild(c);
+    });
+    box.appendChild(zahlen);
+    hochzaehlen(zahlen);
+
+    var raster = document.createElement("div"); raster.className = "saison-raster";
+    raster.setAttribute("role", "img");
+    raster.setAttribute("aria-label", mitEinsatz + " von " + bisher.length + " Wochen mit Einsatz, stärkste Woche " + beste + " Spiele, längste Serie " + serie + " Wochen" + (geplantN ? ", " + geplantN + " Spiele eingeteilt" : ""));
+    var info = document.createElement("p"); info.className = "meta sr-info";
+    info.textContent = "Tippe auf eine Woche.";
+    var gewaehlt = null;
+    spalten.forEach(function (wochen, si) {
+      var sp = document.createElement("div"); sp.className = "sr-spalte";
+      var kopf = document.createElement("span"); kopf.className = "sr-monat"; kopf.textContent = MON[si]; sp.appendChild(kopf);
+      var summe = 0;
+      for (var zi = 0; zi < 5; zi++) {
+        var w = wochen[zi], f = document.createElement("i");
+        if (!w) { f.className = "sr-feld platz"; sp.appendChild(f); continue; }
+        summe += w.n;
+        f.className = "sr-feld" + (w.n ? " s" + Math.min(4, w.n) : w.g ? " geplant" : w.kommt ? " kommt" : " ohne") + (w.jetzt ? " jetzt" : "");
+        f.style.setProperty("--i", si * 2 + zi);
+        if (w.n || w.g) f.textContent = String(w.n || w.g);
+        var text = "Woche ab " + w.tag + (w.jetzt ? " (diese Woche)" : "") + ": "
+          + (w.n ? (w.n === 1 ? "1 Spiel" : w.n + " Spiele") + " gepfiffen" : "")
+          + (w.g ? (w.n ? ", " : "") + (w.g === 1 ? "1 Spiel" : w.g + " Spiele") + " eingeteilt" : "")
+          + (!w.n && !w.g ? (w.kommt ? "noch nichts eingeteilt" : "kein Spiel") : "");
+        f.title = text; f.setAttribute("data-text", text);
+        sp.appendChild(f);
+      }
+      var su = document.createElement("span"); su.className = "sr-summe"; su.textContent = summe ? String(summe) : ""; sp.appendChild(su);
+      raster.appendChild(sp);
+    });
+    raster.addEventListener("click", function (e) {
+      var f = e.target.closest ? e.target.closest(".sr-feld[data-text]") : null; if (!f) return;
+      if (gewaehlt) gewaehlt.classList.remove("gewaehlt");
+      gewaehlt = f; f.classList.add("gewaehlt"); info.textContent = f.getAttribute("data-text");
+    });
+    box.appendChild(raster);
+    box.appendChild(info);
+    var leg = document.createElement("div"); leg.className = "sr-legende"; leg.setAttribute("aria-hidden", "true");
+    function muster(klasse, text) {
+      var sp = document.createElement("span"), i = document.createElement("i"); i.className = "sr-feld " + klasse;
+      sp.appendChild(i); if (text) sp.appendChild(document.createTextNode(text)); return sp;
+    }
+    var skala = document.createElement("span"); skala.appendChild(document.createTextNode("weniger"));
+    ["s1", "s2", "s3", "s4"].forEach(function (k) { var i = document.createElement("i"); i.className = "sr-feld " + k; skala.appendChild(i); });
+    skala.appendChild(document.createTextNode("mehr"));
+    leg.appendChild(skala);
+    if (geplantN) leg.appendChild(muster("geplant", "eingeteilt"));
+    leg.appendChild(muster("jetzt ohne", "diese Woche"));
     box.appendChild(leg);
     return box;
+  }
+  // Fassung 329: Kennzahlen zaehlen beim ersten Anblick kurz hoch -
+  // ganze Zahlen und "9/18"; alles andere bleibt stehen.
+  function hochzaehlen(wurzel) {
+    if (!wurzel) return;
+    try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+    var ziele = [].filter.call(wurzel.querySelectorAll("b"), function (b) {
+      var t = b.textContent.trim(); return /^\d+(\/\d+)?$/.test(t) && parseInt(t, 10) > 1;
+    });
+    function los(b) {
+      var m = b.textContent.trim().match(/^(\d+)(\/\d+)?$/); if (!m) return;
+      var ende = +m[1], rest = m[2] || "", t0 = null;
+      b.classList.add("zaehlt");
+      function schritt(t) {
+        if (t0 === null) t0 = t;
+        var x = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - x, 3);
+        b.textContent = Math.round(ende * e) + rest;
+        if (x < 1) requestAnimationFrame(schritt); else b.classList.remove("zaehlt");
+      }
+      requestAnimationFrame(schritt);
+    }
+    if (!window.IntersectionObserver) { ziele.forEach(los); return; }
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); los(e.target); } });
+    }, { threshold: 0.6 });
+    ziele.forEach(function (b) { io.observe(b); });
   }
   function anstossKarte(stunden) {
     if (!stunden || !stunden.some(function (n) { return n; })) return null;
@@ -4276,9 +4626,10 @@
       zahlen.appendChild(k);
     });
     ziel.appendChild(zahlen);
+    hochzaehlen(zahlen);
     [rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p),
      waermeKarte(s, p),
-     monatsKarte(s.monate),
+     monatsKarte(s),
      balken("Meiste Ligen", s.ligen, "lila", function (n) { return ligaFarbe(n).punkt; }),
      balken("Meiste Hallen", s.hallen, "tuerkis"),
      partnerKarte(s.partner),
@@ -5272,7 +5623,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { nachfrage: nachfrage, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -5753,7 +6104,7 @@
       c.addEventListener("touchstart", function () { t = setTimeout(loeschen, 600); }, { passive: true });
       ["touchend", "touchmove"].forEach(function (e2) { c.addEventListener(e2, function () { clearTimeout(t); }, { passive: true }); });
       function loeschen() {
-        if (!confirm("Filter „" + v.name + "“ löschen?")) return;
+        if (!gefragt(loeschen, this, arguments)("Filter „" + v.name + "“ löschen?")) return;
         schreiben("archiv-filter", JSON.stringify(vorlagen.filter(function (x) { return x !== v; }))); archivChips();
       }
       void weg; box.appendChild(c);
@@ -8134,12 +8485,12 @@
   function sicherungEinlesen(datei) {
     var leser = new FileReader();
     leser.onerror = function () { toast("Datei nicht lesbar.", "warn"); };
-    leser.onload = function () {
+    leser.onload = function weiter() {
       var d = null;
       try { d = JSON.parse(leser.result); } catch (e) {}
       if (!d || d.art !== "esrw-sicherung") { toast("Das ist keine Sicherung dieser App.", "warn"); return; }
       var wann = d.stand ? new Date(d.stand) : null;
-      if (!confirm("Sicherung" + (wann ? " vom " + datumKurz(wann) : "") + " einlesen? Deine jetzigen Einstellungen werden überschrieben.")) return;
+      if (!gefragt(weiter, this, arguments)("Sicherung" + (wann ? " vom " + datumKurz(wann) : "") + " einlesen? Deine jetzigen Einstellungen werden überschrieben.")) return;
       Object.keys(d.app || {}).forEach(function (k) {
         if (SICHER_SCHLUESSEL.indexOf(k) >= 0) schreiben(k, d.app[k]);
       });
@@ -8636,15 +8987,16 @@
   });
   // Fassung 327: Ist der grosse Kopf weggescrollt, gleitet oben eine
   // schmale Leiste mit dem Seitentitel herein; antippen fuehrt nach oben.
-  // Nicht auf Seiten, die oben schon eine eigene feste Leiste haben
-  // (Filter im Spielplan und Archiv, Reiter im Mitgliederbereich).
+  // Seit Fassung 329 auf jeder Seite: wo oben etwas klebt (Filter im
+  // Spielplan und Archiv, Listenkoepfe), rueckt es um die Leiste nach
+  // unten (index.html, "Fassung 329"). Bis 328 fehlte sie dort ganz.
   var miniKopf = document.createElement("div"); miniKopf.className = "mini-kopf"; miniKopf.setAttribute("aria-hidden", "true");
   var miniLogo = document.createElement("img"); miniLogo.src = "logo-96.png"; miniLogo.alt = ""; miniLogo.width = 24; miniLogo.height = 24;
   var miniTitel = document.createElement("b");
   miniKopf.appendChild(miniLogo); miniKopf.appendChild(miniTitel);
   miniKopf.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   document.body.appendChild(miniKopf);
-  var MINI_NICHT = { plan: 1, archiv: 1, mitglieder: 1, karte: 1, gesperrt: 1 };
+  var MINI_NICHT = { gesperrt: 1 };
   function miniKopfStand() {
     var r = document.documentElement;
     var an = !MINI_NICHT[r.getAttribute("data-ansicht")] && window.scrollY > 90 && !r.classList.contains("abgemeldet");
@@ -8652,6 +9004,32 @@
     if (r.classList.contains("kopf-klein") !== an) r.classList.toggle("kopf-klein", an);
   }
   window.addEventListener("scroll", miniKopfStand, { passive: true });
+  // Fassung 329: eine Pille hinter dem aktiven Reiter, die beim Wechsel
+  // hinueber gleitet, statt dass der Hintergrund springt; das neue
+  // Symbol huepft kurz.
+  (function () {
+    var tabs = el("tabs"), reihe = tabs && tabs.firstElementChild; if (!reihe) return;
+    var pille = document.createElement("span"); pille.className = "leiste-pille ohne"; pille.setAttribute("aria-hidden", "true");
+    reihe.insertBefore(pille, reihe.firstChild);
+    var letzter = null, geplant = false;
+    function setzen() {
+      var b = reihe.querySelector("button.aktiv"), i = b && b.querySelector("svg.i");
+      if (!i || !b.offsetParent) { pille.style.opacity = "0"; letzter = null; return; }
+      var rr = reihe.getBoundingClientRect(), ri = i.getBoundingClientRect();
+      if (!ri.width) return;
+      pille.style.width = ri.width + "px"; pille.style.height = ri.height + "px";
+      pille.style.transform = "translate(" + Math.round(ri.left - rr.left) + "px," + Math.round(ri.top - rr.top) + "px)";
+      pille.style.opacity = "1";
+      document.documentElement.classList.add("mit-pille");
+      if (pille.classList.contains("ohne")) { void pille.offsetWidth; pille.classList.remove("ohne"); }
+      if (letzter && letzter !== b) { i.classList.remove("hupf"); void i.getBoundingClientRect(); i.classList.add("hupf"); }
+      letzter = b;
+    }
+    function bald() { if (geplant) return; geplant = true; requestAnimationFrame(function () { geplant = false; setzen(); }); }
+    new MutationObserver(bald).observe(reihe, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", bald);
+    bald();
+  })();
   // Nach oben
   el("hoch").addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   window.addEventListener("scroll", function () { el("hoch").classList.toggle("versteckt", window.scrollY < 700); }, { passive: true });
@@ -8689,6 +9067,10 @@
     return true;
   }
   function ausHashMitUebergang() {
+    // Die alte Scrollstelle setzt der Sprung-Merker in drei Anlaeufen nach
+    // (bis 900 ms) - faellt das in den Uebergang, kam kein Scroll-Ereignis
+    // an, und die schmale Kopfleiste fehlte, bis man selbst scrollte.
+    [120, 450, 1000].forEach(function (ms) { setTimeout(miniKopfStand, ms); });
     if (!uebergangMoeglich() || uebergangLaeuft) { ausHash(); miniKopfStand(); return; }
     var quelle = null, ziel = null, vt;
     if (location.hash.indexOf("#spiel/") === 0 && letzterTipp && Date.now() - letzterTipp.zeit < 1500 && letzterTipp.el.isConnected) {

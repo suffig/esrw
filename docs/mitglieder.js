@@ -3349,7 +3349,7 @@ window.Mitglieder = (function () {
     if (!hatBetrag) mangel.push("den Betrag");
     if (mangel.length) karte.appendChild(h("div", { class: "hinweis warn", style: "margin-top:12px" }, [
       h("span", { text: "Es fehlt noch: " + mangel.join(", ") + "." })]));
-    var pdfKnopf = h("button", { type: "button", class: "haupt", text: "Rechnung " + (f.nummer || "?") + " als PDF", onclick: function () {
+    var pdfKnopf = h("button", { type: "button", class: "haupt", text: "Rechnung " + (f.nummer || "?") + " als PDF", onclick: function weiter() {
       if (!stamm.name || !stamm.strasse || !stamm.plz_ort) { meldung("Bitte oben erst deine eigenen Daten eintragen.", "warn"); stammZeile.open = true; stammZeile.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
       if (!f.name) { meldung("Der Rechnungsempfänger fehlt.", "warn"); g2.open = true; g2.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
       // Nur der Name reichte bis Fassung 316 - die Rechnung ging dann ohne
@@ -3359,9 +3359,10 @@ window.Mitglieder = (function () {
       // Die Steuernummer gehoert nicht auf die Rechnung - frueher stand
       // hier eine Warnung, die nur im Weg war. Ohne die
       // Schiedsrichternummer kommt sie dagegen oft zurueck.
-      if (!stamm.sr_nummer && !confirm("Die Schiedsrichternummer fehlt. Der Verein schickt die Rechnung dann oft zurück. Trotzdem erstellen?")) {
-        stammZeile.open = true; stammZeile.scrollIntoView({ block: "center", behavior: "smooth" }); return;
-      }
+      if (!stamm.sr_nummer && !gefragt(weiter, this, arguments, function () {
+        stammZeile.open = true; stammZeile.scrollIntoView({ block: "center", behavior: "smooth" });
+      })({ titel: "Die Schiedsrichternummer fehlt", text: "Der Verein schickt die Rechnung dann oft zurück. Trotzdem erstellen?",
+           ja: "Trotzdem erstellen", nein: "Nummer eintragen" })) return;
       rechnungErzeugen(stamm, f, betraege(), f.nummer);
     } });
     // Der Knopf traegt eine lange Beschriftung ("Rechnung 2026-004 als PDF") -
@@ -4430,8 +4431,8 @@ window.Mitglieder = (function () {
       ? "Rechnungen schreiben"
       : gewaehlt.length + (gewaehlt.length === 1 ? " Rechnung schreiben" : " Rechnungen schreiben") });
     if (!gewaehlt.length) start.disabled = true;
-    start.addEventListener("click", function () {
-      if (!confirm(gewaehlt.length + (gewaehlt.length === 1 ? " Rechnung" : " Rechnungen")
+    start.addEventListener("click", function weiter() {
+      if (!gefragt(weiter, this, arguments)(gewaehlt.length + (gewaehlt.length === 1 ? " Rechnung" : " Rechnungen")
                    + " über zusammen " + euro(summe) + " schreiben?\n\n"
                    + "Die Nummern " + gewaehlt[0].nummer + " bis "
                    + gewaehlt[gewaehlt.length - 1].nummer + " werden vergeben, die "
@@ -4591,7 +4592,7 @@ window.Mitglieder = (function () {
     });
   }
   function dokumentLoeschen(z, fertig) {
-    if (!confirm("\„" + z.titel + "\“ entfernen?\n\nDie Datei wird gel\öscht; die Kollegen im Spiel sehen sie dann nicht mehr.")) return;
+    if (!gefragt(dokumentLoeschen, this, arguments)("\„" + z.titel + "\“ entfernen?\n\nDie Datei wird gel\öscht; die Kollegen im Spiel sehen sie dann nicht mehr.")) return;
     speichern(sb.from("spiel_dokumente").delete().eq("id", z.id)).then(function (r) {
       if (r && r.error) { meldung("Nicht entfernt: " + fehlerText(r.error), "warn"); return; }
       // Erst die Zeile, dann die Datei: bleibt die Datei liegen, sieht
@@ -4695,8 +4696,8 @@ window.Mitglieder = (function () {
         // der die Gebuehr halbiert. Dieser hier schickt eine Meldung an
         // den Betreiber.
         title: "Der Betreiber prüft es und blendet das Spiel dann für alle aus",
-        text: schon ? "Ausfall gemeldet ✓" : "Ausfall melden", onclick: function () {
-          if (!confirm("„" + sp.paarung + "“ dem Betreiber als ausgefallen melden?\n\n" +
+        text: schon ? "Ausfall gemeldet ✓" : "Ausfall melden", onclick: function weiter() {
+          if (!gefragt(weiter, this, arguments)("„" + sp.paarung + "“ dem Betreiber als ausgefallen melden?\n\n" +
                        "Er prüft es und blendet das Spiel dann für alle aus.")) return;
           var grund = prompt("Kurz warum (optional):", "") || null;
           speichern(sb.from("spiel_meldungen").insert({ user_id: session.user.id, slug: profil.slug,
@@ -5532,8 +5533,8 @@ window.Mitglieder = (function () {
     }
     var geaendert = Object.keys(eigeneOrdnung()).length > 0;
     var zurueck = geaendert ? h("button", { type: "button", class: "mg-neben",
-      text: "Alle eigenen Sätze zurücksetzen", onclick: function () {
-        if (!confirm("Alle eigenen Sätze löschen? Danach gilt wieder die Gebührenordnung.")) return;
+      text: "Alle eigenen Sätze zurücksetzen", onclick: function weiter() {
+        if (!gefragt(weiter, this, arguments)("Alle eigenen Sätze löschen? Danach gilt wieder die Gebührenordnung.")) return;
         einstellungenSpeichern({ gebuehren_eigen: {} }).then(function (ok) {
           if (!ok) { meldung("Zurücksetzen fehlgeschlagen.", "warn"); return; }
           var n = vorschlaegeNachziehen();
@@ -5904,17 +5905,42 @@ window.Mitglieder = (function () {
     window.scrollTo(0, wo);
   }
 
-  function alleAbhaken(liste) {
+  function alleAbhaken(liste, woher) {
     var n = liste.length, summe = 0;
     liste.forEach(function (sp) { summe += betragFuer(sp, einsaetze[sp.kennung] || {}).betrag || 0; });
-    if (!confirm(n + " Spiele" + (summe ? " (" + euro(summe) + ")" : "") + " auf einmal abhaken?\n\n"
-      + "Sie wandern nach „Bezahlt und abgehakt“. Von der App vorgeschlagene Beträge gelten damit als geprüft, "
-      + "Rechnungen bleiben, wie sie sind. Einzeln zurücknehmen geht an jeder Karte mit „Doch nicht bezahlt“.")) return;
+    if (!gefragt(alleAbhaken, this, arguments)({
+      titel: n + " Spiele" + (woher ? " " + woher : "") + " abhaken?",
+      zahl: summe ? euro(summe) : null,
+      liste: liste.slice().sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; })
+        .map(function (sp) { return datum(new Date(sp.beginn)) + " · " + sp.paarung; }),
+      text: "Sie wandern nach „Bezahlt und abgehakt“. Von der App vorgeschlagene Beträge gelten damit als geprüft, "
+        + "Rechnungen bleiben, wie sie sind. Einzeln zurücknehmen geht an jeder Karte mit „Doch nicht bezahlt“.",
+      ja: "Alle " + n + " abhaken" })) return;
     var wann = new Date().toISOString(), wo = window.scrollY;
     liste.forEach(function (sp) { speichereEinsatz(sp, { bezahlt: wann, herkunft: null }, true); });
     kurzMeldung(n + " Spiele abgehakt ✓", "gut");
     rendereAbrechnung();
     window.scrollTo(0, wo);
+  }
+  // Fassung 329: Nachfragen als Blatt von unten statt confirm(). Weil die
+  // Antwort spaeter kommt, ruft gefragt() die Funktion nach dem "Ja" noch
+  // einmal auf und laesst sie dann durch - so bleibt jede Stelle, wie sie
+  // war:  if (!gefragt(fn, this, arguments)(text)) return;
+  // Vor der Frage darf deshalb nichts stehen, was zweimal laufen nicht
+  // vertraegt.
+  var gefragtDurch = false;
+  function gefragt(fn, self, args, nein) {
+    return function (o) {
+      if (gefragtDurch) { gefragtDurch = false; return true; }
+      var frage = ctx && ctx.nachfrage ? ctx.nachfrage(o)
+        : Promise.resolve(confirm(typeof o === "string" ? o : [o.titel, o.text].filter(Boolean).join("\n\n")));
+      frage.then(function (ok) {
+        if (!ok) { if (nein) nein(); return; }
+        gefragtDurch = true;
+        try { fn.apply(self, args || []); } finally { gefragtDurch = false; }
+      });
+      return false;
+    };
   }
   function nichtAbgehakt(sp) {
     var e = einsaetze[sp.kennung];
@@ -6678,6 +6704,25 @@ window.Mitglieder = (function () {
     };
     var leiste = h("div", { class: "mg-leiste" });
     panelInhalt.kalender = function () { return abrechnungKalender(spiele); };
+    // Fassung 328: alles Gespielte auf einmal als bezahlt - fuer die
+    // gewaehlte Saison oder ueber alle Saisons. Wer die App spaet in
+    // Betrieb nimmt, hat sonst Dutzende alte Spiele einzeln abzuhaken.
+    panelInhalt.abhaken = function () {
+      var saisonOffen = spiele.filter(nichtAbgehakt), alleOffen = alleSpiele().filter(nichtAbgehakt);
+      var box = h("div", {}, [h("p", { class: "meta", style: "margin:0 0 8px", text:
+        "Markiert jedes schon gespielte Spiel, das noch nicht abgehakt ist, als bezahlt – mit oder ohne Rechnung. "
+        + "Kommende Spiele bleiben, wie sie sind. Einzeln zurücknehmen geht an der Karte mit „Doch nicht bezahlt“." })]);
+      if (!alleOffen.length) { box.appendChild(h("p", { class: "leer", style: "margin:0", text: "Alles Gespielte ist schon abgehakt ✓" })); return box; }
+      var reihe = h("div", { class: "zweit" });
+      if (saisonOffen.length) reihe.appendChild(h("button", { type: "button", class: "mg-haupt",
+        text: "Saison " + gewaehlteSaison + ": " + saisonOffen.length + " abhaken",
+        onclick: function () { alleAbhaken(saisonOffen, "der Saison " + gewaehlteSaison); } }));
+      if (alleOffen.length > saisonOffen.length) reihe.appendChild(h("button", { type: "button", class: saisonOffen.length ? "mg-neben" : "mg-haupt",
+        text: "Alle Saisons: " + alleOffen.length + " abhaken",
+        onclick: function () { alleAbhaken(alleOffen, "aus allen Saisons"); } }));
+      box.appendChild(reihe);
+      return box;
+    };
     panelInhalt.rechnung = rechnungPanel;
     panelInhalt.lauf = rechnungLaufPanel;
     // Sieben Knoepfe nebeneinander hat niemand gelesen: vorne steht, was
@@ -6696,7 +6741,7 @@ window.Mitglieder = (function () {
     // ordnung in den Einstellungen). Die Blaetter gibt es weiter.
     var WEITERE = [["ueberblick", "Jahresüberblick"], ["rueckblick", "Saison-Rückblick"], ["beleg", "Beleg zuordnen"], ["kalender", "Kalender"],
       ["werkzeuge", "Jahresabschluss, Fahrtenbuch, Export"], ["eintragen", "+ Spiel nachtragen"],
-      ["regeln", "Wie die App rechnet"]];
+      ["abhaken", "Gespielte als bezahlt markieren"], ["regeln", "Wie die App rechnet"]];
     // Im alten Design steht "Rechnung" in der Knopfreihe darueber - dort
     // waere sie hier doppelt. Im neuen gibt es die Reihe nicht mehr: seit
     // Fassung 153 fuehrte nur noch die Auswahlleiste hin, und die
@@ -6909,7 +6954,7 @@ window.Mitglieder = (function () {
   }
 
   function belegLoeschen(sp, pfad, zeile) {
-    if (!confirm("Beleg löschen?")) return;
+    if (!gefragt(belegLoeschen, this, arguments)("Beleg löschen?")) return;
     sb.storage.from("belege").remove([pfad]).then(function () {
       var alt = (einsaetze[sp.kennung] && einsaetze[sp.kennung].belege) || [];
       speichereEinsatz(sp, { belege: alt.filter(function (p) { return p !== pfad; }) });
@@ -7411,8 +7456,8 @@ window.Mitglieder = (function () {
       // volle Kaesten untereinander, 150 px, so laut wie der Hauptknopf.
       h("div", { class: "mg-kartenaktionen" },
         [rechnungZeile(sp), bezahltZeile(sp), ausfallZeile(sp)].filter(Boolean)),
-      sp.privat ? h("div", { class: "zweit" }, [h("button", { type: "button", style: "color:var(--rot)", text: "Eintrag löschen", onclick: function () {
-        if (!confirm("Dieses selbst eingetragene Spiel samt Abrechnung und Belegen löschen?")) return;
+      sp.privat ? h("div", { class: "zweit" }, [h("button", { type: "button", style: "color:var(--rot)", text: "Eintrag löschen", onclick: function weiter() {
+        if (!gefragt(weiter, this, arguments)("Dieses selbst eingetragene Spiel samt Abrechnung und Belegen löschen?")) return;
         var belege = (einsaetze[sp.kennung] || {}).belege || [];
         (belege.length ? sb.storage.from("belege").remove(belege) : Promise.resolve(null))
           // Verwaiste Dateien bleiben liegen und zaehlen weiter - das soll man erfahren
@@ -7676,10 +7721,10 @@ window.Mitglieder = (function () {
                                : "In dem Zeitraum steht nichts an.";
         }
         tage.addEventListener("change", zahlNeu); zahlNeu();
-        var krankKnopf = h("button", { type: "button", class: "mg-neben", text: "Alle auf einmal ausschreiben", onclick: function () {
+        var krankKnopf = h("button", { type: "button", class: "mg-neben", text: "Alle auf einmal ausschreiben", onclick: function weiter() {
           var liste = betroffene();
           if (!liste.length) { meldung("In dem Zeitraum steht nichts an.", "warn"); return; }
-          if (!confirm(liste.length + (liste.length === 1 ? " Spiel" : " Spiele") + " in die Tauschbörse stellen?\n\n"
+          if (!gefragt(weiter, this, arguments)(liste.length + (liste.length === 1 ? " Spiel" : " Spiele") + " in die Tauschbörse stellen?\n\n"
                        + liste.map(function (s) { var d = new Date(s.beginn); return "· " + datum(d) + " " + uhr(d) + " " + s.paarung; }).join("\n")
                        + "\n\nDas ersetzt nicht die Absprache mit dem Obmann.")) return;
           krankKnopf.disabled = true;
@@ -7781,7 +7826,7 @@ window.Mitglieder = (function () {
   }
 
   function angebotAnnehmen(g, a) {
-    if (!confirm(a.name + " übernimmt " + g.paarung + "?"
+    if (!gefragt(angebotAnnehmen, this, arguments)(a.name + " übernimmt " + g.paarung + "?"
       + (fn("obmann") ? " Danach geht eine Mail an den Obmann." : " Sag dem Obmann Bescheid - umteilen muss er."))) return;
     sb.from("gesuche").update({ status: "vereinbart", vereinbart_mit: a.user_id, vereinbart_name: a.name, vereinbart_gemeldet: false }).eq("id", g.id)
       .then(function (r) {
@@ -8875,8 +8920,8 @@ window.Mitglieder = (function () {
           }, 800); });
           liste.appendChild(h("div", { class: "spiel karte" }, [
             h("div", { class: "kopfzeile" }, [h("span", { class: "datum", text: datum(d) + " · " + uhr(d) + " Uhr" }),
-              h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () {
-                if (!confirm("Notiz löschen?")) return;
+              h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function weiter() {
+                if (!gefragt(weiter, this, arguments)("Notiz löschen?")) return;
                 notizSpeichern({ beginn: n.beginn, paarung: n.paarung }, "").then(function () { alle = alle.filter(function (x) { return x !== n; }); rendern(); });
               } })]),
             h("div", { class: "paarung", text: (n.liga ? n.liga + ": " : "") + n.paarung }),
@@ -9339,9 +9384,9 @@ window.Mitglieder = (function () {
       var behalten = h("button", { type: "button", class: s.kennung === vorschlag ? "mg-haupt" : "mg-neben",
         text: "Diese behalten" });
       knoepfe.push(behalten);
-      behalten.addEventListener("click", function () {
+      behalten.addEventListener("click", function weiter() {
         var weg = g.spiele.map(function (x) { return x.kennung; }).filter(function (k) { return k !== s.kennung; });
-        if (!confirm(wann + " behalten und " + (weg.length === 1 ? "die andere Ansetzung" : "die " + weg.length + " anderen")
+        if (!gefragt(weiter, this, arguments)(wann + " behalten und " + (weg.length === 1 ? "die andere Ansetzung" : "die " + weg.length + " anderen")
                      + " darauf zusammenführen?\n\nKilometer, Vergütung, Notizen und Rechnungsbezüge aller Kollegen "
                      + "wandern mit. Zurücknehmen geht nur in der Datenbank.")) return;
         alleSperren(true); behalten.textContent = "führt zusammen …";
@@ -9387,8 +9432,8 @@ window.Mitglieder = (function () {
       var knopf = h("button", { type: "button", class: "mg-neben",
         text: String(s.beginn).slice(11, 16) + " Uhr ausblenden" });
       knoepfe.push(knopf);
-      knopf.addEventListener("click", function () {
-        if (!confirm("Diese Ansetzung (" + String(s.beginn).slice(11, 16) + " Uhr) ganz ausblenden?\n\n"
+      knopf.addEventListener("click", function weiter() {
+        if (!gefragt(weiter, this, arguments)("Diese Ansetzung (" + String(s.beginn).slice(11, 16) + " Uhr) ganz ausblenden?\n\n"
                      + "Sie verschwindet für alle aus App, Abrechnung und Archiv. Was daran hängt, bleibt liegen – "
                      + "wenn du das mitnehmen willst, nimm „Diese behalten“ bei der anderen.")) return;
         alleSperren(true);
@@ -10187,7 +10232,7 @@ window.Mitglieder = (function () {
           var d = new Date(z.beginn);
           det.appendChild(h("div", { class: "sperre" }, [
             h("span", {}, [h("b", { text: datum(d) + " " + uhr(d) + " · " + (z.liga ? z.liga + ": " : "") + z.paarung }), h("small", { class: "meta", style: "display:block", text: (z.halle || "Halle offen") + ((z.besetzung || []).length ? " · " + z.besetzung.map(function (b) { return b.name; }).join(", ") : "") })]),
-            h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { if (!confirm("Spiel löschen?")) return; spielManuellLoeschen(z.id).then(function (ok) { if (ok) { leeren(box); box.appendChild(h("h4", {}, [ikone("i-cal"), " Spiel anlegen"])); spielAnlegenRendern(box); } }); } })
+            h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function weiter() { if (!gefragt(weiter, this, arguments)("Spiel löschen?")) return; spielManuellLoeschen(z.id).then(function (ok) { if (ok) { leeren(box); box.appendChild(h("h4", {}, [ikone("i-cal"), " Spiel anlegen"])); spielAnlegenRendern(box); } }); } })
           ]));
         });
         box.appendChild(det);
@@ -10510,8 +10555,8 @@ window.Mitglieder = (function () {
             formBox.scrollIntoView({ block: "center", behavior: "smooth" });
             einzelNr.focus();
           } }));
-          if (z.inListe) extra.push(h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function () {
-            if (!confirm("Nummer von " + z.name + " aus der Betreiberliste löschen?")) return;
+          if (z.inListe) extra.push(h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function weiter() {
+            if (!gefragt(weiter, this, arguments)("Nummer von " + z.name + " aus der Betreiberliste löschen?")) return;
             speichern(sb.from("telefonliste").delete().eq("slug", z.slug)).then(function () { neu(); });
           } }));
           innen.appendChild(telefonZeile(z, extra));
@@ -10723,10 +10768,10 @@ window.Mitglieder = (function () {
       h("button", { type: "button", class: "textknopf", text: "Vorschläge aus dem EHV-Verzeichnis einlesen", onclick: function () {
         holeJson("vereine-vorschlag.json", null).then(function (v) {
           if (!v || !v.vereine) { meldung("Vorschlagsliste nicht gefunden.", "warn"); return; }
-          return vereinAdressenLaden().then(function (map) {
+          return vereinAdressenLaden().then(function weiter(map) {
             var offen = v.vereine.filter(function (x) { return !map[x.verein]; });
             if (!offen.length) { kurzMeldung("Alle Vereine haben schon eine Adresse.", ""); return; }
-            if (!confirm(offen.length + " Adressen aus dem EHV-Verzeichnis übernehmen? Vorhandene bleiben unberührt.")) return;
+            if (!gefragt(weiter, this, arguments)(offen.length + " Adressen aus dem EHV-Verzeichnis übernehmen? Vorhandene bleiben unberührt.")) return;
             var zeilen = offen.map(function (x) {
               return { verein: x.verein, name: x.name, strasse: x.strasse, plz_ort: x.plz_ort,
                        angelegt_von: session.user.id, geaendert: new Date().toISOString() };
@@ -10809,9 +10854,9 @@ window.Mitglieder = (function () {
               vereinSpeichern(schl, { name: fName.value.trim() || schl, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim() }, v)
                 .then(function (ok) { if (ok) { kurzMeldung("Gespeichert ✓", "gut"); neu(); } });
             } }),
-            h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function () {
+            h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function weiter() {
               if (!map[v]) { meldung("Zu diesem Verein ist nichts gespeichert.", "warn"); return; }
-              if (!confirm("Adresse von " + (a.name || v) + " löschen? Der Verein bleibt im Spielplan.")) return;
+              if (!gefragt(weiter, this, arguments)("Adresse von " + (a.name || v) + " löschen? Der Verein bleibt im Spielplan.")) return;
               speichern(sb.from("vereine_adressen").delete().eq("verein", v)).then(function (r) {
                 if (r && r.error) { meldung(vereinFehler(r.error), "warn"); return; }
                 kurzMeldung("Gelöscht.", ""); neu();
@@ -11103,8 +11148,8 @@ window.Mitglieder = (function () {
                 kurzMeldung("Freigegeben, esrw.de gilt wieder.", "gut"); neu();
               });
             } }) : null,
-            h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "Ganz verwerfen", onclick: function () {
-              if (!confirm("Alle Änderungen an „" + (t[1] || k.kennung) + "“ verwerfen?")) return;
+            h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "Ganz verwerfen", onclick: function weiter() {
+              if (!gefragt(weiter, this, arguments)("Alle Änderungen an „" + (t[1] || k.kennung) + "“ verwerfen?")) return;
               speichern(sb.from("spiel_korrekturen").delete().eq("kennung", k.kennung)).then(function (r2) {
                 if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
                 kurzMeldung("Verworfen.", ""); neu();
@@ -11158,9 +11203,9 @@ window.Mitglieder = (function () {
 
     box.appendChild(h("p", { class: "meta", style: "margin:8px 0" }, [
       h("button", { type: "button", class: "textknopf", text: "Startfassung aus der App übernehmen", onclick: function () {
-        holeJson("spielzeiten.json", null).then(function (d) {
+        holeJson("spielzeiten.json", null).then(function weiter(d) {
           if (!d || !d.ligen) { meldung("Startfassung nicht gefunden.", "warn"); return; }
-          if (!confirm(d.ligen.length + " Ligen übernehmen? Einträge mit gleichem Namen werden überschrieben.")) return;
+          if (!gefragt(weiter, this, arguments)(d.ligen.length + " Ligen übernehmen? Einträge mit gleichem Namen werden überschrieben.")) return;
           var reihen = d.ligen.map(function (l, i) {
             return { liga: l.liga, gruppe: l.gruppe || null, spielzeit: l.spielzeit || null, pause: l.pause || null,
                      verlaengerung: l.verlaengerung || null, penalty: l.penalty || null, hinweis: l.hinweis || null,
@@ -11190,8 +11235,8 @@ window.Mitglieder = (function () {
           h("small", { style: "display:block;color:var(--dim)", text: [z.gruppe, z.spielzeit].filter(Boolean).join(" · ") || "ohne Angaben" })])])]);
         det.appendChild(formular(z, neu));
         det.appendChild(h("p", { class: "meta", style: "margin:6px 0 0" }, [
-          h("button", { type: "button", class: "textknopf", text: "Liga löschen", onclick: function () {
-            if (!confirm(z.liga + " löschen?")) return;
+          h("button", { type: "button", class: "textknopf", text: "Liga löschen", onclick: function weiter() {
+            if (!gefragt(weiter, this, arguments)(z.liga + " löschen?")) return;
             speichern(sb.from("spielzeiten").delete().eq("liga", z.liga)).then(function () { kurzMeldung("Gelöscht.", ""); neu(); });
           } })]));
         innen.appendChild(det);
@@ -11311,9 +11356,9 @@ window.Mitglieder = (function () {
       // ---- Der Schalter. Wer ihn umlegt, sperrt alle ohne Eintrag aus -
       //      das steht hier so deutlich wie moeglich.
       var schalter = h("input", { type: "checkbox" }); schalter.checked = !!ein.aktiv;
-      schalter.addEventListener("change", function () {
+      schalter.addEventListener("change", function weiter() {
         if (schalter.checked && offen.length
-          && !confirm(offen.length + " freigeschaltete Konten haben kein bezahltes Abo.\n\n"
+          && !gefragt(function () { schalter.checked = true; weiter(); })(offen.length + " freigeschaltete Konten haben kein bezahltes Abo.\n\n"
             + "Wenn du jetzt einschaltest, kommen sie nicht mehr an Einteilungen, Abrechnung, "
             + "Kontakte und alles Weitere - nur noch du.\n\nWirklich einschalten?")) {
           schalter.checked = false; return;
@@ -11452,8 +11497,8 @@ window.Mitglieder = (function () {
           h("small", { style: "display:block;color:var(--dim)", text: [z.feldspieler, z.torwart ? z.torwart + " Torhüter" : ""].filter(Boolean).join(" · ") || "ohne Angaben" })])])]);
         det.appendChild(formular(z, neu));
         det.appendChild(h("p", { class: "meta", style: "margin:6px 0 0" }, [
-          h("button", { type: "button", class: "textknopf", text: "Eintrag löschen", onclick: function () {
-            if (!confirm(z.saison + " · " + z.liga + " löschen?")) return;
+          h("button", { type: "button", class: "textknopf", text: "Eintrag löschen", onclick: function weiter() {
+            if (!gefragt(weiter, this, arguments)(z.saison + " · " + z.liga + " löschen?")) return;
             speichern(sb.from("antrittsstaerken").delete().eq("liga", z.liga).eq("saison", z.saison)).then(function () { kurzMeldung("Gelöscht.", ""); neu(); });
           } })]));
         innen.appendChild(det);
@@ -11750,7 +11795,7 @@ window.Mitglieder = (function () {
       });
     }
     function entfernen(p) {
-      if (!confirm("Konto von " + (p.name || p.email || "diesem Kollegen") + " entfernen?\n\n" +
+      if (!gefragt(entfernen, this, arguments)("Konto von " + (p.name || p.email || "diesem Kollegen") + " entfernen?\n\n" +
                    "Die Profilzeile mit allen Einstellungen wird gelöscht. Der Zugang selbst bleibt bestehen, " +
                    "bis du ihn im Supabase-Dashboard löschst. Meldet sich der Kollege wieder an, taucht er als neue Registrierung auf.")) return;
       speichern(sb.from("profile").delete().eq("id", p.id)).then(function (r) {
@@ -11879,8 +11924,8 @@ window.Mitglieder = (function () {
         if (kontoSuche || kontoFilter) det.open = true;
         freie.forEach(function (p) {
           det.appendChild(zeile(p, [
-            h("button", { type: "button", class: "textknopf", text: "Admin", title: "Zum Admin machen", onclick: function () {
-              if (!confirm((p.name || p.email) + " zum Admin machen? Kann dann freischalten und Admins ernennen.")) return;
+            h("button", { type: "button", class: "textknopf", text: "Admin", title: "Zum Admin machen", onclick: function weiter() {
+              if (!gefragt(weiter, this, arguments)((p.name || p.email) + " zum Admin machen? Kann dann freischalten und Admins ernennen.")) return;
               speichern(sb.from("profile").update({ admin: true }).eq("id", p.id)).then(function (r2) { if (r2 && r2.error) meldung(fehlerText(r2.error), "warn"); neu(); });
             } }),
             h("button", { type: "button", class: "textknopf", text: "sperren", onclick: function () {
@@ -11900,8 +11945,8 @@ window.Mitglieder = (function () {
       if ((kontoSuche || kontoFilter) && admins.length) adet.open = true;
       admins.forEach(function (p) {
         adet.appendChild(zeile({ id: p.id, name: (p.name || p.slug || "(ohne Namen)") + (p.id === session.user.id ? " (du)" : ""), email: p.email },
-          [p.id === session.user.id ? null : h("button", { type: "button", class: "textknopf", text: "Admin entfernen", onclick: function () {
-            if (!confirm((p.name || p.email) + " das Admin-Recht nehmen?")) return;
+          [p.id === session.user.id ? null : h("button", { type: "button", class: "textknopf", text: "Admin entfernen", onclick: function weiter() {
+            if (!gefragt(weiter, this, arguments)((p.name || p.email) + " das Admin-Recht nehmen?")) return;
             speichern(sb.from("profile").update({ admin: false, freigeschaltet: true }).eq("id", p.id)).then(function () { neu(); });
           } })]));
       });
@@ -12097,8 +12142,8 @@ window.Mitglieder = (function () {
           a.bis ? h("div", { class: "meta", text: "gilt bis " + a.bis.split("-").reverse().join(".") }) : null,
           a.termin && a.termin >= heute && frei() ? antwortZeile(a, antworten) : null,
           darf("ankuendigungen") ? h("div", { class: "zweit" }, [
-            h("button", { type: "button", text: "Löschen", onclick: function () {
-              if (!confirm("Ankündigung löschen?")) return;
+            h("button", { type: "button", text: "Löschen", onclick: function weiter() {
+              if (!gefragt(weiter, this, arguments)("Ankündigung löschen?")) return;
               sb.from("ankuendigungen").delete().eq("id", a.id).then(function () { zeigeInfo(); });
             } }),
             a.push && !a.push_gesendet ? h("span", { class: "meta", style: "align-self:center", text: "Push geht beim nächsten Lauf raus (bis 30 Min.)" }) : null
@@ -12789,7 +12834,7 @@ window.Mitglieder = (function () {
         // und es vergessen hat.
         if (meins && z.user_id !== session.user.id) zeile.appendChild(h("button", { type: "button", class: "mf-raus",
           "aria-label": anzeigeName(z.name, z.slug) + " austragen", title: "Austragen", text: "×",
-          onclick: function () { if (confirm(anzeigeName(z.name, z.slug) + " austragen?")) zusageZurueck(z, m).then(danach); } }));
+          onclick: function weiter() { if (gefragt(weiter, this, arguments)(anzeigeName(z.name, z.slug) + " austragen?")) zusageZurueck(z, m).then(danach); } }));
         dabei.appendChild(zeile);
       });
       karte.appendChild(dabei);
@@ -12919,8 +12964,8 @@ window.Mitglieder = (function () {
         meinBox.appendChild(mitfahrtEintrag(mein, spiel, opt));
         meinBox.appendChild(h("div", { class: "mf-zeile" }, [
           h("button", { type: "button", class: "mg-neben", text: "Ändern", onclick: function () { formular(mein.art); } }),
-          h("button", { type: "button", class: "mg-neben", text: "Zurückziehen", onclick: function () {
-            if ((mein.zusagen || []).length && !confirm("Zurückziehen? " + mein.zusagen.length
+          h("button", { type: "button", class: "mg-neben", text: "Zurückziehen", onclick: function weiter() {
+            if ((mein.zusagen || []).length && !gefragt(weiter, this, arguments)("Zurückziehen? " + mein.zusagen.length
                 + (mein.zusagen.length === 1 ? " Kollege hat" : " Kollegen haben") + " schon zugesagt.")) return;
             mitfahrtSetzen(spiel, null).then(function (ok) { if (ok) { kurzMeldung("Zurückgezogen.", ""); if (opt.nachher) opt.nachher(); } });
           } })]));

@@ -31,6 +31,11 @@ ausser Leaflet (von der CDN, nur für Karten) und supabase-js.
 * Vanilla JS im Stil der Umgebung: `var`, `function`, keine Pfeilfunktionen,
   keine Klassen, `document.createElement` bzw. der `h()`-Helfer in
   `mitglieder.js`.
+* Kein `confirm()`: Nachfragen laufen seit Fassung 329 über das Blatt
+  `nachfrage()` (in `mitglieder.js` als `ctx.nachfrage`). Für eine
+  bestehende Stelle reicht `if (!gefragt(fn, this, arguments)(text)) return;`
+  – die Funktion braucht dafür einen Namen (`function weiter() {…}`), und
+  vor der Frage darf nichts stehen, was zweimal laufen nicht verträgt.
 
 ## Änderungen an den grossen Dateien
 

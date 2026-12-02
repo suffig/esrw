@@ -1097,6 +1097,7 @@ def statistik_aus_historie(historie, stand, kennungen=None):
                 "schreibweisen": Counter(), "wochentage": Counter(),
                 "monate": Counter(), "stunden": Counter(), "tage": Counter(),
                 "systeme": Counter(), "vorsaison_bis_heute": 0, "wochen": Counter(),
+                "monate_jetzt": Counter(), "monate_vor": Counter(),
                 "_gesehen": set()})
             # Dasselbe Spiel aus zwei Quellen zaehlt einmal. Die Liste
             # unten bekommt trotzdem beide Zeilen: welche davon gilt,
@@ -1116,6 +1117,10 @@ def statistik_aus_historie(historie, stand, kennungen=None):
                     # Spiele je Woche der laufenden Saison (Montag als
                     # Schluessel) - fuer die Waermekarte (Fassung 325)
                     s["wochen"][(beginn.date() - timedelta(days=beginn.weekday())).isoformat()] += 1
+                    # Saisonverlauf gegen die Vorsaison (Fassung 329)
+                    s["monate_jetzt"][beginn.month] += 1
+                if saison == vor_saison:
+                    s["monate_vor"][beginn.month] += 1
                 # Fuer die Statistikseite (Fassung 320): Saisonverlauf,
                 # Anstosszeiten, Tage mit zwei Spielen, Spielsystem und
                 # der Vergleich mit der Vorsaison am selben Saisontag.
@@ -2954,6 +2959,9 @@ def main():
             "doppel": sum(1 for n in s["tage"].values() if n >= 2),
             "systeme": {str(k): v for k, v in s["systeme"].items()},
             "vorsaison_bis_heute": s["vorsaison_bis_heute"],
+            # Fassung 329: Saeulen dieser Saison, Linie der Vorsaison
+            "monate_saison": [s["monate_jetzt"].get(m, 0) for m in range(1, 13)],
+            "monate_vorsaison": [s["monate_vor"].get(m, 0) for m in range(1, 13)],
             "wochen": sorted(s["wochen"].items()),
             # Mit Slug (Fassung 320): die Zeile fuehrt zur Seite des Kollegen
             "partner": [(name_von.get(k, s["partner_namen"].get(k, k)), n, slug_von_schl.get(k))

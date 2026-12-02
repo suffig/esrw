@@ -67,7 +67,9 @@ def main(ziel):
                 "stunden": [1, 4, 6, 9], "doppel": 1, "systeme": {"2": 12, "3": 13},
                 "anzahl": {"ligen": 2, "hallen": 2, "partner": 3}, "vorsaison_bis_heute": 4,
                 "erste": "2025-09-14", "letzte": spiele[0]["beginn"][:10],
-                "wochen": sorted(wochen.items())}
+                "wochen": sorted(wochen.items()),
+                "monate_saison": [1, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 1],
+                "monate_vorsaison": [3, 2, 1, 1, 0, 0, 0, 1, 3, 4, 5, 3]}
         return {"slug": slug, "name": name, "varianten": [name], "ehemals": False, "statistik": stat,
                 "spiele": [{"beginn": s["beginn"], "treffpunkt": s["treffpunkt"],
                             "rolle": [x["rolle"] for x in s["besetzung"] if x["slug"] == slug][0],

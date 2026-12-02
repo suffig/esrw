@@ -215,6 +215,8 @@ def test_statistik_neu():
            "(%s)" % s["vorsaison_bis_heute"])
     pruefe(s["systeme"][3] == 1 and s["systeme"][2] == 2, "Spielsysteme 3er und 2er gezaehlt")
     pruefe(s["monate"][10] == 2 and s["monate"][2] == 1, "Monate gezaehlt")
+    pruefe(s["monate_vor"][10] == 2 and s["monate_vor"][2] == 1 and not s["monate_jetzt"],
+           "Monate der Vorsaison getrennt von der laufenden")
 
 
 def test_spiel_nr():
