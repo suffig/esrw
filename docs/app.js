@@ -828,7 +828,15 @@
     var t = el("toast");
     clearTimeout(toastTimer);
     if (!text) { toastZu(t); return; }
-    t.textContent = text; t.className = "toast " + (art || "") + (aktion ? " mit-aktion" : "");
+    // Fassung 325: eine Erfolgsmeldung ("... ✓") bekommt einen kurzen
+    // Haken-Moment und - direkt nach einem Tipp, sonst blockt der Browser -
+    // ein leichtes Vibrieren. Der Haken steht dann vorn, nicht doppelt hinten.
+    var erfolg = art === "gut" && /✓\s*$/.test(text);
+    t.textContent = erfolg ? text.replace(/\s*✓\s*$/, "") : text;
+    t.className = "toast " + (art || "") + (aktion ? " mit-aktion" : "") + (erfolg ? " erfolg" : "");
+    if (erfolg && navigator.vibrate && navigator.userActivation && navigator.userActivation.isActive) {
+      try { navigator.vibrate(12); } catch (e) {}
+    }
     if (aktion && aktion.label) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = aktion.label;
       b.addEventListener("click", function () { clearTimeout(toastTimer); toastZu(t); try { aktion.fn(); } catch (e) {} });
@@ -2890,9 +2898,47 @@
     reihe.appendChild(teilen); reihe.appendChild(weg); box.appendChild(reihe);
     return box;
   }
+  // Fassung 325: was ansteht, als Chips in einer Zeile - "2 abrechnen",
+  // "1 Rechnung offen", "Halle bewerten". Bis 324 stand jedes davon als
+  // eigene Karte untereinander, und am Spieltag rutschte das naechste
+  // Spiel aus dem Blick.
+  function aufgabeChip(leiste, text, klein, ziel, farbe, vorher) {
+    var a = document.createElement("a"); a.className = "aufgabe-chip"; a.href = ziel;
+    a.setAttribute("data-farbe", farbe || "orange");
+    if (vorher) a.addEventListener("click", vorher);
+    a.appendChild(document.createElement("i"));
+    var t = document.createElement("span");
+    var b = document.createElement("b"); b.textContent = text; t.appendChild(b);
+    if (klein) { var s = document.createElement("small"); s.textContent = klein; t.appendChild(s); }
+    a.appendChild(t);
+    leiste.appendChild(a);
+    return a;
+  }
   function zeigeNachtrag(p) {
     var ziel = el("nachtrag");
     ziel.innerHTML = "";
+    // Direkt unter der Spieltagskarte, vor der Checkliste - nicht in
+    // #nachtrag, das am Spieltag erst unter der Checkliste steht.
+    var leiste = el("aufgaben");
+    if (!leiste) { leiste = document.createElement("div"); leiste.id = "aufgaben"; leiste.className = "aufgaben-leiste"; }
+    leiste.innerHTML = "";
+    var heldEl = el("held");
+    if (heldEl && heldEl.parentNode && leiste.previousSibling !== heldEl) heldEl.parentNode.insertBefore(leiste, heldEl.nextSibling);
+    if (!profil || profil.slug !== p.slug) leiste.innerHTML = "";
+    // Halle bewerten: das eigene Spiel der letzten drei Tage, wenn die
+    // Halle von mir noch keine Sterne hat
+    if (profil && profil.slug === p.slug && funktion("hallen") && sitzungVorhanden()) {
+      var jetztMs = Date.now();
+      var frisch = (p.spiele || []).filter(function (s) {
+        var t = new Date(s.beginn).getTime(); return s.halle && t < jetztMs - 3600000 && t > jetztMs - 3 * 86400000;
+      }).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; })[0];
+      if (frisch) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
+        return st.eingerichtet && st.session && window.Mitglieder.meineBewertungen ? window.Mitglieder.meineBewertungen() : null;
+      }).then(function (hallen) {
+        if (!hallen || hallen[frisch.halle] || !leiste.isConnected) return;
+        aufgabeChip(leiste, "Halle bewerten", frisch.halle, "#spiel/" + encodeURIComponent(kennungVon(frisch)), "gelb");
+      }).catch(function () {});
+    }
     if (profil && profil.slug === p.slug && funktion("statistik")) {
       var mk = meilensteinKarte(p); if (mk) ziel.appendChild(mk);
       var rh = rueckblickHinweis(p); if (rh) ziel.appendChild(rh);
@@ -2904,7 +2950,12 @@
       return window.Mitglieder.offeneAbrechnungen(p.slug, 21);
     }).then(function (offen) {
       if (ziel._lauf !== lauf) return;
-      if (offen && offen.length) ziel.appendChild(handlungszeile(offen));
+      if (offen && offen.length) {
+        var mit = offen.filter(function (o) { return o.betrag != null; }), summe = 0;
+        mit.forEach(function (o) { summe += o.betrag; });
+        aufgabeChip(leiste, offen.length === 1 ? "1 Spiel abrechnen" : offen.length + " Spiele abrechnen",
+          summe ? euroText(summe) + " warten" : "", "#mitglieder", "orange");
+      }
       // Fassung 323: die Zahl offener Spiele auch am App-Symbol (iOS ab
       // 16.4 auf dem Home-Bildschirm, Android, Desktop-Chrome).
       try {
@@ -2918,60 +2969,13 @@
         ? window.Mitglieder.offeneRechnungen(p.slug, 30) : [];
     }).then(function (rg) {
       if (!rg || !rg.length || ziel._lauf !== lauf) return;
-      ziel.appendChild(geldzeile(rg));
+      var summe = 0; rg.forEach(function (x) { summe += x.betrag; });
+      aufgabeChip(leiste, rg.length === 1 ? "1 Rechnung offen" : rg.length + " Rechnungen offen",
+        euroText(summe) + " · über 30 Tage", "#mitglieder/abrechnung", "rot",
+        function () { if (window.Mitglieder && window.Mitglieder.geldZeigen) window.Mitglieder.geldZeigen(); });
     }).catch(function () {});
   }
 
-  // Geschriebene Rechnungen ohne Geld seit ueber 30 Tagen. In der
-  // Abrechnung stehen sie unter "Geld" - aber nur, wenn man nachsieht.
-  // Ein Tipp fuehrt genau dorthin.
-  function geldzeile(rg) {
-    var a = document.createElement("a"); a.className = "tun"; a.href = "#mitglieder/abrechnung";
-    a.addEventListener("click", function () {
-      if (window.Mitglieder && window.Mitglieder.geldZeigen) window.Mitglieder.geldZeigen();
-    });
-    var punkt = document.createElement("span"); punkt.className = "punkt offen"; a.appendChild(punkt);
-    var mitte = document.createElement("span");
-    var b = document.createElement("b");
-    b.textContent = rg.length === 1 ? "Rechnung " + rg[0].nummer + " ist noch offen"
-                                    : rg.length + " Rechnungen sind noch offen";
-    mitte.appendChild(b);
-    var summe = 0; rg.forEach(function (x) { summe += x.betrag; });
-    var s = document.createElement("small");
-    s.textContent = (rg.length === 1 ? "" : "zusammen ") + euroText(summe) + " · seit über 30 Tagen kein Geld";
-    mitte.appendChild(s); a.appendChild(mitte);
-    var pf = document.createElement("span"); pf.className = "pfeil"; pf.textContent = "›"; a.appendChild(pf);
-    return a;
-  }
-
-  // Eine Zeile, die sagt, was ansteht, samt den Betraegen, um die es
-  // geht. Bis zu zwei werden genannt, danach die Summe -
-  // "80,00 € und 85,00 €" liest sich, eine Aufzaehlung von acht nicht mehr.
-  function handlungszeile(offen) {
-    var mit = offen.filter(function (o) { return o.betrag != null; });
-    var a = document.createElement("a"); a.className = "tun"; a.href = "#mitglieder";
-    var punkt = document.createElement("span"); punkt.className = "punkt offen"; a.appendChild(punkt);
-    var mitte = document.createElement("span");
-    var b = document.createElement("b");
-    b.textContent = offen.length === 1 ? "Ein Spiel abrechnen" : offen.length + " Spiele abrechnen";
-    mitte.appendChild(b);
-    var s = document.createElement("small");
-    if (!mit.length) s.textContent = offen.length === 1 ? offen[0].text : "seit " + offen[offen.length - 1].text;
-    else if (mit.length === 1) s.textContent = mit[0].betragText + " wartet auf dich";
-    // "120,00 EUR und 120,00 EUR" sieht aus wie eine doppelt
-    // ausgegebene Zahl - im eigenen Durchgang erst fuer einen Fehler
-    // gehalten. Sind beide gleich, zaehlt die Zeile sie.
-    else if (mit.length === 2) s.textContent = mit[0].betragText === mit[1].betragText
-      ? "zweimal " + mit[0].betragText + " warten auf dich"
-      : mit[0].betragText + " und " + mit[1].betragText + " warten auf dich";
-    else {
-      var summe = 0; mit.forEach(function (o) { summe += o.betrag; });
-      s.textContent = "zusammen " + euroText(summe) + " warten auf dich";
-    }
-    mitte.appendChild(s); a.appendChild(mitte);
-    var pf = document.createElement("span"); pf.className = "pfeil"; pf.textContent = "\u203a"; a.appendChild(pf);
-    return a;
-  }
   function euroText(n) {
     return (Math.round((n || 0) * 100) / 100).toLocaleString("de-DE",
       { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -3973,6 +3977,46 @@
     }
     return box;
   }
+  // Die Saison als Waermekarte (Fassung 325): je Monat eine Zeile, je
+  // Woche ein Feld, dunkler je mehr Spiele. Gepfiffene Wochen aus der
+  // Statistik (wochen), kommende aus dem eigenen Plan - gestrichelt.
+  function waermeKarte(s, p) {
+    var gepfiffen = {}; (s.wochen || []).forEach(function (w) { gepfiffen[w[0]] = w[1]; });
+    var geplant = {};
+    function montag(d) { var m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; }
+    function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    var jetzt = new Date();
+    if (p && istEigen(p.slug)) (p.spiele || []).forEach(function (sp) {
+      var b = new Date(sp.beginn); if (b > jetzt) { var k = iso(montag(b)); geplant[k] = (geplant[k] || 0) + 1; }
+    });
+    if (!Object.keys(gepfiffen).length && !Object.keys(geplant).length) return null;
+    var jahr = parseInt(String(daten.saison || "").slice(0, 4), 10) || (jetzt.getMonth() >= 6 ? jetzt.getFullYear() : jetzt.getFullYear() - 1);
+    var box = statKarte("Deine Saison Woche für Woche", "gruen");
+    var gitter = document.createElement("div"); gitter.className = "waerme";
+    var MON = ["Aug", "Sep", "Okt", "Nov", "Dez", "Jan", "Feb", "Mär", "Apr", "Mai"];
+    var heuteMontag = iso(montag(jetzt));
+    for (var mi = 0; mi < 10; mi++) {
+      var mj = mi < 5 ? jahr : jahr + 1, mm = (mi + 7) % 12;
+      var reihe = document.createElement("div"); reihe.className = "waerme-reihe";
+      var nm = document.createElement("span"); nm.textContent = MON[mi]; reihe.appendChild(nm);
+      // Wochen, deren Montag in diesen Monat faellt
+      var d = montag(new Date(mj, mm, 1)); if (d.getMonth() !== mm) d.setDate(d.getDate() + 7);
+      for (; d.getMonth() === mm; d.setDate(d.getDate() + 7)) {
+        var k = iso(d), n = gepfiffen[k] || 0, g = geplant[k] || 0;
+        var feld = document.createElement("i");
+        feld.className = "waerme-feld" + (n ? " stufe" + Math.min(3, n) : "") + (!n && g ? " geplant" : "") + (k === heuteMontag ? " jetzt" : "");
+        feld.title = "Woche ab " + d.getDate() + "." + (d.getMonth() + 1) + ".: " + (n ? n + " gepfiffen" : "") + (g ? (n ? ", " : "") + g + " geplant" : "") + (!n && !g ? "kein Spiel" : "");
+        if (n || g) feld.textContent = String(n || g);
+        reihe.appendChild(feld);
+      }
+      gitter.appendChild(reihe);
+    }
+    box.appendChild(gitter);
+    var leg = document.createElement("p"); leg.className = "meta stat-fuss";
+    leg.textContent = "Dunkler = mehr Spiele in der Woche. Umrandet: eingeteilt, noch nicht gespielt.";
+    box.appendChild(leg);
+    return box;
+  }
   function anstossKarte(stunden) {
     if (!stunden || !stunden.some(function (n) { return n; })) return null;
     var NAMEN = ["vor 12 Uhr", "12 bis 16 Uhr", "16 bis 19 Uhr", "ab 19 Uhr"];
@@ -4035,6 +4079,7 @@
     });
     ziel.appendChild(zahlen);
     [rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p),
+     waermeKarte(s, p),
      monatsKarte(s.monate),
      balken("Meiste Ligen", s.ligen, "lila", function (n) { return ligaFarbe(n).punkt; }),
      balken("Meiste Hallen", s.hallen, "tuerkis"),
@@ -5028,7 +5073,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { spielNr: spielNr, abzeichen: ABZEICHEN, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { spielNr: spielNr, abzeichen: ABZEICHEN, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die

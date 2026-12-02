@@ -52,6 +52,13 @@ def main(ziel):
 
     def person(name, slug, i):
         meine = [s for s in spiele if any(x["slug"] == slug for x in s["besetzung"])]
+        # Spiele je Woche (Montag), wie esrw_ical.py sie fuer die Waermekarte zaehlt
+        wochen = {}
+        for s in meine:
+            if s["vergangen"]:
+                tag = datetime.date.fromisoformat(s["beginn"][:10])
+                m = (tag - datetime.timedelta(days=tag.weekday())).isoformat()
+                wochen[m] = wochen.get(m, 0) + 1
         stat = {"gesamt": 20 + i * 30, "saison": len(meine), "rollen": {"SR": 12, "HSR": 5 + i, "LSR": 8},
                 "ligen": [["U17 Oberliga", 7]], "ligen_alle": [["U17 Oberliga", 7], ["DNL Division 1", 2]],
                 "hallen": [["Sporthalle Nord", 6]], "hallen_alle": [["Sporthalle Nord", 6], ["Halle Ost", 2]],
@@ -59,7 +66,8 @@ def main(ziel):
                 "wochentage": [0, 1, 0, 1, 0, 6, 2], "monate": [2, 3, 1, 0, 0, 0, 0, 1, 3, 4, 5, 3],
                 "stunden": [1, 4, 6, 9], "doppel": 1, "systeme": {"2": 12, "3": 13},
                 "anzahl": {"ligen": 2, "hallen": 2, "partner": 3}, "vorsaison_bis_heute": 4,
-                "erste": "2025-09-14", "letzte": spiele[0]["beginn"][:10]}
+                "erste": "2025-09-14", "letzte": spiele[0]["beginn"][:10],
+                "wochen": sorted(wochen.items())}
         return {"slug": slug, "name": name, "varianten": [name], "ehemals": False, "statistik": stat,
                 "spiele": [{"beginn": s["beginn"], "treffpunkt": s["treffpunkt"],
                             "rolle": [x["rolle"] for x in s["besetzung"] if x["slug"] == slug][0],

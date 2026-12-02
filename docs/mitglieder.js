@@ -5354,6 +5354,7 @@ window.Mitglieder = (function () {
         summe += betrag;
         var zelle = h("div", { class: "tag" + (amTag.length ? " hat" : "") + (offenDa ? " offen" : alleFertig ? " fertig" : "") + (key === heute ? " heute" : "") }, [h("b", { text: String(t) }), amTag.length ? h("em", { text: betrag ? euro(betrag).replace(",00", "") : (amTag.length + "×") }) : null]);
         if (amTag.length) (function (sp) { zelle.addEventListener("click", function () { abrechnungSprung(sp.kennung); rendereAbrechnung(); }); })(amTag[0]);
+        if (amTag.length && amTag[0].liga && ctx.ligaFarbe) zelle.appendChild(h("i", { class: "kal-liga", style: "background:" + ctx.ligaFarbe(amTag[0].liga).punkt }));
         raster.appendChild(zelle);
       }
       box.appendChild(raster);
@@ -6782,7 +6783,7 @@ window.Mitglieder = (function () {
       : "Keine Spiele in dieser Auswahl." }));
 
     // Nach Monat gruppiert: Anzahl, Summe, fehlende Betraege
-    var monat = null;
+    var monat = null, gruppe = null;
     liste.forEach(function (sp) {
       var d = new Date(sp.beginn), m = d.getFullYear() + "-" + d.getMonth();
       if (m !== monat) {
@@ -6798,8 +6799,12 @@ window.Mitglieder = (function () {
         var rechts = h("span", { class: "mg-monat-aktion" });
         kopf.appendChild(rechts);
         inhalt.appendChild(kopf);
+        // Die Karten eines Monats in einem Behaelter - auf breiten
+        // Bildschirmen stehen sie zweispaltig (Fassung 325)
+        gruppe = h("div", { class: "mg-monatsgruppe" });
+        inhalt.appendChild(gruppe);
       }
-      inhalt.appendChild(eintrag(sp));
+      gruppe.appendChild(eintrag(sp));
     });
 
     weitereAnhaengen();
@@ -7303,7 +7308,8 @@ window.Mitglieder = (function () {
     var details = h("div", { class: "mg-details versteckt" });
     var wahl = h("input", { type: "checkbox", class: "check mg-wahl" }); wahl.checked = !!auswahl[sp.kennung];
     wahl.addEventListener("change", function () { if (wahl.checked) auswahl[sp.kennung] = sp; else delete auswahl[sp.kennung]; zeile.classList.toggle("gewaehlt", wahl.checked); auswahlLeiste(); });
-    var zeile = h("div", { class: "spiel karte mg-eintrag" + (vergangen ? "" : " war") + (b.betrag != null ? " erfasst" : "") + (e.bezahlt ? " bezahlt" : "") + (auswahl[sp.kennung] ? " gewaehlt" : ""), "data-kennung": sp.kennung.replace(/"/g, "") }, [
+    var zeile = h("div", { class: "spiel karte mg-eintrag" + (vergangen ? "" : " war") + (b.betrag != null ? " erfasst" : "") + (e.bezahlt ? " bezahlt" : "") + (auswahl[sp.kennung] ? " gewaehlt" : "") + (sp.liga && ctx.ligaFarbe ? " mit-liga" : ""),
+      style: sp.liga && ctx.ligaFarbe ? "--liga-linie:" + ctx.ligaFarbe(sp.liga).punkt : null, "data-kennung": sp.kennung.replace(/"/g, "") }, [
       h("div", { class: "mg-kopf", onclick: function (ev) { if (ev.target.closest("input, button, a, label")) return; if (zeile._gewischt) return; if (auswahlModus) { wahl.checked = !wahl.checked; wahl.dispatchEvent(new Event("change")); return; } details.classList.toggle("versteckt"); zeile.classList.toggle("offen", !details.classList.contains("versteckt")); } }, [
         h("div", { class: "mg-wahlfeld" + (auswahlModus ? "" : " versteckt") }, [wahl]),
         h("div", { class: "kopfzeile" }, [
@@ -12331,6 +12337,14 @@ window.Mitglieder = (function () {
     inhalt.appendChild(h("div", { class: "karte fahrtenbuch", style: "padding:4px 14px 12px" }, [box]));
   }
 
+  // Welche Hallen ich schon bewertet habe - fuer den Chip auf Start
+  function meineBewertungen() {
+    if (!sb || !session) return Promise.resolve(null);
+    return Promise.resolve(sb.from("hallen_bewertung").select("halle").eq("user_id", session.user.id)).then(function (r) {
+      if (!r || r.error) return null;
+      var m = {}; (r.data || []).forEach(function (z) { m[z.halle] = 1; }); return m;
+    }, function () { return null; });
+  }
   // ---- Hallen bewerten (Fassung 324, v66) --------------------------------
   // Mittelwert aller Bewertungen und, wer ueber die Spielseite kommt, die
   // eigene zum Antippen. Eine Bewertung je Person und Halle; nochmal
@@ -12899,7 +12913,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, meineBewertungen: meineBewertungen, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist

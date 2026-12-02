@@ -4292,6 +4292,48 @@
   .fehler-zeile summary small { color:var(--dim); }
   .fehler-stapel { white-space:pre-wrap; overflow-wrap:anywhere; font-size:var(--s-xs); background:var(--karte);
     padding:8px; border-radius:8px; max-height:220px; overflow:auto; }
+  /* ===== Fassung 325 ===== */
+  /* Aufgaben als Chips in einer Zeile */
+  .aufgaben-leiste { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 0 12px; padding:2px 0; }
+  .aufgaben-leiste::-webkit-scrollbar { display:none; }
+  .aufgaben-leiste:empty { display:none; }
+  .aufgabe-chip { flex:0 0 auto; display:inline-flex; align-items:center; gap:8px; min-height:48px; padding:6px 16px 6px 12px;
+    border-radius:24px; background:var(--karte); border:1px solid var(--linie); color:inherit; text-decoration:none; max-width:78vw; }
+  .aufgabe-chip > i { flex:0 0 auto; width:10px; height:10px; border-radius:50%; background:var(--f); box-shadow:0 0 0 3px var(--fh); }
+  .aufgabe-chip span { display:flex; flex-direction:column; min-width:0; }
+  .aufgabe-chip b { font-size:var(--s-s); font-weight:800; white-space:nowrap; }
+  .aufgabe-chip small { font-size:var(--s-xs); color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  [data-farbe="gelb"] { --f:#c99400; --fh:#fdf3d6; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) [data-farbe="gelb"] { --f:#f2c94c; --fh:#3a3110; } }
+  :root[data-theme="dark"] [data-farbe="gelb"] { --f:#f2c94c; --fh:#3a3110; }
+  /* Ligafarbe auch in der Abrechnung */
+  .mg-eintrag.mit-liga { box-shadow:inset 4px 0 0 var(--liga-linie); }
+  .mg-kal .tag { position:relative; }
+  .kal-liga { position:absolute; top:4px; right:4px; width:7px; height:7px; border-radius:50%; }
+  /* Erfolgsmoment */
+  @keyframes erfolg-pop { 0% { transform:scale(.3); } 60% { transform:scale(1.25); } 100% { transform:scale(1); } }
+  .toast.erfolg::before { content:"✓"; display:inline-grid; place-items:center; width:22px; height:22px; margin-right:8px;
+    border-radius:50%; background:var(--gut); color:#fff; font-weight:800; font-size:.8rem; vertical-align:-5px;
+    animation:erfolg-pop .4s cubic-bezier(.3,1.6,.5,1); }
+  @media (prefers-reduced-motion: reduce) { .toast.erfolg::before { animation:none; } }
+  /* Waermekarte der Saison */
+  .waerme { display:flex; flex-direction:column; gap:4px; }
+  .waerme-reihe { display:grid; grid-template-columns:36px repeat(5, minmax(0, 1fr)); gap:4px; align-items:center; }
+  .waerme-reihe > span { font-size:var(--s-xs); color:var(--dim); font-weight:700; }
+  .waerme-feld { display:grid; place-items:center; height:30px; border-radius:7px; background:var(--linie);
+    font-style:normal; font-size:var(--s-xs); font-weight:800; color:var(--dim); }
+  .waerme-feld.stufe1 { background:color-mix(in srgb, var(--f) 35%, var(--karte)); color:var(--text); }
+  .waerme-feld.stufe2 { background:color-mix(in srgb, var(--f) 65%, var(--karte)); color:#fff; }
+  .waerme-feld.stufe3 { background:var(--f); color:#fff; }
+  .waerme-feld.geplant { background:transparent; box-shadow:inset 0 0 0 2px var(--f); color:var(--f); }
+  .waerme-feld.jetzt { outline:2px solid var(--text); outline-offset:1px; }
+  /* Breite Bildschirme: Statistik und Abrechnung zweispaltig */
+  @media (min-width: 900px) {
+    #statistik { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:16px; align-items:start; }
+    #statistik > * { grid-column:1 / -1; }
+    #statistik > .balken.karte { grid-column:auto; margin-top:8px; }
+    .mg-monatsgruppe { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:16px; align-items:start; }
+  }
   /* Fassung 324: Hallen bewerten */
   .bewertung { margin:0 0 10px; }
   .bewertung-mittel { display:flex; gap:8px; flex-wrap:wrap; }
@@ -4862,6 +4904,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=324"></script>
+<script src="app.js?v=325"></script>
 </body>
 </html>
