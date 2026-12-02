@@ -287,7 +287,43 @@ def sichern():
         heute.isoformat(), len(daten), zeilen, groesse // 1024,
         (", %d nicht lesbar: %s" % (len(fehler), ", ".join(sorted(fehler)))) if fehler else "",
         (", %d alte entfernt" % len(weg)) if weg else ""))
+    if not fehler:
+        speicher_pruefen(url, dienst)
     return 0
+
+
+# Was der Free Plan von Supabase hergibt - dieselben Zahlen wie FREI_DB und
+# FREI_BUCKET in mitglieder.js.
+FREI_DB = 500 * 1024 * 1024
+FREI_DATEIEN = 1024 * 1024 * 1024
+WARNEN_AB = 0.8
+
+
+def speicher_pruefen(url, dienst):
+    """Einmal am Tag: wie voll sind Datenbank und Dateispeicher? Ab 80 %
+    ein Issue - vorher merkte man es erst, wenn ein Upload scheiterte.
+    Braucht speicher_stand() aus schema.sql v64; fehlt sie, nur ein Satz
+    im Protokoll."""
+    req = urllib.request.Request(
+        url.rstrip("/") + "/rest/v1/rpc/speicher_stand", data=b"{}", method="POST",
+        headers={"apikey": dienst, "Authorization": "Bearer " + dienst, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            stand = json.loads(r.read().decode("utf-8") or "{}")
+    except Exception as e:
+        print("Speicherstand nicht abfragbar (%s) - schema.sql v64 eingespielt?" % str(e)[:100])
+        return None
+    db, dateien = int(stand.get("datenbank") or 0), int(stand.get("dateien") or 0)
+    print("Speicher: Datenbank %d MB von %d MB, Dateien %d MB von %d MB." % (
+        db // 2 ** 20, FREI_DB // 2 ** 20, dateien // 2 ** 20, FREI_DATEIEN // 2 ** 20))
+    voll = [(name, wert / grenze) for name, wert, grenze in
+            (("Datenbank", db, FREI_DB), ("Dateispeicher", dateien, FREI_DATEIEN)) if wert >= grenze * WARNEN_AB]
+    if voll:
+        alarm("Speicher: %s zu %d %% voll" % (voll[0][0], round(voll[0][1] * 100)),
+              "\n".join("%s: %d %% der Grenze des Free Plans." % (n, round(a * 100)) for n, a in voll)
+              + "\n\nWege: alte Belege und Dokumente aufraeumen, Dateien zu Cloudflare R2 "
+                "auslagern, oder Supabase Pro. Den Stand zeigt die App unter Admin -> Speicher.")
+    return stand
 
 
 def zeigen(pfad):

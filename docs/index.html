@@ -4240,6 +4240,24 @@
   a.reihe-link { color:inherit; text-decoration:none; min-height:44px; align-content:center; border-radius:8px; }
   a.reihe-link > div::after { content:" ›"; color:var(--dim); }
   .spiel-id { text-align:center; margin:14px 0 4px; }
+  /* Fassung 322: Meilenstein-Karte und Kartenwechsel */
+  .meilenstein { padding:16px; background:linear-gradient(135deg, var(--akzent), #7b3fd0); color:#fff; border:0; }
+  .meilenstein b { display:block; font-size:var(--s-3xl); font-weight:800; }
+  .meilenstein p { margin:4px 0 10px; color:rgba(255,255,255,.9); }
+  .meilenstein .zweit button { background:rgba(255,255,255,.16); color:#fff; border-color:rgba(255,255,255,.35); }
+  .meilenstein .zweit button.haupt { background:#fff; color:var(--akzent); }
+  .karten-wechsel { display:inline-flex; align-items:center; min-height:44px; font-weight:700; margin-left:auto; }
+  .stat-karte-link { margin-top:12px; min-height:44px; }
+  /* Fassung 322: Einsaetze je Schiedsrichter (Pflege) */
+  .einsatz-wahl { display:flex; gap:8px; flex-wrap:wrap; }
+  .einsatz-wahl select { flex:1 1 140px; min-height:44px; }
+  .einsatz-zeile { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center;
+    padding:8px 0; border-top:1px solid var(--linie); color:inherit; text-decoration:none; min-height:44px; }
+  .einsatz-name b { display:block; overflow-wrap:anywhere; }
+  .einsatz-name small { display:block; color:var(--dim); font-size:var(--s-xs); }
+  .einsatz-strich { display:block; height:5px; border-radius:3px; background:var(--akzent); margin-top:5px; }
+  .einsatz-zahl { font-weight:800; font-size:var(--s-xl); font-variant-numeric:tabular-nums; min-width:2ch; text-align:right; }
+  .einsatz-zeile.ohne .einsatz-zahl { color:var(--warn); }
   .spiel-id .textknopf { font-variant-numeric:tabular-nums; letter-spacing:.04em; color:var(--dim); }
 
   /* ===== Fassung 313 ================================================== */
@@ -4780,6 +4798,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=321"></script>
+<script src="app.js?v=322"></script>
 </body>
 </html>

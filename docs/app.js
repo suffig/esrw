@@ -658,7 +658,10 @@
   });
   document.addEventListener("mg-sitzung", function () {
     adminKnopfZeigen(); tabDritterAnwenden();
-    fremdeRechtPruefen().then(function () { if (daten) ausHash(); });
+    // Neue Sitzung, neue Rechte: der Archivschluessel und das aus der
+    // Datenbank gebaute Archiv gehoeren zur alten.
+    archivKey = null; archivKeyLauf = null; archivDaten = null;
+    Promise.all([fremdeRechtPruefen(), statistikHolen()]).then(function () { if (daten) ausHash(); });
   });
   // Tipp auf den Reiter, auf dem man schon steht: nach oben scrollen
   Array.prototype.forEach.call(document.querySelectorAll(".leiste button"), function (b) {
@@ -1403,8 +1406,10 @@
       var anzahl = document.createElement("span");
       anzahl.className = "anzahl" + (n ? "" : " ruhig");
       // Wer gerade nichts hat, bleibt in der Liste - dann sagt die Zeile,
-      // wann er zuletzt gepfiffen hat, statt nur eine nackte Null.
-      var zuletzt = !n && p.statistik && p.statistik.letzte;
+      // wann er zuletzt gepfiffen hat, statt nur eine nackte Null. Seit
+      // Fassung 322 nur noch bei sich selbst oder mit dem Recht "archiv":
+      // das Datum stammt aus dem Archiv des Kollegen.
+      var zuletzt = !n && (istEigen(p.slug) || fremdeErlaubt) && p.statistik && p.statistik.letzte;
       anzahl.textContent = n ? n + (n === 1 ? " Spiel" : " Spiele")
         : zuletzt ? "zuletzt " + zuletzt.split("-").reverse().join(".") : "kein Spiel";
       b.appendChild(name); b.appendChild(anzahl);
@@ -1629,8 +1634,30 @@
       if (schnee > 0) { text += ", Schnee, mehr Zeit einplanen"; warnt = true; }
       else if (temp <= 2 && regen > 0) { text += ", Glättegefahr"; warnt = true; }
       else if ([56, 57, 66, 67].indexOf(code) >= 0) { text += ", gefrierender Regen"; warnt = true; }
-      return { text: text, warnt: warnt };
+      // Fassung 322: wie viel frueher los. Dieselben Stufen wie
+      // wetter_puffer() in push_senden.py - Push und App nennen sonst
+      // zwei verschiedene Abfahrten.
+      var pf = wetterPuffer(temp, regen, schnee, code);
+      return { text: text, warnt: warnt, puffer: pf[0], grund: pf[1] };
     });
+  }
+  function wetterPuffer(temp, regen, schnee, code) {
+    if (schnee > 0) return [20, "Schnee"];
+    if ([56, 57, 66, 67].indexOf(code) >= 0) return [20, "gefrierendem Regen"];
+    if (temp <= 2 && regen > 0) return [15, "Glättegefahr"];
+    if ([95, 96, 99].indexOf(code) >= 0) return [10, "Gewitter"];
+    if (code === 65 || code === 82 || regen >= 4) return [10, "Starkregen"];
+    if (code === 45 || code === 48) return [10, "Nebel"];
+    return [0, null];
+  }
+  // Zieht eine gerechnete Abfahrt nach vorn, wenn das Wetter es verlangt.
+  // fertig(neueZeit, zusatzText) wird nur gerufen, wenn sich etwas aendert.
+  function abfahrtNachWetter(halle, ab, fertig) {
+    if (!funktion("wetter") || !halle || !daten.hallen || !daten.hallen[halle]) return;
+    wetterFuer(daten.hallen[halle], ab).then(function (w) {
+      if (!w || !w.puffer) return;
+      fertig(new Date(ab.getTime() - w.puffer * 60000), w.puffer + " Min. früher wegen " + w.grund);
+    }).catch(function () {});
   }
   function wetterZeile(koord, zeit, wann) {
     var z = document.createElement("div"); z.className = "wetter";
@@ -1832,6 +1859,11 @@
           s1.textContent = sk.minuten + " Min., " + kmDeutsch(sk.km) + " km · " + verkehrText();
           t1.appendChild(s1); abfahrtZeile.appendChild(t1);
           abfahrtZeile.classList.remove("versteckt");
+          abfahrtNachWetter(s.halle, ab, function (neu, zusatz) {
+            if (!b1.isConnected) return;
+            b1.textContent = "Losfahren um " + uhr(neu);
+            s1.textContent += " · " + zusatz;
+          });
         }).catch(function () {});
     }
     if (s.hinweis) { var hw = document.createElement("div"); hw.className = "achtung"; hw.textContent = "⚠ " + s.hinweis; ort.appendChild(hw); }
@@ -2667,6 +2699,13 @@
         // Fuer heldFahrt(): wer jemanden abholt, muss um den Umweg frueher los
         h._ab = ab; h._abFett = zb; h._abKlein = zs; h._abKleinText = zs.textContent;
         if (h._abgleich) h._abgleich();
+        abfahrtNachWetter(s.halle, ab, function (neu, zusatz) {
+          if (!zb.isConnected) return;
+          h._ab = neu; zb.textContent = uhr(neu);
+          zs.textContent += " · " + zusatz; h._abKleinText = zs.textContent;
+          if (h._abfahrtSetzen) h._abfahrtSetzen(neu);
+          if (h._abgleich) h._abgleich();
+        });
         if (ak && ak.parentNode === h) { h.insertBefore(z, ak); return; }
         h.appendChild(z);
       }).catch(function () {});
@@ -2726,9 +2765,33 @@
 
   // ----------------------------------------------------- Nachtrag-Hinweis
 
+  // Meilensteine (Fassung 322): beim 10., 25., 50., 100. ... Spiel eine
+  // Karte auf der eigenen Startseite, bis man sie wegtippt. Nur, wenn der
+  // Meilenstein in dieser Saison erreicht wurde - wer die App mit 87
+  // Spielen zum ersten Mal oeffnet, bekommt keinen Glueckwunsch zum 75.
+  var MEILENSTEINE = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
+  function meilensteinKarte(p) {
+    var s = p.statistik; if (!s || !s.gesamt) return null;
+    var erreicht = MEILENSTEINE.filter(function (m) { return m <= s.gesamt && m > s.gesamt - (s.saison || 0); }).pop();
+    if (!erreicht || String(erreicht) === lesen("meilenstein")) return null;
+    var box = document.createElement("div"); box.className = "karte meilenstein";
+    var b = document.createElement("b"); b.textContent = erreicht + " Spiele!"; box.appendChild(b);
+    var t = document.createElement("p");
+    t.textContent = "Dein " + erreicht + ". Einsatz steht im Archiv" + (s.erste ? ", gezählt " + seitText(s.erste) : "")
+      + ". Glückwunsch – und danke fürs Pfeifen.";
+    box.appendChild(t);
+    var reihe = document.createElement("div"); reihe.className = "zweit";
+    var teilen = document.createElement("button"); teilen.type = "button"; teilen.className = "haupt"; teilen.textContent = "Als Bild teilen";
+    teilen.addEventListener("click", function () { rueckblickBild(p, teilen); });
+    var weg = document.createElement("button"); weg.type = "button"; weg.textContent = "Ausblenden";
+    weg.addEventListener("click", function () { schreiben("meilenstein", String(erreicht)); box.remove(); });
+    reihe.appendChild(teilen); reihe.appendChild(weg); box.appendChild(reihe);
+    return box;
+  }
   function zeigeNachtrag(p) {
     var ziel = el("nachtrag");
     ziel.innerHTML = "";
+    if (profil && profil.slug === p.slug && funktion("statistik")) { var mk = meilensteinKarte(p); if (mk) ziel.appendChild(mk); }
     if (!profil || profil.slug !== p.slug || !funktion("abrechnung")) return;
     var lauf = ziel._lauf = {};
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
@@ -3540,7 +3603,7 @@
     return box;
   }
   // Kleine Tatsachen, die keine eigene Grafik brauchen
-  function faktenKarte(s) {
+  function faktenKarte(s, p) {
     var a = s.anzahl || {}, zeilen = [];
     if (a.ligen) zeilen.push(["Ligen", a.ligen + " verschiedene"]);
     if (a.hallen) zeilen.push(["Hallen", a.hallen + " verschiedene"]);
@@ -3564,6 +3627,15 @@
       dl.appendChild(dt); dl.appendChild(dd);
     });
     box.appendChild(dl);
+    // Die eigenen Hallen auf der Karte - nur fuer sich selbst, die Karte
+    // zeigt immer die Hallen des angemeldeten Kontos.
+    if (p && istEigen(p.slug) && funktion("hallen") && (s.hallen_alle || s.hallen || []).length) {
+      var km = document.createElement("a"); km.className = "reihe-knopf stat-karte-link"; km.href = "#karte/meine";
+      km.appendChild(ikone("i-pin"));
+      var kt = document.createElement("span"); kt.textContent = "Meine Hallen auf der Karte"; km.appendChild(kt);
+      var kp = document.createElement("span"); kp.className = "pfeil"; kp.textContent = "›"; km.appendChild(kp);
+      box.appendChild(km);
+    }
     return box;
   }
   // Saisonverlauf als Saeulen, August bis Mai (Juni und Juli nur, wenn
@@ -3666,7 +3738,7 @@
       zahlen.appendChild(k);
     });
     ziel.appendChild(zahlen);
-    [rollenKarte(s), faktenKarte(s),
+    [rollenKarte(s), faktenKarte(s, p),
      monatsKarte(s.monate),
      balken("Meiste Ligen", s.ligen, "lila", function (n) { return ligaFarbe(n).punkt; }),
      balken("Meiste Hallen", s.hallen, "tuerkis"),
@@ -3686,41 +3758,69 @@
     }
   }
 
-  // Zeichnet die Saison auf eine Leinwand (1080x1350) und teilt sie als PNG
+  // Zeichnet die Saison auf eine Leinwand (1080x1350) und teilt sie als PNG.
+  // Seit Fassung 322 mit Rollenstreifen und Saisonverlauf - dieselben
+  // Bausteine wie die Statistikseite, damit Bild und Seite gleich erzaehlen.
   function rueckblickBild(p, knopf) {
     var s = p.statistik, c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
     var x = c.getContext("2d");
     var g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, "#0c0d10"); g.addColorStop(1, "#33353d");
     x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
     x.fillStyle = "#e30613"; x.fillRect(0, 0, 18, 1350);
-    // Logo oben rechts, wenn es geladen ist
     try { var lg = document.querySelector(".marke .logo"); if (lg && lg.complete && lg.naturalWidth) { x.save(); x.beginPath(); x.roundRect(900, 60, 120, 120, 26); x.clip(); x.drawImage(lg, 900, 60, 120, 120); x.restore(); } } catch (e) {}
-    // Puck als Deko
-    x.fillStyle = "rgba(0,0,0,.25)"; x.beginPath(); x.ellipse(900, 1180, 150, 55, 0, 0, Math.PI * 2); x.fill();
-    x.fillStyle = "#15161a"; x.fillRect(750, 1100, 300, 80); x.beginPath(); x.ellipse(900, 1180, 150, 55, 0, 0, Math.PI); x.fill();
-    x.fillStyle = "#2c2e34"; x.beginPath(); x.ellipse(900, 1100, 150, 55, 0, 0, Math.PI * 2); x.fill();
     var schrift = "Manrope, -apple-system, Segoe UI, Roboto, sans-serif";
     x.fillStyle = "rgba(255,255,255,.75)"; x.font = "700 34px " + schrift; x.fillText("SAISON " + (daten.saison || "").toUpperCase(), 80, 120);
     x.fillStyle = "#fff"; x.font = "800 64px " + schrift; x.fillText(p.name.split(",").reverse().join(" ").trim(), 80, 200);
     x.font = "500 32px " + schrift; x.fillStyle = "rgba(255,255,255,.8)"; x.fillText("Schiedsrichter · ESRW", 80, 250);
     function kachel(cx, cy, wert, label) {
-      x.fillStyle = "rgba(255,255,255,.12)"; x.beginPath(); x.roundRect(cx, cy, 440, 200, 28); x.fill();
-      x.fillStyle = "#fff"; x.font = "800 84px " + schrift; x.fillText(String(wert), cx + 32, cy + 110);
-      x.fillStyle = "rgba(255,255,255,.75)"; x.font = "600 30px " + schrift; x.fillText(label, cx + 32, cy + 160);
+      x.fillStyle = "rgba(255,255,255,.12)"; x.beginPath(); x.roundRect(cx, cy, 440, 170, 28); x.fill();
+      x.fillStyle = "#fff"; x.font = "800 78px " + schrift; x.fillText(String(wert), cx + 32, cy + 95);
+      x.fillStyle = "rgba(255,255,255,.75)"; x.font = "600 28px " + schrift; x.fillText(label, cx + 32, cy + 140);
     }
-    var hsr = (s.rollen && s.rollen.HSR) || 0, lsr = (s.rollen && s.rollen.LSR) || 0;
-    kachel(80, 320, s.saison, "Spiele diese Saison");
-    kachel(560, 320, s.gesamt, "Spiele im Archiv");
-    kachel(80, 550, hsr, "als Hauptschiedsrichter");
-    kachel(560, 550, hsr + lsr ? Math.round(hsr / (hsr + lsr) * 100) + " %" : "?", "HSR-Anteil im 3er/4er");
+    function ueberschrift(y, text) { x.fillStyle = "rgba(255,255,255,.7)"; x.font = "700 26px " + schrift; x.fillText(text, 80, y); }
+    kachel(80, 300, s.saison, "Spiele diese Saison");
+    kachel(560, 300, s.gesamt, "Spiele im Archiv");
+    var r = s.rollen || {}, teile = [["HSR", "#ff6b74"], ["LSR", "#5fd0d0"], ["SR", "#6ea3ff"]]
+      .map(function (t) { return { k: t[0], f: t[1], n: r[t[0]] || 0 }; }).filter(function (t) { return t.n; });
+    var summe = teile.reduce(function (a, t) { return a + t.n; }, 0);
+    if (summe) {
+      ueberschrift(530, "ROLLEN");
+      var bx = 80;
+      teile.forEach(function (t, i) {
+        var w = Math.max(14, Math.round(920 * t.n / summe)) - (i < teile.length - 1 ? 6 : 0);
+        x.fillStyle = t.f; x.beginPath(); x.roundRect(bx, 550, w, 34, 10); x.fill();
+        bx += w + 6;
+      });
+      x.font = "700 30px " + schrift; var tx = 80;
+      teile.forEach(function (t) {
+        var text = t.k + " " + t.n + " (" + Math.round(t.n / summe * 100) + " %)";
+        x.fillStyle = t.f; x.beginPath(); x.arc(tx + 9, 626, 9, 0, Math.PI * 2); x.fill();
+        x.fillStyle = "#fff"; x.fillText(text, tx + 26, 637); tx += x.measureText(text).width + 64;
+      });
+    }
+    var mo = s.monate || [];
+    if (mo.some(function (n) { return n; })) {
+      ueberschrift(720, "SPIELE JE MONAT");
+      var folge = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], KURZ = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+      var hoch = Math.max.apply(null, folge.map(function (m) { return mo[m - 1] || 0; })) || 1, breite = 920 / folge.length;
+      folge.forEach(function (m, i) {
+        var n = mo[m - 1] || 0, hh = Math.max(n ? 8 : 3, Math.round(n / hoch * 170)), sx = 80 + i * breite;
+        x.fillStyle = n === hoch ? "#6fd39a" : "rgba(111,211,154,.55)";
+        x.beginPath(); x.roundRect(sx + 10, 930 - hh, breite - 20, hh, 8); x.fill();
+        x.fillStyle = "rgba(255,255,255,.75)"; x.font = "600 22px " + schrift; x.textAlign = "center";
+        x.fillText(KURZ[m - 1], sx + breite / 2, 965);
+        if (n) { x.fillStyle = "#fff"; x.font = "700 22px " + schrift; x.fillText(String(n), sx + breite / 2, 922 - hh); }
+        x.textAlign = "left";
+      });
+    }
     function zeile(y, titel, wert) {
-      x.fillStyle = "rgba(255,255,255,.7)"; x.font = "600 28px " + schrift; x.fillText(titel, 80, y);
-      x.fillStyle = "#fff"; x.font = "800 40px " + schrift; x.fillText(wert, 80, y + 50);
+      x.fillStyle = "rgba(255,255,255,.7)"; x.font = "600 26px " + schrift; x.fillText(titel, 80, y);
+      x.fillStyle = "#fff"; x.font = "800 38px " + schrift; x.fillText(wert, 80, y + 46);
     }
-    if (s.hallen && s.hallen[0]) zeile(850, "MEISTE HALLE", s.hallen[0][0] + " · " + s.hallen[0][1] + "×");
-    if (s.ligen && s.ligen[0]) zeile(960, "MEISTE LIGA", s.ligen[0][0] + " · " + s.ligen[0][1] + "×");
-    if (s.partner && s.partner[0]) zeile(1070, "MEISTER GESPANNPARTNER", s.partner[0][0].split(",").reverse().join(" ").trim() + " · " + s.partner[0][1] + "×");
-    x.fillStyle = "rgba(255,255,255,.55)"; x.font = "500 26px " + schrift; x.fillText(basis.replace(/^https?:\/\//, ""), 80, 1290);
+    if (s.hallen && s.hallen[0]) zeile(1035, "MEISTE HALLE", s.hallen[0][0] + " · " + s.hallen[0][1] + "×");
+    if (s.ligen && s.ligen[0]) zeile(1130, "MEISTE LIGA", s.ligen[0][0] + " · " + s.ligen[0][1] + "×");
+    if (s.partner && s.partner[0]) zeile(1225, "MEISTER GESPANNPARTNER", String(s.partner[0][0]).split(",").reverse().join(" ").trim() + " · " + s.partner[0][1] + "×");
+    x.fillStyle = "rgba(255,255,255,.55)"; x.font = "500 24px " + schrift; x.fillText(basis.replace(/^https?:\/\//, ""), 80, 1320);
     c.toBlob(function (blob) {
       if (!blob) { toast("Bild konnte nicht erzeugt werden.", "warn"); return; }
       var datei = new File([blob], "meine-saison.png", { type: "image/png" });
@@ -3903,7 +4003,7 @@
     h.appendChild(hs); ziel.appendChild(h);
     var istIch = !!(profil && profil.slug === p.slug);
     if (!kommend.length) {
-      var zuletzt = p.statistik && p.statistik.letzte;
+      var zuletzt = (istIch || fremdeErlaubt) && p.statistik && p.statistik.letzte;
       ziel.appendChild(leerZustand(p.spiele.length || !zuletzt
         ? "Zurzeit keine Einteilung. Der Kalender füllt sich von allein."
         : "Zurzeit keine Einteilung, zuletzt im Einsatz am " + zuletzt.split("-").reverse().join(".") + ".",
@@ -6938,8 +7038,18 @@
     div.style.height = neu + "px";
     return true;
   }
-  function zeigeKarte() {
+  // "meine": die Hallen, in denen man schon gepfiffen hat (Fassung 322).
+  // Die Zahl je Halle kommt aus der eigenen Statistik (hallen_alle).
+  function zeigeKarte(modus) {
     ansicht("karte"); aktuell = null; window.scrollTo(0, 0);
+    var ich = profil && personMit(profil.slug), st = ich && ich.statistik;
+    var besucht = null;
+    if (modus === "meine") {
+      besucht = {};
+      ((st && (st.hallen_alle || st.hallen)) || []).forEach(function (x) { besucht[x[0]] = x[1]; });
+      if (!Object.keys(besucht).length) { toast("Noch keine Hallen im Archiv.", ""); besucht = null; }
+    }
+    el("karte-unter").textContent = besucht ? "deine Hallen aus dem Archiv" : "alle Hallen aus den Einteilungen";
     var div = el("karte-div");
     ladeLeaflet().then(function (L) {
       if (karteObjekt) { karteObjekt.remove(); karteObjekt = null; }
@@ -6956,9 +7066,26 @@
       var punkte = [];
       // Blau: da hast du Spiele. Grau: Halle mit Spielen von Kollegen.
       // Hell: Halle ohne kommende Spiele. Orange: zu Hause.
-      var MEIN = "#1d5a99", ANDERE = "#6b7280", LEER = "#c3c8d2";
-      Object.keys(daten.hallen || {}).forEach(function (name) {
+      var MEIN = "#1d5a99", ANDERE = "#6b7280", LEER = "#c3c8d2", GEPFIFFEN = "#1d8a4a";
+      var hallenNamen = Object.keys(daten.hallen || {});
+      if (besucht) {
+        var dabei = hallenNamen.filter(function (n) { return besucht[n]; }).length;
+        el("karte-unter").textContent = "du warst in " + dabei + " von " + hallenNamen.length + " Hallen";
+      }
+      hallenNamen.forEach(function (name) {
         var k = daten.hallen[name]; if (!k) return;
+        if (besucht) {
+          var n = besucht[name] || 0;
+          var bc = L.circleMarker([k[0], k[1]], { radius: n ? Math.min(15, 6 + Math.round(Math.sqrt(n) * 2)) : 4, color: "#ffffff",
+            fillColor: n ? GEPFIFFEN : LEER, fillOpacity: n ? .95 : .7, weight: 2 }).addTo(m);
+          var bi = document.createElement("div");
+          var bb = document.createElement("b"); bb.textContent = name; bi.appendChild(bb);
+          var bp = document.createElement("div"); bp.textContent = n ? n + (n === 1 ? " Spiel" : " Spiele") + " hier gepfiffen" : "hier noch nicht"; bi.appendChild(bp);
+          var ba = document.createElement("a"); ba.href = "#halle/" + hallenSlug(name); ba.textContent = "Hallen-Seite ›"; bi.appendChild(ba);
+          bc.bindPopup(bi);
+          if (n) punkte.push([k[0], k[1]]);
+          return;
+        }
         var mein = !!meine[name], belegt = !!anzahl[name];
         var farbe = mein ? MEIN : belegt ? ANDERE : LEER;
         var c = L.circleMarker([k[0], k[1]], { radius: mein ? 10 : belegt ? 7 : 5, color: "#ffffff", fillColor: farbe, fillOpacity: .95, weight: 2 }).addTo(m);
@@ -6972,7 +7099,8 @@
         c.bindPopup(inhalt);
         punkte.push([k[0], k[1]]);
       });
-      kartenLegende(MEIN, ANDERE, LEER);
+      if (besucht) kartenLegende(null, null, null, [[GEPFIFFEN, "schon gepfiffen (größer = öfter)"], [LEER, "noch nicht"], ["#d97706", "zu Hause"]], "alle");
+      else kartenLegende(MEIN, ANDERE, LEER, null, st && (st.hallen_alle || st.hallen) ? "meine" : null);
       function fertig(heim) {
         if (heim) {
           var hm = L.circleMarker([heim.lat, heim.lon], { radius: 8, color: "#fff", fillColor: "#d97706", fillOpacity: 1, weight: 3 }).addTo(m).bindPopup("Zuhause");
@@ -6982,7 +7110,7 @@
           // zu Hause". Die Unterzeile sagte dann nicht mehr, was die Seite
           // zeigt, sondern was einmal dazukam - und zurueckgesetzt hat sie
           // niemand. Die Ringe sind ein Zusatz, kein Thema der Seite.
-          el("karte-unter").textContent = "alle Hallen · Ringe 25 und 50 km von zu Hause";
+          el("karte-unter").textContent = (besucht ? el("karte-unter").textContent : "alle Hallen") + " · Ringe 25 und 50 km von zu Hause";
         }
         // Nah ranzoomen: mit Heimat die Hallen im Umkreis von 120 km, sonst der
         // Kern der Hallen. Ohne das zieht ein einzelnes Auswaertsspiel (Berlin)
@@ -7247,7 +7375,7 @@
     // bleibt er stehen - sonst ginge beim Tippen die Eingabe verloren.
     if (!daten) { if (el("mitglieder").classList.contains("versteckt")) anmeldeschirm(); return; }
     var slug = location.hash.replace(/^#/, "");
-    var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "statistik": "statistik" };
+    var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "karte/meine": "hallen", "statistik": "statistik" };
     var schl = gesperrt[slug] || (slug.indexOf("statistik/") === 0 ? "statistik" : null);
     if (schl && !funktion(schl)) { toast("Zurzeit abgeschaltet: " + FUNKTIONEN.filter(function (f) { return f[0] === schl; })[0][1] + ".", "warn"); location.hash = slug.indexOf("mitglieder") === 0 ? "mitglieder" : "mehr"; return; }
     if (gesperrtFuerMich(slug)) { zeigeSperre(slug); return; }
@@ -7289,6 +7417,7 @@
     if (slug === "anleitung") { location.hash = "mehr"; tourOeffnen("alles"); return; }
     if (slug === "suche") { zeigeAuswahl("suche"); return; }
     if (slug === "karte") { zeigeKarte(); return; }
+    if (slug === "karte/meine") { zeigeKarte("meine"); return; }
     if (slug === "regeln") { if (!funktion("regeln")) { location.hash = "mehr"; return; } zeigeRegeln(); return; }
     if (slug === "rechner") { if (!funktion("rechner")) { location.hash = "mehr"; return; } zeigeRechner(); return; }
     if (slug.indexOf("spiel/") === 0) { zeigeSpiel(decodeURIComponent(slug.slice(6))); return; }
@@ -8057,13 +8186,20 @@
     return kern.length >= 2 ? kern : punkte;
   }
   // Legende unter der Hallenkarte - sonst raet man, was die Punkte bedeuten
-  function kartenLegende(mein, andere, leer) {
+  // eintraege: eigene Liste [[farbe, text]] statt der drei festen.
+  // wechsel: "meine" oder "alle" - ein Knopf zur anderen Ansicht.
+  function kartenLegende(mein, andere, leer, eintraege, wechsel) {
     var alt = el("karte").querySelector(".karten-legende"); if (alt) alt.remove();
     var box = document.createElement("div"); box.className = "karten-legende";
-    [[mein, "deine Spiele"], [andere, "Spiele von Kollegen"], [leer, "keine Spiele"], ["#d97706", "zu Hause"]].forEach(function (p) {
+    (eintraege || [[mein, "deine Spiele"], [andere, "Spiele von Kollegen"], [leer, "keine Spiele"], ["#d97706", "zu Hause"]]).forEach(function (p) {
       var s = document.createElement("span"); var i = document.createElement("i"); i.style.background = p[0];
       s.appendChild(i); s.appendChild(document.createTextNode(p[1])); box.appendChild(s);
     });
+    if (wechsel) {
+      var w = document.createElement("a"); w.className = "karten-wechsel"; w.href = wechsel === "meine" ? "#karte/meine" : "#karte";
+      w.textContent = wechsel === "meine" ? "Meine Hallen zeigen ›" : "Alle Hallen zeigen ›";
+      box.appendChild(w);
+    }
     var k = el("karte-div");
     if (k && k.parentNode) k.parentNode.insertBefore(box, k.nextSibling); else el("karte").appendChild(box);
   }
@@ -8182,7 +8318,7 @@
   }
   function hole(name, marke) {
     ladeAnzeige(true);
-    var lauf = imTresor(name) ? holeTresor(name, marke) : holeKlartext(name, marke);
+    var lauf = istArchivDatei(name) ? holeArchiv(name, marke) : imTresor(name) ? holeTresor(name, marke) : holeKlartext(name, marke);
     return lauf.then(function (d) { ladeAnzeige(false); return d; }, function (e) { ladeAnzeige(false); throw e; });
   }
   // Erst den Tresor versuchen, dann - falls die Umstellung noch nicht gelaufen
@@ -8216,6 +8352,97 @@
       });
     });
   }
+  // ---- Archiv aller Kollegen: eigener Schluessel (Fassung 322) ----------
+  // archiv.json und die Saisondateien tragen die Spiele ALLER Kollegen.
+  // Liegt der Archivschluessel in Supabase (tresor_archiv, v64), bekommt
+  // ihn nur, wer alle Spiele sehen darf. Alle anderen lesen ihre eigenen
+  // Spiele aus spiele_archiv - dort gibt die Regel (v63) nur die eigenen
+  // heraus. Solange der Betreiber den Schluessel nicht eingerichtet hat,
+  // liegen die Dateien mit dem gewohnten Schluessel, und alles bleibt, wie
+  // es war.
+  var archivKey = null, archivKeyLauf = null;
+  function istArchivDatei(name) { return name === "archiv.json" || String(name).indexOf("archiv/") === 0; }
+  function archivSchluesselHolen() {
+    if (archivKey) return Promise.resolve(archivKey);
+    if (archivKeyLauf) return archivKeyLauf;
+    archivKeyLauf = (sitzungVorhanden() ? ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+        .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.tresorArchivSchluessel ? window.Mitglieder.tresorArchivSchluessel() : null; })
+      : Promise.resolve(null))
+      .then(function (b64) {
+        if (!b64) return null;
+        var roh = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+        return crypto.subtle.importKey("raw", roh, { name: "AES-GCM" }, false, ["decrypt"])
+          .then(function (k) { archivKey = k; return k; });
+      }).catch(function () { return null; });
+    return archivKeyLauf;
+  }
+  function holeArchiv(name, marke) {
+    return Promise.all([tresorAufschliessen(), archivSchluesselHolen()]).then(function (ks) {
+      var versuche = [ks[1], ks[0]].filter(Boolean);
+      if (!versuche.length) return holeKlartext(name, marke);
+      return fetch(adresseMit(name + ".bin", marke)).then(function (r) {
+        if (!r.ok) return holeKlartext(name, marke);
+        return r.arrayBuffer().then(function (buf) {
+          function naechster(i) {
+            if (i >= versuche.length) return Promise.reject(new Error("Archiv nicht lesbar"));
+            return tresorOeffnen(buf, versuche[i]).catch(function (e) { if (e && e.altBrowser) throw e; return naechster(i + 1); });
+          }
+          return naechster(0).then(function (t) { return JSON.parse(t); });
+        });
+      });
+    }).catch(function (e) {
+      if (e && e.altBrowser) throw e;
+      // Ohne passenden Schluessel: die eigenen Spiele aus der Datenbank,
+      // in der Form von archiv.json - so laufen alle Leser unveraendert.
+      if (name === "archiv.json") return archivAusDbDatei();
+      throw e;
+    });
+  }
+  function archivAusDbDatei() {
+    return ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+      .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.archivAusDb ? window.Mitglieder.archivAusDb(false) : null; })
+      .then(function (zeilen) {
+        var slug = profil && profil.slug, liste = [], saisons = {};
+        (zeilen || []).forEach(function (z) {
+          var ich = (z.besetzung || []).filter(function (b) { return b.slug === slug; })[0];
+          if (!ich) return;
+          if (z.saison) saisons[z.saison] = 1;
+          liste.push({ id: z.kennung, saison: z.saison, beginn: z.beginn, liga: z.liga || "", paarung: z.paarung || "",
+                       halle: z.halle || "", rolle: ich.rolle, system: z.system });
+        });
+        liste.sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; });
+        var pers = {}; if (slug) pers[slug] = liste;
+        return { saison: daten && daten.saison, saisons: Object.keys(saisons).sort().reverse(), personen: pers, dateien: {}, ausDb: true };
+      }).catch(function () { return { personen: {}, saisons: [], dateien: {}, ausDb: true }; });
+  }
+
+  // ---- Statistik je Person aus der Datenbank (Fassung 322) -------------
+  // daten.json traegt sie nicht mehr, sobald der Workflow sie in
+  // statistik_person schreiben konnte. Gemischt wird sie dort ein, wo sie
+  // immer stand (p.statistik) - so bleibt jeder Leser, wie er ist.
+  var statistikDb = null;
+  function statistikEinmischen() {
+    if (!daten || !statistikDb) return;
+    (daten.personen || []).forEach(function (p) { var st = statistikDb[p.slug]; if (st) p.statistik = st; });
+  }
+  function statistikHolen() {
+    if (!sitzungVorhanden()) return Promise.resolve(false);
+    return ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+      .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.statistikLaden ? window.Mitglieder.statistikLaden() : null; })
+      .then(function (m) {
+        if (!m || !Object.keys(m).length) return false;
+        statistikDb = m; statistikEinmischen();
+        // Die Startseite steht beim Start schon, bevor die Statistik da
+        // ist - die Meilenstein-Karte kaeme sonst erst beim naechsten Mal.
+        var nt = el("nachtrag"), ich = profil && personMit(profil.slug);
+        if (nt && ich && funktion("statistik") && !nt.querySelector(".meilenstein")) {
+          var mk = meilensteinKarte(ich); if (mk) nt.insertBefore(mk, nt.firstChild);
+        }
+        return true;
+      })
+      .catch(function () { return false; });
+  }
+
   // ================================================================
   // Tresor: die Daten in docs/ sind verschluesselt
   // ================================================================
@@ -8261,11 +8488,11 @@
   }
   // ESRW2 ist vor dem Verschluesseln gepackt (tresor.py): Geheimtext laesst
   // sich nicht komprimieren, daten.json.bin kam mit 792 kB an.
-  function tresorOeffnen(buf) {
+  function tresorOeffnen(buf, schl) {
     var b = new Uint8Array(buf);
     var kopf = String.fromCharCode(b[0], b[1], b[2], b[3], b[4]);
     if (b.length < 18 || (kopf !== "ESRW1" && kopf !== "ESRW2")) return Promise.reject(new Error("keine Tresordatei"));
-    return crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(5, 17) }, tresorKey, b.slice(17))
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(5, 17) }, schl || tresorKey, b.slice(17))
       .then(function (p) { return kopf === "ESRW2" ? entpacken(p) : new TextDecoder().decode(p); });
   }
   function entpacken(p) {
@@ -8485,7 +8712,8 @@
       .then(function (b) {
         if (!b) return;
         protokollDaten = null; datenMarke = markeAus(b[1], "daten.json");
-        daten = b[0]; standAnzeigen(daten, b[1]); betreiberAnwenden(); korrekturenAnwenden(); betreiberLaden(false).then(function () { korrekturenLaden(false); });
+        daten = b[0]; statistikEinmischen(); statistikHolen();
+        standAnzeigen(daten, b[1]); betreiberAnwenden(); korrekturenAnwenden(); betreiberLaden(false).then(function () { korrekturenLaden(false); });
         funktionenLaden();
         // Nur die gerade sichtbare Ansicht neu zeichnen - nie die Seite wechseln
         var sichtbar = function (id) { return !el(id).classList.contains("versteckt"); };
@@ -8573,7 +8801,7 @@
   }
   function datenStarten(b) {
       startStufe(5);
-      daten = b[0]; profil = profilLesen();
+      daten = b[0]; profil = profilLesen(); statistikEinmischen();
       datenMarke = markeAus(b[1], "daten.json"); letzteFrage = Date.now();
       document.title = daten.titel || "ESRW App"; titelAnpassen(); setTimeout(titelAnpassen, 800); el("quelle").href = daten.quelle;
       standAnzeigen(daten, b[1]);

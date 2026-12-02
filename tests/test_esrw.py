@@ -232,6 +232,101 @@ def test_spiel_nr():
     pruefe(E.spiel_nr_doppelt(viele) == [], "20000 Kennungen, keine ID doppelt")
 
 
+def test_wetter_puffer():
+    print("\nPush: Wetter zieht die Abfahrt vor")
+    try:
+        import push_senden as P
+    except Exception as e:
+        print("  --   push_senden nicht ladbar (%s), Test uebersprungen" % e)
+        return
+    from datetime import datetime
+    t = datetime(2026, 12, 5, 16, 0, tzinfo=P.BERLIN)
+    stunde = t.strftime("%Y-%m-%dT%H:00")
+
+    def mit(temp, regen, schnee, code):
+        P._wetter_cache.clear()
+        P._wetter_cache[(51.0, 7.0)] = {"time": [stunde], "temperature_2m": [temp], "precipitation": [regen],
+                                        "snowfall": [schnee], "weather_code": [code]}
+        return P.wetter_puffer((51.0, 7.0), t)
+    pruefe(mit(-1, 0.5, 0.4, 71) == (20, "Schnee"), "Schnee: 20 Minuten")
+    pruefe(mit(1, 0.3, 0, 61) == (15, "Glättegefahr"), "Regen bei 1 Grad: 15 Minuten")
+    pruefe(mit(12, 5, 0, 65) == (10, "Starkregen"), "Starkregen: 10 Minuten")
+    pruefe(mit(8, 0, 0, 45) == (10, "Nebel"), "Nebel: 10 Minuten")
+    pruefe(mit(15, 0, 0, 1) == (0, None), "klar: nichts")
+    P._wetter_cache.clear()
+    pruefe(P.wetter_puffer(None, t) == (0, None), "ohne Halle: nichts")
+
+
+def test_pflege_hinweis():
+    print("\nPush: Pflege-Hinweis an den Betreiber")
+    try:
+        import push_senden as P
+    except Exception as e:
+        print("  --   push_senden nicht ladbar (%s), Test uebersprungen" % e)
+        return
+    from datetime import datetime, timedelta
+    jetzt = datetime(2026, 12, 2, 10, 0, tzinfo=P.BERLIN)
+
+    def spiel(tage, paarung, erkannt=True, liga="LL"):
+        return {"beginn": (jetzt + timedelta(days=tage)).isoformat(), "paarung": paarung,
+                "halle_erkannt": erkannt, "liga": liga}
+    daten = {"spiele": [spiel(2, "EV Bekannt 1b - SC Gast"), spiel(3, "Neuer EC - EV Bekannt", erkannt=False),
+                        spiel(4, "Auswahl NRW - Team", liga="DA FS"), spiel(30, "Ferner EC - X")]}
+    n = P.pflege_hinweis(daten, ["EV Bekannt"], {}, 1, jetzt)
+    pruefe(n is not None and n[0].startswith("pflege|"), "Hinweis entsteht")
+    text = n[1]["text"] if n else ""
+    pruefe("Neuer EC" in text and "EV Bekannt" not in text.split("Anschrift:")[-1], "1b zaehlt zum bekannten Verein", text)
+    pruefe("Ferner EC" not in text, "nur die naechsten zwei Wochen")
+    pruefe("Auswahl" not in text, "Auswahlspiele haben keinen Verein")
+    pruefe("1 Konto" in text, "wartende Konten gezaehlt")
+    pruefe(P.pflege_hinweis({"spiele": [spiel(2, "EV Bekannt - X")]}, ["EV Bekannt"], {}, 0, jetzt) is None,
+           "nichts offen: keine Nachricht")
+    m = P.pflege_hinweis(daten, ["EV Bekannt"], {}, 1, jetzt)
+    pruefe(m[0] == n[0], "gleiche Lage, gleicher Schluessel - keine zweite Nachricht")
+
+
+def test_archivschluessel():
+    """Fassung 322: Archivdateien mit eigenem Schluessel. Eine Saisondatei,
+    die noch mit DATEN_SCHLUESSEL liegt, muss lesbar bleiben und beim
+    Umschluesseln umziehen - Byte fuer Byte derselbe Klartext."""
+    print("\nArchivschluessel")
+    import tempfile, shutil
+    import tresor
+    try:
+        tresor.verschluesseln(b"x", b"0" * 32)
+    except ImportError:
+        print("  --   Paket 'cryptography' fehlt, Test uebersprungen")
+        return
+    alt = (E.BASIS, E.SCHLUESSEL, E.ARCHIV_SCHLUESSEL)
+    ordner = tempfile.mkdtemp()
+    try:
+        k1, k2 = b"1" * 32, b"2" * 32
+        os.makedirs(os.path.join(ordner, "docs", "archiv"))
+        pfad = os.path.join(ordner, "docs", "archiv", "2025-26.json")
+        klar = json.dumps({"saison": "2025/26", "spiele": [["2025-10-04T19:00:00", "LL", "A - B", "Halle", [], "k1"]]}).encode("utf-8")
+        with open(pfad + ".bin", "wb") as f:
+            f.write(tresor.verschluesseln(klar, k1))
+        E.BASIS, E.SCHLUESSEL, E.ARCHIV_SCHLUESSEL = ordner, k1, k2
+        pruefe(E.schluessel_fuer(pfad) == k2, "Saisondatei bekommt den Archivschluessel")
+        pruefe(E.schluessel_fuer(os.path.join(ordner, "docs", "daten.json")) == k1, "daten.json bleibt beim Datenschluessel")
+        pruefe((E.geheim_lesen(pfad) or {}).get("saison") == "2025/26", "alte Datei bleibt lesbar")
+        pruefe(E.archiv_umschluesseln() == 1, "eine Datei umgezogen")
+        with open(pfad + ".bin", "rb") as f:
+            neu = f.read()
+        pruefe(tresor.entschluesseln(neu, k2) == klar, "danach mit dem Archivschluessel, gleicher Klartext")
+        try:
+            tresor.entschluesseln(neu, k1)
+            pruefe(False, "der Datenschluessel oeffnet sie nicht mehr")
+        except Exception:
+            pruefe(True, "der Datenschluessel oeffnet sie nicht mehr")
+        pruefe(E.archiv_umschluesseln() == 0, "zweiter Lauf: nichts mehr zu tun")
+        E.ARCHIV_SCHLUESSEL = None
+        pruefe(E.schluessel_fuer(pfad) == k1, "ohne Archivschluessel alles wie bisher")
+    finally:
+        E.BASIS, E.SCHLUESSEL, E.ARCHIV_SCHLUESSEL = alt
+        shutil.rmtree(ordner, ignore_errors=True)
+
+
 def test_faltung():
     print("\nZeilen falten (RFC 5545)")
     schlecht = 0
@@ -2094,7 +2189,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr):
+                 test_tresor, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

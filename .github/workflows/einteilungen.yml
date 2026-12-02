@@ -76,6 +76,10 @@ jobs:
           # Schluessel fuer die verschluesselten Daten (python tresor.py --neu).
           # Fehlt er, wird wie frueher Klartext geschrieben - dann liegt alles offen.
           DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
+          # Zweiter Schluessel nur fuer das Archiv aller Kollegen (Fassung
+          # 322, schema.sql v64). Fehlt er, liegt das Archiv wie bisher mit
+          # dem DATEN_SCHLUESSEL - es geht nichts kaputt.
+          ARCHIV_SCHLUESSEL: ${{ secrets.ARCHIV_SCHLUESSEL }}
           # Legt bei Aenderungen eine Meldung fuer den naechsten Schritt ab
           MELDUNG_DATEI: meldung.txt
         run: python esrw_ical.py

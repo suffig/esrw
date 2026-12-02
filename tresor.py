@@ -45,18 +45,22 @@ KENNUNG_ALT = b"ESRW1"
 NONCE_LAENGE = 12
 
 
-def schluessel():
-    """Die 32 Bytes aus der Umgebung - oder None, wenn keiner gesetzt ist."""
-    roh = (os.environ.get("DATEN_SCHLUESSEL") or "").strip()
+def schluessel(name="DATEN_SCHLUESSEL"):
+    """Die 32 Bytes aus der Umgebung - oder None, wenn keiner gesetzt ist.
+
+    name: seit Fassung 322 gibt es einen zweiten, ARCHIV_SCHLUESSEL. Mit ihm
+    liegen archiv.json und die Saisondateien - die Spiele aller Kollegen -
+    und den gibt Supabase nur heraus, wer alle Spiele sehen darf."""
+    roh = (os.environ.get(name) or "").strip()
     if not roh:
         return None
     try:
         k = base64.b64decode(roh, validate=True)
     except Exception:
-        raise SystemExit("DATEN_SCHLUESSEL ist kein base64 - bitte mit "
-                         "'python tresor.py --neu' einen neuen erzeugen.")
+        raise SystemExit("%s ist kein base64 - bitte mit "
+                         "'python tresor.py --neu' einen neuen erzeugen." % name)
     if len(k) != 32:
-        raise SystemExit("DATEN_SCHLUESSEL muss 32 Bytes sein (base64), ist %d." % len(k))
+        raise SystemExit("%s muss 32 Bytes sein (base64), ist %d." % (name, len(k)))
     return k
 
 

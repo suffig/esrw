@@ -64,6 +64,64 @@ MARKIERUNG_TAGE = 7
 # Daten mit Namen und Einteilungen liegen verschluesselt; ohne Schluessel
 # (Umgebungsvariable DATEN_SCHLUESSEL) laeuft alles wie frueher im Klartext.
 SCHLUESSEL = tresor.schluessel()
+# Zweiter Schluessel fuer das Archiv aller Kollegen (Fassung 322). Ist er
+# gesetzt, liegen archiv.json und docs/archiv/*.json damit verschluesselt;
+# die App bekommt ihn nur mit dem Recht "Alle Spiele sehen", alle anderen
+# lesen ihre eigenen Spiele aus der Datenbank. Fehlt er, bleibt alles beim
+# DATEN_SCHLUESSEL - wie bisher.
+ARCHIV_SCHLUESSEL = tresor.schluessel("ARCHIV_SCHLUESSEL")
+
+
+def _archiv_pfad(voll):
+    p = os.path.abspath(voll)
+    ordner = os.path.abspath(os.path.join(BASIS, "docs", "archiv"))
+    return p == os.path.abspath(os.path.join(BASIS, "docs", "archiv.json")) or p.startswith(ordner + os.sep)
+
+
+def schluessel_fuer(voll):
+    return ARCHIV_SCHLUESSEL if (ARCHIV_SCHLUESSEL and _archiv_pfad(voll)) else SCHLUESSEL
+
+
+def geheim_lesen(voll, standard=None):
+    """Wie tresor.json_lesen, mit dem richtigen Schluessel. Eine Archivdatei,
+    die noch mit dem alten Schluessel liegt, wird damit gelesen - beim
+    naechsten Schreiben (oder in archiv_umschluesseln) zieht sie um."""
+    k = schluessel_fuer(voll)
+    try:
+        return tresor.json_lesen(voll, k, standard)
+    except Exception:
+        if k is SCHLUESSEL:
+            raise
+        return tresor.json_lesen(voll, SCHLUESSEL, standard)
+
+
+def archiv_umschluesseln():
+    """Saisondateien, die noch mit DATEN_SCHLUESSEL liegen, auf den
+    Archivschluessel umstellen. Sie werden sonst nie wieder geschrieben und
+    blieben fuer jeden Freigeschalteten lesbar. Der Klartext bleibt Byte
+    fuer Byte derselbe - es wechselt nur das Schloss."""
+    if not ARCHIV_SCHLUESSEL or not SCHLUESSEL:
+        return 0
+    ordner = os.path.join(BASIS, "docs", "archiv")
+    if not os.path.isdir(ordner):
+        return 0
+    n = 0
+    for name in sorted(os.listdir(ordner)):
+        if not name.endswith(".json.bin"):
+            continue
+        pfad = os.path.join(ordner, name)
+        with open(pfad, "rb") as f:
+            roh = f.read()
+        try:
+            tresor.entschluesseln(roh, ARCHIV_SCHLUESSEL)
+            continue                                  # schon umgezogen
+        except Exception:
+            pass
+        klar = tresor.entschluesseln(roh, SCHLUESSEL)   # scheitert laut, wenn beides nicht passt
+        with open(pfad, "wb") as f:
+            f.write(tresor.verschluesseln(klar, ARCHIV_SCHLUESSEL))
+        n += 1
+    return n
 # Diese Dateien sind persoenlich - sie gehen in den Tresor.
 GEHEIM = {"state.json", "historie.json", "aenderungen.json",
           os.path.join("docs", "protokoll.json"), os.path.join("docs", "daten.json"),
@@ -79,7 +137,7 @@ def _geheim(pfad):
 def lade(pfad, standard=None):
     voll = os.path.join(BASIS, pfad)
     if _geheim(pfad):
-        wert = tresor.json_lesen(voll, SCHLUESSEL, None)
+        wert = geheim_lesen(voll, None)
         if wert is not None:
             return wert
         if standard is not None:
@@ -96,7 +154,7 @@ def schreibe(pfad, inhalt, **json_args):
     if not json_args:
         json_args = {"indent": 1, "sort_keys": True}
     if _geheim(pfad):
-        tresor.json_schreiben(voll, inhalt, SCHLUESSEL, **json_args)
+        tresor.json_schreiben(voll, inhalt, schluessel_fuer(voll), **json_args)
         return
     with open(voll, "w", encoding="utf-8") as f:
         json.dump(inhalt, f, ensure_ascii=False, **json_args)
@@ -801,8 +859,7 @@ def saisonarchiv_laden():
         if name == "index.json" or not (name.endswith(".json") or name.endswith(".json.bin")):
             continue
         try:
-            inhalt = tresor.json_lesen(os.path.join(ordner, name[:-4] if name.endswith(".bin") else name),
-                                       SCHLUESSEL, None) or {}
+            inhalt = geheim_lesen(os.path.join(ordner, name[:-4] if name.endswith(".bin") else name), None) or {}
         except (OSError, ValueError):
             continue
         for z in inhalt.get("spiele", []):
@@ -852,7 +909,7 @@ def saisonarchiv_einfrieren(historie, personen, stand, kennungen=None):
             # historie.json gibt die eingefrorenen Saisons nicht zurueck.
             # Lieber ein roter Lauf, dann holt man die Datei aus der
             # Git-Historie.
-            inhalt = tresor.json_lesen(pfad, SCHLUESSEL, None) or {}
+            inhalt = geheim_lesen(pfad, None) or {}
             # Was der Betreiber seither zusammengefuehrt hat, gilt auch fuer
             # schon eingefrorene Zeilen - sonst bliebe die alte daneben stehen.
             vorhanden = {}
@@ -874,7 +931,7 @@ def saisonarchiv_einfrieren(historie, personen, stand, kennungen=None):
             del historie[quelle]
         zeilen = sorted(vorhanden.values(), key=lambda z: z[0])
         tresor.json_schreiben(pfad, {"saison": saison, "stand": stand.isoformat(), "spiele": zeilen},
-                              SCHLUESSEL, separators=(",", ":"))
+                              schluessel_fuer(pfad), separators=(",", ":"))
         print("Saison %s eingefroren: %d Spiele -> %s" % (saison, len(zeilen), saison_datei(saison)))
     # Index aller Saison-Dateien fuer die Webseite
     index = []
@@ -883,7 +940,7 @@ def saisonarchiv_einfrieren(historie, personen, stand, kennungen=None):
             continue
         roh = os.path.join(ordner, name[:-4] if name.endswith(".bin") else name)
         try:
-            inhalt = tresor.json_lesen(roh, SCHLUESSEL, None) or {}
+            inhalt = geheim_lesen(roh, None) or {}
             index.append({"saison": inhalt.get("saison"),
                           "datei": "archiv/" + os.path.basename(roh),
                           "spiele": len(inhalt.get("spiele", []))})
@@ -1909,6 +1966,24 @@ def kennungen_schreiben(reg):
         print("%d Kennung(en) neu festgehalten." % len(reg["neu"]))
 
 
+def statistik_in_db(stat_je, stand):
+    """Die Statistik je Person nach statistik_person (v64). True, wenn es
+    geklappt hat - nur dann darf sie aus daten.json heraus."""
+    zeilen = [{"slug": slug, "daten": st, "stand": stand.isoformat()}
+              for slug, st in stat_je.items() if st]
+    if not zeilen:
+        return False
+    try:
+        ok = tabelle_schreiben("statistik_person?on_conflict=slug", zeilen)
+    except Exception as e:
+        print("  ! Statistik nicht in die Datenbank (%s) - bleibt in daten.json. schema.sql v64?"
+              % str(e)[:80], file=sys.stderr)
+        return False
+    if ok:
+        print("Statistik in der Datenbank: %d Personen." % len(zeilen))
+    return bool(ok)
+
+
 def archiv_in_db(historie, uebersicht, personen, stand, kennungen=None):
     """Alle Spiele aller Personen dauerhaft in der Datenbank (spiele_archiv):
     das komplette Archiv plus das aktuelle Datenfenster, je Lauf per Upsert."""
@@ -2724,6 +2799,9 @@ def main():
                                       for _k, e in abgesetzt)))
     # Abgeschlossene Saisons einfrieren (docs/archiv/), Arbeitsdatei bleibt klein
     saison_index = saisonarchiv_einfrieren(historie, personen, stand, kennungen)
+    umgezogen = archiv_umschluesseln()
+    if umgezogen:
+        print("%d Saisondatei(en) auf den Archivschluessel umgestellt." % umgezogen)
     rueck = historie_umbesetzen(historie, korrekturen)
     historie_alle = dict(saisonarchiv_laden())
     historie_alle.update(historie)
@@ -2858,7 +2936,18 @@ def main():
             "je_saison": sorted(s["je_saison"].items()),
             "wochentage": [s["wochentage"].get(i, 0) for i in range(7)],
             "erste": s["erste"], "letzte": s["letzte"],
+            # Alle Hallen mit Zahl, fuer die Hallenkarte (Fassung 322)
+            "hallen_alle": s["hallen"].most_common(),
         }
+
+    # Die Statistik je Person liegt seit Fassung 322 in der Datenbank
+    # (statistik_person, v64): dort sieht jeder nur seine eigene, der
+    # Betreiber alle. In daten.json - die jeder Freigeschaltete
+    # entschluesseln kann - stand sie fuer alle offen. Klappt das
+    # Schreiben nicht (Schema noch nicht eingespielt), bleibt sie wie
+    # bisher in daten.json, sonst waere die Statistikseite leer.
+    stat_je = {p["slug"]: stat_fuer(p) for p in personen}
+    stat_in_db = statistik_in_db(stat_je, stand)
 
     daten = {
         "titel": cfg.get("titel", "Einteilungen"),
@@ -2882,7 +2971,7 @@ def main():
             "name": p["name"],
             "varianten": p["varianten"],
             "ehemals": p.get("ehemals", False),
-            "statistik": stat_fuer(p),
+            "statistik": None if stat_in_db else stat_je[p["slug"]],
             "spiele": [{
                 "beginn": t["anstoss"].isoformat(),
                 "treffpunkt": t["treffpunkt"].isoformat(),

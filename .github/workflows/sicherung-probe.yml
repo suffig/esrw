@@ -1,0 +1,61 @@
+name: Sicherung probeweise zurueckspielen
+
+# Einmal die Woche die neueste Sicherung in eine leere Postgres einspielen
+# (sicherung_probe.py). Die Datenbank lebt nur fuer diesen Lauf und wird
+# danach weggeworfen - die laufende Datenbank bei Supabase wird nicht
+# angefasst. Geht etwas schief, entsteht ein Issue mit dem Label
+# "sicherung", wie beim Alarm der taeglichen Sicherung.
+on:
+  schedule:
+    - cron: "41 4 * * 0"     # sonntags frueh, UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: probe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Pakete
+        run: pip install --quiet cryptography "psycopg[binary]"
+
+      - name: Sicherung einspielen und zaehlen
+        env:
+          DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
+          PROBE_DB: postgresql://postgres:probe@localhost:5432/postgres
+        run: python sicherung_probe.py
+
+      - name: Bei misslungener Probe ein Issue anlegen
+        if: always() && hashFiles('sicherung_alarm.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITEL=$(head -n 1 sicherung_alarm.txt)
+          tail -n +2 sicherung_alarm.txt > rumpf.txt
+          OFFEN=$(gh issue list --label sicherung --state open --limit 1 --json number --jq 'length')
+          if [ "$OFFEN" = "0" ]; then
+            gh issue create --title "$TITEL" --body-file rumpf.txt --label sicherung \
+              || gh issue create --title "$TITEL" --body-file rumpf.txt
+          else
+            echo "Issue ist schon offen."
+          fi

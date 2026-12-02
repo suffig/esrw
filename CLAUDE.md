@@ -243,6 +243,19 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   Rechnung ändert, ändert jede ID, die schon weitergegeben wurde.
 * Der Schlüssel liegt als GitHub-Secret `DATEN_SCHLUESSEL`; er gehört
   **nirgendwo sonst hin** – nicht ins Repository, nicht in einen Chat.
+* Seit Fassung 322 gibt es einen zweiten, `ARCHIV_SCHLUESSEL` (Secret und
+  Tabelle `tresor_archiv`, v64): damit liegen `archiv.json` und
+  `docs/archiv/*.json`, also die Spiele **aller** Kollegen. Ihn bekommt
+  nur, wer das Recht „Alle Spiele sehen“ (`archiv`) hat; alle anderen
+  lesen ihre eigenen Spiele aus `spiele_archiv` (RLS v63), die App baut
+  daraus ein `archiv.json` (`archivAusDbDatei()`). Fehlt das Secret,
+  bleibt alles beim `DATEN_SCHLUESSEL`. Die Statistik je Person steht in
+  `statistik_person` (v64), nicht mehr in `daten.json`, sobald der
+  Workflow dort schreiben kann.
+* `sicherung_probe.py` spielt sonntags die neueste Sicherung in eine
+  Wegwerf-Postgres ein (Workflow `sicherung-probe.yml`). Wer eine Tabelle
+  mit Supabase-Eigenem anlegt, das die Platzhalter dort nicht kennen,
+  ergänzt sie in `PLATZHALTER`.
 * `docs/supabase.json` enthält die öffentliche anon-Kennung. Das ist
   Absicht; was sie darf, steht in `supabase/schema.sql`.
 * Schutz entsteht in den RLS-Regeln, nicht in der App. Jede neue Tabelle

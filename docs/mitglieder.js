@@ -1161,6 +1161,28 @@ window.Mitglieder = (function () {
     }).catch(function () { return null; });
   }
 
+  // Statistik je Person (v64). Die Zugriffsregel gibt jedem nur die
+  // eigene Zeile, dem Betreiber (Recht "archiv") alle.
+  function statistikLaden() {
+    return bereit().then(function () {
+      if (!sb || !session) return null;
+      return sb.from("statistik_person").select("slug,daten").then(function (r) {
+        if (!r || r.error) return null;
+        var m = {};
+        (r.data || []).forEach(function (z) { if (z.slug && z.daten) m[z.slug] = z.daten; });
+        return m;
+      });
+    }).catch(function () { return null; });
+  }
+  // Der zweite Schluessel - fuer archiv.json und die Saisondateien, also
+  // die Spiele aller Kollegen. Nur mit dem Recht "archiv" lesbar (v64).
+  function tresorArchivSchluessel() {
+    return bereit().then(function () {
+      if (!sb || !session) return null;
+      return sb.from("tresor_archiv").select("schluessel").eq("id", 1).limit(1)
+        .then(function (r) { return (r && r.data && r.data[0] && r.data[0].schluessel) || null; });
+    }).catch(function () { return null; });
+  }
   function tresorSchluessel() {
     return bereit().then(function () {
       if (!sb || !session) return null;
@@ -9675,6 +9697,8 @@ window.Mitglieder = (function () {
       // Haengt Eintraege aller Kollegen um - kein delegierbares Recht.
       ["doppelt", "Doppelte Spiele", "i-cal", doppelteRendern, null,
        "Doppelt angelegte Ansetzungen und mögliche Verlegungen"],
+      ["einsaetze", "Einsätze je Schiedsrichter", "i-balken", einsaetzeRendern, "archiv",
+       "Wer wie oft gepfiffen hat – je Saison, zum fairen Verteilen"],
       // Zwei Bereiche hiessen "Hallen & Vereine" und "Vereine". Welcher
       // welcher ist, kann sich niemand merken - der zweite musste im Text
       // auf den ersten verweisen. Jetzt sagt der Name, was drin ist: der
@@ -9710,7 +9734,7 @@ window.Mitglieder = (function () {
   // Reihenfolge nach Haeufigkeit des Gebrauchs, nicht alphabetisch.
   var ADMIN_GRUPPEN = [
     ["Konten und Rechte", "i-users", ["freischaltung", "funktionen", "ansehen"]],
-    ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt"]],
+    ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "einsaetze"]],
     ["Stammdaten", "i-pin", ["hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
     ["System", "i-shield", ["betrieb", "push", "speicher", "abo"]]
   ];
@@ -10177,6 +10201,80 @@ window.Mitglieder = (function () {
   // die Pipeline die Person auf esrw.de wiedererkennt. Steht so auch
   // in der Oberflaeche, denn es ist der Grund, warum das ueberhaupt
   // geht - und die Frage, die jeder zuerst hat.
+  // Wer wie oft pfeift (Fassung 322). Aus der Statistik je Person - die
+  // bekommt vollstaendig nur, wer alle Spiele sehen darf (statistik_person,
+  // v64). Gedacht zum fairen Verteilen, nicht als Rangliste: deshalb steht
+  // "wenigste zuerst" gleichberechtigt daneben, und wer in dieser Saison
+  // noch nichts hatte, ist markiert statt unten versteckt.
+  function einsaetzeRendern(box) {
+    leeren(box);
+    box.appendChild(h("h4", {}, [ikone("i-balken"), " Einsätze je Schiedsrichter"]));
+    var personen = ((ctx.daten && ctx.daten.personen) || []).filter(function (p) { return p.statistik && p.statistik.gesamt; });
+    if (!personen.length) {
+      box.appendChild(h("p", { class: "meta", text: "Noch keine Statistik geladen. Sie kommt mit dem nächsten stündlichen Lauf." }));
+      return;
+    }
+    var saisons = {};
+    personen.forEach(function (p) { (p.statistik.je_saison || []).forEach(function (x) { saisons[x[0]] = 1; }); });
+    var liste = Object.keys(saisons).sort().reverse();
+    var saison = ctx.daten.saison && saisons[ctx.daten.saison] ? ctx.daten.saison : liste[0];
+    var reihenfolge = "spiele";
+    var wahl = h("select", { class: "mg-select", "aria-label": "Saison" }, liste.map(function (s) {
+      var o = h("option", { value: s, text: "Saison " + s }); if (s === saison) o.selected = true; return o; }));
+    var sortWahl = h("select", { class: "mg-select", "aria-label": "Reihenfolge" },
+      [["spiele", "meiste zuerst"], ["wenig", "wenigste zuerst"], ["name", "nach Name"]].map(function (x) {
+        return h("option", { value: x[0], text: x[1] }); }));
+    box.appendChild(h("div", { class: "einsatz-wahl" }, [wahl, sortWahl]));
+    var info = h("p", { class: "meta", style: "margin:8px 0" });
+    box.appendChild(info);
+    var tab = h("div", { class: "einsatz-liste" });
+    box.appendChild(tab);
+    var zeilen = [];
+    function inSaison(p) {
+      var x = (p.statistik.je_saison || []).filter(function (y) { return y[0] === saison; })[0];
+      return x ? x[1] : 0;
+    }
+    function zeichne() {
+      zeilen = personen.map(function (p) {
+        var r = p.statistik.rollen || {};
+        return { p: p, name: anzeigeName(p.name, p.slug), n: inSaison(p), gesamt: p.statistik.gesamt || 0,
+                 hsr: r.HSR || 0, lsr: r.LSR || 0, sr: r.SR || 0, letzte: p.statistik.letzte };
+      }).filter(function (z) { return z.n > 0 || !z.p.ehemals; });
+      zeilen.sort(reihenfolge === "name" ? function (a, b) { return a.name.localeCompare(b.name, "de"); }
+        : reihenfolge === "wenig" ? function (a, b) { return a.n - b.n || a.name.localeCompare(b.name, "de"); }
+        : function (a, b) { return b.n - a.n || a.name.localeCompare(b.name, "de"); });
+      var aktiv = zeilen.filter(function (z) { return z.n > 0; }).map(function (z) { return z.n; }).sort(function (a, b) { return a - b; });
+      var summe = aktiv.reduce(function (a, n) { return a + n; }, 0);
+      var median = aktiv.length ? (aktiv.length % 2 ? aktiv[(aktiv.length - 1) / 2]
+        : (aktiv[aktiv.length / 2 - 1] + aktiv[aktiv.length / 2]) / 2) : 0;
+      info.textContent = aktiv.length + " Schiedsrichter mit Einsatz in " + saison + ", zusammen " + summe
+        + " Einsätze. Durchschnitt " + (aktiv.length ? (summe / aktiv.length).toFixed(1).replace(".", ",") : "0")
+        + ", Mitte " + String(median).replace(".", ",") + ".";
+      var hoch = Math.max.apply(null, zeilen.map(function (z) { return z.n; }).concat([1]));
+      leeren(tab);
+      zeilen.forEach(function (z) {
+        tab.appendChild(h("a", { class: "einsatz-zeile" + (z.n ? "" : " ohne"), href: "#statistik/" + encodeURIComponent(z.p.slug) }, [
+          h("span", { class: "einsatz-name" }, [
+            h("b", { text: z.name }),
+            h("small", { text: z.n ? "gesamt " + z.gesamt + " · HSR " + z.hsr + " · LSR " + z.lsr + " · SR " + z.sr
+                                   : "in dieser Saison noch ohne Einsatz" + (z.letzte ? " · zuletzt " + z.letzte.slice(0, 10).split("-").reverse().join(".") : "") }),
+            h("i", { class: "einsatz-strich", style: "width:" + Math.max(z.n ? 4 : 0, Math.round(z.n / hoch * 100)) + "%" })]),
+          h("span", { class: "einsatz-zahl", text: String(z.n) })]));
+      });
+    }
+    wahl.addEventListener("change", function () { saison = wahl.value; zeichne(); });
+    sortWahl.addEventListener("change", function () { reihenfolge = sortWahl.value; zeichne(); });
+    box.appendChild(h("div", { class: "zweit" }, [h("button", { type: "button", class: "mg-neben", text: "Als CSV laden", onclick: function () {
+      var text = [["Name", "Saison " + saison, "Gesamt", "HSR", "LSR", "SR", "Zuletzt"]].concat(zeilen.map(function (z) {
+        return [z.name, z.n, z.gesamt, z.hsr, z.lsr, z.sr, z.letzte ? z.letzte.slice(0, 10) : ""]; }))
+        .map(function (r) { return r.map(function (f) { return '"' + String(f).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
+      var blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Einsaetze_" + saison.replace("/", "-") + ".csv";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    } })]));
+    zeichne();
+  }
   function namenPflegeRendern(box) {
     function neu() { leeren(box); namenPflegeRendern(box); }
     leeren(box);
@@ -10698,11 +10796,26 @@ window.Mitglieder = (function () {
       Promise.all(zaehlung),
       sb.from("sicherung_lauf").select("*").order("zeitpunkt", { ascending: false }).limit(1)
         .then(function (r) { return r; }).catch(function (e) { return { error: e }; }),
-      sb.from("einsaetze").select("belege").then(function (r) { return r; }).catch(function (e) { return { error: e }; })
+      sb.from("einsaetze").select("belege").then(function (r) { return r; }).catch(function (e) { return { error: e }; }),
+      // Gemessen statt geschaetzt (v64). Fehlt die Funktion, bleibt es bei
+      // den Schaetzungen weiter unten.
+      Promise.resolve(sb.rpc("speicher_stand")).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; })
     ]).then(function (erg) {
       if (!box.isConnected) return;
       leeren(innen);
-      var zahlen = erg[0], letzte = (erg[1] && erg[1].data && erg[1].data[0]) || null, alleE = erg[2];
+      var zahlen = erg[0], letzte = (erg[1] && erg[1].data && erg[1].data[0]) || null, alleE = erg[2], gemessen = erg[3];
+      if (gemessen && gemessen.datenbank != null) {
+        innen.appendChild(h("h4", { style: "margin:0 0 4px", text: "Gemessen" }));
+        innen.appendChild(h("p", { class: "meta", style: "margin:0 0 4px", text: "Datenbank " + kb(gemessen.datenbank)
+          + " von 500 MB (" + Math.round(gemessen.datenbank / FREI_DB * 100) + " %)" }));
+        innen.appendChild(balken(gemessen.datenbank / FREI_DB));
+        innen.appendChild(h("p", { class: "meta", style: "margin:8px 0 4px", text: "Dateien " + kb(gemessen.dateien || 0)
+          + " von 1 GB (" + Math.round((gemessen.dateien || 0) / FREI_BUCKET * 100) + " %), "
+          + (gemessen.dateien_anzahl || 0) + " Dateien" }));
+        innen.appendChild(balken((gemessen.dateien || 0) / FREI_BUCKET));
+        innen.appendChild(h("p", { class: "meta", style: "margin:6px 0 14px", text:
+          "Ab 80 % legt die tägliche Sicherung ein Issue an – mit Mail von GitHub." }));
+      }
 
       // --- Sicherung
       innen.appendChild(h("h4", { style: "margin:0 0 4px", text: "Letzte Sicherung" }));
@@ -12599,7 +12712,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist

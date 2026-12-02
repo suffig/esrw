@@ -32,6 +32,7 @@ laeuft weiter.
     pip install pywebpush
 """
 
+import hashlib
 import json
 import os
 import re
@@ -159,9 +160,9 @@ WETTER_CODES = {0: "klar", 1: "meist klar", 2: "wolkig", 3: "bedeckt", 45: "Nebe
 _wetter_cache = {}
 
 
-def wetter(koordinaten, zeitpunkt):
-    """Wetter an der Halle zur gegebenen Stunde (Open-Meteo, ohne Schluessel).
-    Liefert einen kurzen Text oder None; Fehler sind kein Grund abzubrechen."""
+def wetter_werte(koordinaten, zeitpunkt):
+    """(temp, regen, schnee, code) an der Halle zur gegebenen Stunde
+    (Open-Meteo, ohne Schluessel) - oder None. Fehler brechen nichts ab."""
     if not koordinaten:
         return None
     key = (round(koordinaten[0], 2), round(koordinaten[1], 2))
@@ -177,7 +178,42 @@ def wetter(koordinaten, zeitpunkt):
         if stunde not in h.get("time", []):
             return None
         i = h["time"].index(stunde)
-        temp, regen, schnee, code = h["temperature_2m"][i], h["precipitation"][i], h["snowfall"][i], h["weather_code"][i]
+        return (h["temperature_2m"][i], h["precipitation"][i] or 0, h["snowfall"][i] or 0, h["weather_code"][i])
+    except Exception:
+        return None
+
+
+def wetter_puffer(koordinaten, zeitpunkt):
+    """(Minuten, Grund), um die man bei diesem Wetter frueher losfaehrt -
+    oder (0, None). Dieselben Stufen wie wetterPuffer() in app.js; der
+    Routendienst kennt weder Wetter noch Stau, also rechnet die App das
+    selbst drauf statt nur zu warnen."""
+    w = wetter_werte(koordinaten, zeitpunkt)
+    if not w:
+        return 0, None
+    temp, regen, schnee, code = w
+    if schnee > 0:
+        return 20, "Schnee"
+    if code in (56, 57, 66, 67):
+        return 20, "gefrierendem Regen"
+    if temp <= 2 and regen > 0:
+        return 15, "Glättegefahr"
+    if code in (95, 96, 99):
+        return 10, "Gewitter"
+    if code in (65, 82) or regen >= 4:
+        return 10, "Starkregen"
+    if code in (45, 48):
+        return 10, "Nebel"
+    return 0, None
+
+
+def wetter(koordinaten, zeitpunkt):
+    """Wetter an der Halle zur gegebenen Stunde als kurzer Text, oder None."""
+    w = wetter_werte(koordinaten, zeitpunkt)
+    if not w:
+        return None
+    try:
+        temp, regen, schnee, code = w
         text = "%d °C, %s" % (round(temp), WETTER_CODES.get(code, "wechselhaft"))
         if schnee and schnee > 0:
             text += " – Schnee, mehr Zeit einplanen"
@@ -288,6 +324,11 @@ def erinnerungen(person, profil, jetzt, schon):
         if minuten:
             minuten = mit_puffer(minuten, puffer, reserve)
         abfahrt = treff - timedelta(minutes=minuten) if minuten else None
+        # Bei Schnee, Glaette, Starkregen frueher los (Fassung 322) - die
+        # App zeigt dieselbe Zeit, sonst stuenden zwei Abfahrten im Raum.
+        extra, grund = wetter_puffer(s.get("koordinaten"), abfahrt or treff) if abfahrt else (0, None)
+        if extra:
+            abfahrt -= timedelta(minutes=extra)
 
         k = "spieltag|" + kennung
         if jetzt >= ab_wann and k not in schon:
@@ -295,9 +336,10 @@ def erinnerungen(person, profil, jetzt, schon):
                 beginn.strftime("%H:%M"), (s.get("liga") + ": ") if s.get("liga") else "",
                 s.get("paarung", ""), treff.strftime("%H:%M"), s.get("halle") or "Halle unbekannt")
             if abfahrt:
-                text += "\nAbfahrt ca. %s Uhr (%s km, %s)" % (
+                text += "\nAbfahrt ca. %s Uhr (%s km, %s%s)" % (
                     abfahrt.strftime("%H:%M"), strecke.get("km", "?"),
-                    puffer_text(puffer, reserve))
+                    puffer_text(puffer, reserve),
+                    (", %d Min. früher wegen %s" % (extra, grund)) if extra else "")
             w = wetter(s.get("koordinaten"), abfahrt or treff)
             if w:
                 text += "\nWetter: " + w
@@ -318,11 +360,72 @@ def erinnerungen(person, profil, jetzt, schon):
             rest = (abfahrt - jetzt).total_seconds() / 60
             if 0 < rest <= ABFAHRT_FENSTER_MIN:
                 heraus.append((k, {"titel": "In ~%d Min. losfahren" % round(rest),
-                                   "text": "%s, Treffpunkt %s Uhr. %s km bis %s." % (
+                                   "text": "%s, Treffpunkt %s Uhr. %s km bis %s.%s" % (
                                        s.get("paarung", ""), treff.strftime("%H:%M"),
-                                       strecke.get("km", "?"), s.get("halle") or "zur Halle"),
+                                       strecke.get("km", "?"), s.get("halle") or "zur Halle",
+                                       (" %d Min. früher wegen %s." % (extra, grund)) if extra else ""),
                                    "url": "./#" + person["slug"], "ort": s.get("ort") or None, "tag": "abfahrt"}))
     return heraus
+
+
+def _verein_schluessel(name):
+    """Grob wie vereinKanon() in mitglieder.js: Mannschaftszusatz weg,
+    klein, nur Buchstaben und Ziffern. Fuer die Frage "steht der Verein in
+    der Anschriftenliste?" - nicht fuer die Zuordnung selbst."""
+    t = re.sub(r"\s+[-–]\s*$", "", name or "").strip()
+    for _ in range(3):
+        t = re.sub(r"\s+(1b|2b|[IV]{1,3}|\d|U\s?\d{2}|Damen|Frauen|Senioren|Junioren|Jugend)$", "", t, flags=re.I)
+    t = t.lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        t = t.replace(a, b)
+    return re.sub(r"[^a-z0-9]+", "", t)
+
+
+def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt):
+    """Was der Betreiber nachpflegen sollte, gesammelt in einer Nachricht:
+    Hallen, die die Pipeline nicht erkennt, Heimvereine der naechsten zwei
+    Wochen ohne Anschrift, Konten, die auf die Freischaltung warten.
+
+    Bis Fassung 321 stand das nur in der Lage der Pflegeseite - man musste
+    nachsehen. Die Nachricht kommt nur, wenn sich die Liste geaendert hat
+    (der Schluessel ist ihr Abdruck), damit sie nicht jede Stunde dasselbe
+    sagt. Gibt (schluessel, nutzlast) oder None."""
+    bis = jetzt + timedelta(days=14)
+    hallen, vereine = set(), set()
+    bekannt = {_verein_schluessel(v) for v in adressen}
+    aliase = (vorschlag or {}).get("aliase") or {}
+    for alt, neu in aliase.items():
+        if _verein_schluessel(neu) in bekannt:
+            bekannt.add(_verein_schluessel(alt))
+    keine = {_verein_schluessel(v) for v in (vorschlag or {}).get("keine_vereine") or []}
+    for s in daten.get("spiele", []):
+        try:
+            b = datetime.fromisoformat(s["beginn"]).astimezone(BERLIN)
+        except (KeyError, ValueError):
+            continue
+        if not (jetzt <= b <= bis):
+            continue
+        if s.get("halle_erkannt") is False:
+            hallen.add(s.get("paarung", "?"))
+        liga = (s.get("liga") or "").upper()
+        if re.search(r"\bDA\b|AUSWAHL", liga):
+            continue
+        heim = re.split(r"\s+[-–]\s+", s.get("paarung") or "")[0].strip()
+        k = _verein_schluessel(heim)
+        if k and len(k) > 2 and k not in bekannt and k not in keine:
+            vereine.add(heim)
+    teile = []
+    if hallen:
+        teile.append("%d Spiel(e) ohne erkannte Halle: %s" % (len(hallen), ", ".join(sorted(hallen)[:3])))
+    if vereine:
+        teile.append("%d Heimverein(e) ohne Anschrift: %s" % (len(vereine), ", ".join(sorted(vereine)[:4])))
+    if wartend:
+        teile.append("%d Konto/Konten warten auf die Freischaltung" % wartend)
+    if not teile:
+        return None
+    abdruck = hashlib.sha1(json.dumps([sorted(hallen), sorted(vereine), wartend]).encode("utf-8")).hexdigest()[:12]
+    return ("pflege|" + abdruck, {"titel": "Pflege: %d Punkt%s offen" % (len(teile), "" if len(teile) == 1 else "e"),
+                                  "text": "\n".join(teile)[:900], "url": "./#mitglieder/admin", "tag": "pflege"})
 
 
 def euro_text(betrag):
@@ -499,6 +602,26 @@ def main():
             nachrichten.setdefault(uid, []).append((k, {
                 "titel": "Deine Woche: %d %s" % (len(zeilen), "Spiel" if len(zeilen) == 1 else "Spiele"),
                 "text": "\n".join(zeilen)[:900], "url": "./#plan", "tag": "woche"}))
+
+    # Betreiber: was nachzupflegen ist (Fassung 322). Nur zwischen 8 und
+    # 21 Uhr, und nur, wenn sich die Liste seit der letzten Nachricht
+    # geaendert hat - das "schon" reicht zwei Tage zurueck, laenger fragen
+    # wir die Tabelle eigens.
+    if 8 <= jetzt.hour < 21:
+        try:
+            admins = [p["id"] for p in (api(url, service, "profile?select=id&admin=eq.true") or []) if p["id"] in profil_von]
+            if admins:
+                adressen = [z.get("verein") for z in (api(url, service, "vereine_adressen?select=verein") or []) if z.get("verein")]
+                wartend = len(api(url, service, "profile?select=id&freigeschaltet=eq.false&admin=eq.false") or [])
+                n = pflege_hinweis(daten, adressen, lade_json(os.path.join("docs", "vereine-vorschlag.json"), {}), wartend, jetzt)
+                if n:
+                    frueher = {g["user_id"] for g in (api(url, service, "push_gesendet?select=user_id&schluessel=eq."
+                                                           + urllib.parse.quote(n[0])) or [])}
+                    for uid in admins:
+                        if uid not in frueher:
+                            nachrichten.setdefault(uid, []).append(n)
+        except Exception as e:
+            print("Push: Pflege-Hinweis nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
 
     # Mittwochs: an die Freischaltung im ESRW-Portal erinnern
     for uid, profil in profil_von.items():

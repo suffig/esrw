@@ -3157,3 +3157,71 @@ create policy "Bestaetigung zuruecknehmen" on public.vereine_bestaetigungen for 
 drop policy if exists "Archiv lesen" on public.spiele_archiv;
 create policy "Archiv lesen" on public.spiele_archiv for select to authenticated
   using (public.mein_slug() = any (slugs) or public.darf_recht('archiv'));
+
+
+-- ======================================================================
+-- v64: Statistik und Archiv je Person, Speicherstand
+-- ======================================================================
+--
+-- Bis hierher stand die Statistik jedes Schiedsrichters in daten.json,
+-- und archiv.json samt Saisondateien trug die Spiele aller Kollegen.
+-- Beide Dateien kann jeder Freigeschaltete entschluesseln - die Sperre
+-- aus Fassung 321 sass nur in der Oberflaeche.
+--
+-- 1. statistik_person: eine Zeile je Person, vom Workflow geschrieben
+--    (Service-Schluessel, umgeht RLS). Lesen: die eigene, oder alle mit
+--    dem Recht "archiv". Sobald der Workflow hier schreiben kann, nimmt
+--    er die Statistik aus daten.json heraus (statistik_in_db).
+create table if not exists public.statistik_person (
+  slug   text primary key,
+  daten  jsonb not null,
+  stand  timestamptz not null default now()
+);
+alter table public.statistik_person enable row level security;
+drop policy if exists "Statistik lesen" on public.statistik_person;
+create policy "Statistik lesen" on public.statistik_person for select to authenticated
+  using (public.mein_slug() = slug or public.darf_recht('archiv'));
+
+-- 2. tresor_archiv: der zweite Schluessel, mit dem archiv.json und
+--    docs/archiv/*.json liegen. Wer ihn nicht bekommt, liest seine
+--    eigenen Spiele aus spiele_archiv (v63).
+--
+--    Einrichten (einmal, vom Betreiber):
+--      python tresor.py --neu                      -> neuer Wert
+--      GitHub -> Secrets -> ARCHIV_SCHLUESSEL      = dieser Wert
+--      insert into public.tresor_archiv (id, schluessel) values (1, '<derselbe Wert>')
+--        on conflict (id) do update set schluessel = excluded.schluessel;
+--    Der naechste Lauf stellt die Archivdateien um. Bis dahin liegen sie
+--    mit dem gewohnten Schluessel, und nichts aendert sich.
+create table if not exists public.tresor_archiv (
+  id          int primary key default 1,
+  schluessel  text not null,
+  constraint tresor_archiv_nur_eine_zeile check (id = 1)
+);
+alter table public.tresor_archiv enable row level security;
+drop policy if exists "Archivschluessel lesen"  on public.tresor_archiv;
+drop policy if exists "Archivschluessel pflegen" on public.tresor_archiv;
+create policy "Archivschluessel lesen" on public.tresor_archiv for select to authenticated
+  using (public.darf_recht('archiv'));
+create policy "Archivschluessel pflegen" on public.tresor_archiv for all to authenticated
+  using (public.ist_admin()) with check (public.ist_admin());
+
+-- 3. speicher_stand(): wie voll der Free Plan ist (500 MB Datenbank,
+--    1 GB Dateien). Bisher schaetzte die App aus Zeilenzahlen; hier steht
+--    die echte Zahl. Fuer den Betreiber und den Workflow (der warnt ab
+--    80 %), sonst niemanden.
+create or replace function public.speicher_stand()
+returns json language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.ist_admin() then
+    raise exception 'nur fuer den Betreiber';
+  end if;
+  return json_build_object(
+    'datenbank', pg_database_size(current_database()),
+    'dateien', coalesce((select sum((metadata->>'size')::bigint) from storage.objects), 0),
+    'dateien_anzahl', (select count(*) from storage.objects)
+  );
+end;
+$$;
+revoke all on function public.speicher_stand() from public;
+grant execute on function public.speicher_stand() to authenticated, service_role;
