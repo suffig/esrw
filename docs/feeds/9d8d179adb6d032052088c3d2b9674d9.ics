@@ -53,17 +53,17 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 END:VEVENT
 BEGIN:VEVENT
 UID:8496c053fad3884f3138be4847b391aa669d1565@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
+SEQUENCE:1
+DTSTAMP:20261202T141536Z
+LAST-MODIFIED:20261202T141536Z
 DTSTART:20261205T103000Z
 DTEND:20261205T140000Z
 SUMMARY:SR · U13 LL: EHC Essen Ruhr – EHC Troisdorf 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:30 Uhr\nTreffpunkt:
   11:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle Es
- sen-West\nAdresse: Curtiusstr. 2\, 45144 Essen\nGespann: Damm\, Marvin (L)
- \nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilung
- en.html
+ sen-West\nAdresse: Curtiusstr. 2\, 45144 Essen\nGespann: Baron\, Benjamin\
+ nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilunge
+ n.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
