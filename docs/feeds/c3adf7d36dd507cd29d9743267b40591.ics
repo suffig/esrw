@@ -3039,16 +3039,16 @@ END:VEVENT
 BEGIN:VEVENT
 UID:9edab8a1a0a196693c033fdce3de53132672c9b8@esrw.de
 SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
+DTSTAMP:20261203T141533Z
+LAST-MODIFIED:20261203T141533Z
 DTSTART:20261206T160000Z
 DTEND:20261206T193000Z
 SUMMARY:LSR · U20 RL: EHC Troisdorf – Herforder EV
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: ICEDOME Troisdor
- f\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Hellingrat
- h\, Luca (HSR) / Hoffmann\, Jan (LSR)\nVergütung lt. Ordnung: 80 €\n\nQ
- uelle: https://www.esrw.de/einteilungen.html
+ f\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Kiefer\, D
+ ennis (HSR) / Hoffmann\, Jan (LSR)\nVergütung lt. Ordnung: 80 €\n\nQuel
+ le: https://www.esrw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
