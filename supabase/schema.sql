@@ -3442,3 +3442,32 @@ begin
   return n;
 end $$;
 revoke all on function public.abhaken_zuruecknehmen(text, timestamptz) from public, anon, authenticated;
+
+
+-- ======================================================================
+-- v69: Speicher je Person
+-- ======================================================================
+--
+-- Admin -> Speicher zeigte nur die Summe aller Dateien. Wer wissen will,
+-- wohin das 1 GB des Free Plans geht, braucht die Verteilung: je Person
+-- und Bucket die Zahl und Groesse der Dateien. Die Person steht im
+-- ersten Ordner des Pfads (<user_id>/<kennung>/<datei>) - so legt die
+-- App jede Datei ab. Nur fuer Admins; alle anderen bekommen eine leere
+-- Liste. Dateinamen verlassen die Funktion nicht.
+create or replace function public.speicher_je_person()
+returns table (uid uuid, anzeige text, bucket text, anzahl integer, bytes bigint)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.ist_admin() then
+    return;
+  end if;
+  return query
+    select p.id, p.name::text, o.bucket_id::text, count(*)::integer,
+           coalesce(sum((o.metadata->>'size')::bigint), 0)::bigint
+      from storage.objects o
+      left join public.profile p on p.id::text = split_part(o.name, '/', 1)
+     group by p.id, p.name, o.bucket_id;
+end;
+$$;
+revoke all on function public.speicher_je_person() from public, anon;
+grant execute on function public.speicher_je_person() to authenticated;

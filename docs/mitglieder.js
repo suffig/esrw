@@ -500,6 +500,15 @@ window.Mitglieder = (function () {
         createSignedUrl: function (pfad) {
           return Promise.resolve({ data: { signedUrl: localStorage.getItem("mock_datei_" + bucket + "/" + pfad) || "" }, error: null });
         },
+        download: function (pfad) {
+          var url = localStorage.getItem("mock_datei_" + bucket + "/" + pfad);
+          if (!url) return Promise.resolve({ data: null, error: { message: "Object not found" } });
+          // Selbst dekodiert: fetch auf data: sperrt die CSP (connect-src)
+          var teil = url.split(","), art = (/^data:([^;,]+)/.exec(teil[0]) || [])[1] || "application/octet-stream";
+          var roh = atob(teil[1] || ""), bytes = new Uint8Array(roh.length);
+          for (var i = 0; i < roh.length; i++) bytes[i] = roh.charCodeAt(i);
+          return Promise.resolve({ data: new Blob([bytes], { type: art }), error: null });
+        },
         remove: function (pfade) {
           pfade.forEach(function (p) { localStorage.removeItem("mock_datei_" + bucket + "/" + p); });
           return Promise.resolve({ data: pfade, error: null });
@@ -544,6 +553,21 @@ window.Mitglieder = (function () {
       rpc: function (name, args) {
         // Nachgebaut wie die Funktion in schema.sql (v55): umhaengen,
         // was an der alten Kennung haengt, und die Zuordnung merken.
+        // v69: wie in schema.sql - je Person und Bucket, die Person aus dem
+        // ersten Ordner des Pfads
+        if (name === "speicher_je_person") {
+          var jeP = {}, prM = lies("profile", []);
+          Object.keys(localStorage).forEach(function (k) {
+            var m = /^mock_datei_([^/]+)\/(.+)$/.exec(k); if (!m) return;
+            var uid = m[2].split("/")[0], sch = uid + "|" + m[1];
+            if (!jeP[sch]) {
+              var p = prM.filter(function (x) { return x.id === uid; })[0];
+              jeP[sch] = { uid: p ? uid : null, anzeige: p ? p.name : null, bucket: m[1], anzahl: 0, bytes: 0 };
+            }
+            jeP[sch].anzahl++; jeP[sch].bytes += Math.round(String(localStorage.getItem(k)).length * 0.75);
+          });
+          return Promise.resolve({ data: Object.keys(jeP).map(function (s) { return jeP[s]; }), error: null });
+        }
         // v68: nur Zahlen je Abzeichen, wie in schema.sql
         if (name === "abzeichen_seltenheit") {
           var zeilenV = lies("abzeichen_verdient", []), je = {};
@@ -2670,8 +2694,9 @@ window.Mitglieder = (function () {
       var imJahr = alle.filter(function (sp) { return new Date(sp.beginn).getFullYear() === jahr; });
       jahrBox.appendChild(h("div", { class: "zweit", style: "margin-top:8px" }, [
         h("button", { type: "button", text: "Jahr " + jahr + " als CSV", onclick: function () { csvExport(imJahr.slice().sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; }), "Steuerjahr_" + jahr); } }),
-        h("button", { type: "button", text: "Jahresblatt drucken", onclick: function () { zeigeJahresblatt(jahr); } })
-      ]));
+        h("button", { type: "button", text: "Jahresblatt drucken", onclick: function () { zeigeJahresblatt(jahr); } }),
+        belegeImJahr(jahr).length ? h("button", { type: "button", text: "Belege als ZIP", onclick: function () { belegeZip(jahr, this); } }) : null
+      ].filter(Boolean)));
       // Je Steuerjahr ein Block mit Zahlen, Monatsbalken und zwei Knoepfen -
       // offen uebereinander sind das drei Bildschirme, bevor man beim
       // naechsten Jahr ist. Zugeklappt steht die eine Zahl im Deckel, die
@@ -2789,7 +2814,7 @@ window.Mitglieder = (function () {
     if (!rechnungGeladen) {
       rechnungGeladen = new Promise(function (ok, nein) {
         if (window.Rechnung) return ok(window.Rechnung);
-        var s = document.createElement("script"); s.src = "rechnung.js?v=2";
+        var s = document.createElement("script"); s.src = "rechnung.js?v=3";
         s.onload = function () { ok(window.Rechnung); };
         s.onerror = function () { rechnungGeladen = null; nein(new Error("rechnung.js nicht ladbar")); };
         document.head.appendChild(s);
@@ -6327,6 +6352,7 @@ window.Mitglieder = (function () {
     var box = h("div", { class: "mg-belegzuordnen" });
     box.appendChild(h("h4", {}, [ikone("i-kamera"), " Beleg zuordnen"]));
     box.appendChild(h("p", { class: "meta", text: "Foto oder PDF wählen – Tankquittung, Parkticket. Die App schlägt das Spiel vom selben Tag vor." }));
+    box.appendChild(scanSchalter());
     var wahl = h("div", { class: "mg-belegwahl" });
     var feld = h("input", { type: "file", accept: "image/*,application/pdf", class: "mg-feld" });
     feld.addEventListener("change", function () {
@@ -7042,8 +7068,128 @@ window.Mitglieder = (function () {
       img.src = url;
     });
   }
+  // ---- Scanner-Modus (Fassung 334)
+  //
+  // Eine Quittung auf dem Tisch fotografiert ist zu zwei Dritteln Tisch,
+  // und Schatten und Farbstich kosten im JPEG die meisten Bytes.
+  // Zugeschnitten, Hintergrund herausgerechnet und in Graustufen liegt
+  // derselbe Beleg bei einem Bruchteil - und liest sich besser. Gerechnet
+  // wird im Browser; scanRahmen und scanTon brauchen kein DOM und stehen
+  // deshalb im Pruefstand.
+  function scanSchwelle(hist, n) {
+    // Otsu: die Schwelle, die hell und dunkel am deutlichsten trennt
+    var summe = 0, i;
+    for (i = 0; i < 256; i++) summe += i * hist[i];
+    var sB = 0, wB = 0, best = -1, schwelle = 128;
+    for (i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue;
+      var wF = n - wB; if (!wF) break;
+      sB += i * hist[i];
+      var mB = sB / wB, mF = (summe - sB) / wF, zw = wB * wF * (mB - mF) * (mB - mF);
+      if (zw > best) { best = zw; schwelle = i; }
+    }
+    return schwelle;
+  }
+  // Der laengste Lauf wahrer Eintraege; Luecken bis "luecke" ueberbrueckt
+  // er - eine Zeile Schrift quer ueber den Beleg zerreisst ihn sonst.
+  function laengsterLauf(an, luecke) {
+    var best = null, start = -1, zuletzt = -1;
+    function schliessen() { if (start >= 0 && (!best || zuletzt - start > best[1] - best[0])) best = [start, zuletzt]; }
+    for (var i = 0; i < an.length; i++) {
+      if (!an[i]) continue;
+      if (start < 0) start = i;
+      else if (i - zuletzt - 1 > luecke) { schliessen(); start = i; }
+      zuletzt = i;
+    }
+    schliessen();
+    return best;
+  }
+  // grau: Helligkeit 0..255 je Pixel, zeilenweise. Liefert den Ausschnitt
+  // mit dem Papier ({ x, y, b, h }) oder null, wenn es nichts zu schneiden
+  // gibt: kein Kontrast, Papier fuellt das Bild, oder nur ein Fleck.
+  function scanRahmen(grau, breite, hoehe) {
+    var hist = [], i, x, y;
+    for (i = 0; i < 256; i++) hist.push(0);
+    for (i = 0; i < grau.length; i++) hist[grau[i]]++;
+    var s = scanSchwelle(hist, grau.length), hell = 0, nHell = 0, dunkel = 0, nDunkel = 0;
+    for (i = 0; i < 256; i++) { if (i > s) { hell += i * hist[i]; nHell += hist[i]; } else { dunkel += i * hist[i]; nDunkel += hist[i]; } }
+    if (!nHell || !nDunkel || hell / nHell - dunkel / nDunkel < 40) return null;
+    var zeilen = [];
+    for (y = 0; y < hoehe; y++) { var n = 0; for (x = 0; x < breite; x++) if (grau[y * breite + x] > s) n++; zeilen.push(n > breite * 0.3); }
+    var zy = laengsterLauf(zeilen, Math.round(hoehe * 0.03));
+    if (!zy) return null;
+    var spalten = [], hZ = zy[1] - zy[0] + 1;
+    for (x = 0; x < breite; x++) { var m = 0; for (y = zy[0]; y <= zy[1]; y++) if (grau[y * breite + x] > s) m++; spalten.push(m > hZ * 0.3); }
+    var zx = laengsterLauf(spalten, Math.round(breite * 0.03));
+    if (!zx) return null;
+    var rand = Math.round(Math.max(breite, hoehe) * 0.01);
+    var r = { x: Math.max(0, zx[0] - rand), y: Math.max(0, zy[0] - rand) };
+    r.b = Math.min(breite, zx[1] + 1 + rand) - r.x;
+    r.h = Math.min(hoehe, zy[1] + 1 + rand) - r.y;
+    var anteil = r.b * r.h / (breite * hoehe);
+    return anteil < 0.12 || anteil > 0.9 ? null : r;
+  }
+  // Ein Pixel gegen seinen weichgezeichneten Hintergrund: was so hell ist
+  // wie die Umgebung, wird weiss (Papier, auch im Schatten), was deutlich
+  // dunkler ist, schwarz (Schrift).
+  function scanTon(v, hg) {
+    var t = (v / Math.max(hg, 24) - 0.5) / 0.4;
+    return t <= 0 ? 0 : t >= 1 ? 255 : Math.round(t * 255);
+  }
+  function scanAn() { try { return localStorage.getItem("beleg_scan") === "1"; } catch (e) { return false; } }
+  function scanSchalter() {
+    var c = h("input", { type: "checkbox", class: "check" }); c.checked = scanAn();
+    c.addEventListener("change", function () {
+      try { localStorage.setItem("beleg_scan", c.checked ? "1" : "0"); } catch (e) {}
+      [].forEach.call(document.querySelectorAll(".mg-scanschalter input"), function (x) { x.checked = c.checked; });
+    });
+    return h("label", { class: "mg-scanschalter" }, [c, h("span", {}, [h("b", { text: "Scanner-Modus" }),
+      h("small", { text: "Fotos zuschneiden, Schatten weg, schwarz-weiß – lesbarer und kleiner" })])]);
+  }
+  function belegScannen(datei) {
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(datei), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        try {
+          var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+          // Erkennen auf einem kleinen Bild - am Handy sonst spuerbar langsam
+          var kf = Math.min(1, 400 / Math.max(W, H)), kw = Math.max(1, Math.round(W * kf)), kh = Math.max(1, Math.round(H * kf));
+          var k = document.createElement("canvas"); k.width = kw; k.height = kh;
+          var kg = k.getContext("2d"); kg.drawImage(img, 0, 0, kw, kh);
+          var kd = kg.getImageData(0, 0, kw, kh).data, grau = new Uint8Array(kw * kh);
+          for (var i = 0; i < grau.length; i++) grau[i] = (kd[i * 4] * 77 + kd[i * 4 + 1] * 150 + kd[i * 4 + 2] * 29) >> 8;
+          var r = scanRahmen(grau, kw, kh) || { x: 0, y: 0, b: kw, h: kh };
+          var sx = r.x / kf, sy = r.y / kf, sw = r.b / kf, sh = r.h / kf;
+          var f = Math.min(1, 1600 / Math.max(sw, sh));
+          var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(sw * f)); c.height = Math.max(1, Math.round(sh * f));
+          var g = c.getContext("2d"); g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+          // Hintergrund: in zwei Stufen stark verkleinert und wieder gross
+          // gezogen. Schrift verschwindet darin, Schatten bleiben.
+          var k1 = document.createElement("canvas"); k1.width = Math.max(1, Math.round(c.width / 4)); k1.height = Math.max(1, Math.round(c.height / 4));
+          k1.getContext("2d").drawImage(c, 0, 0, k1.width, k1.height);
+          var k2 = document.createElement("canvas"); k2.width = Math.max(1, Math.round(c.width / 24)); k2.height = Math.max(1, Math.round(c.height / 24));
+          k2.getContext("2d").drawImage(k1, 0, 0, k2.width, k2.height);
+          var hg = document.createElement("canvas"); hg.width = c.width; hg.height = c.height;
+          var hgg = hg.getContext("2d"); hgg.imageSmoothingEnabled = true; hgg.drawImage(k2, 0, 0, c.width, c.height);
+          var bild = g.getImageData(0, 0, c.width, c.height), d = bild.data, hd = hgg.getImageData(0, 0, c.width, c.height).data;
+          for (var j = 0; j < d.length; j += 4) {
+            d[j] = d[j + 1] = d[j + 2] = scanTon((d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8, (hd[j] * 77 + hd[j + 1] * 150 + hd[j + 2] * 29) >> 8);
+          }
+          g.putImageData(bild, 0, 0);
+          c.toBlob(function (blob) {
+            ok(blob ? new File([blob], String(datei.name || "beleg").replace(/\.[^.]+$/, "") + "-scan.jpg", { type: "image/jpeg" }) : null);
+          }, "image/jpeg", 0.6);
+        } catch (e) { ok(null); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+      img.src = url;
+    });
+  }
   function belegHochladen(sp, dateiRoh, zeile) {
-    return belegVerkleinern(dateiRoh).then(function (datei) {
+    var scan = scanAn() && /^image\//.test(dateiRoh.type || "");
+    var vorbereitet = scan ? belegScannen(dateiRoh).then(function (f) { if (!f) scan = false; return f || belegVerkleinern(dateiRoh); }) : belegVerkleinern(dateiRoh);
+    return vorbereitet.then(function (datei) {
     // Fotos werden verkleinert, ein PDF nicht. Der Speicher lehnt mehr als
     // 10 MB ab (schema.sql) - mit einer Meldung, die niemand versteht.
     if (datei.size > 10 * 1024 * 1024) {
@@ -7055,13 +7201,16 @@ window.Mitglieder = (function () {
     return sb.storage.from("belege").upload(pfad, datei, { upsert: false }).then(function (r) {
       if (r.error) { meldung("Beleg konnte nicht gespeichert werden: " + fehlerText(r.error), "warn"); return; }
       var alt = (einsaetze[sp.kennung] && einsaetze[sp.kennung].belege) || [];
-      speichereEinsatz(sp, { belege: alt.concat([pfad]) });
+      // Still: die Meldung darunter sagt mehr als "Gespeichert" und kam
+      // sonst nie an - das "Gespeichert" kam spaeter und ueberschrieb sie.
+      stillSpeichern = true;
+      try { speichereEinsatz(sp, { belege: alt.concat([pfad]) }); } finally { stillSpeichern = false; }
       // Ohne Kartenzeile (Beleg zuordnen) gibt es nichts nachzuzeichnen
       if (zeile) {
         belegeRendern(sp, zeile);
         var n = alt.length + 1, kz = zeile.querySelector(".mg-beleg-zahl"); if (kz) { kz.textContent = String(n); kz.classList.remove("versteckt"); }
       }
-      kurzMeldung("Beleg gespeichert ✓", "gut");
+      kurzMeldung(scan ? "Beleg gescannt und gespeichert ✓ · " + dokumentGroesse(datei.size) : "Beleg gespeichert ✓", "gut");
     });
     });
   }
@@ -7100,6 +7249,7 @@ window.Mitglieder = (function () {
       ev.target.value = "";
     } });
     box.appendChild(h("label", { class: "mg-datei" }, ["+ Beleg (Foto/PDF)", datei]));
+    box.appendChild(scanSchalter());
   }
 
   // ---- Kilometer je Halle
@@ -9052,8 +9202,163 @@ window.Mitglieder = (function () {
     }));
   }
   function istBild(name) { return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(String(name || "")); }
+  // Fassung 334: Platzhalter in der Form, die gleich kommt - Kopfzeile und
+  // drei Kacheln - statt grauer Balken, nach denen die Seite springt.
+  function dateiPlatzhalter() {
+    var box = h("div", { class: "datei-warten" }, [0, 1].map(function () {
+      return h("div", { class: "karte datei-gruppe" }, [h("i", { class: "datei-platz-zeile" }),
+        h("div", { class: "datei-raster" }, [0, 1, 2].map(function () { return h("div", { class: "datei-kachel datei-platz" }); }))]);
+    }));
+    box.setAttribute("aria-busy", "true");
+    return box;
+  }
+  // Datei aus dem Speicher holen, fuer Mappe und ZIP
+  function dateiHolen(bucket, pfad) {
+    return Promise.resolve(sb.storage.from(bucket).download(pfad))
+      .then(function (r) { return r && !r.error && r.data ? r.data : null; })
+      .catch(function () { return null; });
+  }
+  function bildAlsJpeg(blob, max, guete) {
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(blob), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        var f = Math.min(1, max / Math.max(W, H));
+        var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(W * f)); c.height = Math.max(1, Math.round(H * f));
+        var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) {
+          if (!b) return ok(null);
+          b.arrayBuffer().then(function (ab) { ok(new Uint8Array(ab)); }, function () { ok(null); });
+        }, "image/jpeg", guete || 0.8);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+      img.src = url;
+    });
+  }
+  // Fassung 334: Spielmappe - alles zu einem Spiel als ein PDF, gebaut beim
+  // Antippen und nicht gespeichert: jede Datei liegt schon einmal im
+  // Speicher, eine Mappe daneben verdoppelte sie nur. PDF-Anhaenge kann
+  // der eigene Schreiber nicht einbetten; sie stehen im Verzeichnis.
+  function spielmappe(k, dateien, knopf) {
+    var vorher = knopf ? Array.prototype.slice.call(knopf.childNodes) : null;
+    if (knopf) { knopf.disabled = true; leeren(knopf); knopf.appendChild(document.createTextNode("Baue …")); }
+    var sp = alleSpiele().filter(function (s) { return s.kennung === k; })[0] || {};
+    var erste = dateien[0] || {};
+    var spiel = { beginn: sp.beginn || erste.beginn, paarung: sp.paarung || erste.paarung || "", liga: sp.liga, halle: sp.halle, rolle: sp.rolle };
+    var ds = ((ctx.daten && ctx.daten.spiele) || []).filter(function (s) { return echteKennung(kennungVon(s)) === k; })[0];
+    if (ds) { spiel.liga = spiel.liga || ds.liga; spiel.halle = spiel.halle || ds.halle; }
+    var notiz = Promise.resolve(speichern(sb.from("spielnotizen").select("text").eq("user_id", session.user.id).eq("kennung", k)))
+      .then(function (r) { return r && !r.error && r.data && r.data[0] ? r.data[0].text || "" : ""; }, function () { return ""; });
+    var fotos = dateien.map(function (x) {
+      if (!istBild(x.titel || x.pfad)) return Promise.resolve(null);
+      return dateiHolen(x.quelle, x.pfad).then(function (b) { return b ? bildAlsJpeg(b, 1600, 0.8) : null; })
+        .then(function (jpeg) { return jpeg ? { titel: x.titel, unter: x.art + (x.von ? " · von " + x.von : ""), jpeg: jpeg } : null; })
+        .catch(function () { return null; });
+    });
+    return Promise.all([ladeRechnung(), notiz, Promise.all(fotos)]).then(function (erg) {
+      var R = erg[0], text = erg[1], bilder = erg[2];
+      if (!R || !R.blatt) throw new Error("PDF-Schreiber fehlt");
+      var d = spiel.beginn ? new Date(spiel.beginn) : null, z = [], fehlt = 0;
+      z.push({ links: "Spielmappe", groesse: 9, grau: true });
+      z.push({ links: spiel.paarung || "Spiel", groesse: 17, fett: true });
+      if (d) z.push({ links: d.toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }) + ", " + uhr(d) + " Uhr", groesse: 10.5 });
+      z.push({ art: "linie" });
+      if (spiel.liga) z.push({ links: "Liga", rechts: spiel.liga });
+      if (spiel.rolle) z.push({ links: "Eigene Rolle", rechts: spiel.rolle });
+      if (spiel.halle) {
+        var adr = ctx.daten && ctx.daten.adressen && ctx.daten.adressen[spiel.halle];
+        z.push({ links: "Halle: " + spiel.halle + (adr ? ", " + adr : "") });
+      }
+      if (ds && ds.besetzung && ds.besetzung.length) z.push({ links: "Gespann: " + ds.besetzung.map(function (b) {
+        return anzeigeName(b.name, b.slug) + (b.rolle ? " (" + b.rolle + ")" : ""); }).join(", ") });
+      if (text) {
+        z.push({ art: "abstand", hoehe: 10 });
+        z.push({ links: "Eigene Notiz", fett: true });
+        String(text).split(/\n+/).forEach(function (t) { if (t.trim()) z.push({ links: t.trim() }); });
+      }
+      z.push({ art: "abstand", hoehe: 10 });
+      z.push({ links: "Inhalt", fett: true });
+      dateien.forEach(function (x, i) {
+        var drin = !!bilder[i];
+        if (!drin) fehlt++;
+        z.push({ links: x.titel + " – " + x.art + (x.von ? " von " + x.von : ""), rechts: drin ? "im Anhang" : "einzeln in der App", grau: !drin });
+      });
+      if (fehlt) {
+        z.push({ art: "abstand", hoehe: 8 });
+        z.push({ links: "Dokumente als PDF lassen sich nicht in die Mappe legen. Sie liegen in der ESRW App unter Notizen > Fotos und Dateien.", groesse: 8.5, grau: true });
+      }
+      var blob = R.blatt(z, "Spielmappe · " + spiel.paarung + " · erstellt " + new Date().toLocaleDateString("de-DE"), bilder.filter(Boolean));
+      pdfHerunterladen(blob, "Spielmappe " + (d ? isoTag(d) + " " : "") + String(spiel.paarung).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80) + ".pdf");
+    }).catch(function (e) {
+      meldung("Die Mappe ließ sich nicht bauen: " + (e && e.message ? e.message : e), "warn");
+    }).then(function () {
+      if (!knopf) return;
+      knopf.disabled = false; leeren(knopf); vorher.forEach(function (n) { knopf.appendChild(n); });
+    });
+  }
+  // Dateinamen fuers ZIP: ohne Zeichen, die Windows ablehnt, und jeder nur
+  // einmal - zwei Parktickets am selben Spiel hiessen sonst gleich.
+  function zipNamen() {
+    var namen = {};
+    return function (n) {
+      n = String(n).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
+      var m = /^(.*?)(\.[A-Za-z0-9]{1,5})?$/.exec(n), stamm = m[1].slice(0, 110).trim(), endung = m[2] || "";
+      var aus = stamm + endung, i = 2;
+      while (namen[aus.toLowerCase()]) aus = stamm + " (" + (i++) + ")" + endung;
+      namen[aus.toLowerCase()] = 1;
+      return aus;
+    };
+  }
+  // Fassung 334: Belege eines Steuerjahres als ZIP, mit einer Liste dazu -
+  // fuer die Steuererklaerung oder den Steuerberater. Die Dateien heissen
+  // nach Tag und Spiel statt "1733412345_IMG_2041.jpg".
+  function belegeImJahr(jahr) {
+    var nach = {}; alleSpiele().forEach(function (sp) { nach[sp.kennung] = sp; });
+    var aus = [];
+    Object.keys(einsaetze || {}).forEach(function (k) {
+      var e = einsaetze[k] || {}, sp = nach[k] || {}, beginn = sp.beginn || e.beginn;
+      if (!beginn || new Date(beginn).getFullYear() !== jahr) return;
+      (e.belege || []).forEach(function (pfad, i) {
+        aus.push({ pfad: pfad, beginn: beginn, paarung: sp.paarung || e.paarung || "",
+                   titel: String(pfad).split("/").pop().replace(/^\d+_/, ""), auslagen: i === 0 ? e.auslagen : null });
+      });
+    });
+    return aus.sort(function (a, b) { return a.beginn < b.beginn ? -1 : a.beginn > b.beginn ? 1 : 0; });
+  }
+  function belegeZip(jahr, knopf) {
+    var liste = belegeImJahr(jahr);
+    if (!liste.length) { meldung("In " + jahr + " hängen keine Belege an Spielen.", ""); return Promise.resolve(); }
+    var vorher = knopf ? Array.prototype.slice.call(knopf.childNodes) : null;
+    if (knopf) { knopf.disabled = true; leeren(knopf); knopf.appendChild(document.createTextNode("Lade " + liste.length + (liste.length === 1 ? " Beleg …" : " Belege …"))); }
+    return Promise.all(liste.map(function (x) {
+      return dateiHolen("belege", x.pfad).then(function (b) { return b ? b.arrayBuffer() : null; }).catch(function () { return null; });
+    })).then(function (inhalte) {
+      var name = zipNamen(), dateien = [], fehlt = 0;
+      var zeilen = [["Datum", "Spiel", "Datei", "Auslagen laut Abrechnung"]];
+      liste.forEach(function (x, i) {
+        var d = new Date(x.beginn), aus = x.auslagen != null ? euroZahl(x.auslagen) : "";
+        if (!inhalte[i]) { fehlt++; zeilen.push([d.toLocaleDateString("de-DE"), x.paarung, x.titel + " (nicht abrufbar)", aus]); return; }
+        var n = name(isoTag(d) + " " + x.paarung + " - " + x.titel);
+        dateien.push({ name: n, bytes: new Uint8Array(inhalte[i]) });
+        zeilen.push([d.toLocaleDateString("de-DE"), x.paarung, n, aus]);
+      });
+      if (!dateien.length) { meldung("Die Belege ließen sich gerade nicht laden.", "warn"); return; }
+      dateien.unshift({ name: "Belege " + jahr + ".csv", bytes: new TextEncoder().encode(String.fromCharCode(0xFEFF) + zeilen.map(function (z) {
+        return z.map(function (f) { return '"' + String(f).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n")) });
+      pdfHerunterladen(zipBauen(dateien), "Belege-Steuerjahr-" + jahr + ".zip");
+      var n2 = dateien.length - 1;
+      kurzMeldung(n2 + (n2 === 1 ? " Beleg" : " Belege") + " aus " + jahr + " als ZIP geladen ✓", "gut");
+      if (fehlt) meldung(fehlt + (fehlt === 1 ? " Beleg war" : " Belege waren") + " nicht abrufbar – in der Liste stehen sie trotzdem.", "warn");
+    }).catch(function (e) {
+      meldung("Das ZIP ließ sich nicht bauen: " + (e && e.message ? e.message : e), "warn");
+    }).then(function () {
+      if (!knopf) return;
+      knopf.disabled = false; leeren(knopf); vorher.forEach(function (n) { knopf.appendChild(n); });
+    });
+  }
   function dateienRendern() {
-    var ziel = h("div", { class: "dateien" }); inhalt.appendChild(ziel); ziel.appendChild(skelett(2));
+    var ziel = h("div", { class: "dateien" }); inhalt.appendChild(ziel); ziel.appendChild(dateiPlatzhalter());
     var mein = profil && profil.slug;
     var einsaetzeDa = Object.keys(einsaetze || {}).length ? Promise.resolve() : ladeEinsaetze().catch(function () {});
     var doks = Promise.resolve(speichern(sb.from("spiel_dokumente").select("*").order("beginn", { ascending: false })))
@@ -9093,6 +9398,16 @@ window.Mitglieder = (function () {
         b.setAttribute("aria-pressed", dateiFilter === f[0] ? "true" : "false");
         return b;
       })));
+      var jahreB = {};
+      liste.forEach(function (x) { if (x.quelle === "belege" && x.beginn) { var j = new Date(x.beginn).getFullYear(); jahreB[j] = (jahreB[j] || 0) + 1; } });
+      var jl = Object.keys(jahreB).sort().reverse();
+      if (jl.length && (dateiFilter === "alle" || dateiFilter === "belege")) {
+        ziel.appendChild(h("div", { class: "datei-steuer" }, [h("span", { text: "Belege fürs Finanzamt, mit Liste" })].concat(jl.map(function (j) {
+          var b = h("button", { type: "button", class: "datei-chip", title: jahreB[j] + " Belege aus " + j + " als ZIP",
+            onclick: function () { belegeZip(Number(j), b); } }, [ikone("i-laden"), " " + j + " als ZIP"]);
+          return b;
+        }))));
+      }
       var gruppen = {}, folge = [];
       liste.filter(function (x) { return passt(x); }).forEach(function (x) {
         if (!gruppen[x.kennung]) { gruppen[x.kennung] = []; folge.push(x.kennung); }
@@ -9105,13 +9420,14 @@ window.Mitglieder = (function () {
       }, { rootMargin: "200px" }) : null;
       function vorschauLaden(kachel) {
         var x = kachel._datei;
+        function fertig() { kachel.classList.remove("datei-laedt"); }
         Promise.resolve(sb.storage.from(x.quelle).createSignedUrl(x.pfad, 3600)).then(function (r) {
-          if (!r || r.error || !r.data || !r.data.signedUrl) return;
+          if (!r || r.error || !r.data || !r.data.signedUrl) { fertig(); return; }
           var img = h("img", { alt: "", loading: "lazy" }); img.src = r.data.signedUrl;
-          img.onload = function () { kachel.classList.add("mit-vorschau"); };
-          img.onerror = function () { img.remove(); };
+          img.onload = function () { kachel.classList.add("mit-vorschau"); fertig(); };
+          img.onerror = function () { img.remove(); fertig(); };
           kachel.insertBefore(img, kachel.firstChild);
-        }).catch(function () {});
+        }).catch(fertig);
       }
       folge.forEach(function (k) {
         var g = gruppen[k], erste = g[0], d = erste.beginn ? new Date(erste.beginn) : null;
@@ -9121,7 +9437,7 @@ window.Mitglieder = (function () {
         var raster = h("div", { class: "datei-raster" });
         g.forEach(function (x) {
           var bild = istBild(x.titel || x.pfad);
-          var kachel = h("button", { type: "button", class: "datei-kachel" + (bild ? " ist-bild" : ""), title: x.titel,
+          var kachel = h("button", { type: "button", class: "datei-kachel" + (bild ? " ist-bild datei-laedt" : ""), title: x.titel,
             onclick: function () { if (x.quelle === "belege") belegOeffnen(x.pfad); else dokumentOeffnen(x.pfad); } }, [
             bild ? null : h("span", { class: "datei-symbol" }, [ikone(x.quelle === "belege" ? "i-euro" : "i-note")]),
             h("span", { class: "datei-text" }, [
@@ -9132,7 +9448,10 @@ window.Mitglieder = (function () {
           raster.appendChild(kachel);
           if (bild) { if (beobachter) beobachter.observe(kachel); else vorschauLaden(kachel); }
         });
-        ziel.appendChild(h("div", { class: "karte datei-gruppe" }, [kopf, raster]));
+        var alleDesSpiels = liste.filter(function (x) { return x.kennung === k; });
+        var mappe = h("button", { type: "button", class: "datei-mappe", title: "Alles zu diesem Spiel als ein PDF – Spieldaten, Notiz, Fotos",
+          onclick: function () { spielmappe(k, alleDesSpiels, mappe); } }, [ikone("i-laden"), h("span", { text: "Als PDF" })]);
+        ziel.appendChild(h("div", { class: "karte datei-gruppe" }, [h("div", { class: "datei-kopf" }, [kopf, mappe]), raster]));
       });
     });
   }
@@ -10120,6 +10439,42 @@ window.Mitglieder = (function () {
     return m ? m[1].trim() : heimVereinVon(s).replace(/\s+in\s+.*$/, "").trim();
   }
   function betreiberNeu() { return ctx && ctx.betreiberNeu ? Promise.resolve(ctx.betreiberNeu()).catch(function () {}) : Promise.resolve(); }
+  // Fassung 334: Vorschlag fuer "Nicht erkannt". Zuerst, wo derselbe
+  // Verein sonst spielt (erkannte Spiele im Plan, auch mit Teamzusatz
+  // wie "U15"), dann der Name: "Grefrather EC" -> "Eissporthalle
+  // Grefrath". Nur ein eindeutiger Treffer wird vorgeschlagen.
+  var VEREIN_FUELL = /^(ec|ev|eg|sc|sv|ehc|esc|erc|esv|ehv|ecc|tus|tsv|hsg|vfl|vfb|fc|tv|ice|eis|halle|sport|sporthalle|eishalle|eissporthalle|eisstadion|stadion|arena|die|der|das|und|von|vom|am|im|in|an|bei)$/;
+  function nameWoerter(s) {
+    return String(s || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+      .split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 3 && !/^\d+[a-z]?$/.test(w) && !/^u\d+$/.test(w) && !VEREIN_FUELL.test(w); });
+  }
+  function hallenVorschlag(schluessel, spiele, namen, adressen, heimVon) {
+    var s0 = String(schluessel || "").toLowerCase().trim();
+    if (!s0) return null;
+    var zaehl = {};
+    (spiele || []).forEach(function (s) {
+      if (!s.halle_erkannt || !s.halle || namen.indexOf(s.halle) < 0) return;
+      var hv = String(heimVon(s) || "").toLowerCase().trim();
+      if (hv && (hv === s0 || hv.indexOf(s0 + " ") === 0 || s0.indexOf(hv + " ") === 0)) zaehl[s.halle] = (zaehl[s.halle] || 0) + 1;
+    });
+    var oft = Object.keys(zaehl).sort(function (a, b) { return zaehl[b] - zaehl[a]; });
+    if (oft.length && (oft.length === 1 || zaehl[oft[0]] > zaehl[oft[1]])) {
+      return { halle: oft[0], grund: "dort " + (zaehl[oft[0]] === 1 ? "ein weiteres Heimspiel" : zaehl[oft[0]] + " weitere Heimspiele") };
+    }
+    var woerter = nameWoerter(schluessel);
+    if (!woerter.length) return null;
+    var punkte = {};
+    namen.forEach(function (n) {
+      var hw = nameWoerter(n + " " + ((adressen || {})[n] || "")), p = 0;
+      woerter.forEach(function (w) {
+        if (hw.some(function (x) { return x === w || (w.length >= 5 && x.length >= 5 && x.slice(0, 5) === w.slice(0, 5)); })) p++;
+      });
+      if (p) punkte[n] = p;
+    });
+    var gut = Object.keys(punkte).sort(function (a, b) { return punkte[b] - punkte[a]; });
+    if (!gut.length || (gut.length > 1 && punkte[gut[0]] === punkte[gut[1]])) return null;
+    return { halle: gut[0], grund: "Name passt" };
+  }
   function hallenLuecken() {
     var offen = {};
     ((ctx && ctx.daten && ctx.daten.spiele) || []).forEach(function (s) {
@@ -10521,8 +10876,11 @@ window.Mitglieder = (function () {
         var z = offen[heim];
         var sagt = z.spiele + (z.spiele === 1 ? " Spiel" : " Spiele")
           + (z.vergangen ? " \u00b7 " + z.vergangen + " schon vorbei, dort fehlen km" : "");
+        var vor = hallenVorschlag(heim, (ctx.daten && ctx.daten.spiele) || [], hallenNamen, ctx.daten.adressen || {}, luekenSchluessel);
+        if (vor) wahl.value = vor.halle;
         box.appendChild(h("div", { class: "sperre" + (z.vergangen ? " dringend" : "") }, [
-          h("span", {}, [h("b", { text: heim }), h("small", { class: "meta", style: "display:block", text: sagt })]),
+          h("span", {}, [h("b", { text: heim }), h("small", { class: "meta", style: "display:block", text: sagt }),
+            vor ? h("small", { class: "hallen-vorschlag", text: "Vorschlag: " + vor.halle + " – " + vor.grund }) : null].filter(Boolean)),
           h("span", { style: "display:flex;gap:6px;align-items:center" }, [wahl, h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
             if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
             var knopf = this, halle = wahl.value; knopf.disabled = true;
@@ -11192,7 +11550,8 @@ window.Mitglieder = (function () {
       sb.from("einsaetze").select("belege").then(function (r) { return r; }).catch(function (e) { return { error: e }; }),
       // Gemessen statt geschaetzt (v64). Fehlt die Funktion, bleibt es bei
       // den Schaetzungen weiter unten.
-      Promise.resolve(sb.rpc("speicher_stand")).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; })
+      Promise.resolve(sb.rpc("speicher_stand")).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }),
+      Promise.resolve(sb.rpc("speicher_je_person")).then(function (r) { return r && !r.error ? (r.data || []) : null; }, function () { return null; })
     ]).then(function (erg) {
       if (!box.isConnected) return;
       leeren(innen);
@@ -11209,6 +11568,10 @@ window.Mitglieder = (function () {
         innen.appendChild(h("p", { class: "meta", style: "margin:6px 0 14px", text:
           "Ab 80 % legt die tägliche Sicherung ein Issue an – mit Mail von GitHub." }));
       }
+
+      // --- je Person (v69): wo der Platz fuer Dateien hingeht
+      innen.appendChild(h("h4", { style: "margin:0 0 4px", text: "Dateien je Person" }));
+      innen.appendChild(speicherJePerson(erg[4]));
 
       // --- Sicherung
       innen.appendChild(h("h4", { style: "margin:0 0 4px", text: "Letzte Sicherung" }));
@@ -11262,6 +11625,40 @@ window.Mitglieder = (function () {
     });
   }
 
+  var BUCKET_NAMEN = { belege: "Belege", dokumente: "Dokumente", avatare: "Profilbilder", profilbilder: "Profilbilder" };
+  function speicherJePerson(zeilen) {
+    var box = h("div", { class: "speicher-personen" });
+    if (!zeilen) { box.appendChild(h("p", { class: "meta", style: "margin:0 0 14px", text: "Fehlt noch: schema.sql (v69) einspielen." })); return box; }
+    if (!zeilen.length) { box.appendChild(h("p", { class: "meta", style: "margin:0 0 14px", text: "Noch keine Dateien hochgeladen." })); return box; }
+    var je = {};
+    zeilen.forEach(function (z) {
+      var k = z.uid || "-";
+      var p = je[k] || (je[k] = { name: z.uid ? anzeigeName(z.anzeige || "Ohne Namen") : "Ohne Konto (gelöscht)", bytes: 0, anzahl: 0, teile: {} });
+      var b = Number(z.bytes) || 0;
+      p.bytes += b; p.anzahl += Number(z.anzahl) || 0; p.teile[z.bucket] = (p.teile[z.bucket] || 0) + b;
+    });
+    var reihe = Object.keys(je).map(function (k) { return je[k]; }).sort(function (a, b) { return b.bytes - a.bytes; });
+    var gesamt = 0; reihe.forEach(function (p) { gesamt += p.bytes; });
+    var hoch = reihe[0].bytes || 1;
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text: reihe.length + (reihe.length === 1 ? " Person" : " Personen") + " · zusammen " + kb(gesamt)
+      + (reihe.length > 1 && gesamt ? " · am meisten: " + reihe[0].name + " (" + Math.round(reihe[0].bytes / gesamt * 100) + " %)" : "") }));
+    reihe.forEach(function (p, i) {
+      var teile = Object.keys(p.teile).sort(function (a, b) { return p.teile[b] - p.teile[a]; })
+        .map(function (b) { return (BUCKET_NAMEN[b] || b) + " " + kb(p.teile[b]); }).join(" · ");
+      box.appendChild(h("div", { class: "speicher-person" + (i >= 8 ? " versteckt" : "") }, [
+        h("div", { class: "sperre" }, [
+          h("span", {}, [h("b", { text: p.name }), h("small", { class: "meta", style: "display:block", text: teile })]),
+          h("span", { class: "meta", text: kb(p.bytes) + " · " + p.anzahl + (p.anzahl === 1 ? " Datei" : " Dateien") })]),
+        h("div", { class: "mg-balken" }, [h("i", { style: "width:" + Math.max(1, Math.round(p.bytes / hoch * 100)) + "%" })])]));
+    });
+    if (reihe.length > 8) {
+      var alle = h("button", { type: "button", class: "textknopf", text: "Alle " + reihe.length + " zeigen", onclick: function () {
+        [].forEach.call(box.querySelectorAll(".speicher-person.versteckt"), function (x) { x.classList.remove("versteckt"); }); alle.remove(); } });
+      box.appendChild(alle);
+    }
+    box.lastChild.style.marginBottom = "14px";
+    return box;
+  }
   function kb(n) {
     if (n == null) return "?";
     if (n < 1024 * 1024) return Math.round(n / 1024) + " KB";
@@ -12245,16 +12642,21 @@ window.Mitglieder = (function () {
     var teile = [], zentral = [], versatz = 0;
     function u16(n) { return [n & 255, (n >> 8) & 255]; }
     function u32(n) { return [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255]; }
+    // Bit 11: Namen sind UTF-8 - ohne das zeigt Windows Umlaute in Dateinamen
+    // als Zeichensalat. Dazu Uhrzeit und Datum von jetzt statt 1980-00-00.
+    var jetzt = new Date(), UTF8 = 0x0800;
+    var dosZeit = (jetzt.getHours() << 11) | (jetzt.getMinutes() << 5) | Math.floor(jetzt.getSeconds() / 2);
+    var dosTag = ((jetzt.getFullYear() - 1980) << 9) | ((jetzt.getMonth() + 1) << 5) | jetzt.getDate();
     dateien.forEach(function (d) {
       var name = new TextEncoder().encode(d.name), crc = crc32(d.bytes), len = d.bytes.length;
-      var kopf = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(len), u32(len), u16(name.length), u16(0));
+      var kopf = [].concat(u32(0x04034b50), u16(20), u16(UTF8), u16(0), u16(dosZeit), u16(dosTag), u32(crc), u32(len), u32(len), u16(name.length), u16(0));
       teile.push(new Uint8Array(kopf), name, d.bytes);
       zentral.push({ name: name, crc: crc, len: len, versatz: versatz });
       versatz += kopf.length + name.length + len;
     });
     var zStart = versatz, zBytes = [];
     zentral.forEach(function (z) {
-      var kopf = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(z.crc), u32(z.len), u32(z.len),
+      var kopf = [].concat(u32(0x02014b50), u16(20), u16(20), u16(UTF8), u16(0), u16(dosZeit), u16(dosTag), u32(z.crc), u32(z.len), u32(z.len),
                           u16(z.name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(z.versatz));
       zBytes.push(new Uint8Array(kopf), z.name);
       versatz += kopf.length + z.name.length;
@@ -12678,6 +13080,9 @@ window.Mitglieder = (function () {
       });
       leiste.insertBefore(h("button", { type: "button", class: "haupt", text: "Als PDF laden",
         onclick: function () { jahresabschlussPdf(alle, jahr); } }), leiste.firstChild);
+      var zipK = h("button", { type: "button", text: "Belege als ZIP", title: "Alle Belege des gewählten Jahres, mit Liste",
+        onclick: function () { belegeZip(jahr, zipK); } });
+      leiste.insertBefore(zipK, leiste.firstChild.nextSibling);
     }
     inhalt.appendChild(h("div", { class: "karte fahrtenbuch", style: "padding:4px 14px 12px" }, [box]));
   }
@@ -13345,6 +13750,9 @@ window.Mitglieder = (function () {
     rechnungSummeAus: rechnungSummeAus, rechnungDateiname: rechnungDateiname,
     nummerVorschlag: nummerVorschlag, laufNummern: laufNummern,
     heimVereinVon: heimVereinVon,
+    hallenVorschlag: hallenVorschlag, nameWoerter: nameWoerter,
+    scanRahmen: scanRahmen, scanTon: scanTon, laengsterLauf: laengsterLauf,
+    crc32: crc32, zipNamen: zipNamen,
     // Die vier Stufen der Ablaufleiste. Sie muessen sich ausschliessen -
     // jedes vergangene Spiel steht in genau einer.
     hatLuecke: hatLuecke, zumAbrechnen: zumAbrechnen,

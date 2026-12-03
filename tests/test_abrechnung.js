@@ -1054,6 +1054,67 @@ pruefe(uw2.umweg > 5 && uw2.min > 5, "abseits: Umweg und Minuten", JSON.stringif
 var fz = P.fahrZeiten({ treffpunkt: "2026-12-05T17:00:00+01:00" }, { ueber: { min: 47, beine: [{ min: 12 }, { min: 35 }] } });
 pruefe(/^Losfahren ca\. \d\d:\d\d, Abholen ca\. \d\d:\d\d \(ohne Stau\)$/.test(fz), "Abfahrt und Abholen als Satz", fz);
 
+// Fassung 334: Hallen-Vorschlag in der Pflege, Scanner-Modus, Belege-ZIP
+console.log("\nPflege: Hallen-Vorschlag");
+(function () {
+  var namen = ["Eissporthalle Grefrath", "Eisstadion am Seilersee", "Halle Ost"];
+  var adr = { "Eissporthalle Grefrath": "Stadionstr. 1, 47929 Grefrath", "Eisstadion am Seilersee": "Seilerseestr. 1, 58636 Iserlohn", "Halle Ost": "" };
+  var heim = function (s) { return P.heimVereinVon(s); };
+  var spiele = [
+    { paarung: "Iserlohner EC U17 - EG Duesseldorf", halle: "Eisstadion am Seilersee", halle_erkannt: true },
+    { paarung: "Iserlohner EC U17 - Krefeld", halle: "Eisstadion am Seilersee", halle_erkannt: true },
+    { paarung: "Iserlohner EC - Herne", halle: "Halle Ost", halle_erkannt: true }
+  ];
+  var v = P.hallenVorschlag("Iserlohner EC U17", spiele, namen, adr, heim);
+  gleich(v && v.halle, "Eisstadion am Seilersee", "gleicher Verein sonst dort");
+  var v2 = P.hallenVorschlag("Iserlohner EC U15", spiele, namen, adr, heim);
+  gleich(v2 && v2.halle, "Halle Ost", "Teamzusatz: der Verein dahinter zaehlt");
+  var v3 = P.hallenVorschlag("Grefrather EC", [], namen, adr, heim);
+  gleich(v3 && v3.halle, "Eissporthalle Grefrath", "Name: Grefrather ~ Grefrath");
+  gleich(P.hallenVorschlag("EC", [], namen, adr, heim), null, "nur Fuellwoerter: kein Vorschlag");
+  gleich(P.hallenVorschlag("Ostbeck", [], ["Halle Ostbecken", "Ostbecker Bad"], {}, heim), null, "zwei gleich gute: kein Vorschlag");
+  gleich(P.hallenVorschlag("", spiele, namen, adr, heim), null, "leer");
+  var fremd = [{ paarung: "Iserlohner EC - X", halle: "Nicht in der Liste", halle_erkannt: true }];
+  gleich(JSON.stringify(P.hallenVorschlag("Iserlohner EC", fremd, namen, adr, heim)), JSON.stringify({ halle: "Eisstadion am Seilersee", grund: "Name passt" }),
+    "Halle ausserhalb der Auswahl zaehlt nicht - dann der Ort aus der Anschrift");
+  pruefe(P.nameWoerter("TuS Probe 1b U15 e.V.").join(",") === "probe", "Fuellwoerter, Zusaetze und Zahlen fallen weg", P.nameWoerter("TuS Probe 1b U15 e.V.").join(","));
+})();
+
+console.log("\nScanner-Modus");
+(function () {
+  gleich(P.scanTon(200, 200), 255, "so hell wie die Umgebung: weiss");
+  gleich(P.scanTon(60, 200), 0, "deutlich dunkler: schwarz");
+  gleich(P.scanTon(120, 120), 255, "Papier im Schatten bleibt weiss");
+  var mitte = P.scanTon(140, 200);
+  pruefe(mitte > 0 && mitte < 255, "blasser Druck wird grau, nicht weg", String(mitte));
+  gleich(JSON.stringify(P.laengsterLauf([0, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1], 1)), "[1,6]", "Luecke von 1 ueberbrueckt, von 3 nicht");
+  gleich(P.laengsterLauf([0, 0, 0], 2), null, "nichts an");
+  // Papier (220) mit Schriftzeilen (50) auf dunklem Tisch (60), 100 x 80
+  var B = 100, H = 80, g = new Uint8Array(B * H);
+  for (var y = 0; y < H; y++) for (var x = 0; x < B; x++) {
+    var papier = x >= 20 && x < 70 && y >= 10 && y < 70;
+    g[y * B + x] = papier ? ((y % 6 === 0 && x > 25 && x < 60) ? 50 : 220) : 60;
+  }
+  var r = P.scanRahmen(g, B, H);
+  pruefe(r && r.x >= 18 && r.x <= 20 && r.y >= 8 && r.y <= 10 && r.x + r.b >= 70 && r.x + r.b <= 72 && r.y + r.h >= 70 && r.y + r.h <= 72,
+    "Papier gefunden, Schriftzeilen zerreissen es nicht", JSON.stringify(r));
+  var gleichmaessig = new Uint8Array(B * H); for (var i = 0; i < gleichmaessig.length; i++) gleichmaessig[i] = 200 + (i % 3);
+  gleich(P.scanRahmen(gleichmaessig, B, H), null, "kein Kontrast: nicht schneiden");
+  var voll = new Uint8Array(B * H); for (var j = 0; j < voll.length; j++) voll[j] = (j % B) < 2 ? 40 : 230;
+  gleich(P.scanRahmen(voll, B, H), null, "Papier fuellt das Bild: nicht schneiden");
+})();
+
+console.log("\nBelege als ZIP");
+(function () {
+  var bytes = []; for (var i = 0; i < 9; i++) bytes.push(49 + i);
+  gleich(P.crc32(new Uint8Array(bytes)), 0xCBF43926, "CRC32 von 123456789");
+  var n = P.zipNamen();
+  gleich(n("2026-11-25 VfL Eins - SC Zwei - parkticket.jpg"), "2026-11-25 VfL Eins - SC Zwei - parkticket.jpg", "Name bleibt");
+  gleich(n("2026-11-25 VfL Eins - SC Zwei - parkticket.jpg"), "2026-11-25 VfL Eins - SC Zwei - parkticket (2).jpg", "doppelt: (2) vor der Endung");
+  gleich(n("2026-11-25 A/B: Halle? - quittung.pdf"), "2026-11-25 A-B- Halle- - quittung.pdf", "verbotene Zeichen ersetzt");
+  gleich(n("ohne endung"), "ohne endung", "ohne Endung");
+})();
+
 console.log("\n----------------------------------------------------------");
   if (fehler.length) {
     console.log(fehler.length + " Pruefung" + (fehler.length === 1 ? "" : "en") + " fehlgeschlagen:");

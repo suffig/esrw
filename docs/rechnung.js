@@ -175,7 +175,30 @@
   //
   // zeilen: [{ links, rechts, groesse, fett, grau, art: "linie"|"abstand" }]
   // Zu lange Texte links brechen um; rechts steht in der ersten Zeile.
-  function blatt(zeilen, fuss) {
+  // bilder (Fassung 334, Spielmappe): [{ titel, unter, jpeg: Uint8Array }],
+  // je eine Seite. JPEG geht unveraendert hinein (DCTDecode) - die Masse
+  // kommen aus dem Dateikopf.
+  function jpegMasse(b) {
+    if (!b || b[0] !== 0xFF || b[1] !== 0xD8) return null;
+    var i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xFF) { i++; continue; }
+      var m = b[i + 1];
+      if (m === 0xFF) { i++; continue; }
+      if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+        return { hoehe: (b[i + 5] << 8) | b[i + 6], breite: (b[i + 7] << 8) | b[i + 8], farben: b[i + 9] };
+      }
+      i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+    }
+    return null;
+  }
+  function binaer(b) {
+    var s = "";
+    for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+    return s;
+  }
+  function blatt(zeilen, fuss, bilder) {
     var B = 595.28, H = 841.89, R = 50, UNTEN = 64;
     var seiten = [], ops = null, y = 0;
     function neueSeite() { ops = []; seiten.push(ops); y = H - 60; }
@@ -216,6 +239,17 @@
         if (i === 0 && rechts) schreib(B - R - br(rechts, g, fett), y, rechts, g, fett, z.grau);
       });
     });
+    (bilder || []).forEach(function (b) {
+      var m = jpegMasse(b.jpeg);
+      if (!m || !m.breite || !m.hoehe) return;
+      neueSeite();
+      ops.bild = { jpeg: b.jpeg, m: m };
+      y -= 14; schreib(R, y, b.titel || "", 11, true);
+      if (b.unter) { y -= 13; schreib(R, y, b.unter, 8.5, false, true); }
+      var maxB = B - 2 * R, maxH = y - 16 - UNTEN, f = Math.min(maxB / m.breite, maxH / m.hoehe);
+      var w = m.breite * f, hh = m.hoehe * f;
+      ops.push("q " + w.toFixed(2) + " 0 0 " + hh.toFixed(2) + " " + (R + (maxB - w) / 2).toFixed(2) + " " + (y - 16 - hh).toFixed(2) + " cm /Im1 Do Q");
+    });
     seiten.forEach(function (o, i) {
       var nr = "Seite " + (i + 1) + " von " + seiten.length;
       ops = o;
@@ -225,15 +259,21 @@
 
     var objekte = [];
     objekte[0] = "<< /Type /Catalog /Pages 2 0 R >>";
+    objekte[1] = "";
     objekte[2] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
     objekte[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+    function neu(o) { objekte.push(o); return objekte.length; }
     var kinder = [];
-    seiten.forEach(function (o, i) {
-      var seite = 5 + 2 * i, inhalt = 6 + 2 * i, strom = o.join("\n");
-      kinder.push(seite + " 0 R");
-      objekte[seite - 1] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + B + " " + H + "] "
-        + "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + inhalt + " 0 R >>";
-      objekte[inhalt - 1] = "<< /Length " + strom.length + " >>\nstream\n" + strom + "\nendstream";
+    seiten.forEach(function (o) {
+      var strom = o.join("\n"), inhalt = neu("<< /Length " + strom.length + " >>\nstream\n" + strom + "\nendstream"), xo = "";
+      if (o.bild) {
+        var m = o.bild.m, farbe = m.farben === 1 ? "/DeviceGray" : m.farben === 4 ? "/DeviceCMYK" : "/DeviceRGB";
+        var nr = neu("<< /Type /XObject /Subtype /Image /Width " + m.breite + " /Height " + m.hoehe + " /ColorSpace " + farbe
+          + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + o.bild.jpeg.length + " >>\nstream\n" + binaer(o.bild.jpeg) + "\nendstream");
+        xo = " /XObject << /Im1 " + nr + " 0 R >>";
+      }
+      kinder.push(neu("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + B + " " + H + "] "
+        + "/Resources << /Font << /F1 3 0 R /F2 4 0 R >>" + xo + " >> /Contents " + inhalt + " 0 R >>") + " 0 R");
     });
     objekte[1] = "<< /Type /Pages /Kids [" + kinder.join(" ") + "] /Count " + kinder.length + " >>";
     // Alles ist hier schon ein Byte je Zeichen (pdfText liefert WinAnsi),
@@ -251,6 +291,7 @@
 
   window.Rechnung = {
     blatt: blatt,
+    jpegMasse: jpegMasse,
     bauen: bauen,
     felder: function () { return laden().then(function (v) { return v.plan.felder; }); }
   };
