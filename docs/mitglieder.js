@@ -348,7 +348,7 @@ window.Mitglieder = (function () {
   // Betreiber je Person an - auch bei einem, der weiter selbst pfeift.
   var RECHTE = [
     ["korrekturen", "Einteilungen korrigieren", "Halle, Anstoß, Treffpunkt, Hinweis, Absage und das Gespann ändern",
-      "#mitglieder/admin", "Hier unter „Korrekturen“ – und auf jeder Spielseite"],
+      "#mitglieder/admin", "Hier unter „Korrekturen“ und auf jeder Spielseite"],
     ["spiele", "Spiele und Ausfälle", "Spiele von Hand anlegen, die auf esrw.de fehlen, und gemeldete Ausfälle abarbeiten",
       "#mitglieder/admin", "Hier unter „Spiel anlegen“"],
     ["ankuendigungen", "Ankündigungen und Termine", "Nachrichten an alle schreiben, Termine mit Zu- und Absage",
@@ -749,7 +749,7 @@ window.Mitglieder = (function () {
     var alt = q[zeile.kennung] || {};
     q[zeile.kennung] = Object.assign({}, zeile, { _versuche: (alt._versuche || 0), _grund: grund || alt._grund || null });
     if (!lokalSchreiben("mg_queue", q)) {
-      meldung("Der Speicher dieses Geräts ist voll - die Änderung konnte nicht einmal zwischengelagert werden. "
+      meldung("Der Speicher dieses Geräts ist voll. Die Änderung ließ sich nicht einmal zwischenspeichern. "
         + "Bitte notier sie dir und versuch es nach einem Neustart der App noch einmal.", "warn");
       return;
     }
@@ -808,7 +808,102 @@ window.Mitglieder = (function () {
       return n;
     });
   }
-  window.addEventListener("online", function () { setTimeout(function () { nachreichen(); }, 1500); });
+  window.addEventListener("online", function () { setTimeout(function () { nachreichen(); scansNachreichen(); }, 1500); });
+
+  // Fassung 336: Scans und Dateien ohne Netz. Ein Foto ist fuer den
+  // localStorage zu gross (5 MB fuer alles), die Dateien liegen deshalb
+  // in IndexedDB, bis das Netz wieder da ist. Vorgemerkt wird erst nach
+  // dem Aufbereiten: hochgeladen wird spaeter genau das, was man sah.
+  function scanVorgang(modus, tun) {
+    return new Promise(function (ok, nein) {
+      if (!window.indexedDB) return nein(new Error("kein IndexedDB"));
+      var a = indexedDB.open("esrw-scans", 1);
+      a.onupgradeneeded = function () { a.result.createObjectStore("scans", { keyPath: "id", autoIncrement: true }); };
+      a.onerror = function () { nein(a.error); };
+      a.onsuccess = function () {
+        var db = a.result, t = db.transaction("scans", modus), anfrage = tun(t.objectStore("scans"));
+        t.oncomplete = function () { db.close(); ok(anfrage ? anfrage.result : undefined); };
+        t.onerror = t.onabort = function () { db.close(); nein(t.error); };
+      };
+    });
+  }
+  // Nur, was der Upload spaeter braucht - ein Spiel aus dem Plan traegt
+  // mehr mit sich, als in IndexedDB passt (Funktionen, DOM)
+  function spKopie(sp) {
+    var k = {};
+    ["kennung", "beginn", "paarung", "liga", "halle", "rolle", "gespann"].forEach(function (f) { if (sp[f] != null) k[f] = sp[f]; });
+    return k;
+  }
+  function scanVormerken(eintrag) {
+    eintrag.user_id = session.user.id; eintrag.angelegt = Date.now();
+    return scanVorgang("readwrite", function (s) { return s.add(eintrag); }).then(function () {
+      kurzMeldung("Kein Netz. „" + eintrag.name + "“ ist vorgemerkt und geht raus, sobald du wieder online bist.", "");
+      document.dispatchEvent(new CustomEvent("mg-scans"));
+      return "vorgemerkt";
+    }, function () {
+      meldung("Kein Netz, und dieses Gerät kann die Datei nicht zwischenspeichern. Bitte später noch einmal.", "warn");
+      return false;
+    });
+  }
+  function wartendeScans() {
+    if (!session) return Promise.resolve([]);
+    return scanVorgang("readonly", function (s) { return s.getAll(); }).then(function (l) {
+      return (l || []).filter(function (x) { return x.user_id === session.user.id; });
+    }, function () { return []; });
+  }
+  function scanWeg(id) { return scanVorgang("readwrite", function (s) { return s.delete(id); }).catch(function () {}); }
+  var scansLaufen = false;
+  function scansNachreichen() {
+    if (scansLaufen || !sb || !session || !navigator.onLine) return Promise.resolve(0);
+    scansLaufen = true;
+    var n = 0;
+    return ladeProfil().then(wartendeScans).then(function (l) {
+      return l.reduce(function (p, x) {
+        return p.then(function () {
+          var f = new File([x.blob], x.name, { type: x.type || (x.blob && x.blob.type) || "" });
+          f.gescannt = true;
+          var weiter = x.art === "beleg" ? belegHochladen(x.sp, f, null, true) : dokumentHochladen(x.sp, f, x.dokArt || "dokument", null, true);
+          return Promise.resolve(weiter).then(function (ok) { if (ok === true) { n++; return scanWeg(x.id); } }, function () {});
+        });
+      }, Promise.resolve());
+    }).catch(function () {}).then(function () {
+      scansLaufen = false;
+      if (n) {
+        kurzMeldung(n === 1 ? "Vorgemerkte Datei hochgeladen ✓" : n + " vorgemerkte Dateien hochgeladen ✓", "gut");
+        document.dispatchEvent(new CustomEvent("mg-scans"));
+        // Offene Spielmappe neu zeichnen, damit die Datei dort steht - aber
+        // nicht mitten im Tippen einer Notiz
+        var fokus = document.activeElement;
+        if (reiter === "notizen" && inhalt && inhalt.isConnected && !(fokus && /^(TEXTAREA|INPUT)$/.test(fokus.tagName))) zeigeNotizen();
+      }
+      return n;
+    });
+  }
+  // Hinweis oben in der Spielmappe: was noch auf dem Geraet wartet
+  function scanHinweis() {
+    var box = h("div", { class: "mappe-wartet versteckt", role: "status" });
+    function zeichnen() {
+      wartendeScans().then(function (l) {
+        leeren(box);
+        box.classList.toggle("versteckt", !l.length);
+        if (!l.length) return;
+        var senden = h("button", { type: "button", class: "mg-neben", text: "Jetzt senden", onclick: function () {
+          if (!navigator.onLine) { kurzMeldung("Noch kein Netz.", "warn"); return; }
+          senden.disabled = true; senden.textContent = "sendet …";
+          scansNachreichen().then(zeichnen);
+        } });
+        box.appendChild(h("span", { class: "mappe-wartet-text" }, [ikone("i-laden"),
+          h("span", { text: l.length === 1 ? "1 Datei wartet aufs Netz. Sie geht raus, sobald du online bist."
+            : l.length + " Dateien warten aufs Netz. Sie gehen raus, sobald du online bist." })]));
+        box.appendChild(senden);
+      });
+    }
+    // Neu vorgemerkt oder nachgereicht: sofort zeigen, nicht erst beim naechsten Oeffnen
+    function bei() { if (!box.isConnected) { document.removeEventListener("mg-scans", bei); return; } zeichnen(); }
+    document.addEventListener("mg-scans", bei);
+    zeichnen();
+    return box;
+  }
   document.addEventListener("mg-warteschlange", function (e) {
     if (reiter === "abrechnung" && inhalt && inhalt.isConnected) rendereAbrechnung();
     // Auch die Leiste unten soll es sofort wissen, nicht erst beim
@@ -930,7 +1025,7 @@ window.Mitglieder = (function () {
       namenDa = false;
       if (nameWahl && nameWahl.parentNode) nameWahl.parentNode.removeChild(nameWahl);
       if (nameLabel && nameLabel.parentNode) nameLabel.parentNode.removeChild(nameLabel);
-      if (nameHinweis) nameHinweis.textContent = "Die Namensliste ist gerade nicht abrufbar. Lege das Konto trotzdem an – "
+      if (nameHinweis) nameHinweis.textContent = "Die Namensliste ist gerade nicht abrufbar. Lege das Konto trotzdem an, "
         + "der Betreiber ordnet deinen Namen bei der Freischaltung zu.";
     }
     if (nameWahl) personenNamen().then(function (liste) {
@@ -990,7 +1085,7 @@ window.Mitglieder = (function () {
           if (modus === "anmelden" && /not confirmed|invalid login/i.test(r.error.message || "")) erneutSenden.classList.remove("versteckt");
           return;
         }
-        if (modus === "link") { zeigeMailHinweis("Anmeldelink unterwegs", p.email, "Darin ist ein Knopf „Jetzt anmelden“. Antippen genügt, danach bist du angemeldet – am besten auf dem Gerät, auf dem du die App benutzt.", "link"); return; }
+        if (modus === "link") { zeigeMailHinweis("Anmeldelink unterwegs", p.email, "Darin ist ein Knopf „Jetzt anmelden“. Antippen genügt, danach bist du angemeldet. Am besten auf dem Gerät, auf dem du die App benutzt.", "link"); return; }
         if (modus === "vergessen") { zeigeMailHinweis("Passwort zurücksetzen", p.email, "Darin ist ein Link „Neues Passwort setzen“. Er bringt dich hierher zurück, du gibst ein neues Passwort ein, fertig.", "passwort"); return; }
         if (modus === "registrieren" && !(r.data && r.data.session)) {
           var schonDa = r.data && r.data.user && r.data.user.identities && r.data.user.identities.length === 0;
@@ -1006,7 +1101,7 @@ window.Mitglieder = (function () {
       h("h4", { text: modus === "registrieren" ? "Konto anlegen" : modus === "vergessen" ? "Passwort vergessen"
         : modus === "link" ? "Ohne Passwort anmelden" : "Anmelden" }),
       modus === "link" ? h("p", { class: "meta", style: "margin:0 0 4px", text:
-        "Wir schicken dir einen Link an deine Adresse. Antippen genügt – ein Passwort brauchst du dafür nicht." }) : null,
+        "Wir schicken dir einen Link an deine Adresse. Antippen genügt, ein Passwort brauchst du dafür nicht." }) : null,
       h("label", { class: "anmelde-label", text: "E-Mail-Adresse" }),
       email,
       modus === "vergessen" || modus === "link" ? null : h("label", { class: "anmelde-label", text: "Passwort" }),
@@ -1087,8 +1182,8 @@ window.Mitglieder = (function () {
     leeren(wurzel);
     var betreff = MAIL_BETREFF[art];
     var hilfe = h("ul", { class: "mg-mailhilfe" }, [
-      h("li", { text: "Ein, zwei Minuten warten – manchmal dauert es." }),
-      h("li", {}, ["Im ", h("b", { text: "Spam- oder Werbeordner" }), " nachsehen. Liegt sie dort, als „Kein Spam“ markieren – dann kommen die nächsten Mails richtig an."]),
+      h("li", { text: "Ein, zwei Minuten warten. Manchmal dauert es." }),
+      h("li", {}, ["Im ", h("b", { text: "Spam- oder Werbeordner" }), " nachsehen. Liegt sie dort, als „Kein Spam“ markieren. Dann kommen die nächsten Mails richtig an."]),
       h("li", {}, ["Absender ist ", h("b", { text: "ESRW App (noreply@auth.esrw.app)" }),
         betreff ? ", Betreff „" + betreff + "“." : "."]),
       h("li", { text: art === "passwort" || art === "link"
@@ -1297,13 +1392,13 @@ window.Mitglieder = (function () {
     // app.js), "Abmelden" steht auf der Profilseite - es war der
     // einzige Weg hinaus und haette sonst gefehlt.
     if (!frei()) {
-      var sofort = [fn("abrechnung") ? "Abrechnung" : "", fn("notizen") ? "Notizen" : "", fn("push") ? "Push" : ""].filter(Boolean);
+      var sofort = [fn("abrechnung") ? "Abrechnung" : "", fn("notizen") ? "Spielmappe" : "", fn("push") ? "Push" : ""].filter(Boolean);
       var spaeter = [fn("tausch") ? "Tauschbörse" : "", fn("frei") ? "Verfügbarkeit" : "", fn("hallen") ? "Hallen-Hinweise" : "", fn("gespann") ? "Kontakte" : "", fn("mitfahren") ? "Zusammen fahren" : "", fn("info") ? "Ankündigungen" : ""].filter(Boolean);
       wurzel.appendChild(h("div", { class: "hinweis warn" }, [ikone("i-lock"),
         h("span", { text: "Dein Konto wartet auf die Freischaltung durch den Betreiber." + (sofort.length ? " " + sofort.join(", ") + (sofort.length === 1 ? " geht" : " gehen") + " schon" : "") + (spaeter.length ? "; " + spaeter.join(", ") + (spaeter.length === 1 ? " kommt" : " kommen") + " nach der Freischaltung." : ".") })]));
     }
     var leiste = h("div", { class: "mg-untertabs" });
-    var reiterListe = [["abrechnung", "Abrechnung", "i-euro"], ["info", "Info", "i-info"], ["tausch", "Tausch", "i-swap"], ["frei", "Verfügbar", "i-cal"], ["notizen", "Notizen", "i-note"], ["kollegen", "Kollegen", "i-users"]]
+    var reiterListe = [["abrechnung", "Abrechnung", "i-euro"], ["info", "Info", "i-info"], ["tausch", "Tausch", "i-swap"], ["frei", "Verfügbar", "i-cal"], ["notizen", "Spielmappe", "i-mappe"], ["kollegen", "Kollegen", "i-users"]]
       .filter(function (t) { return !REITER_FUNKTION[t[0]] || fn(REITER_FUNKTION[t[0]]); });
     verfuegbareReiter = reiterListe.map(function (t) { return t[0]; });
     // Einfache Ansicht: nur das Taegliche. Tausch, Verfuegbarkeit und
@@ -1339,7 +1434,8 @@ window.Mitglieder = (function () {
     reiter = name;
     if (!inhalt) rahmen();
     // Adresse mitfuehren, damit Zurueck und die Leiste unten stimmen
-    try { if (location.hash.indexOf("#mitglieder") === 0 && location.hash !== "#mitglieder/" + name) history.replaceState(null, "", "#mitglieder/" + name); } catch (e) {}
+    // Die Spielmappe hat eine Unteradresse je Spiel (#mitglieder/notizen/<kennung>) - die bleibt stehen
+    try { if (location.hash.indexOf("#mitglieder") === 0 && location.hash !== "#mitglieder/" + name && location.hash.indexOf("#mitglieder/" + name + "/") !== 0) history.replaceState(null, "", "#mitglieder/" + name); } catch (e) {}
     document.dispatchEvent(new CustomEvent("mg-reiter", { detail: { reiter: name } }));
     Array.prototype.forEach.call(wurzel.querySelectorAll(".mg-untertabs button"), function (b) {
       var aktiv = b.getAttribute("data-reiter") === name;
@@ -1717,11 +1813,11 @@ window.Mitglieder = (function () {
       istObmann ? null : h("label", { text: "Dein Name auf esrw.de" }),
       istObmann ? h("p", { class: "meta", style: "margin:0 0 4px" }, [
         h("b", { text: "Obmann" }),
-        h("span", { text: " – du pfeifst nicht selbst und stehst in keiner Einteilung. "
+        h("span", { text: ": Du pfeifst nicht selbst und stehst in keiner Einteilung. "
           + "Deshalb braucht dein Konto keinen Namen aus der Liste." })])
       : fest ? h("p", { class: "meta", style: "margin:0 0 4px" }, [
         h("b", { text: p.name || p.slug }),
-        h("span", { text: " – dein Name gehört zu deinem Konto. Ändern kann ihn nur der Betreiber, "
+        h("span", { text: ": Dein Name gehört zu deinem Konto. Ändern kann ihn nur der Betreiber, "
           + "damit Abrechnung und Statistik stimmen." })]) : auswahl,
       fn("bild") ? h("div", { class: "profil-bildzeile" }, [
         bildVorschau,
@@ -2217,6 +2313,8 @@ window.Mitglieder = (function () {
         uebernehmeUnterwegs();
         if (!sb._attrappe) lokalSchreiben("mg_einsaetze_cache", r.data || []);
         nachreichen();
+        // Belege brauchen die geladenen Einsaetze - deshalb erst hier
+        scansNachreichen();
       })
       .catch(function (e) {
         if (!netzFehler(e)) throw e;
@@ -2810,11 +2908,31 @@ window.Mitglieder = (function () {
       speichern(sb.from("rechnungen").update({ gezahlt_am: tag }).eq("id", rg.id));
     });
   }
+  // Fassung 335: Dokumentenscanner (scanner.js) - erst beim ersten Scan geladen
+  var scannerGeladen = null;
+  function ladeScanner() {
+    if (!scannerGeladen) {
+      scannerGeladen = new Promise(function (ok, nein) {
+        if (window.Scanner) return ok(window.Scanner);
+        var s = document.createElement("script"); s.src = "scanner.js?v=2";
+        s.onload = function () { ok(window.Scanner); };
+        s.onerror = function () { scannerGeladen = null; nein(new Error("scanner.js nicht ladbar")); };
+        document.head.appendChild(s);
+      });
+    }
+    return scannerGeladen;
+  }
+  // Liefert eine Datei (JPEG, bei mehreren Seiten PDF) oder null
+  function scannen(titel) {
+    return ladeScanner().then(function (S) {
+      return S.oeffnen({ titel: titel, pdf: function (bilder) { return ladeRechnung().then(function (R) { return R.blatt([], null, bilder); }); } });
+    }).catch(function (e) { meldung("Der Scanner ließ sich nicht öffnen: " + (e && e.message ? e.message : e), "warn"); return null; });
+  }
   function ladeRechnung() {
     if (!rechnungGeladen) {
       rechnungGeladen = new Promise(function (ok, nein) {
         if (window.Rechnung) return ok(window.Rechnung);
-        var s = document.createElement("script"); s.src = "rechnung.js?v=3";
+        var s = document.createElement("script"); s.src = "rechnung.js?v=4";
         s.onload = function () { ok(window.Rechnung); };
         s.onerror = function () { rechnungGeladen = null; nein(new Error("rechnung.js nicht ladbar")); };
         document.head.appendChild(s);
@@ -3121,8 +3239,8 @@ window.Mitglieder = (function () {
       // (rechnungBestaetigt). "Ein Tipp auf den Wert" zeigte auf nichts.
       box.appendChild(h("p", { class: "meta mg-vorschlag-hinweis", text:
         (ungeprueft.length === 1
-          ? "Der Betrag ist von der App vorgeschlagen – bitte unten unter „Beträge“ ansehen. Mit der Rechnung gilt er als geprüft."
-          : ungeprueft.length + " Beträge sind von der App vorgeschlagen – bitte unten unter „Beträge“ ansehen. Mit der Rechnung gelten sie als geprüft.") }));
+          ? "Den Betrag hat die App vorgeschlagen. Bitte unten unter „Beträge“ ansehen. Mit der Rechnung gilt er als geprüft."
+          : ungeprueft.length + " Beträge hat die App vorgeschlagen. Bitte unten unter „Beträge“ ansehen. Mit der Rechnung gelten sie als geprüft.") }));
     }
 
     // ---- Was fehlt noch? ------------------------------------------------
@@ -3264,11 +3382,11 @@ window.Mitglieder = (function () {
     if (liste.length && !offeneSp.length) {
       wahlBox.appendChild(h("p", { class: "meta", text: kommendSp.length
         ? "Für alle gespielten Spiele ist eine Rechnung geschrieben. Kommende Spiele stehen darunter."
-        : "Alles abgehakt - was noch einmal auf eine Rechnung soll, steht unten." }));
+        : "Alles abgehakt. Was noch einmal auf eine Rechnung soll, steht unten." }));
     }
     if (kommendSp.length) {
       var kd = h("details", { class: "tausch rechnung-kommend" },
-        [h("summary", { text: kommendSp.length + (kommendSp.length === 1 ? " kommendes Spiel" : " kommende Spiele") + " – Rechnung schon vorbereiten" })]);
+        [h("summary", { text: kommendSp.length + (kommendSp.length === 1 ? " kommendes Spiel" : " kommende Spiele") + ": Rechnung schon vorbereiten" })]);
       // Das naechste zuerst, nicht das in drei Monaten
       kommendSp.slice().reverse().slice(0, 25).forEach(function (sp) { kd.appendChild(wahlZeile(sp)); });
       if (kommendSp.some(function (sp) { return rechnungWahl[sp.kennung]; })) kd.open = true;
@@ -3435,7 +3553,7 @@ window.Mitglieder = (function () {
       if (!f.name) { meldung("Der Rechnungsempfänger fehlt.", "warn"); g2.open = true; g2.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
       // Nur der Name reichte bis Fassung 316 - die Rechnung ging dann ohne
       // Anschrift des Vereins hinaus, und der Schritt stand weiter auf "2".
-      if (!f.strasse || !f.plz_ort) { meldung("Die Anschrift von " + f.name + " fehlt – oben unter „Empfänger“ eintragen.", "warn"); g2.open = true; g2.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+      if (!f.strasse || !f.plz_ort) { meldung("Die Anschrift von " + f.name + " fehlt. Bitte oben unter „Empfänger“ eintragen.", "warn"); g2.open = true; g2.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
       if (!f.nummer) { meldung("Die Rechnungsnummer fehlt.", "warn"); g3.open = true; return; }
       // Die Steuernummer gehoert nicht auf die Rechnung - frueher stand
       // hier eine Warnung, die nur im Weg war. Ohne die
@@ -3765,7 +3883,7 @@ window.Mitglieder = (function () {
       return;
     }
     var kopie = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
-    kopie.then(function () { kurzMeldung("Erinnerung kopiert – einfügen und senden.", "gut"); },
+    kopie.then(function () { kurzMeldung("Erinnerung kopiert. Einfügen und senden.", "gut"); },
                function () { meldung(text, ""); });
   }
 
@@ -3827,7 +3945,7 @@ window.Mitglieder = (function () {
       pdfHerunterladen(zipBauen(dateien), dateiname);
       kurzMeldung(mit.length + (mit.length === 1 ? " Rechnung" : " Rechnungen") + " als ZIP geladen ✓", "gut");
       if (ohne.length) meldung(ohne.length + (ohne.length === 1 ? " Rechnung stammt" : " Rechnungen stammen")
-        + " aus einer alten Fassung ohne gespeicherte Angaben – sie stehen nur in der Liste Rechnungen.csv.", "warn");
+        + " aus einer alten Fassung ohne gespeicherte Angaben. Sie stehen nur in der Liste Rechnungen.csv.", "warn");
     }).catch(function (e) {
       meldung("Das ZIP ließ sich nicht bauen: " + (e && e.message ? e.message : e), "warn");
     }).then(function () {
@@ -3975,7 +4093,7 @@ window.Mitglieder = (function () {
       h("div", { class: "zweit" }, [fPraefix, fNummer]),
       h("button", { type: "button", class: "haupt", text: "Daten merken", onclick: function () {
         if (!fName.value.trim() || !fStr.value.trim() || !fOrt.value.trim()) {
-          kurzMeldung("Bitte Name, Straße und Ort eintragen – sie stehen als Absender auf der Rechnung.", "warn"); return;
+          kurzMeldung("Bitte Name, Straße und Ort eintragen. Sie stehen als Absender auf der Rechnung.", "warn"); return;
         }
         rechnungDatenSpeichern({ name: fName.value.trim(), strasse: fStr.value.trim(), plz_ort: fOrt.value.trim(),
                                  verein: fVer.value.trim(), sr_nummer: fNr.value.trim(), steuernummer: fSt.value.trim(),
@@ -4045,7 +4163,7 @@ window.Mitglieder = (function () {
     var meine = st.some(function (b) { return b.person === ich; });
     var eigen = a.angelegt_von === ich;
     var andere = st.filter(function (b) { return b.person !== ich; }).length;
-    var satz = a.strasse + ", " + (a.plz_ort || "") + " – ungeprüft"
+    var satz = a.strasse + ", " + (a.plz_ort || "") + " (ungeprüft)"
       + (a.von && !eigen ? ", eingetragen von " + anzeigeName(a.von, "") : "")
       + (andere ? " · " + andere + (andere === 1 ? " Kollege sagt" : " Kollegen sagen") + ": stimmt" : "");
     var box = h("div", { class: "anschrift-stimmt" }, [h("small", { text: satz })]);
@@ -4185,7 +4303,7 @@ window.Mitglieder = (function () {
     });
     return h("div", { class: "mg-form lauf-anschrift" }, [
       h("p", { class: "meta", style: "margin:0 0 4px", text: v
-        ? "Anschrift von " + schl + " aus dem EHV-Verzeichnis – bitte kurz prüfen:"
+        ? "Anschrift von " + schl + " aus dem EHV-Verzeichnis, bitte kurz prüfen:"
         : "Anschrift von " + schl + " eintragen:" }),
       fName, fStr, fOrt, knopf]);
   }
@@ -4309,7 +4427,7 @@ window.Mitglieder = (function () {
     }
     var stamm = rechnungDaten();
     if (!stamm.name || (!stamm.strasse && !stamm.plz_ort)) {
-      formular("Für die Rechnung fehlen noch dein Name und deine Anschrift – oben unter „Deine Daten“ eintragen."); return;
+      formular("Für die Rechnung fehlen noch dein Name und deine Anschrift. Bitte oben unter „Deine Daten“ eintragen."); return;
     }
     if (laufLaeuft) return;
     knopf.disabled = true; knopf.textContent = "schreibt …";
@@ -4376,7 +4494,7 @@ window.Mitglieder = (function () {
       box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
         (n === 1 ? "Die Rechnung steht" : "Die Rechnungen stehen") + "; die Spiele warten in "
         + "„Geld“, bis das Geld da ist." + (n > 1 ? " Die PDFs lädt der Browser nicht alle von "
-        + "selbst – mehrere Downloads auf einmal lässt er nicht durch." : "") }));
+        + "selbst, mehrere Downloads auf einmal lässt er nicht durch." : "") }));
       var alle = h("button", { type: "button", class: "anfrage",
         text: n === 1 ? "PDF laden" : "Alle " + n + " PDFs laden" });
       alle.addEventListener("click", function () {
@@ -4396,7 +4514,7 @@ window.Mitglieder = (function () {
       });
       box.appendChild(h("p", { class: "meta", style: "margin:8px 0 0", text:
         "Jede dieser Rechnungen lässt sich an ihrer Spielkarte wieder laden; alle stehen "
-        + "oben unter „Rechnungen“ – dort hakst du auch ab, wenn das Geld da ist." }));
+        + "oben unter „Rechnungen“. Dort hakst du auch ab, wenn das Geld da ist." }));
       box.appendChild(h("div", { class: "zweit" }, [
         h("button", { type: "button", class: "mg-neben", text: "Weitere schreiben",
           onclick: function () { laufFertig = null; laufListe = null; nochmal(); } })]));
@@ -4445,8 +4563,8 @@ window.Mitglieder = (function () {
     // Ohne Namen und Anschrift des Absenders ist jede dieser Rechnungen
     // Altpapier - das gehoert vor die Liste, nicht hinter den Lauf.
     if (!stamm.name || (!stamm.strasse && !stamm.plz_ort)) {
-      box.appendChild(h("p", { class: "achtung", text: "Im Profil fehlen Name oder Anschrift – "
-        + "ohne die kann der Lauf keine brauchbaren Rechnungen schreiben." }));
+      box.appendChild(h("p", { class: "achtung", text: "Im Profil fehlen Name oder Anschrift. "
+        + "Ohne die kann der Lauf keine brauchbaren Rechnungen schreiben." }));
       return box;
     }
 
@@ -4496,7 +4614,7 @@ window.Mitglieder = (function () {
     if (ohneZahl) box.appendChild(h("p", { class: "achtung", style: "margin:8px 0 0",
       text: ohneZahl + (ohneZahl === 1 ? " Verein hat" : " Vereine haben") + " noch keine Anschrift "
         + "und " + (ohneZahl === 1 ? "ist" : "sind") + " deshalb abgewählt. Unter der Zeile eintragen "
-        + "und speichern – dann kommt die Rechnung mit in den Lauf." }));
+        + "und speichern, dann kommt die Rechnung mit in den Lauf." }));
 
     var gewaehlt = buendel.filter(function (b) { return b.gewaehlt; });
     var summe = 0, spiele = 0;
@@ -4645,14 +4763,20 @@ window.Mitglieder = (function () {
       window.open(r.data.signedUrl, "_blank", "noopener");
     });
   }
-  function dokumentHochladen(sp, dateiRoh, art, fertig) {
+  // nachgereicht: kommt aus der Offline-Ablage - dann nicht noch einmal vormerken
+  function dokumentHochladen(sp, dateiRoh, art, fertig, nachgereicht) {
     // Bis Fassung 316 ging ein Handyfoto mit 3 bis 6 MB unveraendert in
     // den Speicher - jedes Mal, fuer jeden im Gespann zum Herunterladen.
-    return belegVerkleinern(dateiRoh, 2400).then(function (datei) {
+    return (dateiRoh.gescannt ? Promise.resolve(dateiRoh) : belegVerkleinern(dateiRoh, 2400)).then(function (datei) {
+    function merken() { return scanVormerken({ art: "dokument", sp: spKopie(sp), dokArt: art, name: datei.name, type: datei.type, blob: datei }).then(function (x) { if (x && fertig) fertig(); return x; }); }
+    if (!nachgereicht && !navigator.onLine) return merken();
     var pfad = session.user.id + "/" + sicher(sp.kennung) + "/" + Date.now() + "_" + sicher(datei.name);
     kurzMeldung("Lade " + datei.name + " hoch …", "");
     return sb.storage.from("dokumente").upload(pfad, datei, { upsert: false }).then(function (r) {
-      if (r.error) { meldung("Nicht hochgeladen: " + fehlerText(r.error), "warn"); return; }
+      if (r.error) {
+        if (!nachgereicht && netzFehler(r.error)) return merken();
+        meldung("Nicht hochgeladen: " + fehlerText(r.error), "warn"); return false;
+      }
       return speichern(sb.from("spiel_dokumente").insert({
         user_id: session.user.id, slug: profil.slug, name: profil.name || profil.slug,
         kennung: sp.kennung, beginn: sp.beginn, paarung: sp.paarung || null,
@@ -4668,6 +4792,7 @@ window.Mitglieder = (function () {
         }
         kurzMeldung("Dokument angeheftet \✓" + (dateiRoh.size > datei.size * 1.5 ? " (" + dokumentGroesse(dateiRoh.size) + " → " + dokumentGroesse(datei.size) + ")" : ""), "gut");
         if (fertig) fertig();
+        return true;
       });
     });
     });
@@ -4700,7 +4825,8 @@ window.Mitglieder = (function () {
   function dokumenteZeile(sp) {
     var box = h("div", { class: "dok-box" });
     function waehler() {
-      var knopf = h("button", { type: "button", class: "mg-haupt dok-knopf", text: "Datei anhängen" });
+      // Fassung 335: Scannen ist der Hauptweg, die Datei aus dem Speicher der zweite
+      var knopf = h("button", { type: "button", class: "mg-neben dok-knopf", text: "Datei wählen" });
       var datei = h("input", { type: "file", style: "display:none",
         accept: ".pdf,.doc,.docx,.txt,image/*",
         onchange: function (ev) {
@@ -4710,10 +4836,21 @@ window.Mitglieder = (function () {
           if (f.size > 20 * 1024 * 1024) { meldung("Höchstens 20 MB je Datei.", "warn"); return; }
           knopf.disabled = true; knopf.textContent = "lädt hoch …";
           Promise.resolve(dokumentHochladen(sp, f, dokArtGewaehlt, neuLaden)).then(function () {
-            if (knopf.isConnected) { knopf.disabled = false; knopf.textContent = "Datei anhängen"; }
+            if (knopf.isConnected) { knopf.disabled = false; knopf.textContent = "Datei wählen"; }
           });
         } });
       knopf.addEventListener("click", function () { datei.click(); });
+      var scan = h("button", { type: "button", class: "mg-haupt dok-scan", title: "Mit der Kamera scannen: Ränder weg, gerade gezogen, mehrere Seiten werden ein PDF" }, [ikone("i-kamera"), " Scannen"]);
+      scan.addEventListener("click", function () {
+        var art = DOK_ARTEN.filter(function (a) { return a[0] === dokArtGewaehlt; })[0];
+        scannen(art ? art[1] + " scannen" : "Dokument scannen").then(function (f) {
+          if (!f) return;
+          scan.disabled = true; knopf.disabled = true;
+          Promise.resolve(dokumentHochladen(sp, f, dokArtGewaehlt, neuLaden)).then(function () {
+            if (scan.isConnected) { scan.disabled = false; knopf.disabled = false; }
+          });
+        });
+      });
       var arten = h("div", { class: "dok-arten", role: "radiogroup", "aria-label": "Art des Dokuments" });
       DOK_ARTEN.forEach(function (a) {
         var b = h("button", { type: "button", role: "radio", text: a[1],
@@ -4724,8 +4861,8 @@ window.Mitglieder = (function () {
         });
         arten.appendChild(b);
       });
-      return h("div", { class: "dok-neu" }, [arten, knopf,
-        h("small", { class: "dok-tipp", text: "PDF, Word oder Foto, bis 20 MB. Sehen nur die Kollegen aus diesem Spiel." }), datei]);
+      return h("div", { class: "dok-neu" }, [arten, h("div", { class: "dok-knoepfe" }, [scan, knopf]),
+        h("small", { class: "dok-tipp", text: "Scannen, PDF, Word oder Foto, bis 20 MB. Sehen nur die Kollegen aus diesem Spiel." }), datei]);
     }
     function neuLaden() {
       dokumenteLaden(sp.kennung).then(function (r) {
@@ -4733,7 +4870,7 @@ window.Mitglieder = (function () {
         leeren(box);
         if (r && r.error) {
           box.appendChild(h("p", { class: "meta", text: /spiel_dokumente/.test(r.error.message || "")
-            ? "Noch nicht eingerichtet – schema.sql (v58) ausführen." : fehlerText(r.error) }));
+            ? "Noch nicht eingerichtet: schema.sql (v58) ausführen." : fehlerText(r.error) }));
           box.appendChild(waehler());
           return;
         }
@@ -4750,7 +4887,7 @@ window.Mitglieder = (function () {
                 + (z.groesse ? " · " + dokumentGroesse(z.groesse) : "")
                 + " · " + new Date(z.angelegt).toLocaleDateString("de-DE") })])]);
           var zeile = h("div", { class: "dok-zeile" }, [oeffnen]);
-          if (z.user_id === session.user.id || istAdmin()) {
+          if (z.user_id === session.user.id || istAdminAn()) {
             zeile.appendChild(h("button", { type: "button", class: "dok-weg",
               title: "Entfernen", "aria-label": "„" + z.titel + "“ entfernen", text: "×",
               onclick: function () { dokumentLoeschen(z, neuLaden); } }));
@@ -4862,7 +4999,7 @@ window.Mitglieder = (function () {
       box.appendChild(h("button", { type: "button", class: ist ? "mg-neben" : "",
         text: ist ? (e.verguetung == null ? "Doch nicht erledigt" : "Doch nicht bezahlt")
                   : (e.verguetung == null ? "Ohne Betrag abhaken" : "Als bezahlt abhaken"),
-        title: ist ? "Marke wieder entfernen" : "Für dich erledigt - taucht dann nicht mehr unter „Offen“ auf",
+        title: ist ? "Marke wieder entfernen" : "Für dich erledigt, taucht dann nicht mehr unter „Offen“ auf",
         onclick: function () {
           var alt = e.bezahlt || null, wert = ist ? null : new Date().toISOString();
           function setzen(w) {
@@ -5109,7 +5246,7 @@ window.Mitglieder = (function () {
     box.appendChild(h("h4", {}, [ikone("i-euro"), nurLesen ? " Hinweis zur Abrechnung" : " Bevor es losgeht"]));
     box.appendChild(h("p", { style: "margin:0 0 10px", text:
       "Die Abrechnung hilft dir beim Rechnen: sie schlägt Kilometer und Vergütung vor, zählt zusammen "
-      + "und füllt das Formular aus. Mehr ist es nicht." }));
+      + "und füllt das Formular aus." }));
 
     var punkte = [
       ["Keine Steuerberatung", "Diese App gibt keine steuerliche oder rechtliche Auskunft. Ob und wie du deine Einnahmen "
@@ -5120,7 +5257,7 @@ window.Mitglieder = (function () {
         + "Prüfen musst du selbst."],
       ["Du bleibst verantwortlich", "Was du dem Verein, dem Verband oder dem Finanzamt meldest, verantwortest du. "
         + "Für Fehler in den Beträgen, in der Rechnung oder in der Steuererklärung haftet der Betreiber dieser App nicht."],
-      ["Deine Daten", "Was du hier einträgst, liegt in deinem Konto und ist nur für dich sichtbar - auch der Betreiber "
+      ["Deine Daten", "Was du hier einträgst, liegt in deinem Konto und ist nur für dich sichtbar. Auch der Betreiber "
         + "sieht deine Beträge nicht. Löschen kannst du alles unter Konto."]
     ];
     var liste = h("div", { class: "tor-punkte" });
@@ -5379,8 +5516,8 @@ window.Mitglieder = (function () {
     satz.textContent = "Es fehlen " + teile.join(" und ") + ".";
     knopf.textContent = fehlt.startpunkt ? "Wohnort eintragen und ausfüllen" : "Alles ausfüllen";
     stand.textContent = fehlt.startpunkt
-      ? "In deinem Profil fehlt der Wohnort – ohne ihn rechnet die App keine Kilometer. Einmal eintragen, dann kommen Strecken und Beträge für alle Spiele."
-      : "Beträge aus der Gebührenordnung, Kilometer aus der Route. Vorschläge – bitte prüfen.";
+      ? "In deinem Profil fehlt der Wohnort. Ohne ihn rechnet die App keine Kilometer. Einmal eintragen, dann kommen Strecken und Beträge für alle Spiele."
+      : "Beträge aus der Gebührenordnung, Kilometer aus der Route. Das sind Vorschläge, bitte prüfen.";
 
     function rechnen() {
       knopf.disabled = true;
@@ -5725,7 +5862,7 @@ window.Mitglieder = (function () {
           } }));
       } else {
         wohnBox.appendChild(h("p", { class: "achtung", style: "margin:0 0 6px",
-          text: "Noch nichts eingetragen – ohne Wohnort bleiben die Kilometer bei jedem Spiel leer." }));
+          text: "Noch nichts eingetragen. Ohne Wohnort bleiben die Kilometer bei jedem Spiel leer." }));
         wohnBox.appendChild(startpunktFormular(function () { rendereAbrechnung(); }));
       }
     }
@@ -5774,7 +5911,7 @@ window.Mitglieder = (function () {
       h("h4", { class: "mg-einst-titel", text: "Verpflegung" }), vKnoepfe,
       h("h4", { class: "mg-einst-titel", text: "Darstellung der Liste" }), darst,
       h("h4", { class: "mg-einst-titel", text: "Gebühren" }), gebuehrenBlatt(), uebergreifendSchalter(),
-      h("p", { class: "meta", text: "In „Prüfen“ bleiben es Karten – der Hinweis zur Gebührenordnung steht nur dort." }),
+      h("p", { class: "meta", text: "In „Prüfen“ bleiben es Karten, der Hinweis zur Gebührenordnung steht nur dort." }),
       h("p", { class: "meta", text: "Kilometersätze ändern: Einstellungen → Profil. Ob das für dich passt, sagt dir dein Steuerberater." })]);
   }
 
@@ -5990,7 +6127,7 @@ window.Mitglieder = (function () {
     // wie beim Schreiben einer Rechnung.
     var altB = e.bezahlt || null, altH = e.herkunft === undefined ? null : e.herkunft;
     speichereEinsatz(sp, { bezahlt: new Date().toISOString(), herkunft: null }, true);
-    mitRueckgaengig(e.verguetung == null ? "Abgehakt – ohne Rechnung und ohne Betrag ✓" : "Abgehakt – ohne Rechnung ✓", function () {
+    mitRueckgaengig(e.verguetung == null ? "Abgehakt, ohne Rechnung und ohne Betrag ✓" : "Abgehakt, ohne Rechnung ✓", function () {
       speichereEinsatz(sp, { bezahlt: altB, herkunft: altH }, true);
       rendereAbrechnung();
     });
@@ -6125,7 +6262,7 @@ window.Mitglieder = (function () {
         : keys.length + " Änderungen warten noch darauf, gespeichert zu werden." }),
       h("p", { class: "meta", style: "margin:0", text: haengt.length
         ? "Es klappt seit mehreren Versuchen nicht: " + (q[haengt[0]]._grund || "unbekannter Grund")
-          + ". Die Eingaben bleiben gespeichert, bis es durchgeht - melde dich notfalls einmal ab und wieder an."
+          + ". Die Eingaben bleiben gespeichert, bis es durchgeht. Hilft das nicht, melde dich einmal ab und wieder an."
         : "Sie sind auf diesem Gerät gesichert und gehen raus, sobald wieder Netz da ist." }),
       knopf]);
   }
@@ -6351,17 +6488,20 @@ window.Mitglieder = (function () {
   function belegZuordnen() {
     var box = h("div", { class: "mg-belegzuordnen" });
     box.appendChild(h("h4", {}, [ikone("i-kamera"), " Beleg zuordnen"]));
-    box.appendChild(h("p", { class: "meta", text: "Foto oder PDF wählen – Tankquittung, Parkticket. Die App schlägt das Spiel vom selben Tag vor." }));
+    box.appendChild(h("p", { class: "meta", text: "Foto oder PDF wählen, etwa Tankquittung oder Parkticket. Die App schlägt das Spiel vom selben Tag vor." }));
     box.appendChild(scanSchalter());
     var wahl = h("div", { class: "mg-belegwahl" });
     var feld = h("input", { type: "file", accept: "image/*,application/pdf", class: "mg-feld" });
-    feld.addEventListener("change", function () {
-      var f = feld.files && feld.files[0]; if (!f) return;
+    var scanK = h("button", { type: "button", class: "mg-haupt mappe-scan", onclick: function () {
+      scannen("Beleg scannen").then(function (f) { if (f) gewaehlt(f); });
+    } }, [ikone("i-kamera"), " Beleg scannen"]);
+    feld.addEventListener("change", function () { var f = feld.files && feld.files[0]; if (f) gewaehlt(f); });
+    function gewaehlt(f) {
       leeren(wahl); wahl.appendChild(skelett(1));
       belegDatum(f).then(function (wann) {
         leeren(wahl);
         var kand = belegKandidaten(wann, alleSpiele());
-        wahl.appendChild(h("p", { class: "meta", text: "Aufgenommen am " + wann.toLocaleDateString("de-DE") + (kand.length ? " – passt zu:" : " – kein Spiel in der Nähe dieses Tages.") }));
+        wahl.appendChild(h("p", { class: "meta", text: "Aufgenommen am " + wann.toLocaleDateString("de-DE") + (kand.length ? ". Passt zu:" : ". Kein Spiel in der Nähe dieses Tages.") }));
         kand.forEach(function (sp, i) {
           var d = new Date(sp.beginn);
           var k = h("button", { type: "button", class: "rg-knopf" + (i === 0 ? " rg-haupt" : ""),
@@ -6373,8 +6513,8 @@ window.Mitglieder = (function () {
           wahl.appendChild(k);
         });
       });
-    });
-    box.appendChild(feld); box.appendChild(wahl);
+    }
+    box.appendChild(scanK); box.appendChild(feld); box.appendChild(wahl);
     return box;
   }
 
@@ -6431,8 +6571,8 @@ window.Mitglieder = (function () {
              function () { laufListe = null; panelOeffnen("lauf", false); }];
       var vorgeschlagen = liste.filter(function (sp) { return gerechnetText(einsaetze[sp.kennung]); }).length;
       if (vorgeschlagen) nachTun = vorgeschlagen === 1
-        ? "Ein Betrag ist von der App vorgeschlagen – mit der Rechnung gilt er als geprüft."
-        : vorgeschlagen + " Beträge sind von der App vorgeschlagen – mit der Rechnung gelten sie als geprüft.";
+        ? "Einen Betrag hat die App vorgeschlagen. Mit der Rechnung gilt er als geprüft."
+        : vorgeschlagen + " Beträge hat die App vorgeschlagen. Mit der Rechnung gelten sie als geprüft.";
     } else if (st === "unterwegs") {
       satz = n === 1 ? "Eine Rechnung ist geschrieben, das Geld fehlt noch."
                      : n + " Spiele stehen auf einer Rechnung, das Geld fehlt noch.";
@@ -6476,7 +6616,7 @@ window.Mitglieder = (function () {
     if (vorschlaege.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-allebestaetigen",
       text: "Alle " + vorschlaege.length + " Vorschläge bestätigen", onclick: function () { alleBestaetigen(vorschlaege); } }));
     if (st === "fehlt") box.appendChild(h("small", { class: "meta mg-wischtipp",
-      text: "Oder eine Karte unten antippen – gespeichert wird sofort. Gibt es für ein Spiel "
+      text: "Oder eine Karte unten antippen, gespeichert wird sofort. Gibt es für ein Spiel "
         + "kein Geld oder keine Rechnung: „Ohne Rechnung abhaken“ an der Karte." }));
     if (st === "abrechnen") box.appendChild(h("small", { class: "meta mg-wischtipp",
       text: "Bar bezahlt oder ohne Papier? „Ohne Rechnung abhaken“ an der Karte." }));
@@ -6777,7 +6917,7 @@ window.Mitglieder = (function () {
       if (offeneRg.length) {
         var rgk = h("div", { class: "karte rg-karte rg-offenblock" }, [
           h("p", { class: "listen-kopf", text: "Offene Rechnungen" }),
-          h("p", { class: "meta", style: "margin:0 0 4px", text: "Ist das Geld da, tippe „Bezahlt“ – die Spiele darauf wandern ins Archiv." })]);
+          h("p", { class: "meta", style: "margin:0 0 4px", text: "Ist das Geld da, tippe „Bezahlt“. Die Spiele darauf wandern ins Archiv." })]);
         offeneRg.forEach(function (rg) { rgk.appendChild(rechnungVerlaufZeile(rg)); });
         inhalt.appendChild(rgk);
       }
@@ -6838,7 +6978,7 @@ window.Mitglieder = (function () {
     panelInhalt.abhaken = function () {
       var saisonOffen = spiele.filter(nichtAbgehakt), alleOffen = alleSpiele().filter(nichtAbgehakt);
       var box = h("div", {}, [h("p", { class: "meta", style: "margin:0 0 8px", text:
-        "Markiert jedes schon gespielte Spiel, das noch nicht abgehakt ist, als bezahlt – mit oder ohne Rechnung. "
+        "Markiert jedes schon gespielte Spiel, das noch nicht abgehakt ist, als bezahlt, mit oder ohne Rechnung. "
         + "Kommende Spiele bleiben, wie sie sind. Einzeln zurücknehmen geht an der Karte mit „Doch nicht bezahlt“." })]);
       if (!alleOffen.length) { box.appendChild(h("p", { class: "leer", style: "margin:0", text: "Alles Gespielte ist schon abgehakt ✓" })); return box; }
       var reihe = h("div", { class: "zweit" });
@@ -6884,7 +7024,7 @@ window.Mitglieder = (function () {
     if (!einfach()) WEITERE.unshift(["detail", "Steuerjahre"]);
     panelInhalt.weiteres = function () {
       return h("div", { class: "mg-form" }, [
-        h("p", { class: "meta", style: "margin:0 0 8px", text: "Seltener gebraucht \u2013 einmal antippen:" })
+        h("p", { class: "meta", style: "margin:0 0 8px", text: "Seltener gebraucht, einmal antippen:" })
       ].concat(WEITERE.map(function (p) {
         return h("button", { type: "button", class: "mg-neben", style: "width:100%;text-align:left",
           text: p[1], onclick: function () { abrechnungPanel = p[0]; panelUnten = true; rendereAbrechnung(); } });
@@ -6968,9 +7108,9 @@ window.Mitglieder = (function () {
         schrittModus = false; schrittWeg = {}; schrittLetzte = null;
         // Der Arbeitskopf oben entstand noch im Schritt-Modus - einmal neu
         setTimeout(rendereAbrechnung, 0);
-        if (nurOffene) kurzMeldung(uebrig ? "Durch – " + uebrig + (uebrig === 1 ? " übersprungenes Spiel steht" : " übersprungene Spiele stehen") + " wieder in der Liste." : "Alles geprüft ✓", "gut");
+        if (nurOffene) kurzMeldung(uebrig ? "Fertig. " + uebrig + (uebrig === 1 ? " übersprungenes Spiel steht" : " übersprungene Spiele stehen") + " wieder in der Liste." : "Alles geprüft ✓", "gut");
       } else {
-        if (schrittLetzte && offenSchritt[0].kennung === schrittLetzte) kurzMeldung("Hier fehlt noch etwas – eintragen oder überspringen.", "warn");
+        if (schrittLetzte && offenSchritt[0].kennung === schrittLetzte) kurzMeldung("Hier fehlt noch etwas. Eintragen oder überspringen.", "warn");
         schrittLetzte = null;
         liste = [offenSchritt[0]];
         inhalt.appendChild(schrittLeiste(offenSchritt.length, offenSchritt[0]));
@@ -6995,7 +7135,7 @@ window.Mitglieder = (function () {
       inhalt.appendChild(h("p", { class: "leer", text:
       nurOffene ? "Alles geprüft: Angaben vollständig, Beträge wie in der Ordnung ✓"
       : nurOhneRechnung ? "Für alle gespielten Spiele ist eine Rechnung geschrieben ✓"
-      : nurUnbezahlt ? "Alles abgehakt – das Geld ist da ✓"
+      : nurUnbezahlt ? "Alles abgehakt, das Geld ist da ✓"
       : nurErledigt ? "Noch nichts abgehakt. Sobald Geld ankommt, hakst du das Spiel ab."
       : "Keine Spiele in dieser Auswahl." }));
 
@@ -7144,7 +7284,7 @@ window.Mitglieder = (function () {
       [].forEach.call(document.querySelectorAll(".mg-scanschalter input"), function (x) { x.checked = c.checked; });
     });
     return h("label", { class: "mg-scanschalter" }, [c, h("span", {}, [h("b", { text: "Scanner-Modus" }),
-      h("small", { text: "Fotos zuschneiden, Schatten weg, schwarz-weiß – lesbarer und kleiner" })])]);
+      h("small", { text: "Fotos zuschneiden, Schatten weg, schwarz-weiß: lesbarer und kleiner" })])]);
   }
   function belegScannen(datei) {
     return new Promise(function (ok) {
@@ -7186,20 +7326,26 @@ window.Mitglieder = (function () {
       img.src = url;
     });
   }
-  function belegHochladen(sp, dateiRoh, zeile) {
-    var scan = scanAn() && /^image\//.test(dateiRoh.type || "");
-    var vorbereitet = scan ? belegScannen(dateiRoh).then(function (f) { if (!f) scan = false; return f || belegVerkleinern(dateiRoh); }) : belegVerkleinern(dateiRoh);
+  function belegHochladen(sp, dateiRoh, zeile, nachgereicht) {
+    var schonGescannt = !!dateiRoh.gescannt;
+    var scan = !schonGescannt && scanAn() && /^image\//.test(dateiRoh.type || "");
+    var vorbereitet = schonGescannt ? Promise.resolve(dateiRoh) : scan ? belegScannen(dateiRoh).then(function (f) { if (!f) scan = false; return f || belegVerkleinern(dateiRoh); }) : belegVerkleinern(dateiRoh);
     return vorbereitet.then(function (datei) {
     // Fotos werden verkleinert, ein PDF nicht. Der Speicher lehnt mehr als
     // 10 MB ab (schema.sql) - mit einer Meldung, die niemand versteht.
     if (datei.size > 10 * 1024 * 1024) {
-      meldung("„" + datei.name + "“ ist " + dokumentGroesse(datei.size) + " groß – Belege höchstens 10 MB.", "warn");
+      meldung("„" + datei.name + "“ ist " + dokumentGroesse(datei.size) + " groß. Belege dürfen höchstens 10 MB haben.", "warn");
       return;
     }
+    function merken() { return scanVormerken({ art: "beleg", sp: spKopie(sp), name: datei.name, type: datei.type, blob: datei }); }
+    if (!nachgereicht && !navigator.onLine) return merken();
     var pfad = session.user.id + "/" + sicher(sp.kennung) + "/" + Date.now() + "_" + sicher(datei.name);
     kurzMeldung("Lade " + datei.name + " hoch …", "");
     return sb.storage.from("belege").upload(pfad, datei, { upsert: false }).then(function (r) {
-      if (r.error) { meldung("Beleg konnte nicht gespeichert werden: " + fehlerText(r.error), "warn"); return; }
+      if (r.error) {
+        if (!nachgereicht && netzFehler(r.error)) return merken();
+        meldung("Beleg nicht gespeichert: " + fehlerText(r.error), "warn"); return false;
+      }
       var alt = (einsaetze[sp.kennung] && einsaetze[sp.kennung].belege) || [];
       // Still: die Meldung darunter sagt mehr als "Gespeichert" und kam
       // sonst nie an - das "Gespeichert" kam spaeter und ueberschrieb sie.
@@ -7210,7 +7356,8 @@ window.Mitglieder = (function () {
         belegeRendern(sp, zeile);
         var n = alt.length + 1, kz = zeile.querySelector(".mg-beleg-zahl"); if (kz) { kz.textContent = String(n); kz.classList.remove("versteckt"); }
       }
-      kurzMeldung(scan ? "Beleg gescannt und gespeichert ✓ · " + dokumentGroesse(datei.size) : "Beleg gespeichert ✓", "gut");
+      kurzMeldung(scan || schonGescannt ? "Beleg gescannt und gespeichert ✓ · " + dokumentGroesse(datei.size) : "Beleg gespeichert ✓", "gut");
+      return true;
     });
     });
   }
@@ -7222,12 +7369,13 @@ window.Mitglieder = (function () {
     });
   }
 
-  function belegLoeschen(sp, pfad, zeile) {
+  function belegLoeschen(sp, pfad, zeile, fertig) {
     if (!gefragt(belegLoeschen, this, arguments)("Beleg löschen?")) return;
     sb.storage.from("belege").remove([pfad]).then(function () {
       var alt = (einsaetze[sp.kennung] && einsaetze[sp.kennung].belege) || [];
       speichereEinsatz(sp, { belege: alt.filter(function (p) { return p !== pfad; }) });
       belegeRendern(sp, zeile);
+      if (fertig) fertig();
     });
   }
 
@@ -7248,6 +7396,9 @@ window.Mitglieder = (function () {
       if (f) belegHochladen(sp, f, zeile);
       ev.target.value = "";
     } });
+    box.appendChild(h("button", { type: "button", class: "mg-datei mg-scanknopf", onclick: function () {
+      scannen("Beleg scannen").then(function (f) { if (f) belegHochladen(sp, f, zeile); });
+    } }, [ikone("i-kamera"), " Scannen"]));
     box.appendChild(h("label", { class: "mg-datei" }, ["+ Beleg (Foto/PDF)", datei]));
     box.appendChild(scanSchalter());
   }
@@ -7337,7 +7488,7 @@ window.Mitglieder = (function () {
         if (v && v.art !== "luftlinie" && Math.abs(e.km - v.km) > Math.max(15, v.km * 0.5))
           fund("schief", sp, dezimal(e.km) + " km eingetragen, berechnet sind " + dezimal(v.km) + " km.",
             { text: "Auf " + dezimal(v.km) + " km setzen", aend: { km: v.km } });
-        if (e.km > 400) fund("schief", sp, dezimal(e.km) + " km einfache Strecke - sicher?", null);
+        if (e.km > 400) fund("schief", sp, dezimal(e.km) + " km einfache Strecke. Stimmt das?", null);
       }
       if (e.auslagen != null && e.auslagen > 0 && !(e.belege || []).length)
         fund("beleg", sp, euro(e.auslagen) + " Auslagen ohne Beleg.");
@@ -7390,7 +7541,7 @@ window.Mitglieder = (function () {
     var versteckt = alleFunde.length - funde.length;
     if (!funde.length) {
       var fertig = h("div", {}, [h("p", { class: "leer", style: "margin:0", text:
-        "Nichts zu beanstanden - alle vergangenen Spiele sind vollständig und plausibel ✓" })]);
+        "Nichts zu beanstanden. Alle vergangenen Spiele sind vollständig und plausibel ✓" })]);
       if (versteckt) fertig.appendChild(h("button", { type: "button", class: "mg-neben", style: "margin-top:8px",
         text: versteckt + (versteckt === 1 ? " abgehakter Fund" : " abgehakte Funde") + " wieder zeigen",
         onclick: function () { lokalSchreiben("mg_pruef_ok", null); rendereAbrechnung(); } }));
@@ -7434,7 +7585,7 @@ window.Mitglieder = (function () {
         } }));
     }
     if (versteckt) box.appendChild(h("button", { type: "button", class: "leise", style: "margin-top:8px",
-      text: versteckt + " abgehakt - wieder zeigen",
+      text: versteckt + " abgehakt, wieder zeigen",
       onclick: function () { lokalSchreiben("mg_pruef_ok", null); rendereAbrechnung(); } }));
     return box;
   }
@@ -7531,7 +7682,7 @@ window.Mitglieder = (function () {
     var rolle = sp.rolle || "SR", liga = sp.liga || "dieser Liga";
     var box = h("div", { class: "mg-abweichung" });
     box.appendChild(h("b", { text: "Die Ordnung sagt " + euro(ab.soll) }));
-    box.appendChild(h("p", { text: "Eingetragen " + euro(ab.ist) + " – als " + rolle
+    box.appendChild(h("p", { text: "Eingetragen " + euro(ab.ist) + ". Als " + rolle
       + " in " + liga + " sind " + euro(ab.soll) + " vorgesehen." }));
     var setzen = h("button", { type: "button", class: "mg-haupt",
       text: "Auf " + euro(ab.soll) + " setzen", onclick: function () {
@@ -7597,7 +7748,7 @@ window.Mitglieder = (function () {
         } });
       return h("div", { class: "meta mg-satzluecke" }, [
         "In " + liga + " sieht die Gebührenordnung nur Schiedsrichter vor, kein " + rolle
-        + ". Stimmt die Rolle? Sonst trag den Betrag von Hand ein – oder nimm den Satz für SR.", uebernehmen]);
+        + ". Stimmt die Rolle? Sonst trag den Betrag von Hand ein oder nimm den Satz für SR.", uebernehmen]);
     }
     var merken = h("button", { type: "button", class: "textknopf",
       title: "Gilt ab dem nächsten Spiel als " + rolle + " in " + liga,
@@ -7614,7 +7765,7 @@ window.Mitglieder = (function () {
         }, function (f) { merken.disabled = false; meldung("Nicht gespeichert: " + fehlerText(f), "warn"); });
       } });
     return h("div", { class: "meta mg-satzluecke" }, [
-      "Für " + rolle + " in " + liga + " kennt die App keinen Satz – bitte selbst eintragen. ", merken]);
+      "Für " + rolle + " in " + liga + " kennt die App keinen Satz. Bitte selbst eintragen. ", merken]);
   }
 
   function eintrag(sp) {
@@ -7644,8 +7795,11 @@ window.Mitglieder = (function () {
 
     var b = betragFuer(sp, e);
     // Beleg-Foto direkt aus der Zeile: Kamera oeffnet sich, Bild wird verkleinert hochgeladen
-    var foto = h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: function (ev) { var f = ev.target.files && ev.target.files[0]; if (f) belegHochladen(sp, f, zeile); ev.target.value = ""; } });
-    var fotoKnopf = h("button", { type: "button", class: "mg-foto", title: "Beleg fotografieren", onclick: function () { foto.click(); } }, [ikone("i-kamera"), h("span", { class: "mg-beleg-zahl" + ((e.belege || []).length ? "" : " versteckt"), text: String((e.belege || []).length || "") })]);
+    // Seit Fassung 335 der Scanner: Ecken erkannt, gerade gezogen, mehrere
+    // Seiten in einem Rutsch. Ohne Kamera faellt er selbst auf die
+    // Fotoauswahl zurueck.
+    var fotoKnopf = h("button", { type: "button", class: "mg-foto", title: "Beleg scannen", "aria-label": "Beleg scannen", onclick: function () {
+      scannen("Beleg scannen").then(function (f) { if (f) belegHochladen(sp, f, zeile); }); } }, [ikone("i-kamera"), h("span", { class: "mg-beleg-zahl" + ((e.belege || []).length ? "" : " versteckt"), text: String((e.belege || []).length || "") })]);
     var details = h("div", { class: "mg-details versteckt" });
     var wahl = h("input", { type: "checkbox", class: "check mg-wahl" }); wahl.checked = !!auswahl[sp.kennung];
     wahl.addEventListener("change", function () { if (wahl.checked) auswahl[sp.kennung] = sp; else delete auswahl[sp.kennung]; zeile.classList.toggle("gewaehlt", wahl.checked); auswahlLeiste(); });
@@ -7670,7 +7824,7 @@ window.Mitglieder = (function () {
             title: gerechnetText(e), text: "Bestätigen",
             onclick: function () { speichereEinsatz(sp, { herkunft: null }); kurzMeldung("Als geprüft vermerkt ✓", "gut"); ausPruefenGleiten(sp); } }) : null,
           e.bezahlt ? h("span", { class: "mg-status bezahlt", title: "Abgehakt am " + new Date(e.bezahlt).toLocaleDateString("de-DE"), text: "bezahlt" }) : null,
-          vergangen ? fotoKnopf : null, foto,
+          vergangen ? fotoKnopf : null,
           // "Details" klang nach Nachschlagen. Dahinter liegen die
           // Felder fuer Kilometer, Verguetung und Auslagen.
           // Kurz, damit die Zeile auch mit "Bestaetigen" und Kamera passt -
@@ -7694,12 +7848,12 @@ window.Mitglieder = (function () {
       rk.addEventListener("click", function () { einzelRechnung(sp, rk); });
       zeile.insertBefore(h("div", { class: "mg-kartenrechnung" }, [rk,
         h("button", { type: "button", class: "mg-neben", text: "Ohne Rechnung abhaken",
-          title: "Kein Papier nötig (bar bezahlt, vom Verband überwiesen) – das Spiel ist erledigt",
+          title: "Kein Papier nötig (bar bezahlt, vom Verband überwiesen), das Spiel ist erledigt",
           onclick: function () { ohneRechnungAbhaken(sp); } })]), details);
     } else if (aufRechnung && zuPruefen(sp) && ohneRechnungMoeglich(sp)) {
       zeile.insertBefore(h("div", { class: "mg-kartenrechnung" }, [
         h("button", { type: "button", class: "mg-neben", text: "Ohne Rechnung abhaken",
-          title: "Für dieses Spiel kommt keine Rechnung – es verschwindet aus „Prüfen“",
+          title: "Für dieses Spiel kommt keine Rechnung, es verschwindet aus „Prüfen“",
           onclick: function () { ohneRechnungAbhaken(sp); } })]), details);
     }
     details.appendChild(h("div", { class: "meta", text: (sp.halle || "Halle unbekannt") +
@@ -7711,7 +7865,7 @@ window.Mitglieder = (function () {
       ]),
 
       h("div", { class: "mg-schalter" }, [
-        h("label", { class: "mg-check", title: "Du warst da, gespielt wurde nicht - die Ordnung sieht dafür die halbe Gebühr vor" },
+        h("label", { class: "mg-check", title: "Du warst da, gespielt wurde nicht. Die Ordnung sieht dafür die halbe Gebühr vor" },
           [ausf, " vor Ort ausgefallen (halbe Gebühr)"]),
         uebergreifendMoeglich(sp) && (uebergreifendZeigen() || e.uebergreifend)
           ? h("label", { class: "mg-check" }, [ueb, " übergreifend"]) : null
@@ -8013,7 +8167,7 @@ window.Mitglieder = (function () {
         inhalt.appendChild(h("h3", { class: "abschnitt", text: "Krank oder verhindert" }));
         inhalt.appendChild(h("div", { class: "melde karte" }, [
           h("p", { class: "meta", style: "margin:0 0 8px", text: "Schreibt alle deine Spiele im gewählten Zeitraum auf einmal aus. "
-            + "Sag dem Obmann trotzdem Bescheid - eintragen muss er." }),
+            + "Sag dem Obmann trotzdem Bescheid, eintragen muss er." }),
           h("div", { class: "mg-form" }, [tage, zahl, grund, krankKnopf])
         ]));
       }
@@ -8097,7 +8251,7 @@ window.Mitglieder = (function () {
 
   function angebotAnnehmen(g, a) {
     if (!gefragt(angebotAnnehmen, this, arguments)(a.name + " übernimmt " + g.paarung + "?"
-      + (fn("obmann") ? " Danach geht eine Mail an den Obmann." : " Sag dem Obmann Bescheid - umteilen muss er."))) return;
+      + (fn("obmann") ? " Danach geht eine Mail an den Obmann." : " Sag dem Obmann Bescheid, umteilen muss er."))) return;
     sb.from("gesuche").update({ status: "vereinbart", vereinbart_mit: a.user_id, vereinbart_name: a.name, vereinbart_gemeldet: false }).eq("id", g.id)
       .then(function (r) {
         if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
@@ -8453,7 +8607,7 @@ window.Mitglieder = (function () {
           pf.addEventListener("change", function () {
             if (ctx && ctx.schreiben) ctx.schreiben("pushpflege", pf.checked ? "1" : "0");
             if (ctx && ctx.einstellungenSync) ctx.einstellungenSync();
-            kurzMeldung(pf.checked ? "Pflege-Hinweise an – zwischen 8 und 21 Uhr, wenn sich die Liste ändert." : "Pflege-Hinweise aus.", "");
+            kurzMeldung(pf.checked ? "Pflege-Hinweise an: zwischen 8 und 21 Uhr, wenn sich die Liste ändert." : "Pflege-Hinweise aus.", "");
           });
           box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" },
             [pf, " Pflege-Hinweise (nur Admins): offene Anschriften, Hallen, Freischaltungen"]));
@@ -8476,7 +8630,7 @@ window.Mitglieder = (function () {
         }));
         box.appendChild(h("label", { class: "mg-woche mg-vorlauf", style: "display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin-top:10px" }, [
           h("span", {}, [h("b", { text: "Erinnerung ans Spiel" }),
-            h("small", { style: "display:block", text: "Uhrzeit, Treffpunkt, Halle und Abfahrt - wann sie kommt, bestimmst du." })]),
+            h("small", { style: "display:block", text: "Uhrzeit, Treffpunkt, Halle und Abfahrt. Wann sie kommt, stellst du ein." })]),
           stufen]));
 
         // Der Verlauf unten zeigt nur, was auf diesem Geraet angekommen ist.
@@ -8564,8 +8718,8 @@ window.Mitglieder = (function () {
       h("span", {}, [
         h("b", { text: "Dieses Gerät ist beim Server nicht angemeldet." }),
         h("small", { style: "display:block", text:
-          "Die Mitteilungen sind im Browser erlaubt, aber die Zeile in der Datenbank fehlt – "
-          + "so verschickt der stündliche Lauf nichts an dich. " + fehlerText(fehler) }),
+          "Die Mitteilungen sind im Browser erlaubt, aber die Zeile in der Datenbank fehlt. "
+          + "So verschickt der stündliche Lauf nichts an dich. " + fehlerText(fehler) }),
         nochmal])]));
   }
 
@@ -9133,16 +9287,16 @@ window.Mitglieder = (function () {
         var entwurf = entwuerfe()[kennung];
         ta.value = entwurf != null ? entwurf : (notiz ? notiz.text : "");
         var fuss = h("p", { class: "meta", text: entwurf != null && entwurf !== (notiz ? notiz.text : "")
-          ? "Ungespeicherter Entwurf von diesem Gerät - er geht beim nächsten Tippen raus."
-          : "Speichert von selbst. Alle Notizen: Mehr → Notizen." });
+          ? "Ungespeicherter Entwurf von diesem Gerät. Er geht beim nächsten Tippen raus."
+          : "Speichert von selbst. Alles zum Spiel: Spielmappe." });
         var timer = null;
         ta.addEventListener("input", function () {
           entwurfSetzen(kennung, ta.value);        // erst auf dem Geraet, dann ins Netz
           clearTimeout(timer);
           timer = setTimeout(function () {
             notizSpeichern(spiel, ta.value.trim()).then(function (ok) {
-              if (ok) { entwurfSetzen(kennung, null); fuss.textContent = "Speichert von selbst. Alle Notizen: Mehr → Notizen."; }
-              else fuss.textContent = "Noch nicht gespeichert - der Text liegt auf diesem Gerät und geht später raus.";
+              if (ok) { entwurfSetzen(kennung, null); fuss.textContent = "Speichert von selbst. Alles zum Spiel: Spielmappe."; }
+              else fuss.textContent = "Noch nicht gespeichert. Der Text liegt auf diesem Gerät und geht später raus.";
             });
           }, 800);
         });
@@ -9187,20 +9341,6 @@ window.Mitglieder = (function () {
     }).catch(function (e) { meldung(fehlerText(e), "warn"); return false; });
   }
 
-  // Fassung 333: unter "Notizen" auch alle Dateien zu den eigenen Spielen -
-  // Fotos und Dokumente aus dem Gespann (spiel_dokumente, v58: lesbar fuer
-  // jeden, der im Gespann stand) und die eigenen Belege aus der Abrechnung.
-  // Bisher lag jede Datei an ihrem Spiel, und wer einen Spielbericht
-  // suchte, musste wissen, an welchem.
-  var notizenAnsicht = "notizen", dateiFilter = "alle";
-  function notizenUmschalter() {
-    return h("div", { class: "modus notiz-modus", role: "tablist" }, [["notizen", "Notizen"], ["dateien", "Fotos und Dateien"]].map(function (m) {
-      var b = h("button", { type: "button", class: notizenAnsicht === m[0] ? "aktiv" : "", text: m[1],
-        onclick: function () { if (notizenAnsicht === m[0]) return; notizenAnsicht = m[0]; zeigeNotizen(); } });
-      b.setAttribute("role", "tab"); b.setAttribute("aria-selected", notizenAnsicht === m[0] ? "true" : "false");
-      return b;
-    }));
-  }
   function istBild(name) { return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(String(name || "")); }
   // Fassung 334: Platzhalter in der Form, die gleich kommt - Kopfzeile und
   // drei Kacheln - statt grauer Balken, nach denen die Seite springt.
@@ -9286,7 +9426,7 @@ window.Mitglieder = (function () {
       });
       if (fehlt) {
         z.push({ art: "abstand", hoehe: 8 });
-        z.push({ links: "Dokumente als PDF lassen sich nicht in die Mappe legen. Sie liegen in der ESRW App unter Notizen > Fotos und Dateien.", groesse: 8.5, grau: true });
+        z.push({ links: "Dokumente als PDF lassen sich nicht in die Mappe legen. Sie liegen in der ESRW App in der Spielmappe.", groesse: 8.5, grau: true });
       }
       var blob = R.blatt(z, "Spielmappe · " + spiel.paarung + " · erstellt " + new Date().toLocaleDateString("de-DE"), bilder.filter(Boolean));
       pdfHerunterladen(blob, "Spielmappe " + (d ? isoTag(d) + " " : "") + String(spiel.paarung).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80) + ".pdf");
@@ -9349,7 +9489,7 @@ window.Mitglieder = (function () {
       pdfHerunterladen(zipBauen(dateien), "Belege-Steuerjahr-" + jahr + ".zip");
       var n2 = dateien.length - 1;
       kurzMeldung(n2 + (n2 === 1 ? " Beleg" : " Belege") + " aus " + jahr + " als ZIP geladen ✓", "gut");
-      if (fehlt) meldung(fehlt + (fehlt === 1 ? " Beleg war" : " Belege waren") + " nicht abrufbar – in der Liste stehen sie trotzdem.", "warn");
+      if (fehlt) meldung(fehlt + (fehlt === 1 ? " Beleg war" : " Belege waren") + " nicht abrufbar. In der Liste stehen sie trotzdem.", "warn");
     }).catch(function (e) {
       meldung("Das ZIP ließ sich nicht bauen: " + (e && e.message ? e.message : e), "warn");
     }).then(function () {
@@ -9357,153 +9497,400 @@ window.Mitglieder = (function () {
       knopf.disabled = false; leeren(knopf); vorher.forEach(function (n) { knopf.appendChild(n); });
     });
   }
-  function dateienRendern() {
-    var ziel = h("div", { class: "dateien" }); inhalt.appendChild(ziel); ziel.appendChild(dateiPlatzhalter());
+  // Fassung 335: "Notizen" heisst jetzt "Spielmappe" - je Spiel eine
+  // Karte mit allem, was daran haengt: eigene Notiz, Fotos und Dokumente
+  // aus dem Gespann, eigene Belege. Bis 334 lagen Notizen und Dateien in
+  // zwei Ansichten hinter einem Umschalter, und wer zu einem Spiel alles
+  // sehen wollte, musste beide durchsuchen. Ein Tipp auf die Karte oeffnet
+  // die Mappe des Spiels unter #mitglieder/notizen/<kennung> - eigene
+  // Adresse, damit "Zurueck" in die Liste fuehrt und Links von aussen
+  // (Suche, Spielseite) direkt dort landen.
+  var mappeFilter = "alle", mappeSuche = "", mappeScroll = 0, mappeVonListe = false;
+  var MAPPE_FILTER = [["alle", "Alle"], ["markiert", "★ Markiert"], ["notiz", "Mit Notiz"], ["fotos", "Fotos"], ["dokumente", "Dokumente"], ["belege", "Belege"]];
+  function mappeArt(d) { return d.quelle === "belege" ? "belege" : istBild(d.titel || d.pfad) ? "fotos" : "dokumente"; }
+  function mappeZahlen(e) {
+    var z = { fotos: 0, dokumente: 0, belege: 0 };
+    (e.dateien || []).forEach(function (d) { z[mappeArt(d)]++; });
+    return z;
+  }
+  // Ohne DOM: aus Notizen, Dateien und den eigenen Spielen je Spiel ein
+  // Eintrag, neueste zuerst. Spieldaten (Liga, Halle) kommen bevorzugt aus
+  // der Spielliste - in alten Notizen fehlen sie oft.
+  // marken: { kennung: { beginn, paarung } } - ein markiertes Spiel steht
+  // auch ohne Notiz und Datei in der Liste
+  function mappeEintraege(notizen, dateien, spiele, marken) {
+    var nach = {}, folge = [], sp = {};
+    (spiele || []).forEach(function (s) { if (s && s.kennung) sp[s.kennung] = s; });
+    function ergaenzen(e, q) {
+      if (!q) return;
+      ["beginn", "paarung", "liga", "halle"].forEach(function (f) { if (!e[f] && q[f]) e[f] = q[f]; });
+    }
+    function eintrag(k) {
+      if (!nach[k]) { nach[k] = { kennung: k, beginn: null, paarung: "", liga: "", halle: "", notiz: "", dateien: [], markiert: false }; folge.push(nach[k]); ergaenzen(nach[k], sp[k]); }
+      return nach[k];
+    }
+    (notizen || []).forEach(function (n) {
+      if (!n || !n.kennung || !String(n.text || "").trim()) return;
+      var e = eintrag(n.kennung); ergaenzen(e, n); e.notiz = n.text;
+    });
+    (dateien || []).forEach(function (d) {
+      if (!d || !d.kennung) return;
+      var e = eintrag(d.kennung); ergaenzen(e, d); e.dateien.push(d);
+    });
+    Object.keys(marken || {}).forEach(function (k) { var e = eintrag(k); ergaenzen(e, marken[k]); e.markiert = true; });
+    return folge.sort(function (a, b) {
+      var x = String(a.beginn || ""), y = String(b.beginn || "");
+      return x > y ? -1 : x < y ? 1 : 0;
+    });
+  }
+  // Jedes Wort der Suche muss irgendwo stehen - Paarung, Liga, Halle,
+  // Notiz oder Dateiname. "iserlohn bericht" findet den Spielbericht aus
+  // Iserlohn, auch wenn beides in verschiedenen Feldern steht.
+  function mappePasst(e, filter, suche) {
+    var z = mappeZahlen(e);
+    if (filter === "notiz" && !String(e.notiz || "").trim()) return false;
+    if (filter === "markiert" && !e.markiert) return false;
+    if ((filter === "fotos" || filter === "dokumente" || filter === "belege") && !z[filter]) return false;
+    var woerter = String(suche || "").toLowerCase().split(/\s+/).filter(Boolean);
+    if (!woerter.length) return true;
+    var text = [e.paarung, e.liga, e.halle, e.notiz].concat((e.dateien || []).map(function (d) { return (d.titel || "") + " " + (d.art || ""); }))
+      .join(" ").toLowerCase();
+    return woerter.every(function (w) { return text.indexOf(w) >= 0; });
+  }
+  // Fassung 336: markierte Spiele (v70 spiel_marken). Fehlt die Tabelle
+  // oder das Netz, bleiben die Sterne auf diesem Geraet - besser als ein
+  // Knopf, der nichts tut.
+  var marken = {}, markenDb = false;
+  function markenLaden() {
+    return Promise.resolve(sb.from("spiel_marken").select("kennung, beginn, paarung").eq("user_id", session.user.id))
+      .then(function (r) {
+        if (!r || r.error) throw (r && r.error) || new Error("keine Antwort");
+        markenDb = true; marken = {};
+        (r.data || []).forEach(function (z) { marken[z.kennung] = { beginn: z.beginn, paarung: z.paarung }; });
+        lokalSchreiben("mappe_marken", marken);
+        return marken;
+      }).catch(function () { markenDb = false; marken = lokalLesen("mappe_marken", {}) || {}; return marken; });
+  }
+  function markeZeigen(knopf, an) {
+    knopf.classList.toggle("an", an);
+    knopf.setAttribute("aria-pressed", an ? "true" : "false");
+    knopf.title = an ? "Markierung entfernen" : "Spiel markieren";
+    knopf.lastChild.textContent = an ? "Markiert" : "Markieren";
+    knopf.firstChild.textContent = an ? "★" : "☆";
+  }
+  function markeUmschalten(info, knopf, e) {
+    var k = info.kennung, an = !marken[k];
+    if (an) marken[k] = { beginn: info.beginn || null, paarung: info.paarung || null }; else delete marken[k];
+    if (e) e.markiert = an;
+    lokalSchreiben("mappe_marken", marken);
+    markeZeigen(knopf, an);
+    if (!markenDb) return;
+    var p = an ? sb.from("spiel_marken").upsert({ user_id: session.user.id, kennung: k, beginn: info.beginn || null, paarung: info.paarung || null }, { onConflict: "user_id,kennung" })
+               : sb.from("spiel_marken").delete().eq("user_id", session.user.id).eq("kennung", k);
+    Promise.resolve(p).then(function (r) { if (r && r.error) meldung("Stern nur auf diesem Gerät gespeichert: " + fehlerText(r.error), "warn"); },
+      function () { meldung("Stern nur auf diesem Gerät gespeichert (kein Netz).", "warn"); });
+  }
+  // Alles fuer die Mappe laden: Notizen, Gespann-Dokumente, eigene Belege
+  function mappeLaden() {
     var mein = profil && profil.slug;
-    var einsaetzeDa = Object.keys(einsaetze || {}).length ? Promise.resolve() : ladeEinsaetze().catch(function () {});
+    var notizen = Promise.resolve(sb.from("spielnotizen").select("*").eq("user_id", session.user.id).order("beginn", { ascending: false }))
+      .then(function (r) { if (r && r.error) throw r.error; return (r && r.data) || []; });
     var doks = Promise.resolve(speichern(sb.from("spiel_dokumente").select("*").order("beginn", { ascending: false })))
       .then(function (r) { return r && !r.error ? (r.data || []) : []; }, function () { return []; });
-    Promise.all([doks, einsaetzeDa]).then(function (erg) {
+    var einsaetzeDa = Object.keys(einsaetze || {}).length ? Promise.resolve() : ladeEinsaetze().catch(function () {});
+    var archiv = ladeArchiv().catch(function () {});
+    return Promise.all([notizen, doks, einsaetzeDa, archiv, markenLaden()]).then(function (erg) {
+      var spiele = alleSpiele(), nachKennung = {};
+      spiele.forEach(function (sp) { nachKennung[sp.kennung] = sp; });
       // Der Betreiber darf alle lesen - hier stehen trotzdem nur die eigenen Spiele
-      var liste = erg[0].filter(function (z) { return z.user_id === session.user.id || (z.gespann || []).indexOf(mein) >= 0; })
+      var dateien = erg[1].filter(function (z) { return z.user_id === session.user.id || (z.gespann || []).indexOf(mein) >= 0; })
         .map(function (z) {
-          return { quelle: "dokumente", pfad: z.pfad, titel: z.titel, art: z.art === "spielbericht" ? "Spielbericht" : z.art === "zusatzmeldung" ? "Zusatzmeldung" : "Dokument",
+          return { quelle: "dokumente", id: z.id, user_id: z.user_id, pfad: z.pfad, titel: z.titel,
+                   art: z.art === "spielbericht" ? "Spielbericht" : z.art === "zusatzmeldung" ? "Zusatzmeldung" : "Dokument",
                    von: z.user_id === session.user.id ? null : (String(z.name || "").split(",").reverse().join(" ").trim() || null),
                    kennung: z.kennung, beginn: z.beginn, paarung: z.paarung, groesse: z.groesse };
         });
-      var nachKennung = {}; alleSpiele().forEach(function (sp) { nachKennung[sp.kennung] = sp; });
       Object.keys(einsaetze || {}).forEach(function (k) {
         var e = einsaetze[k] || {}, sp = nachKennung[k] || {};
         (e.belege || []).forEach(function (pfad) {
-          liste.push({ quelle: "belege", pfad: pfad, titel: String(pfad).split("/").pop().replace(/^\d+_/, ""), art: "Beleg",
-                       von: null, kennung: k, beginn: sp.beginn || e.beginn, paarung: sp.paarung || e.paarung });
+          dateien.push({ quelle: "belege", pfad: pfad, titel: String(pfad).split("/").pop().replace(/^\d+_/, ""), art: "Beleg",
+                         von: null, kennung: k, beginn: sp.beginn || e.beginn, paarung: sp.paarung || e.paarung });
         });
       });
-      leeren(ziel);
-      if (!liste.length) {
-        ziel.appendChild(leerBild("i-note", ["Noch keine Fotos oder Dateien. Dokumente hängst du auf der Spielseite an, Belege in der Abrechnung.",
-          h("a", { class: "anfrage leer-aktion", href: "#plan", text: "Zum Spielplan" })]));
+      return { notizen: erg[0], dateien: dateien, spiele: spiele, eintraege: mappeEintraege(erg[0], dateien, spiele, erg[4]) };
+    });
+  }
+  // Vorschaubilder erst holen, wenn die Kachel ins Bild kommt - eine
+  // signierte Adresse je Bild, bei fuenfzig Spielen sonst hundert Abrufe
+  function vorschauLader() {
+    function laden(kachel) {
+      var x = kachel._datei;
+      function fertig() { kachel.classList.remove("datei-laedt"); }
+      Promise.resolve(sb.storage.from(x.quelle).createSignedUrl(x.pfad, 3600)).then(function (r) {
+        if (!r || r.error || !r.data || !r.data.signedUrl) { fertig(); return; }
+        var img = h("img", { alt: "", loading: "lazy" }); img.src = r.data.signedUrl;
+        img.onload = function () { kachel.classList.add("mit-vorschau"); fertig(); };
+        img.onerror = function () { img.remove(); fertig(); };
+        kachel.insertBefore(img, kachel.firstChild);
+      }).catch(fertig);
+    }
+    var b = window.IntersectionObserver ? new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { b.unobserve(e.target); laden(e.target); } });
+    }, { rootMargin: "200px" }) : null;
+    return function (kachel, x) { kachel._datei = x; kachel.classList.add("datei-laedt"); if (b) b.observe(kachel); else laden(kachel); };
+  }
+  function dateiKachel(x, vorschau, weg) {
+    var bild = istBild(x.titel || x.pfad);
+    var kachel = h("button", { type: "button", class: "datei-kachel" + (bild ? " ist-bild" : ""), title: x.titel,
+      onclick: function () { if (x.quelle === "belege") belegOeffnen(x.pfad); else dokumentOeffnen(x.pfad); } }, [
+      bild ? null : h("span", { class: "datei-symbol" }, [ikone(x.quelle === "belege" ? "i-euro" : "i-note")]),
+      h("span", { class: "datei-text" }, [
+        h("b", { text: x.titel }),
+        h("small", { text: x.art + (x.von ? " · von " + x.von : "") + (x.groesse ? " · " + dokumentGroesse(x.groesse) : "") })])
+    ].filter(Boolean));
+    if (bild) vorschau(kachel, x);
+    if (!weg) return kachel;
+    return h("div", { class: "mappe-kachel" }, [kachel,
+      h("button", { type: "button", class: "mappe-weg", title: "Löschen", "aria-label": "„" + x.titel + "“ löschen", text: "×", onclick: weg })]);
+  }
+  function mappeAdresse(k) { return "#mitglieder/notizen/" + encodeURIComponent(k); }
+  function mappeKennungAusAdresse() {
+    var m = /^#mitglieder\/notizen\/(.+)$/.exec(location.hash || "");
+    if (!m) return null;
+    try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+  }
+  // Aus der Liste in eine Mappe: Stelle merken, damit "Zurueck" dorthin fuehrt
+  function ausDerListe() { mappeScroll = window.scrollY; mappeVonListe = true; }
+  function zeigeNotizen() {
+    var k = mappeKennungAusAdresse();
+    leeren(inhalt);
+    inhalt.appendChild(dateiPlatzhalter());
+    mappeLaden().then(function (daten) {
+      if (reiter !== "notizen") return;
+      leeren(inhalt);
+      if (k) mappeDetail(k, daten); else mappeListe(daten);
+    }).catch(function (e) { leeren(inhalt); inhalt.appendChild(h("p", { class: "achtung", text: "Spielmappe nicht ladbar: " + fehlerText(e) })); });
+  }
+  function mappeListe(daten) {
+    var alle = daten.eintraege, vorschau = vorschauLader();
+    mappeVonListe = false;
+    var suche = h("input", { type: "search", placeholder: "Spiel, Halle, Notiz oder Datei suchen …", "aria-label": "Spielmappe durchsuchen" });
+    suche.value = mappeSuche;
+    var chips = h("div", { class: "datei-filter", role: "toolbar", "aria-label": "Auswahl" });
+    var liste = h("div", { class: "mappe-liste" });
+    inhalt.appendChild(h("div", { class: "mg-form mappe-suche" }, [suche]));
+    inhalt.appendChild(chips);
+    inhalt.appendChild(scanHinweis());
+    // Die letzten Spiele ohne Eintrag: von hier aus eine Notiz oder einen
+    // Beleg anlegen, ohne erst die Spielseite zu suchen
+    var schon = {}; alle.forEach(function (e) { schon[e.kennung] = 1; });
+    var jetzt = Date.now();
+    var offen = daten.spiele.filter(function (sp) { return sp.beginn && new Date(sp.beginn).getTime() < jetzt && !schon[sp.kennung]; })
+      .sort(function (a, b) { return a.beginn > b.beginn ? -1 : 1; }).slice(0, 3);
+    var zuletzt = offen.length ? h("div", { class: "mappe-zuletzt" }, [h("span", { text: "Zuletzt gepfiffen, noch leer:" })].concat(offen.map(function (sp) {
+      var d = new Date(sp.beginn);
+      return h("a", { class: "datei-chip", href: mappeAdresse(sp.kennung), onclick: ausDerListe }, [
+        h("b", { text: datum(d) }), " " + String(sp.paarung || "").split(/\s+[-–]\s+/)[0]]);
+    }))) : null;
+    if (zuletzt) inhalt.appendChild(zuletzt);
+    inhalt.appendChild(liste);
+    function monatVon(b) { var d = new Date(b); return MONATE[d.getMonth()] + " " + d.getFullYear(); }
+    function rendern() {
+      mappeSuche = suche.value.trim();
+      leeren(chips); leeren(liste);
+      MAPPE_FILTER.forEach(function (f) {
+        var n = alle.filter(function (e) { return mappePasst(e, f[0], mappeSuche); }).length;
+        var b = h("button", { type: "button", class: "datei-chip" + (mappeFilter === f[0] ? " aktiv" : ""), text: f[1] + " · " + n,
+          onclick: function () { mappeFilter = f[0]; rendern(); } });
+        b.setAttribute("aria-pressed", mappeFilter === f[0] ? "true" : "false");
+        chips.appendChild(b);
+      });
+      if (zuletzt) zuletzt.classList.toggle("versteckt", !!mappeSuche || mappeFilter !== "alle");
+      if (!alle.length) {
+        liste.appendChild(leerBild("i-mappe", ["Noch nichts in der Spielmappe. Zu jedem Spiel kannst du hier eine Notiz schreiben, Dokumente scannen und Belege ablegen" + (offen.length ? ". Fang oben mit einem der letzten Spiele an." : "."),
+          offen.length ? null : h("a", { class: "anfrage leer-aktion", href: "#plan", text: "Zum Spielplan" })]));
         return;
       }
-      function passt(x, f) {
-        f = f || dateiFilter;
-        return f === "alle" || (f === "fotos" && istBild(x.titel || x.pfad))
-          || (f === "dokumente" && x.quelle === "dokumente" && !istBild(x.titel || x.pfad)) || (f === "belege" && x.quelle === "belege");
-      }
-      var FILTER = [["alle", "Alle"], ["fotos", "Fotos"], ["dokumente", "Dokumente"], ["belege", "Belege"]];
-      ziel.appendChild(h("div", { class: "datei-filter" }, FILTER.map(function (f) {
-        var n = liste.filter(function (x) { return passt(x, f[0]); }).length;
-        var b = h("button", { type: "button", class: "datei-chip" + (dateiFilter === f[0] ? " aktiv" : ""), text: f[1] + " · " + n,
-          onclick: function () { dateiFilter = f[0]; zeigeNotizen(); } });
-        b.setAttribute("aria-pressed", dateiFilter === f[0] ? "true" : "false");
-        return b;
-      })));
-      var jahreB = {};
-      liste.forEach(function (x) { if (x.quelle === "belege" && x.beginn) { var j = new Date(x.beginn).getFullYear(); jahreB[j] = (jahreB[j] || 0) + 1; } });
-      var jl = Object.keys(jahreB).sort().reverse();
-      if (jl.length && (dateiFilter === "alle" || dateiFilter === "belege")) {
-        ziel.appendChild(h("div", { class: "datei-steuer" }, [h("span", { text: "Belege fürs Finanzamt, mit Liste" })].concat(jl.map(function (j) {
+      if (mappeFilter === "belege") {
+        var jahreB = {};
+        daten.dateien.forEach(function (x) { if (x.quelle === "belege" && x.beginn) { var j = new Date(x.beginn).getFullYear(); jahreB[j] = (jahreB[j] || 0) + 1; } });
+        var jl = Object.keys(jahreB).sort().reverse();
+        if (jl.length) liste.appendChild(h("div", { class: "datei-steuer" }, [h("span", { text: "Belege fürs Finanzamt, mit Liste" })].concat(jl.map(function (j) {
           var b = h("button", { type: "button", class: "datei-chip", title: jahreB[j] + " Belege aus " + j + " als ZIP",
             onclick: function () { belegeZip(Number(j), b); } }, [ikone("i-laden"), " " + j + " als ZIP"]);
           return b;
         }))));
       }
-      var gruppen = {}, folge = [];
-      liste.filter(function (x) { return passt(x); }).forEach(function (x) {
-        if (!gruppen[x.kennung]) { gruppen[x.kennung] = []; folge.push(x.kennung); }
-        gruppen[x.kennung].push(x);
+      var treffer = alle.filter(function (e) { return mappePasst(e, mappeFilter, mappeSuche); });
+      if (!treffer.length) { liste.appendChild(leerBild("i-suche", ["Nichts gefunden."])); return; }
+      var monat = null;
+      treffer.forEach(function (e) {
+        var m = e.beginn ? monatVon(e.beginn) : "Ohne Datum";
+        if (m !== monat) { monat = m; liste.appendChild(h("h4", { class: "mappe-monat", text: m })); }
+        liste.appendChild(mappeKarte(e, vorschau));
       });
-      folge.sort(function (a, b) { return String(gruppen[b][0].beginn || "") < String(gruppen[a][0].beginn || "") ? -1 : 1; });
-      if (!folge.length) ziel.appendChild(h("p", { class: "leer", text: "In dieser Auswahl liegt nichts." }));
-      var beobachter = window.IntersectionObserver ? new IntersectionObserver(function (es) {
-        es.forEach(function (e) { if (e.isIntersecting) { beobachter.unobserve(e.target); vorschauLaden(e.target); } });
-      }, { rootMargin: "200px" }) : null;
-      function vorschauLaden(kachel) {
-        var x = kachel._datei;
-        function fertig() { kachel.classList.remove("datei-laedt"); }
-        Promise.resolve(sb.storage.from(x.quelle).createSignedUrl(x.pfad, 3600)).then(function (r) {
-          if (!r || r.error || !r.data || !r.data.signedUrl) { fertig(); return; }
-          var img = h("img", { alt: "", loading: "lazy" }); img.src = r.data.signedUrl;
-          img.onload = function () { kachel.classList.add("mit-vorschau"); fertig(); };
-          img.onerror = function () { img.remove(); fertig(); };
-          kachel.insertBefore(img, kachel.firstChild);
-        }).catch(fertig);
-      }
-      folge.forEach(function (k) {
-        var g = gruppen[k], erste = g[0], d = erste.beginn ? new Date(erste.beginn) : null;
-        var kopf = h("a", { class: "datei-spiel", href: "#spiel/" + encodeURIComponent(k) }, [
-          h("b", { text: d ? datum(d) + " · " + uhr(d) + " Uhr" : "Spiel" }),
-          h("span", { text: (erste.paarung || "") + " ›" })]);
-        var raster = h("div", { class: "datei-raster" });
-        g.forEach(function (x) {
-          var bild = istBild(x.titel || x.pfad);
-          var kachel = h("button", { type: "button", class: "datei-kachel" + (bild ? " ist-bild datei-laedt" : ""), title: x.titel,
-            onclick: function () { if (x.quelle === "belege") belegOeffnen(x.pfad); else dokumentOeffnen(x.pfad); } }, [
-            bild ? null : h("span", { class: "datei-symbol" }, [ikone(x.quelle === "belege" ? "i-euro" : "i-note")]),
-            h("span", { class: "datei-text" }, [
-              h("b", { text: x.titel }),
-              h("small", { text: x.art + (x.von ? " · von " + x.von : "") + (x.groesse ? " · " + dokumentGroesse(x.groesse) : "") })])
-          ].filter(Boolean));
-          kachel._datei = x;
-          raster.appendChild(kachel);
-          if (bild) { if (beobachter) beobachter.observe(kachel); else vorschauLaden(kachel); }
-        });
-        var alleDesSpiels = liste.filter(function (x) { return x.kennung === k; });
-        var mappe = h("button", { type: "button", class: "datei-mappe", title: "Alles zu diesem Spiel als ein PDF – Spieldaten, Notiz, Fotos",
-          onclick: function () { spielmappe(k, alleDesSpiels, mappe); } }, [ikone("i-laden"), h("span", { text: "Als PDF" })]);
-        ziel.appendChild(h("div", { class: "karte datei-gruppe" }, [h("div", { class: "datei-kopf" }, [kopf, mappe]), raster]));
-      });
-    });
+    }
+    var timer = null;
+    suche.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(rendern, 150); });
+    rendern();
+    if (mappeScroll) { var y = mappeScroll; mappeScroll = 0; requestAnimationFrame(function () { window.scrollTo(0, y); }); }
   }
-  function zeigeNotizen() {
-    leeren(inhalt);
-    inhalt.appendChild(notizenUmschalter());
-    if (notizenAnsicht === "dateien") { dateienRendern(); return; }
-    inhalt.appendChild(skelett(2));
-    sb.from("spielnotizen").select("*").eq("user_id", session.user.id).order("beginn", { ascending: false }).then(function (r) {
-      if (r.error) throw r.error;
-      var alle = r.data || [];
-      leeren(inhalt);
-      inhalt.appendChild(notizenUmschalter());
-      var suche = h("input", { type: "search", placeholder: "Notizen durchsuchen …" });
-      var liste = h("div");
-      function rendern() {
-        leeren(liste);
-        var f = suche.value.trim().toLowerCase();
-        var treffer = alle.filter(function (n) { return !f || (n.text + " " + n.paarung + " " + (n.liga || "") + " " + (n.halle || "")).toLowerCase().indexOf(f) >= 0; });
-        if (!treffer.length) liste.appendChild(leerBild(alle.length ? "i-suche" : "i-note", [alle.length ? "Nichts gefunden." : "Noch keine Notizen. Auf jeder Spielseite gibt es „Meine Notiz“.", alle.length ? null : h("a", { class: "anfrage leer-aktion", href: "#plan", text: "Zum Spielplan" })]));
-        treffer.forEach(function (n) {
-          var d = new Date(n.beginn);
-          var ta = h("textarea", { rows: "3", maxlength: "4000" }); ta.value = n.text;
-          var timer = null;
-          ta.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () {
-            notizSpeichern({ beginn: n.beginn, paarung: n.paarung, liga: n.liga, halle: n.halle }, ta.value.trim()).then(function (ok) { if (ok) n.text = ta.value.trim(); });
-          }, 800); });
-          liste.appendChild(h("div", { class: "spiel karte" }, [
-            h("div", { class: "kopfzeile" }, [h("span", { class: "datum", text: datum(d) + " · " + uhr(d) + " Uhr" }),
-              h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function weiter() {
-                if (!gefragt(weiter, this, arguments)("Notiz löschen?")) return;
-                var altText = n.text;
-                notizSpeichern({ beginn: n.beginn, paarung: n.paarung }, "").then(function () {
-                  alle = alle.filter(function (x) { return x !== n; }); rendern();
-                  mitRueckgaengig("Notiz gelöscht.", function () {
-                    notizSpeichern({ beginn: n.beginn, paarung: n.paarung, liga: n.liga, halle: n.halle }, altText).then(function (ok) {
-                      if (!ok) return; n.text = altText; alle = alle.concat([n]).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; }); rendern();
-                    });
-                  });
-                });
-              } })]),
-            h("div", { class: "paarung", text: (n.liga ? n.liga + ": " : "") + n.paarung }),
-            h("div", { class: "meta", text: n.halle || "" }),
-            h("div", { class: "mg-form", style: "margin-top:8px" }, [ta])
-          ]));
+  function mappeKarte(e, vorschau) {
+    var d = e.beginn ? new Date(e.beginn) : null, z = mappeZahlen(e);
+    var zahlen = h("span", { class: "mappe-zahlen" });
+    function zahl(icon, n, wort) { if (n) zahlen.appendChild(h("span", { title: n + " " + wort }, [ikone(icon), String(n)])); }
+    if (e.markiert) zahlen.appendChild(h("span", { class: "mappe-stern", title: "Markiert", text: "★" }));
+    if (String(e.notiz || "").trim()) zahlen.appendChild(h("span", { title: "Notiz" }, [ikone("i-note")]));
+    zahl("i-kamera", z.fotos, "Fotos"); zahl("i-list", z.dokumente, "Dokumente"); zahl("i-euro", z.belege, "Belege");
+    var bilder = (e.dateien || []).filter(function (x) { return istBild(x.titel || x.pfad); });
+    var streifen = null;
+    if (bilder.length) {
+      streifen = h("span", { class: "mappe-bilder" });
+      bilder.slice(0, 4).forEach(function (x) { var s = h("span", { class: "mappe-bild" }); streifen.appendChild(s); vorschau(s, x); });
+      if (bilder.length > 4) streifen.appendChild(h("span", { class: "mappe-bild mappe-mehr", text: "+" + (bilder.length - 4) }));
+    }
+    return h("a", { class: "karte mappe-karte", href: mappeAdresse(e.kennung), onclick: ausDerListe }, [
+      h("span", { class: "mappe-zeile" }, [h("span", { class: "mappe-datum", text: d ? datum(d) + " · " + uhr(d) + " Uhr" : "Spiel" }), zahlen]),
+      h("b", { class: "mappe-paarung", text: e.paarung || "Spiel" }),
+      e.liga || e.halle ? h("small", { class: "mappe-ort", text: [e.liga, e.halle].filter(Boolean).join(" · ") }) : null,
+      e.notiz ? h("span", { class: "mappe-notiz", text: e.notiz }) : null,
+      streifen
+    ].filter(Boolean));
+  }
+  // Fassung 336: zwischen den Mappen wischen, wie mit ‹ ›. Nur waagrecht
+  // und nicht in Eingaben und Bildleisten: in der Notiz verschiebt man
+  // sonst den Cursor und landet im Nachbarspiel.
+  function mappeWischen(el, links, rechts) {
+    var x0 = null, y0 = 0, dx = 0, waagrecht = null;
+    function zurueckSetzen() { el.style.transition = "transform .2s ease"; el.style.transform = ""; }
+    el.addEventListener("touchstart", function (ev) {
+      x0 = null;
+      if (ev.touches.length !== 1 || ev.target.closest("textarea, input, select, .datei-raster")) return;
+      x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; dx = 0; waagrecht = null;
+    }, { passive: true });
+    el.addEventListener("touchmove", function (ev) {
+      if (x0 == null) return;
+      dx = ev.touches[0].clientX - x0;
+      var dy = ev.touches[0].clientY - y0;
+      if (waagrecht == null && (Math.abs(dx) > 12 || Math.abs(dy) > 12)) waagrecht = Math.abs(dx) > Math.abs(dy) * 1.5;
+      if (!waagrecht) return;
+      // Am Ende der Liste geht es nicht weiter: dann nur ein Stueck, mit Widerstand
+      el.style.transition = "none";
+      el.style.transform = "translateX(" + ((dx > 0 ? links : rechts) ? dx : dx / 4) + "px)";
+    }, { passive: true });
+    el.addEventListener("touchend", function () {
+      if (x0 == null) return;
+      x0 = null;
+      var nach = dx > 0 ? links : rechts;
+      if (!waagrecht || !nach || Math.abs(dx) < 70) { zurueckSetzen(); return; }
+      el.style.transition = "transform .18s ease, opacity .18s ease";
+      el.style.transform = "translateX(" + (dx > 0 ? "" : "-") + "40%)"; el.style.opacity = "0";
+      setTimeout(function () { location.replace(mappeAdresse(nach)); }, 170);
+    });
+    el.addEventListener("touchcancel", function () { if (x0 != null) { x0 = null; zurueckSetzen(); } });
+  }
+  function mappeDetail(k, daten) {
+    var ziel = h("div", { class: "mappe-detail" });
+    inhalt.appendChild(ziel);
+    var e = daten.eintraege.filter(function (x) { return x.kennung === k; })[0];
+    var sp = daten.spiele.filter(function (x) { return x.kennung === k; })[0];
+    function zurueck() {
+      // Kam man aus der Liste, ist sie der vorige Schritt im Verlauf -
+      // sonst (Link von aussen) die Liste ohne neuen Verlaufsschritt
+      if (mappeVonListe) history.back();
+      else location.replace("#mitglieder/notizen");
+    }
+    var leiste = h("div", { class: "mappe-leiste" }, [
+      h("button", { type: "button", class: "mappe-zurueck", onclick: zurueck }, [ikone("i-back"), "Spielmappe"])]);
+    ziel.appendChild(leiste);
+    if (!e && !sp) {
+      ziel.appendChild(leerBild("i-mappe", ["Dieses Spiel steht nicht in deiner Spielmappe.",
+        h("a", { class: "anfrage leer-aktion", href: "#mitglieder/notizen", text: "Zur Spielmappe" })]));
+      return;
+    }
+    e = e || { kennung: k, notiz: "", dateien: [] };
+    var info = { kennung: k, beginn: e.beginn || (sp && sp.beginn), paarung: e.paarung || (sp && sp.paarung) || "",
+                 liga: e.liga || (sp && sp.liga), halle: e.halle || (sp && sp.halle) };
+    // Vor und zurueck durch die Liste, so wie sie gerade gefiltert ist.
+    // replace: der Verlauf bekommt keinen Schritt je Spiel, "Zurueck"
+    // fuehrt weiter in die Liste.
+    var folge = daten.eintraege.filter(function (x) { return mappePasst(x, mappeFilter, mappeSuche); }).map(function (x) { return x.kennung; });
+    var i = folge.indexOf(k);
+    function sprung(ziel, zeichen, wort) {
+      return h("button", { type: "button", class: "mappe-sprung", "aria-label": wort, title: wort, disabled: ziel ? null : "",
+        onclick: function () { if (ziel) location.replace(mappeAdresse(ziel)); } }, [zeichen]);
+    }
+    if (i >= 0 && folge.length > 1) {
+      leiste.appendChild(h("span", { class: "mappe-stelle", text: (i + 1) + " von " + folge.length }));
+      leiste.appendChild(sprung(folge[i - 1], "‹", "Neueres Spiel"));
+      leiste.appendChild(sprung(folge[i + 1], "›", "Älteres Spiel"));  mappeWischen(ziel, folge[i - 1], folge[i + 1]);
+    }
+    // Gespann: aus dem laufenden Plan, sonst aus dem Datenbank-Archiv
+    var ds = ((ctx.daten && ctx.daten.spiele) || []).filter(function (s) { return echteKennung(kennungVon(s)) === k; })[0]
+      || (dbArchiv || []).filter(function (s) { return echteKennung(s.kennung) === k; })[0];
+    var besetzung = (ds && ds.besetzung) || [];
+    var d = info.beginn ? new Date(info.beginn) : null;
+    var stern = h("button", { type: "button", class: "datei-mappe mappe-markieren", onclick: function () { markeUmschalten(info, stern, e); } },
+      [h("span", { class: "mappe-stern-zeichen", "aria-hidden": "true" }), h("span")]);
+    markeZeigen(stern, !!marken[k]);
+    var pdf = h("button", { type: "button", class: "datei-mappe", title: "Alles zu diesem Spiel als ein PDF: Spieldaten, Notiz, Fotos",
+      onclick: function () { spielmappe(k, e.dateien || [], pdf); } }, [ikone("i-laden"), h("span", { text: "Als PDF" })]);
+    ziel.appendChild(h("div", { class: "karte mappe-kopf" }, [
+      h("span", { class: "mappe-datum", text: d ? d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " · " + uhr(d) + " Uhr" : "" }),
+      h("h3", { text: info.paarung || "Spiel" }),
+      info.liga || info.halle ? h("small", { class: "mappe-ort", text: [info.liga, info.halle].filter(Boolean).join(" · ") }) : null,
+      besetzung.length ? h("small", { class: "mappe-gespann", text: besetzung.map(function (b) { return anzeigeName(b.name, b.slug) + (b.rolle ? " (" + b.rolle + ")" : ""); }).join(" · ") }) : null,
+      h("div", { class: "mappe-aktionen" }, [
+        h("a", { class: "datei-mappe", href: "#spiel/" + encodeURIComponent(k) }, [ikone("i-info"), h("span", { text: "Spielseite" })]),
+        pdf, stern])
+    ].filter(Boolean)));
+
+    // Notiz - speichert von selbst, Entwurf erst auf dem Geraet
+    var entwurf = entwuerfe()[k];
+    var ta = h("textarea", { rows: "4", maxlength: "4000", placeholder: "Vorkommnisse, Strafen, Lernpunkte …", "aria-label": "Meine Notiz" });
+    ta.value = entwurf != null ? entwurf : (e.notiz || "");
+    var stand = h("small", { class: "mappe-stand", text: entwurf != null && entwurf !== (e.notiz || "") ? "Entwurf von diesem Gerät. Geht beim nächsten Tippen raus." : "Nur für dich · speichert von selbst" });
+    var timer = null;
+    ta.addEventListener("input", function () {
+      entwurfSetzen(k, ta.value); clearTimeout(timer);
+      stand.textContent = "…";
+      timer = setTimeout(function () {
+        notizSpeichern({ id: k, beginn: info.beginn, paarung: info.paarung, liga: info.liga, halle: info.halle }, ta.value.trim()).then(function (ok) {
+          stand.textContent = ok ? "Gespeichert ✓" : "Noch nicht gespeichert. Der Text liegt auf diesem Gerät.";
+          if (ok) e.notiz = ta.value.trim();
         });
-      }
-      suche.addEventListener("input", rendern);
-      inhalt.appendChild(h("div", { class: "mg-form" }, [suche]));
-      inhalt.appendChild(liste);
-      rendern();
-    }).catch(function (e) { leeren(inhalt); inhalt.appendChild(h("p", { class: "achtung", text: "Notizen nicht ladbar: " + fehlerText(e) })); });
+      }, 800);
+    });
+    ziel.appendChild(h("div", { class: "karte mappe-teil" }, [h("h4", {}, [ikone("i-note"), " Meine Notiz"]), ta, stand]));
+
+    ziel.appendChild(scanHinweis());
+    // Fotos und Dokumente am Spiel - sieht das ganze Gespann
+    ziel.appendChild(h("div", { class: "karte mappe-teil" }, [h("h4", {}, [ikone("i-kamera"), " Fotos und Dokumente"]),
+      dokumenteZeile({ kennung: k, beginn: info.beginn, paarung: info.paarung,
+        gespann: besetzung.length ? besetzung.map(function (b) { return b.slug; }).filter(Boolean) : [profil.slug] })]));
+
+    // Eigene Belege - nur wenn es das Spiel in der Abrechnung gibt
+    if (fn("abrechnung") && sp) {
+      var vorschau = vorschauLader();
+      var belegBox = h("div", { class: "karte mappe-teil" });
+      var neu = function () { zeigeNotizen(); };
+      var belege = (e.dateien || []).filter(function (x) { return x.quelle === "belege"; });
+      var feld = h("input", { type: "file", accept: "image/*,application/pdf", onchange: function (ev) {
+        var f = ev.target.files && ev.target.files[0]; ev.target.value = "";
+        if (f) belegHochladen(sp, f, null).then(neu);
+      } });
+      belegBox.appendChild(h("h4", {}, [ikone("i-euro"), " Belege (nur für dich)"]));
+      if (belege.length) belegBox.appendChild(h("div", { class: "datei-raster" }, belege.map(function (x) {
+        return dateiKachel(x, vorschau, function () { belegLoeschen(sp, x.pfad, belegBox, neu); });
+      })));
+      else belegBox.appendChild(h("p", { class: "meta", text: "Tankquittung, Parkticket: Sie landen mit der Abrechnung im Steuerjahr." }));
+      belegBox.appendChild(h("div", { class: "mappe-knoepfe" }, [
+        h("button", { type: "button", class: "mg-haupt mappe-scan", onclick: function () {
+          scannen("Beleg scannen").then(function (f) { if (f) belegHochladen(sp, f, null).then(neu); });
+        } }, [ikone("i-kamera"), " Scannen"]),
+        h("label", { class: "mg-datei mappe-datei" }, ["Foto oder PDF", feld])]));
+      ziel.appendChild(belegBox);
+    }
   }
 
   // ---- Admin: neue Konten freischalten
@@ -9520,7 +9907,7 @@ window.Mitglieder = (function () {
     }
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 10px", text:
       "Der Betreiber hat dir " + (meine.length === 1 ? "eine Sache" : meine.length + " Sachen")
-      + " freigegeben. Was du damit änderst, sehen alle - dein Name steht dabei." }));
+      + " freigegeben. Was du damit änderst, sehen alle, mit deinem Namen." }));
     meine.forEach(function (r) {
       box.appendChild(h("a", { class: "reihe-knopf", href: r[3], onclick: function () {
         // Fuehrt der Weg in diesen Bereich, gleich den richtigen oeffnen
@@ -9563,7 +9950,7 @@ window.Mitglieder = (function () {
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-auge"), " Ansehen als"]));
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 10px", text:
-      "So sieht die App für jemand anderen aus. Nur die Oberfläche - die Datenbank lässt dich weiter alles, "
+      "So sieht die App für jemand anderen aus. Das betrifft nur die Oberfläche. Die Datenbank lässt dich weiter alles, "
       + "zum Prüfen der Zugriffsregeln melde dich mit einem zweiten Konto an." }));
 
     var rolle = testRolle(), gewaehlt = testRechte();
@@ -9854,8 +10241,8 @@ window.Mitglieder = (function () {
       karte.appendChild(h("b", {}, [ikone("i-bell"), " " + liste.length
         + (liste.length === 1 ? " Fall aus dem letzten Lauf" : " Fälle aus den letzten Läufen")]));
       karte.appendChild(h("p", { class: "meta", style: "margin:4px 0 8px", text:
-        "Die Einteilung sah nach einer Verlegung aus, war aber nicht eindeutig – deshalb "
-        + "steht das Spiel neu in der App. Du entscheidest." }));
+        "Die Einteilung sah nach einer Verlegung aus, war aber nicht eindeutig. Deshalb "
+        + "steht das Spiel neu in der App. Wähle unten, was gilt." }));
       liste.forEach(function (z) {
         var zeile = h("div", { class: "doppelt-zeile zweifel-zeile" });
         var wann = new Date(z.beginn);
@@ -9895,18 +10282,18 @@ window.Mitglieder = (function () {
     box.appendChild(h("h4", {}, [ikone("i-cal"), " Doppelte Spiele"]));
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
       "Dieselbe Begegnung zweimal, und mindestens eine Ansetzung ist von esrw.de verschwunden, "
-      + "ohne gespielt worden zu sein – meist eine Verlegung, die als neues Spiel angelegt wurde." }));
+      + "ohne gespielt worden zu sein. Meist ist das eine Verlegung, die als neues Spiel angelegt wurde." }));
     box.appendChild(h("details", { class: "admin-erklaerung" }, [
       h("summary", { text: "So funktioniert's" }),
       h("p", { class: "meta", text: "„Diese behalten“ führt die übrigen Ansetzungen auf die gewählte zusammen: "
         + "Kilometer, Vergütung, Notizen und Rechnungsbezüge aller Kollegen wandern mit. "
         + "Zurücknehmen geht nur in der Datenbank." }),
-      h("p", { class: "meta", text: "„Kein Doppel“ merkt sich die Gruppe – sie taucht nicht wieder auf, "
+      h("p", { class: "meta", text: "„Kein Doppel“ merkt sich die Gruppe. Sie taucht nicht wieder auf, "
         + "es sei denn, eine weitere Ansetzung kommt dazu." }),
       h("p", { class: "meta", text: "Ausblenden nimmt eine Ansetzung für alle aus der App, ohne mitzunehmen, "
         + "was daran hängt. Das braucht es nur, wenn esrw.de die falsche Zeit selbst weiterführt." }),
       h("p", { class: "meta", text: "Doppelspieltage (Samstag und Sonntag gegen dieselbe Mannschaft) erkennt die App "
-        + "daran, dass esrw.de beide Spiele nach ihrem Spieltag noch gezeigt hat – sie stehen hier nicht." })]));
+        + "daran, dass esrw.de beide Spiele nach ihrem Spieltag noch gezeigt hat. Sie stehen hier nicht." })]));
 
     zweifelBlock(box, neu);
 
@@ -9918,7 +10305,7 @@ window.Mitglieder = (function () {
       leeren(innen);
       if (!gruppen.length) {
         innen.appendChild(h("p", { class: "meta gut-text", text:
-          "Keine Doppelungen – jede Begegnung steht nur einmal, oder beide Spiele haben stattgefunden." }));
+          "Keine Doppelungen. Jede Begegnung steht nur einmal, oder beide Spiele haben stattgefunden." }));
         return;
       }
       innen.appendChild(h("p", { class: "meta", style: "margin:0 0 8px",
@@ -9967,7 +10354,7 @@ window.Mitglieder = (function () {
         }, function (e) {
           alleSperren(false); behalten.textContent = "Diese behalten";
           meldung(fehlerText(e) + (/spiele_zusammenfuehren|does not exist/.test((e && e.message) || "")
-            ? " – schema.sql (v55) ausführen." : ""), "warn");
+            ? ". schema.sql (v55) ausführen." : ""), "warn");
         });
       });
       karte.appendChild(h("div", { class: "doppelt-fassung" + (s.kennung === vorschlag ? " vorschlag" : "") }, [
@@ -9979,14 +10366,14 @@ window.Mitglieder = (function () {
         behalten]));
     });
 
-    var kein = h("button", { type: "button", class: "mg-neben", text: "Kein Doppel – beide behalten" });
+    var kein = h("button", { type: "button", class: "mg-neben", text: "Kein Doppel, beide behalten" });
     knoepfe.push(kein);
     kein.addEventListener("click", function () {
       alleSperren(true);
       keinDoppel(g).then(function (r) {
         if (r && r.error) {
           alleSperren(false);
-          meldung(fehlerText(r.error) + (/doppelt_ok/.test(r.error.message || "") ? " – schema.sql (v60) ausführen." : ""), "warn");
+          meldung(fehlerText(r.error) + (/doppelt_ok/.test(r.error.message || "") ? ". schema.sql (v60) ausführen." : ""), "warn");
           return;
         }
         kurzMeldung("Gemerkt ✓ Der Fall taucht nicht wieder auf.", "gut");
@@ -10003,8 +10390,8 @@ window.Mitglieder = (function () {
       knoepfe.push(knopf);
       knopf.addEventListener("click", function weiter() {
         if (!gefragt(weiter, this, arguments)("Diese Ansetzung (" + String(s.beginn).slice(11, 16) + " Uhr) ganz ausblenden?\n\n"
-                     + "Sie verschwindet für alle aus App, Abrechnung und Archiv. Was daran hängt, bleibt liegen – "
-                     + "wenn du das mitnehmen willst, nimm „Diese behalten“ bei der anderen.")) return;
+                     + "Sie verschwindet für alle aus App, Abrechnung und Archiv. Was daran hängt, bleibt liegen. "
+                     + "Wenn du das mitnehmen willst, nimm „Diese behalten“ bei der anderen.")) return;
         alleSperren(true);
         ansetzungAusblenden(s.kennung).then(function (rr) {
           if (rr && rr.error) { alleSperren(false); meldung(fehlerText(rr.error), "warn"); return; }
@@ -10031,9 +10418,9 @@ window.Mitglieder = (function () {
     ["vorlauf_minuten", "Vorlauf", "Minuten",
      "So lange vor dem Anstoß ist Treffpunkt. Dort beginnt der Kalendertermin, außer ein Kollege hat ihn auf den Anpfiff gelegt."],
     ["spieldauer_minuten", "Termindauer", "Minuten",
-     "So lange nach dem Anstoß endet der Kalendertermin – Spiel samt Nachbereitung. Gilt auch für Tausch und Überschneidungen."],
+     "So lange nach dem Anstoß endet der Kalendertermin, Spiel samt Nachbereitung. Gilt auch für Tausch und Überschneidungen."],
     ["vergangene_tage", "Rückblick", "Tage",
-     "So weit zurück liest der Lauf die Seite der vergangenen Einteilungen – dort kommen Spiele nach, die vorher niemand gesehen hat."]
+     "So weit zurück liest der Lauf die Seite der vergangenen Einteilungen. Dort kommen Spiele nach, die vorher niemand gesehen hat."]
   ];
   var betriebZeilen = null;
   function betriebLaden(nochmal) {
@@ -10119,7 +10506,7 @@ window.Mitglieder = (function () {
       });
       innen.appendChild(h("p", { class: "meta mg-fuss", style: "margin-top:10px", text:
         "Quell-Adressen von esrw.de, Namenslisten und das Ausgabeverzeichnis bleiben in "
-        + "config.json. Eine vertippte Adresse legt den ganzen Lauf lahm – das gehört nicht "
+        + "config.json. Eine vertippte Adresse legt den ganzen Lauf lahm, das gehört nicht "
         + "auf ein Handy. Die Pipeline nimmt deshalb nur diese drei Werte an." }));
     });
   }
@@ -10246,7 +10633,7 @@ window.Mitglieder = (function () {
       "Vorgabe ist die Gebührenordnung in gebuehren.json ("
       + ((gebuehrenOrdnung && gebuehrenOrdnung.stand) || gebuehren.stand || "ohne Stand")
       + "). Hier änderst du einzelne Sätze, ohne die Datei anzufassen. Was du änderst, gilt für "
-      + "alle Kollegen und steht auf jeder Rechnung – auf der Spielseite erst nach dem nächsten "
+      + "alle Kollegen und steht auf jeder Rechnung, auf der Spielseite erst nach dem nächsten "
       + "stündlichen Lauf." }));
     // Nachgestellt: Satz geaendert, Abrechnung geoeffnet, Satz
     // zurueckgenommen - der alte Betrag stand weiter da. Die Abrechnung
@@ -10256,7 +10643,7 @@ window.Mitglieder = (function () {
     box.appendChild(h("p", { class: "meta achtung", style: "margin:0 0 8px", text:
       "Was die App einem Kollegen selbst eingetragen hat, zieht beim nächsten Öffnen seiner Abrechnung "
       + "nach (nur laufende Saison, nicht bezahlt, nicht auf einer Rechnung). Was er selbst bestätigt "
-      + "oder eingetippt hat, bleibt stehen – die App zeigt es ihm unter „Prüfen“ als abweichend." }));
+      + "oder eingetippt hat, bleibt stehen. Die App zeigt es ihm unter „Prüfen“ als abweichend." }));
 
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
@@ -10348,7 +10735,7 @@ window.Mitglieder = (function () {
 
       innen.appendChild(h("p", { class: "meta mg-fuss", style: "margin-top:10px", text:
         "Nur Zahlen stehen hier. Uhrzeiten (ab wann der Zeitzuschlag gilt) und Listen (für welche "
-        + "Ligen der übergreifende Zuschlag gilt) ändert man weiter in gebuehren.json – dort steht "
+        + "Ligen der übergreifende Zuschlag gilt) ändert man weiter in gebuehren.json. Dort steht "
         + "auch die Begründung je Satz." }));
     });
   }
@@ -10379,7 +10766,7 @@ window.Mitglieder = (function () {
       ["doppelt", "Doppelte Spiele", "i-cal", doppelteRendern, null,
        "Doppelt angelegte Ansetzungen und mögliche Verlegungen"],
       ["einsaetze", "Einsätze je Schiedsrichter", "i-balken", einsaetzeRendern, "archiv",
-       "Wer wie oft gepfiffen hat – je Saison, zum fairen Verteilen"],
+       "Wer wie oft gepfiffen hat, je Saison, zum fairen Verteilen"],
       // Zwei Bereiche hiessen "Hallen & Vereine" und "Vereine". Welcher
       // welcher ist, kann sich niemand merken - der zweite musste im Text
       // auf den ersten verweisen. Jetzt sagt der Name, was drin ist: der
@@ -10392,7 +10779,7 @@ window.Mitglieder = (function () {
       ["telefon", "Telefonliste", "i-users", telefonlisteRendern, "stammdaten",
        "Handynummern der Kollegen"],
       ["namen", "Anzeigenamen", "i-users", namenPflegeRendern, "stammdaten",
-       "Wie ein Kollege in der App heißt – esrw.de bleibt unberührt"],
+       "Wie ein Kollege in der App heißt. esrw.de bleibt unberührt"],
       ["zeiten", "Spielzeiten", "i-clock", spielzeitenRendern, "stammdaten",
        "Spieldauer und Drittel je Liga"],
       ["staerken", "Antrittsstärken", "i-users", staerkenRendern, "stammdaten",
@@ -10408,9 +10795,9 @@ window.Mitglieder = (function () {
       ["abo", "Abo", "i-euro", aboRendern, null,
        "Kosten und Grenzen des Supabase-Plans"],
       ["fehler", "App-Fehler", "i-bell", fehlerRendern, null,
-       "Was bei Mitgliedern schiefging – mit Seite, Fassung und Gerät"],
+       "Was bei Mitgliedern schiefging, mit Seite, Fassung und Gerät"],
       ["abzeichen", "Abzeichen", "i-check", abzeichenRendern, "funktionen",
-       "Welche Abzeichen es gibt – einzeln an- und ausschalten"],
+       "Welche Abzeichen es gibt, einzeln an- und ausschalten"],
       // Wirkt auf die Termine aller Kollegen - kein delegierbares Recht.
       ["betrieb", "Betrieb", "i-clock", betriebRendern, null,
        "Vorlauf, Termindauer und wie weit zurück gelesen wird"]
@@ -10537,7 +10924,7 @@ window.Mitglieder = (function () {
   function adminStartseite(abschnitte) {
     inhalt.appendChild(h("p", { class: "meta admin-kopf", text: istAdminAn()
       ? "Betreiber-Werkzeuge. Was du hier änderst, sehen alle."
-      : "Für dich freigegeben. Was du hier änderst, sehen alle - dein Name steht dabei." }));
+      : "Für dich freigegeben. Was du hier änderst, sehen alle, mit deinem Namen." }));
 
     var lage = h("div", { class: "karte admin-lage" }, [
       h("h4", {}, [ikone("i-shield"), " Was ansteht"]),
@@ -10716,7 +11103,7 @@ window.Mitglieder = (function () {
       karte.appendChild(h("p", { class: offeneZeilen ? "meta" : "meta gut-text", style: "margin:0 0 8px",
         text: !alleZeilen ? ""
           : offeneZeilen ? offeneZeilen + " von " + alleZeilen + " Punkten brauchen etwas."
-          : "Nichts zu tun – alle " + alleZeilen + " Punkte sind sauber." }));
+          : "Nichts zu tun. Alle " + alleZeilen + " Punkte sind sauber." }));
       karte.appendChild(liste);
       if (stand && stand.stand) {
         var d = new Date(stand.stand), min = Math.round((Date.now() - d.getTime()) / 60000);
@@ -10855,7 +11242,7 @@ window.Mitglieder = (function () {
   // Admin -> Hallen und Vereine: fehlende Zuordnungen ohne Commit nachtragen
   function hallenPflegeRendern(box) {
     var hallenNamen = Object.keys(ctx.daten.adressen || {}).sort(function (a, b) { return a.localeCompare(b, "de"); });
-    if (!hallenNamen.length) box.appendChild(h("p", { class: "meta", text: "Die Hallenliste ist noch nicht geladen – kurz warten oder die Seite neu öffnen." }));
+    if (!hallenNamen.length) box.appendChild(h("p", { class: "meta", text: "Die Hallenliste ist noch nicht geladen. Kurz warten oder die Seite neu öffnen." }));
     function hallenWahl() { return h("select", { class: "mg-select" }, [h("option", { value: "", text: "Halle wählen" })].concat(hallenNamen.map(function (n) { return h("option", { value: n, text: n }); }))); }
     function neu() { leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Hallen und Zuordnung"])); hallenPflegeRendern(box); }
     leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Hallen und Zuordnung"]));
@@ -10880,7 +11267,7 @@ window.Mitglieder = (function () {
         if (vor) wahl.value = vor.halle;
         box.appendChild(h("div", { class: "sperre" + (z.vergangen ? " dringend" : "") }, [
           h("span", {}, [h("b", { text: heim }), h("small", { class: "meta", style: "display:block", text: sagt }),
-            vor ? h("small", { class: "hallen-vorschlag", text: "Vorschlag: " + vor.halle + " – " + vor.grund }) : null].filter(Boolean)),
+            vor ? h("small", { class: "hallen-vorschlag", text: "Vorschlag: " + vor.halle + " (" + vor.grund + ")" }) : null].filter(Boolean)),
           h("span", { style: "display:flex;gap:6px;align-items:center" }, [wahl, h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
             if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
             var knopf = this, halle = wahl.value; knopf.disabled = true;
@@ -11044,7 +11431,7 @@ window.Mitglieder = (function () {
       leeren(liste);
       if (r && r.error) {
         liste.appendChild(h("p", { class: "achtung", text: /namen_alias/.test(r.error.message || "")
-          ? "Noch nicht eingerichtet – schema.sql (v59) ausführen." : fehlerText(r.error) }));
+          ? "Noch nicht eingerichtet: schema.sql (v59) ausführen." : fehlerText(r.error) }));
         return;
       }
       var alias = {};
@@ -11529,7 +11916,7 @@ window.Mitglieder = (function () {
     box.appendChild(h("h4", {}, [ikone("i-note"), " Speicher und Sicherung"]));
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
       "Der Free Plan von Supabase gibt 500 MB Datenbank und 1 GB für Dateien. "
-      + "Gesichert wird nichts davon automatisch - das macht der Workflow einmal am Tag selbst." }));
+      + "Supabase sichert davon nichts automatisch. Das macht der Workflow einmal am Tag." }));
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
 
@@ -11566,7 +11953,7 @@ window.Mitglieder = (function () {
           + (gemessen.dateien_anzahl || 0) + " Dateien" }));
         innen.appendChild(balken((gemessen.dateien || 0) / FREI_BUCKET));
         innen.appendChild(h("p", { class: "meta", style: "margin:6px 0 14px", text:
-          "Ab 80 % legt die tägliche Sicherung ein Issue an – mit Mail von GitHub." }));
+          "Ab 80 % legt die tägliche Sicherung ein Issue an, mit Mail von GitHub." }));
       }
 
       // --- je Person (v69): wo der Platz fuer Dateien hingeht
@@ -11576,7 +11963,7 @@ window.Mitglieder = (function () {
       // --- Sicherung
       innen.appendChild(h("h4", { style: "margin:0 0 4px", text: "Letzte Sicherung" }));
       if (erg[1] && erg[1].error) {
-        innen.appendChild(h("p", { class: "achtung", text: "Tabelle sicherung_lauf fehlt - schema.sql (v37) einspielen." }));
+        innen.appendChild(h("p", { class: "achtung", text: "Tabelle sicherung_lauf fehlt: schema.sql (v37) einspielen." }));
       } else if (!letzte) {
         innen.appendChild(h("p", { class: "achtung", text: "Noch keine Sicherung protokolliert. Die erste kommt beim nächsten Lauf des Workflows." }));
       } else {
@@ -11587,7 +11974,7 @@ window.Mitglieder = (function () {
           h("div", { class: "sperre" }, [h("span", { text: "Umfang" }),
             h("span", { class: "meta", text: letzte.tabellen + " Tabellen · " + letzte.zeilen + " Zeilen · " + kb(letzte.bytes) })])]));
         if (letzte.fehler) innen.appendChild(h("p", { class: "achtung", text: "Nicht gelesen: " + letzte.fehler }));
-        if (alt > 2) innen.appendChild(h("p", { class: "achtung", text: "Die letzte Sicherung ist älter als zwei Tage - läuft der Workflow noch?" }));
+        if (alt > 2) innen.appendChild(h("p", { class: "achtung", text: "Die letzte Sicherung ist älter als zwei Tage. Läuft der Workflow noch?" }));
       }
 
       // --- Dateien
@@ -11712,7 +12099,7 @@ window.Mitglieder = (function () {
 
       if (summe.fehler) {
         innen.appendChild(h("p", { class: "meta", style: "margin:8px 0 0", text:
-          "Fehlversuche sind Nachrichten, die der Push-Dienst nicht angenommen hat - meist ein kurzer Aussetzer. "
+          "Fehlversuche sind Nachrichten, die der Push-Dienst nicht angenommen hat, meist ein kurzer Aussetzer. "
           + "Bleibt die Zahl hoch, stimmt etwas mit den Schlüsseln nicht (VAPID im Workflow)." }));
       }
       if (!letzte.geraete) {
@@ -11956,7 +12343,7 @@ window.Mitglieder = (function () {
     if (st.preis != null) box.appendChild(h("p", { class: "meta", style: "margin:0 0 10px",
       text: "Beitrag: " + euro(st.preis) + " je Saison." + (st.hinweis ? " " + st.hinweis : "") }));
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 10px", text:
-      "Bezahlt wird noch nicht in der App - melde dich beim Betreiber, er trägt es ein." }));
+      "Bezahlt wird noch nicht in der App. Melde dich beim Betreiber, er trägt es ein." }));
     box.appendChild(h("button", { type: "button", class: "mg-neben", style: "width:100%",
       text: "Zu deinem Konto", onclick: function () { zeigeReiter("konto"); } }));
     inhalt.appendChild(box);
@@ -11985,7 +12372,7 @@ window.Mitglieder = (function () {
           "Beitrag: " + euro(st.preis) + " je Saison." + (st.hinweis ? " " + st.hinweis : "") }));
       } else if (!st.pflicht) {
         box.appendChild(h("p", { class: "meta", style: "margin:4px 0 0", text:
-          "Die App ist zurzeit für alle frei - der Eintrag ist nur vorgemerkt." }));
+          "Die App ist zurzeit für alle frei. Der Eintrag ist nur vorgemerkt." }));
       }
     });
     return box;
@@ -12027,7 +12414,7 @@ window.Mitglieder = (function () {
         if (schalter.checked && offen.length
           && !gefragt(function () { schalter.checked = true; weiter(); })(offen.length + " freigeschaltete Konten haben kein bezahltes Abo.\n\n"
             + "Wenn du jetzt einschaltest, kommen sie nicht mehr an Einteilungen, Abrechnung, "
-            + "Kontakte und alles Weitere - nur noch du.\n\nWirklich einschalten?")) {
+            + "Kontakte und alles Weitere, nur noch du.\n\nWirklich einschalten?")) {
           schalter.checked = false; return;
         }
         speichern(sb.from("abo_einstellungen").upsert({ id: 1, aktiv: schalter.checked,
@@ -12043,7 +12430,7 @@ window.Mitglieder = (function () {
           h("b", { text: ein.aktiv ? "Abo-Pflicht ist an." : "Abo-Pflicht ist aus." }),
           h("small", { style: "display:block", text: ein.aktiv
             ? "Ohne bezahltes Abo kommt niemand mehr an die Daten. Du als Betreiber immer."
-            : "Die App ist für alle Freigeschalteten offen. Hier lässt sich schon eintragen, wer bezahlt hat - es wirkt nur noch nicht." })])]));
+            : "Die App ist für alle Freigeschalteten offen. Hier lässt sich schon eintragen, wer bezahlt hat. Es wirkt nur noch nicht." })])]));
       innen.appendChild(h("label", { class: "mg-check", style: "margin:8px 0" }, [schalter, " Abo-Pflicht einschalten"]));
 
       // ---- Saison, Preis, Schonfrist
@@ -12094,7 +12481,7 @@ window.Mitglieder = (function () {
       });
 
       innen.appendChild(h("p", { class: "meta mg-fuss", style: "margin-top:10px", text:
-        "Bezahlt wird noch nirgends - die Einträge setzt du von Hand. Was fehlt, bevor daraus ein echtes Abo wird "
+        "Bezahlt wird noch nirgends, die Einträge setzt du von Hand. Was fehlt, bevor daraus ein echtes Abo wird "
         + "(Impressum, AGB, Widerruf, Zahlungsanbieter, Webhook), steht in der ANLEITUNG." }));
     });
   }
@@ -12194,7 +12581,7 @@ window.Mitglieder = (function () {
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-bell"), " App-Fehler"]));
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Fehler, die bei Mitgliedern in der App aufgetreten sind – höchstens fünf je Sitzung, jede Meldung einmal. "
+      "Fehler, die bei Mitgliedern in der App aufgetreten sind. Höchstens fünf je Sitzung, jede Meldung einmal. "
       + "Netzaussetzer und Browser-Erweiterungen bleiben draußen." }));
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
@@ -12203,7 +12590,7 @@ window.Mitglieder = (function () {
         if (!box.isConnected) return;
         leeren(innen);
         if (r && r.error) {
-          innen.appendChild(h("p", { class: "achtung", text: /app_fehler/.test(r.error.message || "") ? "Tabelle fehlt – schema.sql (v65) ausführen." : fehlerText(r.error) }));
+          innen.appendChild(h("p", { class: "achtung", text: /app_fehler/.test(r.error.message || "") ? "Tabelle fehlt: schema.sql (v65) ausführen." : fehlerText(r.error) }));
           return;
         }
         var gruppen = {}, reihe = [];
@@ -12222,7 +12609,7 @@ window.Mitglieder = (function () {
                 + " · Fassung " + Object.keys(g.fassungen).join(", ") })])]);
           det.appendChild(h("p", { class: "meta", text: "Seite " + (letzte.seite || "?") + " · " + (letzte.geraet || "") }));
           if (letzte.stapel) det.appendChild(h("pre", { class: "fehler-stapel", text: letzte.stapel }));
-          det.appendChild(h("button", { type: "button", class: "mg-neben", text: "Erledigt – alle " + g.zeilen.length + " löschen", onclick: function () {
+          det.appendChild(h("button", { type: "button", class: "mg-neben", text: "Erledigt, alle " + g.zeilen.length + " löschen", onclick: function () {
             speichern(sb.from("app_fehler").delete().eq("meldung", g.meldung)).then(function (r2) {
               if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
               kurzMeldung("Erledigt ✓", "gut"); neu();
@@ -12993,7 +13380,7 @@ window.Mitglieder = (function () {
       z.push({ art: "abstand", hoehe: 3 });
     });
     z.push({ art: "abstand", hoehe: 10 });
-    z.push({ links: "Eine Aufstellung aus der ESRW App für dich oder deinen Steuerberater – keine Steuerberatung. "
+    z.push({ links: "Eine Aufstellung aus der ESRW App für dich oder deinen Steuerberater, keine Steuerberatung. "
       + "Was davon steuerlich zählt, klärst du dort.", groesse: 8.5, grau: true });
     ladeRechnung().then(function (R) {
       if (!R || !R.blatt) throw new Error("PDF-Schreiber fehlt");
@@ -13057,7 +13444,7 @@ window.Mitglieder = (function () {
           h("small", { text: teile.length ? teile.join(" · ") : "noch kein Betrag eingetragen" })]));
       });
       box.appendChild(l);
-      box.appendChild(h("p", { class: "meta", text: "Eine Aufstellung für dich oder deinen Steuerberater – "
+      box.appendChild(h("p", { class: "meta", text: "Eine Aufstellung für dich oder deinen Steuerberater, "
         + "keine Steuerberatung. Was davon steuerlich zählt, klärst du dort." }));
     }
     rendern();
@@ -13126,11 +13513,11 @@ window.Mitglieder = (function () {
           box.appendChild(mittel);
           box.appendChild(h("small", { class: "meta", text: anzahl + (anzahl === 1 ? " Bewertung" : " Bewertungen") + " von Kollegen" }));
         } else if (!eigeneZeigen) {
-          box.appendChild(h("small", { class: "meta", text: "Noch keine Bewertung – die gibt man nach einem Spiel auf der Spielseite ab." }));
+          box.appendChild(h("small", { class: "meta", text: "Noch keine Bewertung. Die gibt man nach einem Spiel auf der Spielseite ab." }));
         }
         if (eigeneZeigen) {
           box.appendChild(h("p", { class: "meta", style: "margin:10px 0 4px", text: meine.kabine || meine.parken || meine.eis
-            ? "Deine Bewertung – antippen ändert sie:" : "Wie war es? Ein Tipp je Zeile reicht." }));
+            ? "Deine Bewertung (antippen ändert sie):" : "Wie war es? Ein Tipp je Zeile reicht." }));
           BEWERTUNG.forEach(function (b) {
             var reihe = h("div", { class: "bewertung-reihe" }, [h("span", { text: b[1] })]);
             for (var n = 1; n <= 5; n++) (function (n) {
@@ -13338,7 +13725,7 @@ window.Mitglieder = (function () {
       : sb.from("abzeichen_vitrine").delete().eq("user_id", session.user.id);
     return Promise.resolve(lauf).then(function (r) {
       if (r && r.error) {
-        kurzMeldung(/abzeichen_vitrine/.test(r.error.message || "") ? "Ausstellen geht nach schema.sql (v67) – auf diesem Gerät steht es schon." : fehlerText(r.error), "warn");
+        kurzMeldung(/abzeichen_vitrine/.test(r.error.message || "") ? "Ausstellen geht nach schema.sql (v67). Auf diesem Gerät steht es schon." : fehlerText(r.error), "warn");
         return false;
       }
       vitrinenCache = vitrinenCache || {};
@@ -13377,7 +13764,7 @@ window.Mitglieder = (function () {
       box.appendChild(h("h4", {}, [ikone("i-check"), " Abzeichen"]));
       if (!st.an) {
         var wuerde = st.liste.filter(function (a) { return a.da; }).length;
-        box.appendChild(h("p", { class: "meta", text: "Kleine Auszeichnungen aus deiner Statistik – „Hallenkenner“, „Hunderter“, „Nachteule“. "
+        box.appendChild(h("p", { class: "meta", text: "Kleine Auszeichnungen aus deiner Statistik, etwa „Hallenkenner“, „Hunderter“, „Nachteule“. "
           + (wuerde ? "Du hättest schon " + wuerde + " verdient. " : "")
           + "Sie sind aus, bis du sie einschaltest. Danach kannst du bis zu drei neben deinem Namen ausstellen." }));
         box.appendChild(h("button", { type: "button", class: "mg-haupt", text: "Abzeichen einschalten", onclick: function () {
@@ -13390,9 +13777,9 @@ window.Mitglieder = (function () {
       if (!da.length) {
         var naechstes = st.liste.slice().sort(function (a, b) { return b.wert / b.ziel - a.wert / a.ziel; })[0];
         box.appendChild(h("p", { class: "meta", text: "Noch keins verdient." + (naechstes
-          ? " Am nächsten dran: " + naechstes.zeichen + " " + naechstes.titel + " – " + Math.min(naechstes.wert, naechstes.ziel) + " von " + naechstes.ziel + "." : "") }));
+          ? " Am nächsten dran: " + naechstes.zeichen + " " + naechstes.titel + ", " + Math.min(naechstes.wert, naechstes.ziel) + " von " + naechstes.ziel + "." : "") }));
       } else {
-        box.appendChild(h("p", { class: "meta", text: "Tippe bis zu drei an – die Kollegen sehen sie neben deinem Namen. "
+        box.appendChild(h("p", { class: "meta", text: "Tippe bis zu drei an. Die Kollegen sehen sie neben deinem Namen. "
           + gewaehlt.length + " von 3 ausgestellt." }));
         var gitter = h("div", { class: "abz-wahl" });
         da.forEach(function (a) {
@@ -13400,7 +13787,7 @@ window.Mitglieder = (function () {
           var b = h("button", { type: "button", class: "abz-wahl-stueck" + (an ? " an" : ""), title: a.text, onclick: function () {
             var neu = gewaehlt.filter(function (x) { return x !== a.id; });
             if (!an) {
-              if (neu.length >= 3) { kurzMeldung("Höchstens drei – nimm erst eins heraus.", "warn"); return; }
+              if (neu.length >= 3) { kurzMeldung("Höchstens drei. Nimm erst eins heraus.", "warn"); return; }
               neu.push(a.id);
             }
             ctx.vitrineSetzen(neu); vitrineSpeichern(neu); zeichnen();
@@ -13752,7 +14139,7 @@ window.Mitglieder = (function () {
     heimVereinVon: heimVereinVon,
     hallenVorschlag: hallenVorschlag, nameWoerter: nameWoerter,
     scanRahmen: scanRahmen, scanTon: scanTon, laengsterLauf: laengsterLauf,
-    crc32: crc32, zipNamen: zipNamen,
+    crc32: crc32, zipNamen: zipNamen, mappeEintraege: mappeEintraege, mappePasst: mappePasst, mappeZahlen: mappeZahlen,
     // Die vier Stufen der Ablaufleiste. Sie muessen sich ausschliessen -
     // jedes vergangene Spiel steht in genau einer.
     hatLuecke: hatLuecke, zumAbrechnen: zumAbrechnen,

@@ -216,11 +216,11 @@ def wetter(koordinaten, zeitpunkt):
         temp, regen, schnee, code = w
         text = "%d °C, %s" % (round(temp), WETTER_CODES.get(code, "wechselhaft"))
         if schnee and schnee > 0:
-            text += " – Schnee, mehr Zeit einplanen"
+            text += ". Schnee, mehr Zeit einplanen"
         elif temp <= 2 and (regen or 0) > 0:
-            text += " – Glättegefahr"
+            text += ". Glättegefahr"
         elif code in (56, 57, 66, 67):
-            text += " – gefrierender Regen, Glättegefahr"
+            text += ". Gefrierender Regen, Glättegefahr"
         return text
     except Exception:
         return None
@@ -474,7 +474,7 @@ def rechnung_erinnerungen(rechnungen, bezahlt, jetzt, schon, ab_tagen=30):
             continue
         raus.setdefault(r["user_id"], []).append((schluessel, {
             "titel": "Rechnung %s seit %d Tagen offen" % (r.get("nummer") or "", alter),
-            "text": "%s · %s – noch kein Zahlungseingang vermerkt. In der App kannst du eine Erinnerung teilen." % (
+            "text": "%s · %s: noch kein Zahlungseingang vermerkt. In der App kannst du eine Erinnerung teilen." % (
                 r.get("verein") or "Verein", euro_text(r.get("betrag"))),
             "url": "./#mitglieder/abrechnung", "tag": "rechnung-%s" % r.get("id")}))
     return raus
@@ -498,7 +498,7 @@ def gesuche_pflegen(url, service, daten, jetzt, nachrichten, nachtragen):
         if g.get("vereinbart_mit"):
             nachrichten.setdefault(g["vereinbart_mit"], []).append((None, {
                 "titel": "Tausch vereinbart",
-                "text": "%s nimmt dein Angebot für %s (%s Uhr) an. Der Obmann wird informiert – warte auf die Umteilung auf esrw.de." % (
+                "text": "%s nimmt dein Angebot für %s (%s Uhr) an. Der Obmann wird informiert. Warte auf die Umteilung auf esrw.de." % (
                     g.get("name", "?"), g.get("paarung", ""), uhr(g["beginn"]) if g.get("beginn") else "?"),
                 "url": "./#mitglieder/tausch"}))
         nachtragen.append(("gesuche?id=eq." + urllib.parse.quote(g["id"]), {"vereinbart_gemeldet": True}))
@@ -508,7 +508,7 @@ def gesuche_pflegen(url, service, daten, jetzt, nachrichten, nachtragen):
         for a in helfer:
             nachrichten.setdefault(a["user_id"], []).append((None, {
                 "titel": "Gesuch erledigt",
-                "text": "%s hat für %s (%s Uhr) Ersatz gefunden – danke fürs Anbieten." % (
+                "text": "%s hat für %s (%s Uhr) Ersatz gefunden. Danke fürs Anbieten." % (
                     g.get("name", "?"), g.get("paarung", ""), uhr(g["beginn"]) if g.get("beginn") else "?"),
                 "url": "./#mitglieder/tausch"}))
         nachtragen.append(("gesuche?id=eq." + urllib.parse.quote(g["id"]), {"gemeldet": True}))
@@ -662,7 +662,7 @@ def main():
                     continue
                 nachrichten.setdefault(uid, []).append((k, {
                     "titel": "Steuerjahr %d: Jahresblatt bereit" % jahr,
-                    "text": "In der Abrechnung unter „Steuerjahre“: Jahresblatt drucken oder CSV – mit Vergütung, Fahrtkosten, Verpflegung und Auslagen.",
+                    "text": "In der Abrechnung unter „Steuerjahre“: Jahresblatt drucken oder CSV, mit Vergütung, Fahrtkosten, Verpflegung und Auslagen.",
                     "url": "./#mitglieder/abrechnung", "tag": "steuer"}))
         except Exception as e:
             print("Push: Steuer-Erinnerung nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
@@ -845,7 +845,7 @@ def main():
                             continue
                         nachrichten.setdefault(uid, []).append((k, {
                             "titel": "Spiel abrechnen? %s" % s.get("paarung", ""),
-                            "text": "km und Vergütung sind vorbelegt – nur noch Auslagen oder Beleg ergänzen.",
+                            "text": "km und Vergütung sind vorbelegt. Es fehlen nur noch Auslagen oder Beleg ergänzen.",
                             "url": "./#abrechnen/" + urllib.parse.quote(k[10:], safe=""), "tag": "abrechnen"}))
         except Exception as e:
             print("Push: Schnellabrechnung nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)

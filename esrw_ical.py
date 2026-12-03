@@ -1421,9 +1421,9 @@ def pruefe_konflikte(termine, cfg):
         # Anschlusszeit reicht - lieber schweigen als falsch warnen.
         elif beide_bekannt and not gleiche_halle and b["treffpunkt"] < a["ende"]:
             luecke = int((b["anstoss"] - a["anstoss"]).total_seconds() // 60)
-            a["hinweis"] = ("Danach %s in %s – nur %d Min bis zum nächsten Anstoß"
+            a["hinweis"] = ("Danach %s in %s, nur %d Min bis zum nächsten Anstoß"
                             % (b["paarung"], b["halle_name"] or "anderer Halle", luecke))
-            b["hinweis"] = ("Davor %s in %s – nur %d Min nach dem vorigen Anstoß"
+            b["hinweis"] = ("Davor %s in %s, nur %d Min nach dem vorigen Anstoß"
                             % (a["paarung"], a["halle_name"] or "anderer Halle", luecke))
 
 

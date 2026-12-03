@@ -8,14 +8,11 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-11-28b", punkte: [
-    "Spieltagskarte: Route und Teilen wieder nebeneinander, dazu wer mit dir im Auto sitzt – wer abholt, fährt um den Umweg früher los",
-    "Verlegte Spiele behalten ihre Abrechnung, Notizen und Mitfahrten, auch im Archiv; das Datum in der Abrechnung zieht mit",
-    "Zusammen fahren: Umweg jetzt auf der Straße gerechnet, in km und Minuten, mit Losfahr- und Abholzeit – und „Strecke“ zeigt die Fahrt auf der Karte",
-    "Beim Anbieten schlägt die App Ort und Abfahrtszeit vor",
-    "Spielseite: „Regeln für dieses Spiel“ – Spielzeit, Besonderheiten der Altersklasse und genau die passenden Dokumente",
-    "„Diese Woche“ lässt sich wischen; das ⓘ dort und im Spielplan erklärt alle Farben",
-    "Freischaltung bei esrw.de unter „Mehr“, mittwochs auf Wunsch mit Erinnerung"
+  var NEUIGKEITEN = { version: "2026-12-03", punkte: [
+    "Aus „Notizen“ wird die Spielmappe: Notiz, Fotos, Dokumente und Belege je Spiel an einem Ort, mit Stern zum Markieren",
+    "Dokumente scannen: Ränder weg, gerade gezogen, richtig herum gedreht. Mehrere Seiten werden ein PDF",
+    "Ohne Netz gescannt? Die Datei wartet auf dem Handy und geht raus, sobald du wieder online bist",
+    "In der Spielmappe wischst du von Spiel zu Spiel"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -60,7 +57,7 @@
     ["frei", "Verfügbarkeit", "Sperrtage, „gern pfeifen“, Mini-Kalender", false],
     ["abrechnung", "Abrechnung", "km, Vergütung, Belege, Fahrtenbuch, Reiter unten", true],
     ["info", "Info und Termine", "Ankündigungen vom Betreiber, Termine auf Start", true],
-    ["notizen", "Notizen", "private Spielnotizen", true],
+    ["notizen", "Spielmappe", "Notizen, Scans, Fotos und Belege je Spiel", true],
     ["gespann", "Gespann", "Handynummern der Kollegen im Spiel, Kontaktknöpfe auf der Spielseite", true],
     ["chat", "Gespann-Chat", "Nachrichten ans Gespann auf der Spielseite, mit Push", true],
     ["mitfahren", "Zusammen fahren", "Fahrgemeinschaften, Wohnort teilen, Reiter „Mitfahren“", true],
@@ -76,7 +73,7 @@
     ["obmann", "Obmann per E-Mail", "Obmann-Adresse im Profil, Absage und Fragen von der Spielseite, Mail bei einem Tausch", true],
     ["bild", "Profilbilder", "eigenes Bild hochladen und Bilder der Kollegen sehen", true],
     ["aenderungen", "Änderungen", "was sich an den Einteilungen getan hat, mit Vorher/Nachher", true],
-    ["abzeichen", "Abzeichen", "kleine Auszeichnungen aus der Statistik, drei davon im Profil ausstellen – jeder schaltet sie selbst ein", true]
+    ["abzeichen", "Abzeichen", "kleine Auszeichnungen aus der Statistik, drei davon im Profil ausstellen. Jeder schaltet sie selbst ein", true]
   ];
   // Fassung 329: duenne Ladeleiste oben, solange Daten unterwegs sind -
   // erst nach 300 ms, damit schnelle Antworten nicht flackern. Alles, was
@@ -568,7 +565,7 @@
     gesperrt: "Nur für Mitglieder",
     "mitglieder/abrechnung": "Abrechnung", "mitglieder/info": "Info",
     "mitglieder/tausch": "Tausch", "mitglieder/frei": "Verfügbarkeit",
-    "mitglieder/notizen": "Notizen", "mitglieder/kollegen": "Kollegen",
+    "mitglieder/notizen": "Spielmappe", "mitglieder/kollegen": "Kollegen",
     "mitglieder/admin": "Admin", "mitglieder/konto": "Dein Profil",
     "mitglieder/profil": "Dein Profil" };
   // Auf schmalen Geraeten ist neben Knoepfen und Zeichen kein Platz fuer
@@ -681,7 +678,7 @@
   // Tipp auf die Stand-Anzeige holt frische Daten
   el("stand").addEventListener("click", function () {
     if (fassungWartet) { location.reload(); return; }
-    if (!netzDa()) { toast(el("offline-text").textContent || "Ohne Verbindung – es gibt gerade nichts Neues zu holen.", "warn"); return; }
+    if (!netzDa()) { toast(el("offline-text").textContent || "Ohne Verbindung gibt es gerade nichts Neues zu holen.", "warn"); return; }
     el("stand").classList.add("laedt");
     neuLaden().then(function () { el("stand").classList.remove("laedt"); toast("Aktualisiert.", "gut"); })
       .catch(function () { el("stand").classList.remove("laedt"); toast("Aktualisieren hat nicht geklappt.", "warn"); });
@@ -754,7 +751,7 @@
     var t = document.createElement("span");
     t.textContent = "Du siehst die App als " + (TEST_NAMEN[rolle] || rolle)
       + (rolle === "rechte" ? (rechte.length ? " mit " + rechte.length + (rechte.length === 1 ? " Freigabe" : " Freigaben") : " ohne Freigaben") : "")
-      + ". Nur die Ansicht \u2013 gespeichert wird weiter als du.";
+      + ". Nur die Ansicht, gespeichert wird weiter als du.";
     box.appendChild(t);
     var aendern = document.createElement("button");
     aendern.type = "button"; aendern.textContent = "Ändern";
@@ -883,7 +880,7 @@
     if (!istAndroid()) {
       return "Beim iPhone meist stündlich bis alle paar Stunden.";
     }
-    return "Über Google Kalender abonniert, holt Google den Feed in eigenem Takt – oft nur "
+    return "Über Google Kalender abonniert, holt Google den Feed in eigenem Takt, oft nur "
       + "ein- bis zweimal am Tag. Daran ändert keine Einstellung am Handy etwas. Wer es "
       + "schneller braucht: Push einschalten (kommt sofort) oder den Feed mit einer App wie "
       + "ICSx⁵ abonnieren, dort lässt sich der Takt selbst setzen.";
@@ -1117,7 +1114,7 @@
       s.title = "Antippen: was ohne Verbindung geht";
       var q = 0; try { q = Object.keys(JSON.parse(localStorage.getItem("mg_queue") || "{}")).length; } catch (e) {}
       var geht = funktionsText([[null, "Spielplan"], [null, "Spielseiten"], [null, "Kalender"],
-        ["abrechnung", "Abrechnung"], ["notizen", "Notizen"], ["regeln", "Regeln"]], "und");
+        ["abrechnung", "Abrechnung"], ["notizen", "Spielmappe"], ["regeln", "Regeln"]], "und");
       var netz = funktionsText([["push", "Push"], ["wetter", "Wetter"], ["tausch", "Tausch"],
         ["hallen", "Karte"], ["mitfahren", "Zusammen fahren"]], "und");
       el("offline-text").textContent = "Ohne Verbindung, Stand von " + (letzterStand || "?") + ". Geht: " + geht + " (gespeicherter Stand)."
@@ -1450,10 +1447,10 @@
           if (!n || liste._lauf !== lauf) return;
           var nl = n.filter(function (x) { return ohneZeichen((x.text || "") + " " + (x.paarung || "")).indexOf(f) >= 0; }).slice(0, 5);
           if (!nl.length) return;
-          suchGruppe(liste, "Meine Notizen"); el("nichts").classList.add("versteckt");
+          suchGruppe(liste, "Spielmappe"); el("nichts").classList.add("versteckt");
           nl.forEach(function (x) {
             var kurz = (x.text || "").length > 68 ? x.text.slice(0, 68).replace(/\s\S*$/, "") + " \u2026" : (x.text || "");
-            suchEintrag(liste, x.paarung || "Notiz", kurz, function () { location.hash = "mitglieder/notizen"; });
+            suchEintrag(liste, x.paarung || "Notiz", kurz, function () { location.hash = "mitglieder/notizen" + (x.kennung ? "/" + encodeURIComponent(x.kennung) : ""); });
           });
         }).catch(function () {});
 
@@ -2361,11 +2358,17 @@
     var heute = new Date(jetzt); heute.setHours(0, 0, 0, 0);
     var kommend = (spiele || []).filter(function (s) { return !s.vergangen && new Date(s.beginn) >= jetzt; })
       .sort(function (a, b) { return new Date(a.beginn) - new Date(b.beginn); });
+    // Fassung 336: Laeuft das Spiel schon, stand hier "Naechstes Spiel in
+    // 9 Tagen" ueber einer Kopfkarte mit "Spiel laeuft" - beides am selben Abend.
+    var laeuft = (spiele || []).filter(function (s) {
+      var b = new Date(s.beginn); return !s.vergangen && b <= jetzt && jetzt - b < 3 * 3600000;
+    })[0];
     var lage;
-    if (!kommend.length) lage = "Gerade keine Einteilung – genieß die Pause.";
+    if (laeuft) lage = "Dein Spiel läuft gerade.";
+    else if (!kommend.length) lage = "Gerade keine Einteilung.";
     else {
       var tage = Math.round((new Date(kommend[0].beginn).setHours(0, 0, 0, 0) - heute) / 86400000);
-      lage = tage <= 0 ? "Heute ist Spieltag – gute Fahrt!" : tage === 1 ? "Morgen ist Spieltag."
+      lage = tage <= 0 ? "Heute ist Spieltag. Gute Fahrt!" : tage === 1 ? "Morgen ist Spieltag."
         : "Nächstes Spiel in " + tage + " Tagen.";
       var woche = kommend.filter(function (s) { return new Date(s.beginn) < tagePlus(heute, 7); }).length;
       if (woche > 1) lage += " " + woche + " Spiele in den nächsten 7 Tagen.";
@@ -2986,7 +2989,7 @@
         var v = window.Mitglieder.vorschlaegeFuer(s, andere.map(function (g) { return g.slug; }));
         var wer = andere.filter(function (g) { return v[g.slug]; })[0];
         if (!wer) return;
-        txt.textContent = vorname(wer.name) + (v[wer.slug].richtung === "ich" ? " liegt auf deinem Weg" : ": du liegst auf dem Weg") + " – zusammen fahren? ›";
+        txt.textContent = vorname(wer.name) + (v[wer.slug].richtung === "ich" ? " liegt auf deinem Weg" : ": du liegst auf dem Weg") + ". Zusammen fahren? ›";
       }
       if (ak && ak.parentNode === h) h.insertBefore(zeile, ak); else h.appendChild(zeile);
     }).catch(function () {});
@@ -3007,7 +3010,7 @@
     var b = document.createElement("b"); b.textContent = erreicht + " Spiele!"; box.appendChild(b);
     var t = document.createElement("p");
     t.textContent = "Dein " + erreicht + ". Einsatz steht im Archiv" + (s.erste ? ", gezählt " + seitText(s.erste) : "")
-      + ". Glückwunsch – und danke fürs Pfeifen.";
+      + ". Glückwunsch und danke fürs Pfeifen.";
     box.appendChild(t);
     var reihe = document.createElement("div"); reihe.className = "zweit";
     var teilen = document.createElement("button"); teilen.type = "button"; teilen.className = "haupt"; teilen.textContent = "Als Bild teilen";
@@ -4243,7 +4246,7 @@
     var t = document.createElement("p"); t.className = "meta";
     t.textContent = (wuerde.length ? "Aus deiner Statistik hättest du schon " + wuerde.length + " Abzeichen verdient. "
       : "Kleine Auszeichnungen aus deiner Statistik, " + ABZEICHEN.length + " Stück. ")
-      + "Sie sind aus, bis du sie einschaltest – drei davon kannst du dann neben deinem Namen ausstellen.";
+      + "Sie sind aus, bis du sie einschaltest. Danach kannst du drei neben deinem Namen ausstellen.";
     box.appendChild(t);
     var reihe = document.createElement("div"); reihe.className = "abz-knoepfe";
     var an = document.createElement("button"); an.type = "button"; an.className = "mg-haupt"; an.textContent = "Abzeichen einschalten";
@@ -4331,7 +4334,7 @@
     if (m < 3 || m > 5 || !p.statistik || !p.statistik.saison || lesen("rueckblick-gesehen") === (daten.saison || "")) return null;
     var box = document.createElement("div"); box.className = "karte meilenstein rb-hinweis";
     var b = document.createElement("b"); b.textContent = "Deine Saison " + (daten.saison || ""); box.appendChild(b);
-    var t = document.createElement("p"); t.textContent = p.statistik.saison + " Spiele – der Rückblick zum Durchwischen ist fertig."; box.appendChild(t);
+    var t = document.createElement("p"); t.textContent = p.statistik.saison + " Spiele: Dein Rückblick zum Durchwischen ist fertig."; box.appendChild(t);
     var reihe = document.createElement("div"); reihe.className = "zweit";
     var an = document.createElement("button"); an.type = "button"; an.className = "haupt"; an.textContent = "Rückblick ansehen";
     an.addEventListener("click", function () { box.remove(); rueckblickStory(p); });
@@ -5076,7 +5079,7 @@
     ["mitglieder/frei", "i-cal", "Verfügbar", "frei"],
     ["statistik", "i-balken", "Statistik", "statistik"],
     ["karte", "i-pin", "Hallen", "hallen"],
-    ["mitglieder/notizen", "i-note", "Notizen", "notizen"]
+    ["mitglieder/notizen", "i-mappe", "Spielmappe", "notizen"]
   ];
   // Die drei mittleren Plaetze belegt jeder selbst. "Start" und "Mehr"
   // bleiben, wo sie sind - sonst findet niemand mehr zurueck.
@@ -5247,7 +5250,7 @@
     var pushOk = ("Notification" in window) && Notification.permission === "granted";
     if (funktion("push")) punkte.push({ ok: pushOk, titel: alsApp ? "Push einschalten" : "Als App ablegen und Push einschalten", text: "Änderungen, Spieltag, Abfahrt", href: "#einstellungen" });
     if (!sitzungVorhanden()) {
-      punkte.push({ ok: false, titel: "Konto anlegen", text: "Abrechnung, Notizen, Checkliste, Push auf allen Geräten", href: "#mitglieder" });
+      punkte.push({ ok: false, titel: "Konto anlegen", text: "Abrechnung, Spielmappe, Checkliste, Push auf allen Geräten", href: "#mitglieder" });
       rendern();
       return;
     }
@@ -5663,7 +5666,7 @@
     wechselModus = wechsel === true;
     el("frage").textContent = suchModus ? "Suche" : wechsel ? "Profil wechseln" : "Wer bist du?";
     var quellen = funktionsText([[null, "Kollegen"], ["hallen", "Hallen"], [null, "Vereine"], [null, "Spiele"],
-      [null, "Seiten"], ["notizen", "Notizen"], ["info", "Termine"], ["regeln", "Strafen"],
+      [null, "Seiten"], ["notizen", "Spielmappe"], ["info", "Termine"], ["regeln", "Strafen"],
       ["regeln", "Antrittsstärken"], ["regeln", "Bestimmungen"]], "und");
     el("frage-unter").textContent = suchModus ? quellen + ". Tippen springt direkt hin." : wechsel ? "Der gewählte Name wird dein Profil auf diesem Gerät." : "Wähle deinen Namen. Danach siehst du deine Spiele, kannst den Kalender abonnieren und Mitteilungen bekommen.";
     el("suche").placeholder = suchModus
@@ -5811,7 +5814,7 @@
   // gestrichelt der direkte Weg - und darunter in einem Satz, was der
   // Umweg kostet und wann man los muss.
   function streckeZeigen(s, k, v, knopf) {
-    if (!mitfahrKarte || !window.L) { toast("Die Karte lädt noch – gleich noch einmal tippen.", ""); return; }
+    if (!mitfahrKarte || !window.L) { toast("Die Karte lädt noch. Gleich noch einmal tippen.", ""); return; }
     if (knopf) { knopf.disabled = true; knopf.textContent = "rechnet …"; }
     window.Mitglieder.umwegRoute(s, k.slug, v.richtung).then(function (r) {
       if (knopf) { knopf.disabled = false; knopf.textContent = "Strecke"; }
@@ -5948,7 +5951,7 @@
         sl.appendChild(ikone("i-list"));
         var slt = document.createElement("span"); var slb = document.createElement("b"); slb.textContent = "Zur Spielseite"; slt.appendChild(slb);
         var sls = document.createElement("small");
-        sls.textContent = funktionsText([[null, "Route"], ["gespann", "Gespann"], ["checkliste", "Checkliste"], ["notizen", "Notizen"]], "und");
+        sls.textContent = funktionsText([[null, "Route"], ["gespann", "Gespann"], ["checkliste", "Checkliste"], ["notizen", "Notiz"]], "und");
         slt.appendChild(sls);
         sl.appendChild(slt);
         var slp = document.createElement("span"); slp.className = "pfeil"; slp.textContent = "›"; sl.appendChild(slp);
@@ -6658,7 +6661,7 @@
              + ", mit Wecker zum Treffpunkt. Auf „Start“."];
     if (funktion("push")) z.push("• Push: die App meldet sich, wenn sich etwas ändert, am Spieltag und zur Abfahrt.");
     if (funktion("abrechnung")) z.push("• Deine Anschrift: einmal eintragen, dann rechnet die App Kilometer und Vergütung von selbst und schreibt die Rechnung.");
-    if (funktion("telefon") || funktion("gespann")) z.push("• Telefonnummer und Bild: sehen nur angemeldete Kollegen – damit man dich vor dem Spiel erreicht.");
+    if (funktion("telefon") || funktion("gespann")) z.push("• Telefonnummer und Bild: sehen nur angemeldete Kollegen, damit man dich vor dem Spiel erreicht.");
     return z;
   }
   function tourBauen(name) {
@@ -6674,13 +6677,13 @@
        "Unten in der Liste. Danach zeigt „Start“ deine Spiele.\nÄndern kannst du das jederzeit über den Kreis oben rechts."],
       ["i-cal", "Aufs Handy holen",
        appAblegen().charAt(0).toUpperCase() + appAblegen().slice(1)
-         + " – dann liegt sie wie jede andere App auf dem Bildschirm und geht auch ohne Netz auf."],
+         + ". Dann liegt sie wie jede andere App auf dem Bildschirm und geht auch ohne Netz auf."],
       ["i-check", "Wenn du magst",
-       "Nichts davon musst du – deine Einteilungen siehst du auch so.\n\n"
+       "Nichts davon ist Pflicht. Deine Einteilungen siehst du auch so.\n\n"
          + tourAngebote().join("\n")
          + "\n\nAlles einzeln an- und abschaltbar.",
        "#einstellungen", "Zu den Einstellungen"],
-      ["i-mehr", "Das war's",
+      ["i-mehr", "Fertig",
        "Unten findest du Start, Spielplan, Kollegen und Mehr.\nAusführlicher steht alles unter Mehr → Anleitung."]
     ];
     var ausfuehrlich = [
@@ -6688,11 +6691,11 @@
       ["i-users", "Deinen Namen wählen", "Tippe unten in der Liste auf deinen Namen. Das ist dein Profil auf diesem Gerät, „Start“ zeigt dann deine Spiele.\nKollegen ansehen geht jederzeit über die Lupe oben."],
       ["i-cal", "Kalender abonnieren", "Auf „Start“ findest du die Kalender-Karte: „Im Kalender abonnieren“ legt ein Abo im " + kalenderName() + " an. Neue oder geänderte Spiele kommen von allein aufs Handy, mit Wecker zum Treffpunkt.\nWas im Termin steht und wann der Wecker klingelt, stellst du dort unter „Anpassen“ selbst ein.", "#", "Zur Startseite"],
       ["i-bell", "Als App und Push", appAblegen().charAt(0).toUpperCase() + appAblegen().slice(1) + ". Danach unter Einstellungen „Push einschalten“: dann meldet sich die App bei neuen und geänderten Einteilungen, am Spieltag und zur Abfahrt.", "#einstellungen", "Zu den Einstellungen", "push"],
-      ["i-key", "Konto (freiwillig)", "Mit Konto gibt es " + funktionsText([["abrechnung", "Abrechnung (km und Vergütung automatisch)"], ["notizen", "Notizen"], ["checkliste", "Checkliste"], ["info", "Ankündigungen"], ["push", "Push auf allen Geräten"]], "und") + ". Der Betreiber schaltet dich frei.", "#mitglieder", "Konto anlegen"],
-      ["i-mehr", "Wo ist was", "Start: nächstes Spiel und deine Spiele · Spielplan: alle Spiele, Filter, Woche/Monat" + (funktion("abrechnung") ? " · Abrechnung" : "") + " · Mehr: " + funktionsText([["info", "Info"], ["statistik", "Statistik"], ["notizen", "Notizen"], [null, "Einstellungen"]]) + ".\nDiese Anleitung findest du jederzeit unter Mehr → Anleitung."]
+      ["i-key", "Konto (freiwillig)", "Mit Konto gibt es " + funktionsText([["abrechnung", "Abrechnung (km und Vergütung automatisch)"], ["notizen", "Spielmappe"], ["checkliste", "Checkliste"], ["info", "Ankündigungen"], ["push", "Push auf allen Geräten"]], "und") + ". Der Betreiber schaltet dich frei.", "#mitglieder", "Konto anlegen"],
+      ["i-mehr", "Wo ist was", "Start: nächstes Spiel und deine Spiele · Spielplan: alle Spiele, Filter, Woche/Monat" + (funktion("abrechnung") ? " · Abrechnung" : "") + " · Mehr: " + funktionsText([["info", "Info"], ["statistik", "Statistik"], ["notizen", "Spielmappe"], [null, "Einstellungen"]]) + ".\nDiese Anleitung findest du jederzeit unter Mehr → Anleitung."]
     ];
     var konto = [
-      ["i-check", "Konto angelegt ✓", funktionsText([["abrechnung", "Abrechnung"], ["notizen", "Notizen"], ["checkliste", "Checkliste"], ["push", "Push"]], "und") + " gehen sofort."
+      ["i-check", "Konto angelegt ✓", funktionsText([["abrechnung", "Abrechnung"], ["notizen", "Spielmappe"], ["checkliste", "Checkliste"], ["push", "Push"]], "und") + " gehen sofort."
         + (funktionsWorte([["tausch", "Tauschbörse"], ["frei", "Verfügbarkeit"], ["hallen", "Hallen-Hinweise"], ["gespann", "Kontakte"]]).length
            ? " " + funktionsText([["tausch", "Tauschbörse"], ["frei", "Verfügbarkeit"], ["hallen", "Hallen-Hinweise"], ["gespann", "Kontakte"]], "und")
              + " schaltet der Betreiber nach der Freischaltung frei. Du bekommst das hier zu sehen." : "")],
@@ -6709,7 +6712,7 @@
     // Der erste Besuch bekommt die kurze Fassung, "Mehr -> Anleitung"
     // die vollstaendige - dort schlaegt man nach, hier faengt man an.
     var nachlesen = [["i-buch", "Alles zum Nachlesen",
-      "Die ausführliche Anleitung gibt es auch als eigene Seite – Kapitel für Kapitel, zum Nachlesen und zum Weiterschicken an Kollegen: www.esrw.app/tutorial",
+      "Die ausführliche Anleitung gibt es auch als eigene Seite, Kapitel für Kapitel, zum Nachlesen und zum Weiterschicken an Kollegen: www.esrw.app/tutorial",
       "tutorial/", "Anleitung öffnen"]];
     var roh = name === "alles" ? ausfuehrlich.concat(konto, nachlesen)
             : name === "konto" ? konto
@@ -6843,7 +6846,7 @@
     t.appendChild(b);
     var danach = funktionsText([[null, "Einteilungen"], ["telefon", "Kollegen"], ["tausch", "Tausch"],
       ["frei", "Verfügbarkeit"], ["hallen", "Hallen-Hinweise"]], "und");
-    var schon = funktionsText([["abrechnung", "Abrechnung"], ["notizen", "Notizen"], ["checkliste", "Checkliste"]], "und");
+    var schon = funktionsText([["abrechnung", "Abrechnung"], ["notizen", "Spielmappe"], ["checkliste", "Checkliste"]], "und");
     t.appendChild(document.createTextNode(" Jetzt schaltet der Betreiber dich frei. Danach siehst du " + danach + ". "
       + (schon ? schon + " kannst du schon benutzen." : "")));
     d.appendChild(t);
@@ -6933,25 +6936,25 @@
       ["F\u00fcr dich"],
       funktion("archiv") ? ["#archiv", "i-clock", "Archiv", "Alle deine Spiele, alle Saisons, mit Filtern und Export"] : null,
       funktion("statistik") ? ["#statistik", "i-balken", "Statistik", "Saison, Ligen, Hallen, Partner, Saisonziel"] : null,
-      funktion("aenderungen") ? ["#aenderungen", "i-list", "\u00c4nderungen", "Was sich in 14 Tagen getan hat \u2013 mit Vorher/Nachher"] : null,
-      funktion("notizen") ? ["#mitglieder/notizen", "i-note", "Notizen", "Private Spielnotizen"] : null,
-      funktion("abrechnung") && sitzungVorhanden() ? ["#rechnung", "i-euro", "Rechnung schreiben", "Gebührenabrechnung als PDF – Spiele wählst du im Formular"] : null,
+      funktion("aenderungen") ? ["#aenderungen", "i-list", "\u00c4nderungen", "Was sich in 14 Tagen getan hat, mit Vorher und Nachher"] : null,
+      funktion("notizen") ? ["#mitglieder/notizen", "i-mappe", "Spielmappe", "Notizen, Scans, Fotos und Belege je Spiel"] : null,
+      funktion("abrechnung") && sitzungVorhanden() ? ["#rechnung", "i-euro", "Rechnung schreiben", "Gebührenabrechnung als PDF, die Spiele wählst du im Formular"] : null,
       funktion("regeln") ? ["#regeln", "i-buch", "Regeln", "Strafenmatrix, Spielzeiten und Bestimmungen, auch offline"] : null,
       funktion("rechner") ? ["#rechner", "i-rechner", "Strafrechner", "Wer sitzt, wer spielt: die Stärke auf dem Eis"] : null,
       ["Gemeinsam"],
-      funktion("mitfahren") ? ["#mitfahren", "i-route", "Zusammen fahren", "Wer f\u00e4hrt wohin \u2013 auf dem Weg, bieten, suchen"] : null,
-      funktion("telefon") ? ["#mitglieder/kollegen", "i-users", "Kollegen", "Telefonliste \u2013 anrufen, WhatsApp, kopieren"] : null,
+      funktion("mitfahren") ? ["#mitfahren", "i-route", "Zusammen fahren", "Wer fährt wohin: auf dem Weg, bieten, suchen"] : null,
+      funktion("telefon") ? ["#mitglieder/kollegen", "i-users", "Kollegen", "Telefonliste: anrufen, WhatsApp, kopieren"] : null,
       funktion("info") ? ["#mitglieder/info", "i-info", "Info", "Ank\u00fcndigungen und Termine", "info"] : null,
       funktion("frei") ? ["#mitglieder/frei", "i-cal", "Verf\u00fcgbarkeit", "Wann du nicht kannst oder gern pfeifst"] : null,
-      [FREISCHALTUNG_URL, "i-cal", "Freischaltung bei esrw.de", "Zeiten im ESRW-Portal eintragen \u2013 mit deinem esrw.de-Login"],
+      [FREISCHALTUNG_URL, "i-cal", "Freischaltung bei esrw.de", "Zeiten im ESRW-Portal eintragen, mit deinem esrw.de-Login"],
       funktion("hallen") ? ["#karte", "i-pin", "Hallenkarte", "Alle Hallen auf der Karte"] : null,
       ["Konto und App"],
       ["#einstellungen", "i-key", "Einstellungen", "Konto, Push, Startseite, Schrift, Farbe"],
       ["#mitglieder/admin", "i-shield", "Admin", "Freischaltung, Ank\u00fcndigungen", "wartend", true],
-      ["#anleitung", "i-mehr", "Anleitung", "Kalender, Push, Konto \u2013 Schritt f\u00fcr Schritt"],
+      ["#anleitung", "i-mehr", "Anleitung", "Kalender, Push und Konto, Schritt für Schritt"],
       // Eine eigene Seite, keine Ansicht der App: zum Nachlesen und zum
       // Weiterschicken an jemanden, der die App noch nicht hat.
-      ["tutorial/", "i-buch", "Anleitung zum Nachlesen", "Alles Schritt f\u00fcr Schritt \u2013 auch zum Weiterschicken"],
+      ["tutorial/", "i-buch", "Anleitung zum Nachlesen", "Alles Schritt für Schritt, auch zum Weiterschicken"],
       ["#status", "i-check", "Diagnose", "F\u00fcr die Fehlersuche"]
     ];
     var links = {}, selten = [];
@@ -6961,7 +6964,7 @@
       return true;
     });
     eintraege = eintraege.filter(function (e, i, a) { return e.length > 1 || (a[i + 1] && a[i + 1].length > 1); });
-    if (!sitzungVorhanden()) eintraege.unshift(["#mitglieder", "i-lock", "Anmelden", "Konto anlegen oder anmelden \u2013 f\u00fcr " + [funktion("tausch") ? "Tausch" : "", funktion("abrechnung") ? "Abrechnung" : "", funktion("info") ? "Info" : "", "Notizen"].filter(Boolean).join(", ")]);
+    if (!sitzungVorhanden()) eintraege.unshift(["#mitglieder", "i-lock", "Anmelden", "Konto anlegen oder anmelden, für " + [funktion("tausch") ? "Tausch" : "", funktion("abrechnung") ? "Abrechnung" : "", funktion("info") ? "Info" : "", "Spielmappe"].filter(Boolean).join(", ")]);
 
     // Die Seiten kennt jetzt auch die Lupe oben - eine Suche reicht
     mehrEintraege = eintraege.filter(function (e) { return e.length > 1; });
@@ -7156,7 +7159,7 @@
         karte.appendChild(dk);
       }
       var fuss = document.createElement("p"); fuss.className = "meta regeln-fuss";
-      if (g.dokumente.length) fuss.appendChild(document.createTextNode("Kurzfassung ohne Gewähr – verbindlich sind die Dokumente. "));
+      if (g.dokumente.length) fuss.appendChild(document.createTextNode("Kurzfassung ohne Gewähr. Verbindlich sind die Dokumente. "));
       var alle = document.createElement("a"); alle.href = "#regeln"; alle.textContent = "Alle Regeln ›"; fuss.appendChild(alle);
       karte.appendChild(fuss);
       if (!e && !g.deb && !g.dokumente.length) karte.classList.add("versteckt");
@@ -7187,7 +7190,7 @@
       if (!jeTon[t]) { jeTon[t] = []; reihe.push(t); }
       if (jeTon[t].indexOf(sp.liga) < 0) jeTon[t].push(sp.liga);
     });
-    var ll = abschnitt("Ligen – Pille und Linie links an der Karte");
+    var ll = abschnitt("Ligen: Pille und Linie links an der Karte");
     reihe.sort(function (a, b) { return a - b; }).forEach(function (t) {
       var namen = jeTon[t].sort(), p = ligaPille(namen[0]);
       zeile(ll, p, namen.length > 1 ? "auch: " + namen.slice(1).join(", ") : "");
@@ -7199,15 +7202,15 @@
     });
     var ml = abschnitt("Markierungen");
     function probe(klasse, text) { var x = document.createElement("span"); x.className = "legende-probe " + klasse; if (text) x.textContent = text; return x; }
-    zeile(ml, probe("heute", String(new Date().getDate())), "Heute – blau umrandet in Wochenkarte und Kalender");
+    zeile(ml, probe("heute", String(new Date().getDate())), "Heute: blau umrandet in Wochenkarte und Kalender");
     zeile(ml, probe("punkt-rot"), "Roter Punkt: an dem Tag pfeifst du selbst");
     zeile(ml, probe("geaendert"), "Oranger Rand: Einteilung hat sich geändert");
     zeile(ml, probe("abgesagt", "14:00"), "Durchgestrichen mit rotem Rand: abgesagt");
     if (funktion("abrechnung") && sitzungVorhanden()) {
       var al = abschnitt("Abrechnung");
-      zeile(al, probe("ton-jetzt"), "Orange: jetzt zu tun – prüfen oder Rechnung schreiben");
-      zeile(al, probe("ton-warte"), "Grau: wartet – die Rechnung ist unterwegs");
-      zeile(al, probe("ton-fertig"), "Grün: erledigt – das Geld ist da");
+      zeile(al, probe("ton-jetzt"), "Orange: jetzt zu tun, prüfen oder Rechnung schreiben");
+      zeile(al, probe("ton-warte"), "Grau: wartet, die Rechnung ist unterwegs");
+      zeile(al, probe("ton-fertig"), "Grün: erledigt, das Geld ist da");
     }
     if (d.showModal) d.showModal(); else d.setAttribute("open", "");
   }
@@ -7994,7 +7997,7 @@
     var kb = el("konto-bereich"); kb.innerHTML = "";
     if (!sitzungVorhanden()) {
       var k = document.createElement("a"); k.href = "#mitglieder"; k.className = "hinweis"; k.style.display = "flex"; k.style.textDecoration = "none"; k.style.color = "inherit"; k.style.marginBottom = "12px";
-      k.appendChild(ikone("i-lock")); var t = document.createElement("span"); t.innerHTML = "<b>Konto</b>: anmelden oder anlegen für Abrechnung, Notizen und Push ›"; k.appendChild(t); kb.appendChild(k);
+      k.appendChild(ikone("i-lock")); var t = document.createElement("span"); t.innerHTML = "<b>Konto</b>: anmelden oder anlegen für Abrechnung, Spielmappe und Push ›"; k.appendChild(t); kb.appendChild(k);
       return;
     }
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
@@ -8404,7 +8407,7 @@
       return;
     }
     var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "karte/meine": "hallen", "statistik": "statistik" };
-    var schl = gesperrt[slug] || (slug.indexOf("statistik/") === 0 ? "statistik" : null);
+    var schl = gesperrt[slug] || (slug.indexOf("statistik/") === 0 ? "statistik" : null) || (slug.indexOf("mitglieder/notizen/") === 0 ? "notizen" : null);
     if (schl && !funktion(schl)) { toast("Zurzeit abgeschaltet: " + FUNKTIONEN.filter(function (f) { return f[0] === schl; })[0][1] + ".", "warn"); location.hash = slug.indexOf("mitglieder") === 0 ? "mitglieder" : "mehr"; return; }
     if (gesperrtFuerMich(slug)) { zeigeSperre(slug); return; }
     if (slug === "status") { zeigeStatus(); return; }
@@ -8477,7 +8480,7 @@
   var START_BAUSTEINE = [
     ["ruhig", "Nur nächstes Spiel", "ganz ruhige Startseite: Kopfkarte und deine Spiele, sonst nichts", false],
     ["schnell", "Schnellzugriff", "eine Reihe Knöpfe unter der Kopfkarte, ohne das, was unten schon in der Leiste steht", false],
-    ["vollbild", "Spieltag-Modus", "ist heute ein Spiel, füllt die Kopfkarte den Bildschirm, der Rest kommt auf Tipp – ohne diesen Schalter bleibt die Startseite, wie sie ist", false],
+    ["vollbild", "Spieltag-Modus", "ist heute ein Spiel, füllt die Kopfkarte den Bildschirm, der Rest kommt auf Tipp. Ohne diesen Schalter bleibt die Startseite, wie sie ist", false],
     ["einrichtung", "„Alles eingerichtet?“", "zeigt fehlende Schritte (Kalender, Push, Heimatadresse, Wohnort) mit Direktlink", true],
     ["danach", "„Danach“ auf der Karte oben", "das übernächste Spiel in einer Zeile", false],
     ["wetter", "Wetter auf der Karte oben", "zum Treffpunkt, mit Glättehinweis", true, "wetter"],
@@ -8857,7 +8860,7 @@
     var hin = document.createElement("p"); hin.className = "meta"; hin.style.margin = "0 0 6px";
     hin.textContent = (w.alarme.length
       ? "Dein Kalender weckt dich " + w.alarme.length + "× vor " + (w.beginn === "anstoss" ? "dem Anpfiff." : "dem Treffpunkt.")
-      : "Kein Wecker – der Termin steht nur im Kalender.")
+      : "Kein Wecker. Der Termin steht nur im Kalender.")
       // Die Fahrzeit kommt von deiner Heimatadresse. Im abonnierten
       // Kalender steht sie nicht: der liegt offen im Netz, und aus den
       // Fahrzeiten zu drei Hallen liesse sich die Adresse zurueckrechnen.
@@ -8890,7 +8893,7 @@
       if (!sitzungVorhanden() || !window.Mitglieder) return;
       // Ein stilles false liess Kalenderwuensche und Push-Vorlauf auf dem
       // Geraet, wo der Server sie braucht
-      var gescheitert = function () { toast("Einstellungen konnten nicht im Konto gespeichert werden - auf diesem Gerät gelten sie trotzdem.", "warn"); };
+      var gescheitert = function () { toast("Einstellungen ließen sich nicht im Konto speichern. Auf diesem Gerät gelten sie trotzdem.", "warn"); };
       window.Mitglieder.einstellungenSpeichern(einstellungenSammeln())
         .then(function (ok) { if (!ok) gescheitert(); }).catch(gescheitert);
     }, 800);
@@ -9082,7 +9085,7 @@
     var zweck = "familie:" + profil.slug;
     feedBereit(zweck).then(function () {
       var url = feedUrl(zweck, "https:");
-      var text = "Meine Schiedsrichter-Termine zum Abonnieren – nur Uhrzeit und Ort. "
+      var text = "Meine Schiedsrichter-Termine zum Abonnieren, nur Uhrzeit und Ort. "
         + "iPhone: Einstellungen → Kalender → Accounts → Account hinzufügen → Andere → Kalenderabo. "
         + "Google Kalender: „Andere Kalender“ → „Per URL“.";
       if (navigator.share) {
@@ -9151,7 +9154,7 @@
     var sek = el("einstellungen"), sprung = el("einstellungen-sprung"); if (!sek || !sprung || !sprung.parentNode) return;
     var box = document.createElement("div"); box.className = "einst-suche";
     var feld = document.createElement("input"); feld.type = "search"; feld.autocomplete = "off";
-    feld.placeholder = "Einstellung suchen – Push, Kalender, Farbe …";
+    feld.placeholder = "Einstellung suchen: Push, Kalender, Farbe …";
     feld.setAttribute("aria-label", "Einstellungen durchsuchen");
     box.appendChild(feld);
     var leer = document.createElement("p"); leer.className = "meta einst-leer versteckt"; leer.textContent = "Keine Einstellung gefunden.";
@@ -9469,7 +9472,7 @@
   // worauf gerade gewartet wird.
   var startHinweise = [
     "Wir sehen nach, ob du angemeldet bist.",
-    "Die Einteilungen liegen verschlüsselt – der Schlüssel kommt aus deinem Konto.",
+    "Die Einteilungen liegen verschlüsselt. Den Schlüssel liefert dein Konto.",
     "Der aktuelle Stand wird geholt.",
     "Gleich sind die Spiele lesbar.",
     "Deine Seite wird aufgebaut."
@@ -9524,7 +9527,7 @@
         // Kein Schluessel und kein Klartext: das Konto ist noch nicht
         // freigeschaltet - das soll die App auch so sagen.
         throw new Error(sitzungVorhanden()
-          ? "Dein Konto ist noch nicht freigeschaltet - der Betreiber macht das von Hand."
+          ? "Dein Konto ist noch nicht freigeschaltet. Das macht der Betreiber von Hand."
           : "Bitte anmelden.");
       });
       startStufe(3);
@@ -9539,7 +9542,7 @@
             // Schluessel gewechselt? Einmal frisch holen, dann aufgeben.
             schreiben("tresor", null); tresorKey = null; tresorHmac = null; tresorMarken = {};
             return tresorAufschliessen(true).then(function (k2) {
-              if (!k2) throw new Error("Daten sind verschlüsselt - Freischaltung abwarten.");
+              if (!k2) throw new Error("Die Daten sind verschlüsselt. Bitte die Freischaltung abwarten.");
               return fetch(name + ".bin?" + Date.now()).then(function (r2) { return r2.arrayBuffer(); })
                 .then(tresorOeffnen).then(function (t) { return JSON.parse(t); });
             });

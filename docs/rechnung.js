@@ -178,6 +178,9 @@
   // bilder (Fassung 334, Spielmappe): [{ titel, unter, jpeg: Uint8Array }],
   // je eine Seite. JPEG geht unveraendert hinein (DCTDecode) - die Masse
   // kommen aus dem Dateikopf.
+  // { jpeg, ganz: true } (Fassung 335, Scanner): das Bild ist die Seite -
+  // A4-breit, so hoch wie das Bild, ohne Rand, Titel und Fusszeile. Sonst
+  // stuende jeder gescannte Zettel klein in einem weissen A4-Rahmen.
   function jpegMasse(b) {
     if (!b || b[0] !== 0xFF || b[1] !== 0xD8) return null;
     var i = 2;
@@ -217,7 +220,8 @@
       if (z) aus.push(z);
       return aus.length ? aus : [""];
     }
-    neueSeite();
+    // Ein reiner Scan beginnt ohne leere Textseite davor
+    if (zeilen.length || !(bilder || []).length) neueSeite();
     zeilen.forEach(function (z) {
       if (z.art === "abstand") { y -= z.hoehe || 8; return; }
       if (z.art === "linie") {
@@ -242,6 +246,13 @@
     (bilder || []).forEach(function (b) {
       var m = jpegMasse(b.jpeg);
       if (!m || !m.breite || !m.hoehe) return;
+      if (b.ganz) {
+        var hg = B * m.hoehe / m.breite;
+        ops = []; seiten.push(ops);
+        ops.bild = { jpeg: b.jpeg, m: m }; ops.ganz = true; ops.masse = [B, hg];
+        ops.push("q " + B.toFixed(2) + " 0 0 " + hg.toFixed(2) + " 0 0 cm /Im1 Do Q");
+        return;
+      }
       neueSeite();
       ops.bild = { jpeg: b.jpeg, m: m };
       y -= 14; schreib(R, y, b.titel || "", 11, true);
@@ -250,7 +261,9 @@
       var w = m.breite * f, hh = m.hoehe * f;
       ops.push("q " + w.toFixed(2) + " 0 0 " + hh.toFixed(2) + " " + (R + (maxB - w) / 2).toFixed(2) + " " + (y - 16 - hh).toFixed(2) + " cm /Im1 Do Q");
     });
+    if (!seiten.length) neueSeite();
     seiten.forEach(function (o, i) {
+      if (o.ganz) return;
       var nr = "Seite " + (i + 1) + " von " + seiten.length;
       ops = o;
       if (fuss) schreib(R, 36, fuss, 8, false, true);
@@ -272,7 +285,8 @@
           + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + o.bild.jpeg.length + " >>\nstream\n" + binaer(o.bild.jpeg) + "\nendstream");
         xo = " /XObject << /Im1 " + nr + " 0 R >>";
       }
-      kinder.push(neu("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + B + " " + H + "] "
+      var mb = o.masse || [B, H];
+      kinder.push(neu("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + mb[0].toFixed(2) + " " + mb[1].toFixed(2) + "] "
         + "/Resources << /Font << /F1 3 0 R /F2 4 0 R >>" + xo + " >> /Contents " + inhalt + " 0 R >>") + " 0 R");
     });
     objekte[1] = "<< /Type /Pages /Kids [" + kinder.join(" ") + "] /Count " + kinder.length + " >>";

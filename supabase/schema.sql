@@ -3471,3 +3471,30 @@ end;
 $$;
 revoke all on function public.speicher_je_person() from public, anon;
 grant execute on function public.speicher_je_person() to authenticated;
+
+
+-- ======================================================================
+-- v70: Markierte Spiele in der Spielmappe
+-- ======================================================================
+--
+-- Ein Stern am Spiel ("da war was, nachsehen") und ein Filter dafuer.
+-- Eine eigene Tabelle statt einer Spalte an spielnotizen: markiert
+-- werden auch Spiele ohne Notiz. Nur fuer einen selbst sichtbar. Fehlt
+-- die Tabelle, merkt sich die App die Sterne auf dem Geraet.
+create table if not exists public.spiel_marken (
+  user_id  uuid not null references auth.users (id) on delete cascade,
+  kennung  text not null,
+  beginn   timestamptz,
+  paarung  text,
+  angelegt timestamptz not null default now(),
+  primary key (user_id, kennung)
+);
+alter table public.spiel_marken enable row level security;
+drop policy if exists "eigene Marken lesen"    on public.spiel_marken;
+drop policy if exists "eigene Marken anlegen"  on public.spiel_marken;
+drop policy if exists "eigene Marken aendern"  on public.spiel_marken;
+drop policy if exists "eigene Marken loeschen" on public.spiel_marken;
+create policy "eigene Marken lesen"    on public.spiel_marken for select using (auth.uid() = user_id);
+create policy "eigene Marken anlegen"  on public.spiel_marken for insert with check (auth.uid() = user_id);
+create policy "eigene Marken aendern"  on public.spiel_marken for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "eigene Marken loeschen" on public.spiel_marken for delete using (auth.uid() = user_id);

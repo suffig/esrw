@@ -1115,6 +1115,156 @@ console.log("\nBelege als ZIP");
   gleich(n("ohne endung"), "ohne endung", "ohne Endung");
 })();
 
+console.log("\nSpielmappe");
+(function () {
+  var notizen = [
+    { kennung: "a", text: "Strafe 2+10 gegen Nr. 7", beginn: "2026-11-01T18:00:00", paarung: "VfL Eins - SC Zwei" },
+    { kennung: "b", text: "   ", beginn: "2026-11-05T18:00:00", paarung: "Leer - Notiz" }];
+  var dateien = [
+    { quelle: "belege", kennung: "a", titel: "parkticket.jpg", pfad: "u/a/1_parkticket.jpg", art: "Beleg" },
+    { quelle: "dokumente", kennung: "c", titel: "Spielbericht.pdf", pfad: "u/c/2_Spielbericht.pdf", art: "Spielbericht",
+      beginn: "2026-11-20T18:00:00", paarung: "EV Drei - ESC Vier" },
+    { quelle: "dokumente", kennung: "c", titel: "Foto Bande.jpg", pfad: "u/c/3_Foto_Bande.jpg", art: "Dokument" }];
+  var spiele = [{ kennung: "a", beginn: "2026-11-01T18:00:00", paarung: "VfL Eins - SC Zwei", liga: "Senioren RLW", halle: "Eissporthalle Iserlohn" }];
+  var e = P.mappeEintraege(notizen, dateien, spiele);
+  gleich(e.length, 2, "leere Notiz gibt keinen Eintrag");
+  gleich(e.map(function (x) { return x.kennung; }).join(","), "c,a", "neueste zuerst");
+  gleich(e[1].liga, "Senioren RLW", "Liga aus der Spielliste");
+  gleich(e[1].halle, "Eissporthalle Iserlohn", "Halle aus der Spielliste");
+  gleich(e[0].paarung, "EV Drei - ESC Vier", "Paarung aus der Datei, wenn das Spiel fehlt");
+  gleich(JSON.stringify(P.mappeZahlen(e[1])), JSON.stringify({ fotos: 0, dokumente: 0, belege: 1 }), "Belegfoto zaehlt als Beleg, nicht als Foto");
+  gleich(JSON.stringify(P.mappeZahlen(e[0])), JSON.stringify({ fotos: 1, dokumente: 1, belege: 0 }), "Foto und PDF getrennt gezaehlt");
+  gleich(P.mappePasst(e[1], "notiz", ""), true, "Filter Notiz: mit Notiz");
+  gleich(P.mappePasst(e[0], "notiz", ""), false, "Filter Notiz: ohne Notiz");
+  gleich(P.mappePasst(e[1], "fotos", ""), false, "Filter Fotos: nur Beleg");
+  gleich(P.mappePasst(e[0], "dokumente", ""), true, "Filter Dokumente");
+  gleich(P.mappePasst(e[1], "belege", ""), true, "Filter Belege");
+  gleich(P.mappePasst(e[1], "alle", "iserlohn strafe"), true, "Suche: Woerter aus Halle und Notiz");
+  gleich(P.mappePasst(e[0], "alle", "BERICHT"), true, "Suche: Dateiname, gross/klein egal");
+  gleich(P.mappePasst(e[0], "alle", "bericht iserlohn"), false, "Suche: jedes Wort muss passen");
+  // Markierte Spiele: auch ohne Inhalt in der Liste, Filter "Markiert"
+  var m = P.mappeEintraege(notizen, dateien, spiele, { d: { beginn: "2026-11-10T18:00:00", paarung: "Nur - Stern" }, a: { beginn: "2026-11-01T18:00:00" } });
+  gleich(m.length, 3, "Markiert ohne Inhalt gibt einen Eintrag");
+  gleich(m.map(function (x) { return x.kennung; }).join(","), "c,d,a", "Markiertes Spiel nach Datum einsortiert");
+  gleich(m[1].paarung, "Nur - Stern", "Paarung aus der Markierung");
+  gleich(P.mappePasst(m[1], "markiert", ""), true, "Filter Markiert: markiert");
+  gleich(P.mappePasst(m[0], "markiert", ""), false, "Filter Markiert: nicht markiert");
+  gleich(P.mappePasst(m[2], "markiert", "") && P.mappePasst(m[2], "belege", ""), true, "Markiert und mit Beleg: beide Filter");
+  gleich(m[2].notiz, "Strafe 2+10 gegen Nr. 7", "Markierung laesst die Notiz stehen");
+})();
+
+console.log("\nDokumentenscanner");
+require(path.join(WURZEL, "docs", "scanner.js"));
+(function () {
+  var S = window.Scanner.pruefstand;
+  function bild(b, hh, hg, rechteck, wert) {
+    var g = new Uint8Array(b * hh);
+    for (var i = 0; i < g.length; i++) g[i] = hg;
+    if (rechteck) for (var y = rechteck[1]; y < rechteck[3]; y++) for (var x = rechteck[0]; x < rechteck[2]; x++) g[y * b + x] = wert;
+    return g;
+  }
+  var q = S.ecken(bild(100, 80, 30, [20, 10, 80, 70], 220), 100, 80);
+  gleich(JSON.stringify(q), JSON.stringify([[20, 10], [80, 10], [80, 70], [20, 70]]), "Ecken eines hellen Blatts auf dunklem Grund");
+  gleich(S.ecken(bild(100, 80, 120, [20, 10, 80, 70], 135), 100, 80), null, "zu wenig Kontrast: kein Blatt");
+  gleich(S.ecken(bild(100, 80, 30, [10, 10, 16, 16], 220), 100, 80), null, "Fleck statt Blatt: zu klein");
+  // Schraeg liegendes Blatt (Raute): die Diagonalen finden trotzdem vier Ecken
+  var b = 120, hh = 120, g = new Uint8Array(b * hh);
+  for (var y = 0; y < hh; y++) for (var x = 0; x < b; x++) g[y * b + x] = Math.abs(x - 60) + Math.abs(y - 60) < 45 ? 230 : 25;
+  var r = S.ecken(g, b, hh);
+  // Im ersten Entwurf lagen hier zwei Ecken an derselben Spitze
+  var spitzen = [[60.5, 16], [105, 60.5], [60.5, 105], [16, 60.5]];
+  pruefe(r && spitzen.every(function (s) { return r.some(function (p) { return Math.abs(p[0] - s[0]) <= 3 && Math.abs(p[1] - s[1]) <= 3; }); }),
+    "Raute (45 Grad gedreht): alle vier Spitzen gefunden", JSON.stringify(r));
+  pruefe(r && S.flaeche(r) > 0.5 * 45 * 45 * 2 * 0.9, "Raute: Flaeche passt", r && S.flaeche(r));
+
+  var H = S.homographie([[0, 0], [100, 0], [100, 50], [0, 50]], [[10, 5], [90, 12], [95, 70], [5, 60]]);
+  var p = S.abbilden(H, 100, 50);
+  pruefe(Math.abs(p[0] - 95) < 1e-6 && Math.abs(p[1] - 70) < 1e-6, "Homographie: Ecke landet genau", JSON.stringify(p));
+  p = S.abbilden(H, 0, 0);
+  pruefe(Math.abs(p[0] - 10) < 1e-6 && Math.abs(p[1] - 5) < 1e-6, "Homographie: Ursprung", JSON.stringify(p));
+  gleich(JSON.stringify(S.zielMasse([[0, 0], [400, 0], [400, 300], [0, 300]], 200)), "[200,150]", "Zielmasse: auf 200 begrenzt");
+  gleich(JSON.stringify(S.zielMasse([[0, 0], [400, 10], [390, 300], [0, 290]], 2000)), JSON.stringify([400, 290]), "Zielmasse: laengere Kanten");
+
+  // Entzerren mit dem ganzen Bild als Viereck veraendert nichts
+  var src = new Uint8ClampedArray(4 * 4 * 4);
+  for (var i = 0; i < 16; i++) { src[i * 4] = i * 15; src[i * 4 + 1] = 255 - i * 15; src[i * 4 + 2] = 100; src[i * 4 + 3] = 255; }
+  var aus = S.entzerren(src, 4, 4, [[0, 0], [4, 0], [4, 4], [0, 4]], 4, 4);
+  var gleichBild = true;
+  for (i = 0; i < src.length; i++) if (Math.abs(aus[i] - src[i]) > 1) gleichBild = false;
+  pruefe(gleichBild, "Entzerren: ganzes Bild bleibt gleich");
+
+  // Filter Dokument: Papier wird weiss, auch im Schatten; Schrift schwarz
+  var B = 48, d = new Uint8ClampedArray(B * B * 4);
+  for (y = 0; y < B; y++) for (x = 0; x < B; x++) { var v = x < 24 ? 200 : 120, o = (y * B + x) * 4; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255; }
+  [[6, 30], [42, 30], [43, 30]].forEach(function (t) { var o = (t[1] * B + t[0]) * 4; d[o] = d[o + 1] = d[o + 2] = 40; });
+  S.filtern(d, B, B, "dokument");
+  gleich(d[(20 * B + 6) * 4], 255, "Dokument: helles Papier weiss");
+  gleich(d[(20 * B + 40) * 4], 255, "Dokument: Papier im Schatten weiss");
+  gleich(d[(30 * B + 42) * 4], 0, "Dokument: Schrift im Schatten schwarz");
+  gleich(d[(30 * B + 6) * 4], 0, "Dokument: Schrift im Hellen schwarz");
+  var o2 = new Uint8ClampedArray([10, 20, 30, 255]);
+  S.filtern(o2, 1, 1, "original");
+  gleich(Array.prototype.join.call(o2, ","), "10,20,30,255", "Original: unveraendert");
+  gleich(S.bewegung(q, q, 100), 0, "Bewegung: gleiche Ecken");
+  gleich(S.bewegung(q, null, 100), Infinity, "Bewegung: ohne vorige Ecken");
+  // Dasselbe Blatt an derselben Stelle loest nicht zweimal aus - auch mit
+  // Rauschen der Kamera -, ein beschriebenes Blatt an derselben Stelle schon
+  var blattA = bild(100, 80, 30, [20, 10, 80, 70], 220), rauschen = new Uint8Array(blattA), blattB = new Uint8Array(blattA);
+  for (var ri = 0; ri < rauschen.length; ri++) rauschen[ri] = Math.max(0, Math.min(255, rauschen[ri] + ((ri * 7919) % 9) - 4));
+  for (var zz = 15; zz < 65; zz += 3) for (var xx = 25; xx < 75; xx++) blattB[zz * 100 + xx] = 20;
+  var abA = S.abdruck(blattA, 100, 80);
+  pruefe(S.unterschied(abA, S.abdruck(rauschen, 100, 80)) < 2, "Abdruck: gleiches Blatt mit Rauschen bleibt gleich", S.unterschied(abA, S.abdruck(rauschen, 100, 80)));
+  pruefe(S.unterschied(abA, S.abdruck(blattB, 100, 80)) > 6, "Abdruck: beschriebenes Blatt ist ein anderes", S.unterschied(abA, S.abdruck(blattB, 100, 80)));
+  gleich(JSON.stringify(S.ordnen([[80, 70], [20, 10], [20, 70], [80, 10]])), JSON.stringify([[20, 10], [80, 10], [80, 70], [20, 70]]), "Ecken geordnet: oben links zuerst, im Uhrzeigersinn");
+  // Ausrichtung: linksbuendige Zeilen, dann um 90/180/270 Grad gedreht
+  function textseite(laengen, buendig) {
+    var B = 300, H = 400, g = new Uint8Array(B * H).fill(245);
+    laengen.forEach(function (lg, i) {
+      var y0 = 40 + i * 22, x0 = buendig === "rechts" ? 270 - lg : 30;
+      for (var yy = y0; yy < y0 + 8; yy++) for (var xx = x0; xx < x0 + lg; xx++) if ((xx >> 2) % 3) g[yy * B + xx] = 20;
+    });
+    return { g: g, b: B, h: H };
+  }
+  function rechtsrum(s) {       // 90 Grad im Uhrzeigersinn
+    var n = new Uint8Array(s.g.length);
+    for (var yy = 0; yy < s.h; yy++) for (var xx = 0; xx < s.b; xx++) n[xx * s.h + (s.h - 1 - yy)] = s.g[yy * s.b + xx];
+    return { g: n, b: s.h, h: s.b };
+  }
+  var zeilenL = [240, 180, 230, 120, 210, 160, 240, 90, 200, 150, 220, 130];
+  var gerade = textseite(zeilenL), r1 = rechtsrum(gerade), r2 = rechtsrum(r1), r3 = rechtsrum(r2);
+  gleich(S.ausrichtung(gerade.g, gerade.b, gerade.h), 0, "Ausrichtung: aufrecht bleibt");
+  gleich(S.ausrichtung(r1.g, r1.b, r1.h), 3, "Ausrichtung: rechts gekippt -> dreimal drehen");
+  gleich(S.ausrichtung(r2.g, r2.b, r2.h), 2, "Ausrichtung: auf dem Kopf -> zweimal");
+  gleich(S.ausrichtung(r3.g, r3.b, r3.h), 1, "Ausrichtung: links gekippt -> einmal");
+  var block = textseite(zeilenL.map(function () { return 240; }));
+  gleich(S.ausrichtung(block.g, block.b, block.h), 0, "Ausrichtung: Blocksatz bleibt, wie er ist");
+  gleich(S.ausrichtung(new Uint8Array(300 * 400).fill(245), 300, 400), 0, "Ausrichtung: leere Seite bleibt");
+  var wenig = textseite([200, 150]);
+  gleich(S.ausrichtung(wenig.g, wenig.b, wenig.h), 0, "Ausrichtung: zwei Zeilen reichen nicht");
+  // Leicht gedrehtes Blatt (Trapez auf dunklem Grund)
+  var T = 160, tg = new Uint8Array(T * T);
+  for (y = 0; y < T; y++) for (x = 0; x < T; x++) {
+    var lx = 30 + (y - 20) * 0.15, rx = 130 + (y - 20) * 0.1;
+    tg[y * T + x] = y >= 20 && y < 140 && x >= lx && x < rx ? 235 : 40;
+  }
+  var tq = S.ecken(tg, T, T);
+  pruefe(tq && Math.abs(tq[0][0] - 30) <= 2 && Math.abs(tq[0][1] - 20) <= 2 && Math.abs(tq[2][0] - 142) <= 2 && Math.abs(tq[2][1] - 140) <= 2,
+    "schraeg: oben links und unten rechts", JSON.stringify(tq));
+})();
+
+console.log("\nScan als PDF: ganze Seiten");
+(function () {
+  // Kleinster JPEG-Kopf: SOF0 mit 200 x 100 Pixeln
+  var jpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xC8, 0x03, 1, 2, 3, 4, 0xFF, 0xD9]);
+  var echt = global.Blob, teile = null;
+  global.Blob = function (t) { teile = t; };
+  try { window.Rechnung.blatt([], null, [{ jpeg: jpeg, ganz: true }, { jpeg: jpeg, ganz: true }]); } finally { global.Blob = echt; }
+  var text = Buffer.from(teile[0]).toString("latin1");
+  gleich((text.match(/\/Type \/Page /g) || []).length, 2, "zwei Scans, zwei Seiten - keine leere Textseite davor");
+  pruefe(text.indexOf("/MediaBox [0 0 595.28 297.64]") >= 0, "Seite so hoch wie das Bild (A4-breit)");
+  pruefe(text.indexOf("Seite 1 von") < 0, "keine Fusszeile auf Scanseiten");
+})();
+
 console.log("\n----------------------------------------------------------");
   if (fehler.length) {
     console.log(fehler.length + " Pruefung" + (fehler.length === 1 ? "" : "en") + " fehlgeschlagen:");

@@ -808,7 +808,7 @@ pruefe(nennt("Telefonnummer"), "und die Telefonnummer");
 var schritte = P.tourBauen("start");
 var angebotSchritt = schritte.filter(function (x) { return x[1] === "Wenn du magst"; })[0];
 pruefe(!!angebotSchritt, "die kurze Anleitung hat einen Schritt dafuer");
-pruefe(angebotSchritt[2].indexOf("musst du") >= 0, "und sagt, dass nichts davon Pflicht ist");
+pruefe(angebotSchritt[2].indexOf("Pflicht") >= 0, "und sagt, dass nichts davon Pflicht ist");
 pruefe(angebotSchritt[2].indexOf("Kalender") >= 0, "mit dem Kalender darin");
 pruefe(angebotSchritt[2].indexOf("Push") >= 0, "und Push");
 gleich(angebotSchritt[3], "#einstellungen", "der Knopf fuehrt zu den Einstellungen");
@@ -1278,7 +1278,9 @@ gleich(gr.lage, "Nächstes Spiel in 2 Tagen. 2 Spiele in den nächsten 7 Tagen."
 gleich(P.grussText(new Date(2026, 10, 29, 8, 0), "", gSpiele).lage.indexOf("Heute ist Spieltag"), 0, "Spieltag am Morgen");
 gleich(P.grussText(new Date(2026, 10, 29, 8, 0), "", gSpiele).gruss, "Guten Morgen", "ohne Namen kein Komma");
 gleich(P.grussText(new Date(2026, 10, 28, 13, 0), "Max", gSpiele).lage, "Morgen ist Spieltag. 2 Spiele in den nächsten 7 Tagen.", "morgen");
-gleich(P.grussText(new Date(2026, 11, 10, 13, 0), "Max", gSpiele).lage, "Gerade keine Einteilung – genieß die Pause.", "nichts mehr");
+gleich(P.grussText(new Date(2026, 11, 10, 13, 0), "Max", gSpiele).lage, "Gerade keine Einteilung.", "nichts mehr");
+gleich(P.grussText(new Date(2026, 10, 29, 15, 30), "Max", gSpiele).lage, "Dein Spiel läuft gerade.", "laufendes Spiel statt naechstes in 3 Tagen");
+gleich(P.grussText(new Date(2026, 10, 29, 18, 30), "Max", gSpiele).lage.indexOf("Nächstes Spiel"), 0, "nach drei Stunden wieder das naechste");
 
 console.log("\nIm Auto");
 P.setze({ profil: { slug: "ich" } });
