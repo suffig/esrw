@@ -520,6 +520,8 @@
       }
       function aufnehmen(auto, q) {
         if (!video || !video.videoWidth) return;
+        // Wie der Ausloeser einer Kamera-App: man spuert, dass es geklappt hat
+        try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) {}
         var vb = video.videoWidth, vh = video.videoHeight, f = Math.min(1, MAX_QUELLE / Math.max(vb, vh));
         var c = document.createElement("canvas"); c.width = Math.round(vb * f); c.height = Math.round(vh * f);
         c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);

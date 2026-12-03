@@ -8,11 +8,12 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-03", punkte: [
-    "Aus „Notizen“ wird die Spielmappe: Notiz, Fotos, Dokumente und Belege je Spiel an einem Ort, mit Stern zum Markieren",
-    "Dokumente scannen: Ränder weg, gerade gezogen, richtig herum gedreht. Mehrere Seiten werden ein PDF",
-    "Ohne Netz gescannt? Die Datei wartet auf dem Handy und geht raus, sobald du wieder online bist",
-    "In der Spielmappe wischst du von Spiel zu Spiel"
+  var NEUIGKEITEN = { version: "2026-12-04", punkte: [
+    "Etwas geht nicht? Mehr → Problem melden, mit Bildschirmfoto. Seite und Fassung gehen von selbst mit",
+    "Das Fahrtenbuch gibt es als PDF, mit einer kleinen Karte je Strecke",
+    "Auf der Spielseite klappst du Abschnitte zu, die du nie brauchst",
+    "Eine Woche nach einem markierten Spiel fragt die App per Push nach",
+    "Mit großer Schrift am Handy passt jetzt alles auf den Bildschirm"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -566,7 +567,7 @@
     "mitglieder/abrechnung": "Abrechnung", "mitglieder/info": "Info",
     "mitglieder/tausch": "Tausch", "mitglieder/frei": "Verfügbarkeit",
     "mitglieder/notizen": "Spielmappe", "mitglieder/kollegen": "Kollegen",
-    "mitglieder/admin": "Admin", "mitglieder/konto": "Dein Profil",
+    "mitglieder/admin": "Admin", "mitglieder/konto": "Dein Profil", "mitglieder/melden": "Problem melden",
     "mitglieder/profil": "Dein Profil" };
   // Auf schmalen Geraeten ist neben Knoepfen und Zeichen kein Platz fuer
   // "Einteilungen ESRW". Statt ihn abzuschneiden, steht dort die Kurzform.
@@ -925,6 +926,25 @@
   // ablaeuft - das "Gespeichert" danach kam sonst eine halbe Sekunde
   // spaeter und nahm den Knopf mit. Nur Warnungen duerfen sie verdraengen.
   var toastAktionBis = 0;
+  // Nur direkt nach einem Tipp - sonst blockt der Browser und meldet es
+  // in der Konsole. iOS kennt navigator.vibrate nicht.
+  function ruckeln(ms) {
+    if (!navigator.vibrate || (navigator.userActivation && !navigator.userActivation.isActive)) return;
+    try { navigator.vibrate(ms || 12); } catch (e) {}
+  }
+  // Fassung 337: Die Textgroesse des Handys (iOS ueber -apple-system-body)
+  // zieht alles mit, was in rem steht - Knopfzeilen mit nowrap ragten dann
+  // rechts hinaus. Ab 20 px Grundschrift duerfen sie umbrechen; darunter
+  // bleibt das Layout, wie es gemessen ist.
+  function grossTextPruefen() {
+    var px = 16;
+    try { px = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16; } catch (e) {}
+    if (px >= 20) document.documentElement.setAttribute("data-grosstext", "");
+    else document.documentElement.removeAttribute("data-grosstext");
+  }
+  grossTextPruefen();
+  window.addEventListener("resize", grossTextPruefen);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) grossTextPruefen(); });
   function toast(text, art, aktion) {
     if (text && !aktion && art !== "warn" && Date.now() < toastAktionBis) return;
     var t = el("toast");
@@ -937,9 +957,7 @@
     var erfolg = art === "gut" && /✓\s*$/.test(text);
     t.textContent = erfolg ? text.replace(/\s*✓\s*$/, "") : text;
     t.className = "toast " + (art || "") + (aktion ? " mit-aktion" : "") + (erfolg ? " erfolg" : "");
-    if (erfolg && navigator.vibrate && navigator.userActivation && navigator.userActivation.isActive) {
-      try { navigator.vibrate(12); } catch (e) {}
-    }
+    if (erfolg) ruckeln();
     if (aktion && aktion.label) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = aktion.label;
       b.addEventListener("click", function () { clearTimeout(toastTimer); toastAktionBis = 0; toastZu(t); try { aktion.fn(); } catch (e) {} });
@@ -1050,6 +1068,7 @@
     function schriftSetzen(stufe) {
       if (stufe === "normal" || !stufe) document.documentElement.removeAttribute("data-schrift"); else document.documentElement.setAttribute("data-schrift", stufe);
       Array.prototype.forEach.call(el("schrift").querySelectorAll("button"), function (b) { b.classList.toggle("aktiv", (b.getAttribute("data-stufe") === (stufe || "normal"))); });
+      grossTextPruefen();
     }
     schriftSetzen(lesen("schrift"));
     if (!nurAnwenden) Array.prototype.forEach.call(el("schrift").querySelectorAll("button"), function (b) {
@@ -1906,6 +1925,27 @@
     }, function () { toast("Das Archiv liess sich nicht laden.", "warn"); location.hash = ""; ausHash(); });
   }
 
+  // Fassung 337: Abschnitte der Spielseite lassen sich zuklappen. Gemerkt
+  // je Titel, nicht je Spiel: wer die Regeln nie braucht, braucht sie
+  // auch beim naechsten Spiel nicht. Der Kopf bleibt ein h4 mit dem Titel
+  // als letztem Textknoten - die Checkliste schreibt dort ihren Stand
+  // hinein, die Sprungleiste liest ihn.
+  function zugeklappt() { try { return JSON.parse(lesen("spiel_zu") || "[]"); } catch (e) { return []; } }
+  function zuklappbar(karte, kopf, titel) {
+    var zu = zugeklappt().indexOf(titel) >= 0;
+    kopf.className = "abschnitt-kopf";
+    kopf.setAttribute("role", "button"); kopf.setAttribute("tabindex", "0");
+    function zeigen() { karte.classList.toggle("zu", zu); kopf.setAttribute("aria-expanded", zu ? "false" : "true"); }
+    function umschalten() {
+      zu = !zu; zeigen();
+      var l = zugeklappt().filter(function (t) { return t !== titel; });
+      if (zu) l.push(titel);
+      schreiben("spiel_zu", l.length ? JSON.stringify(l) : null);
+    }
+    kopf.addEventListener("click", umschalten);
+    kopf.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); umschalten(); } });
+    zeigen();
+  }
   function spielRendern(s0, kennung) {
     var meins = !!(profil && profil.slug && s0.besetzung.some(function (b) { return b.slug === profil.slug; }));
     var ps = meins ? (personMit(profil.slug).spiele.filter(function (x) { return kennungVon(x) === kennung; })[0] || null) : null;
@@ -1955,7 +1995,7 @@
 
     var inhalt = el("spiel-inhalt"); inhalt.innerHTML = "";
     var symbole = { "Regeln für dieses Spiel": "i-buch", "Anfahrt": "i-route", "Halle": "i-pin", "Gespann": "i-users", "Besetzung": "i-users", "Tauschoptionen": "i-swap", "Weiteres": "i-list", "Spieltag-Checkliste": "i-check", "Änderungsverlauf": "i-clock", "Dokumente": "i-note" };
-    function karteAbschnitt(titel) { var k = document.createElement("div"); k.className = "karte abschnitt-karte"; if (titel) { var hh = document.createElement("h4"); if (symbole[titel]) hh.appendChild(ikone(symbole[titel])); hh.appendChild(document.createTextNode(titel)); k.appendChild(hh); } inhalt.appendChild(k); return k; }
+    function karteAbschnitt(titel) { var k = document.createElement("div"); k.className = "karte abschnitt-karte"; if (titel) { var hh = document.createElement("h4"); if (symbole[titel]) hh.appendChild(ikone(symbole[titel])); hh.appendChild(document.createTextNode(titel)); k.appendChild(hh); zuklappbar(k, hh, titel); } inhalt.appendChild(k); return k; }
 
     // Alles zum Hinkommen in einer Karte: wann los, wie weit, wohin, wie das
     // Wetter wird. Vorher stand die Abfahrt klein unter der Anschrift.
@@ -6919,7 +6959,7 @@
   var MEHR_FARBEN = { "#archiv": "blau", "#statistik": "lila", "#aenderungen": "orange", "#mitglieder/notizen": "gelb",
     "#rechnung": "gruen", "#regeln": "tuerkis", "#rechner": "lila", "#mitfahren": "tuerkis", "#mitglieder/kollegen": "blau",
     "#mitglieder/info": "orange", "#mitglieder/frei": "pink", "#karte": "rot", "#einstellungen": "grau",
-    "#mitglieder/admin": "grau", "#anleitung": "gelb", "tutorial/": "gelb", "#status": "grau", "#mitglieder": "blau" };
+    "#mitglieder/admin": "grau", "#mitglieder/melden": "rot", "#anleitung": "gelb", "tutorial/": "gelb", "#status": "grau", "#mitglieder": "blau" };
   MEHR_FARBEN[FREISCHALTUNG_URL] = "orange";
   // Leer seit Fassung 308 (Nutzer): "Selten gebraucht" klappte Statistik,
   // Verfuegbarkeit, Anleitung und Diagnose weg - man suchte sie und fand
@@ -6955,7 +6995,8 @@
       // Eine eigene Seite, keine Ansicht der App: zum Nachlesen und zum
       // Weiterschicken an jemanden, der die App noch nicht hat.
       ["tutorial/", "i-buch", "Anleitung zum Nachlesen", "Alles Schritt für Schritt, auch zum Weiterschicken"],
-      ["#status", "i-check", "Diagnose", "F\u00fcr die Fehlersuche"]
+      ["#status", "i-check", "Diagnose", "F\u00fcr die Fehlersuche"],
+      sitzungVorhanden() ? ["#mitglieder/melden", "i-chat", "Problem melden", "Mit Bildschirmfoto, Seite und Fassung gehen mit"] : null
     ];
     var links = {}, selten = [];
     eintraege = eintraege.filter(Boolean).filter(function (e) { return e.length === 1 || !gesperrtFuerMich(e[0]); });
@@ -7000,9 +7041,11 @@
         var auf = kacheln[0].classList.contains("versteckt");
         kacheln.forEach(function (a) { a.classList.toggle("versteckt", !auf); });
         kopf.classList.toggle("offen", auf);
+        mehrBreit(liste);
       });
     }
 
+    mehrBreit(liste);
     mehrZahlen(liste);
     if (sitzungVorhanden()) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
       .then(function (st) { if (st.eingerichtet && st.session) return window.Mitglieder.zaehler(); })
@@ -7017,8 +7060,22 @@
           var sm = sp.querySelector("small"); if (sm) sm.textContent = "Was der Betreiber für dich freigegeben hat";
         });
         Object.keys(links).forEach(function (k) { if (z[k]) { links[k].textContent = z[k]; links[k].classList.remove("versteckt"); } });
+        mehrBreit(liste);
       }).catch(function () {});
     window.scrollTo(0, 0);
+  }
+  // Fassung 337: Bleibt in einer Gruppe eine Kachel allein in der linken
+  // Spalte, nimmt sie die ganze Zeile. Per Skript, nicht mit nth-child:
+  // versteckte Kacheln (Admin, "Selten gebraucht") zaehlt CSS mit.
+  function mehrBreit(liste) {
+    var lauf = [];
+    function abschliessen() { if (lauf.length % 2) lauf[lauf.length - 1].classList.add("breit"); lauf = []; }
+    Array.prototype.forEach.call(liste.children, function (k) {
+      if (k.tagName !== "A") { abschliessen(); return; }
+      k.classList.remove("breit");
+      if (!k.classList.contains("versteckt")) lauf.push(k);
+    });
+    abschliessen();
   }
   // ---------------------------------------------------------- Regeln
   //
@@ -8250,7 +8307,7 @@
     vorlage.forEach(function (t) {
       var l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.className = "check"; c.checked = !!stand[t];
       l.className = c.checked ? "erledigt" : "";
-      c.addEventListener("change", function () { stand[t] = c.checked; if (!c.checked) delete stand[t]; schreiben("check:" + kennung, JSON.stringify(stand)); l.className = c.checked ? "erledigt" : ""; aktualisieren(); });
+      c.addEventListener("change", function () { if (c.checked) ruckeln(); stand[t] = c.checked; if (!c.checked) delete stand[t]; schreiben("check:" + kennung, JSON.stringify(stand)); l.className = c.checked ? "erledigt" : ""; aktualisieren(); });
       var tx = document.createElement("span"); tx.textContent = t;
       l.appendChild(c); l.appendChild(tx); wrap.appendChild(l);
     });
@@ -8582,7 +8639,7 @@
   // Sicherung: alles, was nur hier liegt und nach einem verlorenen Konto
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
-    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushpflege", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin"];
+    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -8730,7 +8787,7 @@
   // nur an einer Stelle eintrug, wurde nie gespeichert (so ging es
   // "pushvorlauf", "pushgespann" und den Kalenderwuenschen).
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
-    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushpflege",
+    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
     // gilt fuer alle Geraete desselben Kontos, sonst steht beides nach jedem
@@ -10118,7 +10175,15 @@
   // Hier steht nur, was ohne DOM auskommt. planGefiltert() und
   // Verwandte lesen die Filterfelder direkt - die gehoeren in den
   // Browser-Durchgang, nicht an eine Attrappe.
+  // Fuer "Problem melden": die Seite, auf der man war, nicht "Mehr"
+  var letzteSeite = /^#(mehr|mitglieder\/melden)?$/.test(location.hash) ? "#start" : location.hash;
+  window.addEventListener("hashchange", function () {
+    if (!/^#(mehr|mitglieder\/melden)?$/.test(location.hash)) letzteSeite = location.hash;
+  });
   window.ESRW = {
+    fassung: APP_VERSION,
+    letzteSeite: function () { return letzteSeite; },
+    ruckeln: ruckeln,
     pruefstand: {
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;

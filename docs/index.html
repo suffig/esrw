@@ -5047,6 +5047,41 @@
   /* Fassung 336: In der Anleitung lag "Weiter" rechts neben dem Blatt.
      Die Handy-Regel "Knoepfe volle Breite" griff auch in der Fussleiste. */
   :root[data-design="neu"] .tour-fuss > button { width:auto; }
+  /* Fassung 337: Spielseite zuklappbar, einzelne Kachel auf "Mehr" breit */
+  .abschnitt-karte > h4.abschnitt-kopf { display:flex; align-items:center; gap:8px; min-height:44px; margin:-6px 0 2px; cursor:pointer;
+    -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  .abschnitt-karte > h4.abschnitt-kopf::after { content:""; margin-left:auto; flex:0 0 auto; width:8px; height:8px;
+    border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); transition:transform .2s ease; opacity:.7; }
+  .abschnitt-karte.zu > h4.abschnitt-kopf { margin-bottom:-6px; }
+  .abschnitt-karte.zu > h4.abschnitt-kopf::after { transform:rotate(-45deg); }
+  .abschnitt-karte.zu > :not(h4) { display:none !important; }
+  .abschnitt-karte > h4.abschnitt-kopf:focus-visible { outline:2px solid var(--akzent); outline-offset:2px; border-radius:6px; }
+  :root[data-design="neu"] .menue a.breit { grid-column:1 / -1; }
+  /* Fassung 337: Problem melden */
+  .karte.melden textarea { width:100%; box-sizing:border-box; margin:6px 0 10px; min-height:120px; resize:vertical; font:inherit; }
+  .karte.melden .zweit { display:flex; flex-wrap:wrap; gap:8px; }
+  .karte.melden .zweit > button { flex:1 1 160px; }
+  .melden-bild { margin:4px 0 10px; }
+  .melden-bild img { display:block; max-width:100%; max-height:320px; border-radius:10px; border:1px solid var(--linie, rgba(128,128,128,.3)); }
+  .melden-zeile { display:flex; flex-direction:column; gap:2px; padding:8px 2px; border-bottom:1px solid var(--linie, rgba(128,128,128,.2)); }
+  .melden-zeile small { opacity:.7; }
+  details.fehler-zeile.erledigt > summary { opacity:.6; }
+  /* Fassung 337: grosse Systemschrift (ab 20 px Grundschrift, siehe grossTextPruefen) */
+  :root[data-grosstext] button.textknopf, :root[data-grosstext] a.textknopf { white-space:normal; max-width:100%; text-align:left; }
+  :root[data-grosstext] .profilzeile, :root[data-grosstext] .wk-fuss, :root[data-grosstext] .dok-knoepfe,
+  :root[data-grosstext] .vr-zeile { flex-wrap:wrap; }
+  :root[data-grosstext] .dok-arten > button, :root[data-grosstext] .dok-knoepfe > button { white-space:normal; max-width:100%; min-width:0; }
+  :root[data-grosstext] .chips > .chip { max-width:100%; }
+  :root[data-grosstext] .kopf h1 { font-size:20px; }
+  :root[data-grosstext] .kopf h1.eng { font-size:16px; }
+  :root[data-grosstext] .mg-weg { grid-template-columns:repeat(2, 1fr); }
+  :root[data-grosstext] .mg-weg > .mg-schritt:last-child:nth-child(odd) { grid-column:1 / -1; }
+  :root[data-grosstext] .mg-schritt .zahl { white-space:normal; }
+  :root[data-grosstext] .spiel .kopfzeile { flex-wrap:wrap; row-gap:4px; }
+  :root[data-grosstext] .spiel .kopfzeile .liga { flex-shrink:0; max-width:100%; }
+  /* Wie die Tab-Leiste einer App: ihre Beschriftung waechst nicht mit,
+     sonst stuende bei fuenf Plaetzen nur noch "St..." und "Abrech..." da */
+  :root[data-grosstext] .leiste button .tab-text { font-size:12px; }
 </style>
 </head>
 <body>
@@ -5518,6 +5553,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=336"></script>
+<script src="app.js?v=337"></script>
 </body>
 </html>

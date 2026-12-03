@@ -1556,6 +1556,64 @@ def test_push_rechnungen():
            "nach 60 Tagen die naechste Stufe")
 
 
+def test_wochenbericht():
+    """Montagsbericht an den Betreiber (Fassung 337): nur Zahlen."""
+    print("\nWochenbericht")
+    try:
+        import wochenbericht as W
+    except Exception as e:
+        print("  --   wochenbericht nicht ladbar (%s), Test uebersprungen" % e)
+        return
+    from datetime import datetime
+    mo = datetime(2026, 12, 7, 6, 30, tzinfo=W.BERLIN)
+    pruefe(W.faellig(mo), "montags ab 6 Uhr")
+    pruefe(not W.faellig(datetime(2026, 12, 7, 5, 0, tzinfo=W.BERLIN)), "nicht vor 6 Uhr")
+    pruefe(not W.faellig(datetime(2026, 12, 8, 9, 0, tzinfo=W.BERLIN)), "nicht dienstags")
+    pruefe(W.titel(mo) == "Wochenbericht KW 50/2026", "Titel mit Kalenderwoche", W.titel(mo))
+    profile = [{"angelegt": "2026-12-05T10:00:00+00:00", "freigeschaltet": False, "name": "Geheim, Name"},
+               {"angelegt": "2026-01-05T10:00:00+00:00", "freigeschaltet": True}]
+    fehler = [{"zeit": "2026-12-06T10:00:00+00:00", "meldung": "x is not defined"},
+              {"zeit": "2026-12-06T11:00:00+00:00", "meldung": "x is not defined"}]
+    meld = [{"zeit": "2026-12-04T10:00:00+00:00", "erledigt": None, "text": "Privater Text"}]
+    laeufe = [{"zeitpunkt": "2026-12-07T03:10:00+00:00", "fehler": None},
+              {"zeitpunkt": "2026-12-06T03:10:00+00:00", "fehler": "eine_tabelle"}]
+    t = W.bericht(mo, profile, fehler, meld, {"datenbank": 50 * 2 ** 20, "dateien": 512 * 2 ** 20}, laeufe)
+    pruefe("Neue Konten in der Woche: 1" in t, "neue Konten gezaehlt", t)
+    pruefe("Warten auf Freischaltung: 1" in t, "offene Freischaltungen")
+    pruefe("App-Fehler in der Woche: 2, davon 1 verschiedene" in t and "2x x is not defined" in t, "Fehler zusammengefasst")
+    pruefe("Gemeldete Probleme: 1 neu, 1 offen" in t, "Meldungen gezaehlt")
+    pruefe("Datenbank 50 MB von 500 MB (10 %)" in t and "(50 %)" in t, "Speicher in Prozent")
+    pruefe("2 Laeufe in der Woche" in t and "1 mit nicht lesbaren" in t and "SEIT" not in t, "Sicherung laeuft")
+    pruefe("Geheim" not in t and "Privater" not in t, "keine Namen, keine Texte")
+    t2 = W.bericht(mo, None, None, None, None, [{"zeitpunkt": "2026-12-03T03:10:00+00:00"}])
+    pruefe("SEIT 4 TAGEN KEINE" in t2, "haengende Sicherung faellt auf", t2)
+    pruefe("v71 eingespielt?" in t2 and "Konten: nicht lesbar" in t2, "fehlende Tabellen benannt")
+
+
+def test_push_marken():
+    """Eine Woche nach einem markierten Spiel (Fassung 337)."""
+    print("\nPush: markierte Spiele")
+    try:
+        import push_senden as P
+    except Exception as e:
+        print("  --   push_senden nicht ladbar (%s), Test uebersprungen" % e)
+        return
+    from datetime import datetime
+    jetzt = datetime(2026, 12, 11, 10, 0, tzinfo=P.BERLIN)
+    m = [{"user_id": "u", "kennung": "2026-12-03T19:30|A - B", "beginn": "2026-12-03T18:30:00+00:00", "paarung": "A - B"}]
+    raus = P.marken_erinnerungen(m, {}, jetzt, {})
+    pruefe(len(raus.get("u", [])) == 1, "eine Woche danach kommt sie", raus)
+    k, n = raus["u"][0]
+    pruefe(k == "marke:2026-12-03T19:30|A - B", "Schluessel je Kennung", k)
+    pruefe("A - B markiert" in n["text"], "nennt die Paarung", n["text"])
+    pruefe(n["url"].startswith("./#mitglieder/notizen/2026-12-03T19%3A30%7CA%20-%20B"), "fuehrt in die Mappe", n["url"])
+    pruefe(not P.marken_erinnerungen(m, {}, jetzt, {"u": {k}}), "nur einmal")
+    pruefe(not P.marken_erinnerungen(m, {}, datetime(2026, 12, 10, 10, 0, tzinfo=P.BERLIN), {}), "nicht vor sieben Tagen")
+    pruefe(not P.marken_erinnerungen(m, {}, datetime(2026, 12, 13, 10, 0, tzinfo=P.BERLIN), {}), "nicht nach neun Tagen")
+    pruefe(not P.marken_erinnerungen(m, {}, datetime(2026, 12, 11, 21, 0, tzinfo=P.BERLIN), {}), "nicht abends")
+    pruefe(not P.marken_erinnerungen(m, {"u": {"einstellungen": {"pushmarken": "0"}}}, jetzt, {}), "abschaltbar")
+
+
 def test_push_freischaltung():
     """Erinnerung an die Freischaltung im ESRW-Portal (Fassung 314)."""
     print("\nPush: Freischaltung bei esrw.de")
@@ -2197,7 +2255,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel):
+                 test_tresor, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

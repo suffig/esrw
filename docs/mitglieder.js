@@ -172,6 +172,9 @@ window.Mitglieder = (function () {
     m.hidden = art !== "warn" || !text;
   }
   function kurzMeldung(text, art) { meldung(text, art); }
+  // Fassung 337: kurzes Vibrieren als Rueckmeldung, wo keine Meldung
+  // kommt (Stern, Wischen). Nur Android - iOS laesst Webseiten nicht.
+  function ruckeln() { if (window.ESRW && window.ESRW.ruckeln) window.ESRW.ruckeln(); }
   // Fassung 330: nach einem Haken (oder Loeschen) sechs Sekunden lang
   // "Rueckgaengig" in der Meldung - ein Fehltipp kostete sonst den Weg
   // in die Stufe "Bezahlt und abgehakt" und dort die Suche nach der Karte.
@@ -1466,6 +1469,7 @@ window.Mitglieder = (function () {
     else if (name === "notizen") zeigeNotizen();
     else if (name === "info") zeigeInfo();
     else if (name === "kollegen") zeigeTelefonbuch();
+    else if (name === "melden") zeigeMelden();
     else if (name === "profil") zeigeEinrichtung(true);
     else if (name === "admin" && darfBereich()) zeigeAdmin();
     else if (name === "konto") zeigeKonto();
@@ -2914,7 +2918,7 @@ window.Mitglieder = (function () {
     if (!scannerGeladen) {
       scannerGeladen = new Promise(function (ok, nein) {
         if (window.Scanner) return ok(window.Scanner);
-        var s = document.createElement("script"); s.src = "scanner.js?v=2";
+        var s = document.createElement("script"); s.src = "scanner.js?v=3";
         s.onload = function () { ok(window.Scanner); };
         s.onerror = function () { scannerGeladen = null; nein(new Error("scanner.js nicht ladbar")); };
         document.head.appendChild(s);
@@ -8581,6 +8585,11 @@ window.Mitglieder = (function () {
         var fr = h("input", { type: "checkbox" }); fr.checked = !(ctx && ctx.lesen && ctx.lesen("pushfreischaltung") === "0");
         fr.addEventListener("change", function () { if (ctx && ctx.schreiben) ctx.schreiben("pushfreischaltung", fr.checked ? null : "0"); if (ctx && ctx.einstellungenSync) ctx.einstellungenSync(); kurzMeldung(fr.checked ? "Erinnerung an, sie kommt mittwochs ab 18 Uhr." : "Erinnerung an die Freischaltung aus.", ""); });
         box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, [fr, " Mittwochs an die Freischaltung bei esrw.de erinnern"]));
+        if (fn("notizen")) {
+          var mk = h("input", { type: "checkbox" }); mk.checked = !(ctx && ctx.lesen && ctx.lesen("pushmarken") === "0");
+          mk.addEventListener("change", function () { if (ctx && ctx.schreiben) ctx.schreiben("pushmarken", mk.checked ? null : "0"); if (ctx && ctx.einstellungenSync) ctx.einstellungenSync(); });
+          box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, [mk, " Eine Woche nach einem markierten Spiel nachfragen"]));
+        }
         var ab = h("input", { type: "checkbox" }); ab.checked = !(ctx && ctx.lesen && ctx.lesen("pushabrechnung") === "0");
         ab.addEventListener("change", function () { if (ctx && ctx.schreiben) ctx.schreiben("pushabrechnung", ab.checked ? null : "0"); if (ctx && ctx.einstellungenSync) ctx.einstellungenSync(); });
         box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, [ab, " Nach dem Spiel „Spiel abrechnen?“ (abends, mit Vorbelegung)"]));
@@ -9584,6 +9593,7 @@ window.Mitglieder = (function () {
     if (e) e.markiert = an;
     lokalSchreiben("mappe_marken", marken);
     markeZeigen(knopf, an);
+    ruckeln();
     if (!markenDb) return;
     var p = an ? sb.from("spiel_marken").upsert({ user_id: session.user.id, kennung: k, beginn: info.beginn || null, paarung: info.paarung || null }, { onConflict: "user_id,kennung" })
                : sb.from("spiel_marken").delete().eq("user_id", session.user.id).eq("kennung", k);
@@ -9700,6 +9710,10 @@ window.Mitglieder = (function () {
       leeren(chips); leeren(liste);
       MAPPE_FILTER.forEach(function (f) {
         var n = alle.filter(function (e) { return mappePasst(e, f[0], mappeSuche); }).length;
+        // Fassung 337: "Markiert · 0" schob "Fotos" aus dem Bild. Ein Filter
+        // ohne Treffer fuehrt nirgendwohin - nur der gewaehlte bleibt stehen,
+        // sonst waere nach einer Suche der Weg zurueck weg.
+        if (!n && f[0] !== "alle" && f[0] !== mappeFilter) return;
         var b = h("button", { type: "button", class: "datei-chip" + (mappeFilter === f[0] ? " aktiv" : ""), text: f[1] + " · " + n,
           onclick: function () { mappeFilter = f[0]; rendern(); } });
         b.setAttribute("aria-pressed", mappeFilter === f[0] ? "true" : "false");
@@ -9785,6 +9799,7 @@ window.Mitglieder = (function () {
       if (!waagrecht || !nach || Math.abs(dx) < 70) { zurueckSetzen(); return; }
       el.style.transition = "transform .18s ease, opacity .18s ease";
       el.style.transform = "translateX(" + (dx > 0 ? "" : "-") + "40%)"; el.style.opacity = "0";
+      ruckeln();
       setTimeout(function () { location.replace(mappeAdresse(nach)); }, 170);
     });
     el.addEventListener("touchcancel", function () { if (x0 != null) { x0 = null; zurueckSetzen(); } });
@@ -10796,6 +10811,8 @@ window.Mitglieder = (function () {
        "Kosten und Grenzen des Supabase-Plans"],
       ["fehler", "App-Fehler", "i-bell", fehlerRendern, null,
        "Was bei Mitgliedern schiefging, mit Seite, Fassung und Gerät"],
+      ["probleme", "Gemeldete Probleme", "i-chat", problemeRendern, null,
+       "Was Mitglieder unter „Problem melden“ schicken, mit Bildschirmfoto"],
       ["abzeichen", "Abzeichen", "i-check", abzeichenRendern, "funktionen",
        "Welche Abzeichen es gibt, einzeln an- und ausschalten"],
       // Wirkt auf die Termine aller Kollegen - kein delegierbares Recht.
@@ -10808,7 +10825,7 @@ window.Mitglieder = (function () {
     ["Konten und Rechte", "i-users", ["freischaltung", "funktionen", "ansehen"]],
     ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "einsaetze"]],
     ["Stammdaten", "i-pin", ["hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
-    ["System", "i-shield", ["betrieb", "push", "speicher", "abo", "fehler", "abzeichen"]]
+    ["System", "i-shield", ["betrieb", "push", "speicher", "abo", "probleme", "fehler", "abzeichen"]]
   ];
   var ADMIN_FUSS = "Freigeschaltete sehen Tauschbörse, Verfügbarkeiten, Hallen-Hinweise, Kontakte und Mitfahrten. "
     + "Admins können außerdem freischalten und weitere Admins ernennen. Das eigene Admin-Recht lässt sich hier "
@@ -12574,6 +12591,132 @@ window.Mitglieder = (function () {
     }).catch(function () { return { staerken: [], einsatz: [] }; });
   }
 
+  // ---- Problem melden (Fassung 337, v71) ----------------------------------
+  // App-Fehler faengt die App selbst; was sie nicht sieht (falscher Betrag,
+  // Knopf tut nichts, Text abgeschnitten), kam bisher per WhatsApp ohne
+  // Fassung und Seite. Seite ist die vor dem Formular - "Mehr" waere nutzlos.
+  function zeigeMelden() {
+    var E = window.ESRW || {};
+    var seite = (E.letzteSeite ? E.letzteSeite() : "") || "#start";
+    var fassung = String(E.fassung || "");
+    var geraet = navigator.userAgent.slice(0, 190);
+    var bild = null, vorschauUrl = null;
+    var feld = h("textarea", { rows: "5", maxlength: "2000", "aria-label": "Was ist passiert?",
+      placeholder: "Was ist passiert, und was hättest du erwartet?" });
+    var wahl = h("input", { type: "file", accept: "image/*", class: "versteckt" });
+    var vorschau = h("div", { class: "melden-bild versteckt" });
+    var anhaengen = h("button", { type: "button", class: "mg-neben", text: "Bildschirmfoto anhängen", onclick: function () { wahl.click(); } });
+    function bildZeigen() {
+      leeren(vorschau);
+      if (vorschauUrl) { URL.revokeObjectURL(vorschauUrl); vorschauUrl = null; }
+      vorschau.classList.toggle("versteckt", !bild);
+      anhaengen.textContent = bild ? "Anderes Bild wählen" : "Bildschirmfoto anhängen";
+      if (!bild) return;
+      vorschauUrl = URL.createObjectURL(bild);
+      vorschau.appendChild(h("img", { src: vorschauUrl, alt: "Angehängtes Bildschirmfoto" }));
+      vorschau.appendChild(h("button", { type: "button", class: "textknopf", text: "Bild entfernen", onclick: function () { bild = null; bildZeigen(); } }));
+    }
+    wahl.addEventListener("change", function () {
+      var d = wahl.files && wahl.files[0]; wahl.value = "";
+      if (!d) return;
+      belegVerkleinern(d, 1600).then(function (f) { bild = f; bildZeigen(); });
+    });
+    var senden = h("button", { type: "button", class: "haupt", text: "Absenden" });
+    senden.addEventListener("click", function () {
+      var text = feld.value.trim();
+      if (!text) { meldung("Schreib kurz, was passiert ist.", "warn"); feld.focus(); return; }
+      if (!sb || !session) { meldung("Dafür musst du angemeldet sein.", "warn"); return; }
+      senden.disabled = true; senden.textContent = "Wird gesendet …";
+      var pfad = bild ? session.user.id + "/" + Date.now() + ".jpg" : null;
+      var hoch = pfad ? Promise.resolve(sb.storage.from("rueckmeldungen").upload(pfad, bild, { upsert: false, contentType: "image/jpeg" }))
+        .then(function (r) { if (r && r.error) throw r.error; }) : Promise.resolve();
+      hoch.then(function () {
+        return Promise.resolve(sb.from("rueckmeldungen").insert({ user_id: session.user.id, slug: (profil && profil.slug) || null,
+          fassung: fassung.slice(0, 20), seite: seite.slice(0, 120), geraet: geraet, text: text.slice(0, 2000), bild_pfad: pfad }));
+      }).then(function (r) {
+        if (r && r.error) throw r.error;
+        feld.value = ""; bild = null; bildZeigen();
+        kurzMeldung("Danke, ist angekommen ✓", "gut");
+        eigeneLaden();
+      }).catch(function (e) {
+        var t = (e && e.message) || String(e || "");
+        meldung(/rueckmeldungen|bucket|not found/i.test(t)
+          ? "Melden geht noch nicht: Die Datenbank fehlt ein Teil (v71). Sag dem Betreiber bitte direkt Bescheid."
+          : "Nicht gesendet: " + fehlerText(e), "warn");
+      }).then(function () { senden.disabled = false; senden.textContent = "Absenden"; });
+    });
+    var eigene = h("div", {});
+    function eigeneLaden() {
+      if (!sb || !session) return;
+      speichern(sb.from("rueckmeldungen").select("id,zeit,text,erledigt").eq("user_id", session.user.id)
+        .order("zeit", { ascending: false }).limit(10)).then(function (r) {
+        leeren(eigene);
+        if (!r || r.error || !(r.data || []).length) return;
+        eigene.appendChild(h("h4", { class: "abschnitt", text: "Deine Meldungen" }));
+        r.data.forEach(function (z) {
+          eigene.appendChild(h("div", { class: "melden-zeile" }, [
+            h("span", { text: z.text.length > 90 ? z.text.slice(0, 88) + "…" : z.text }),
+            h("small", { text: new Date(z.zeit || z.angelegt || Date.now()).toLocaleDateString("de-DE") + " · " + (z.erledigt ? "erledigt ✓" : "offen") })]));
+        });
+      });
+    }
+    inhalt.appendChild(h("div", { class: "karte melden" }, [
+      h("p", { class: "meta", text: "Etwas stimmt nicht oder geht nicht? Ein Bildschirmfoto hilft am meisten. "
+        + "Dazu kommen von selbst: die Seite (" + seite + "), die Fassung " + fassung + " und dein Gerät." }),
+      h("div", { class: "mg-form" }, [feld]), wahl, vorschau,
+      h("div", { class: "zweit" }, [anhaengen, senden])
+    ]));
+    inhalt.appendChild(eigene);
+    eigeneLaden();
+  }
+  // Admin -> Gemeldete Probleme (v71): offene zuerst, Bild auf Antippen.
+  function problemeRendern(box) {
+    leeren(box);
+    box.appendChild(h("h4", {}, [ikone("i-chat"), " Gemeldete Probleme"]));
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
+      "Was Mitglieder unter Mehr → „Problem melden“ schicken. Seite und Fassung hängt die App an." }));
+    var innen = h("div", {}, [skelett(1)]);
+    box.appendChild(innen);
+    speichern(sb.from("rueckmeldungen").select("id,zeit,slug,fassung,seite,geraet,text,bild_pfad,erledigt")
+      .order("zeit", { ascending: false }).limit(200)).then(function (r) {
+      if (!box.isConnected) return;
+      leeren(innen);
+      if (r && r.error) {
+        innen.appendChild(h("p", { class: "achtung", text: /rueckmeldungen/.test(r.error.message || "") ? "Tabelle fehlt: schema.sql (v71) ausführen." : fehlerText(r.error) }));
+        return;
+      }
+      var liste = (r.data || []).slice().sort(function (a, b) { return (a.erledigt ? 1 : 0) - (b.erledigt ? 1 : 0); });
+      if (!liste.length) { innen.appendChild(h("p", { class: "meta", text: "Nichts gemeldet ✓" })); return; }
+      liste.forEach(function (z) {
+        var det = h("details", { class: "fehler-zeile" + (z.erledigt ? " erledigt" : "") }, [
+          h("summary", {}, [h("b", { text: (z.erledigt ? "✓ " : "") + (z.text.length > 80 ? z.text.slice(0, 78) + "…" : z.text) }),
+            h("small", { text: (z.slug || "?") + " · " + new Date(z.zeit || z.angelegt || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+              + " · Fassung " + (z.fassung || "?") + (z.bild_pfad ? " · mit Bild" : "") })])]);
+        if (z.text.length > 80) det.appendChild(h("p", { style: "white-space:pre-wrap", text: z.text }));
+        det.appendChild(h("p", { class: "meta", text: "Seite " + (z.seite || "?") + " · " + (z.geraet || "") }));
+        if (z.bild_pfad) {
+          var platz = h("div", { class: "melden-bild" });
+          det.appendChild(platz);
+          det.addEventListener("toggle", function () {
+            if (!det.open || platz.firstChild) return;
+            Promise.resolve(sb.storage.from("rueckmeldungen").createSignedUrl(z.bild_pfad, 600)).then(function (s) {
+              var url = s && s.data && (s.data.signedUrl || s.data.signedURL);
+              if (!url) { platz.appendChild(h("p", { class: "meta", text: "Bild nicht ladbar." })); return; }
+              platz.appendChild(h("a", { href: url, target: "_blank", rel: "noopener" }, [h("img", { src: url, alt: "Bildschirmfoto zur Meldung" })]));
+            });
+          });
+        }
+        det.appendChild(h("button", { type: "button", class: "mg-neben", text: z.erledigt ? "Wieder offen" : "Erledigt", onclick: function () {
+          speichern(sb.from("rueckmeldungen").update({ erledigt: z.erledigt ? null : new Date().toISOString() }).eq("id", z.id)).then(function (r2) {
+            if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
+            kurzMeldung(z.erledigt ? "Wieder offen" : "Erledigt ✓", "gut"); problemeRendern(box);
+          });
+        } }));
+        innen.appendChild(det);
+      });
+    });
+  }
+
   // Admin -> App-Fehler (v65): gleiche Meldungen zusammengefasst, die
   // neueste oben. "Erledigt" loescht alle Zeilen dieser Meldung.
   function fehlerRendern(box) {
@@ -13312,7 +13455,9 @@ window.Mitglieder = (function () {
     rendern();
     inhalt.appendChild(h("div", { class: "mg-form" }, [wahl]));
     inhalt.appendChild(h("div", { class: "zweit fahrtenbuch" }, [
-      h("button", { type: "button", text: "Drucken / PDF", onclick: function () {
+      h("button", { type: "button", class: "haupt", text: "Als PDF laden", title: "Mit einer kleinen Karte je Strecke",
+        onclick: function () { fahrtenbuchPdf(alle, jahr, this); } }),
+      h("button", { type: "button", text: "Drucken", onclick: function () {
         document.body.classList.add("druck-fahrtenbuch");
         var weg = function () { document.body.classList.remove("druck-fahrtenbuch"); window.removeEventListener("afterprint", weg); };
         window.addEventListener("afterprint", weg);
@@ -13321,6 +13466,191 @@ window.Mitglieder = (function () {
       h("button", { type: "button", text: "Zurück zur Abrechnung", onclick: function () { zeigeReiter("abrechnung"); } })
     ]));
     inhalt.appendChild(h("div", { class: "karte fahrtenbuch", style: "padding:4px 14px 12px" }, [box]));
+  }
+
+  // ---- Fahrtenbuch als PDF mit Streckenkarten (Fassung 337)
+  // Hinten je Ziel eine kleine Karte, nicht je Fahrt: dieselbe Strecke
+  // zwanzigmal gezeichnet sagt nichts Neues, und Routendienst wie
+  // Kachelserver sind ein Gemeingut. Sechs Karten kommen als ein Bild auf
+  // eine Seite - blatt() kennt nur ein Bild je Seite.
+  var KACHELN = "https://tile.openstreetmap.org/";
+  function mercator(lat, lon, z) {
+    var n = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180);
+    s = Math.max(-0.9999, Math.min(0.9999, s));
+    return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+  }
+  // Ohne CORS-Freigabe kaeme das Bild zwar an, verdirbt aber die Leinwand
+  // (toBlob scheitert). Mit crossOrigin faellt so eine Kachel sauber aus.
+  function kachelBild(z, x, y) {
+    return new Promise(function (ok) {
+      var img = new Image(), fertig = false;
+      function ende(v) { if (!fertig) { fertig = true; ok(v); } }
+      setTimeout(function () { ende(null); }, 8000);
+      img.crossOrigin = "anonymous";
+      img.onload = function () { ende(img); };
+      img.onerror = function () { ende(null); };
+      img.src = KACHELN + z + "/" + x + "/" + y + ".png";
+    });
+  }
+  // Zoomstufe so, dass die ganze Strecke mit Rand hineinpasst.
+  function kartenRahmen(punkte, b, hh) {
+    for (var z = 15; z > 3; z--) {
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      punkte.forEach(function (p) {
+        var q = mercator(p[0], p[1], z);
+        if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0];
+        if (q[1] < minY) minY = q[1]; if (q[1] > maxY) maxY = q[1];
+      });
+      if (maxX - minX <= b - 70 && maxY - minY <= hh - 70) break;
+    }
+    return { z: z, ox: (minX + maxX) / 2 - b / 2, oy: (minY + maxY) / 2 - hh / 2 };
+  }
+  function streckeZeichnen(g, r, start, ziel, weg) {
+    var punkte = weg && weg.length > 1 ? weg : [start, ziel];
+    var k = kartenRahmen(punkte, r.b, r.h), n = Math.pow(2, k.z), laden = [];
+    for (var tx = Math.floor(k.ox / 256); tx <= Math.floor((k.ox + r.b) / 256); tx++) {
+      for (var ty = Math.floor(k.oy / 256); ty <= Math.floor((k.oy + r.h) / 256); ty++) {
+        if (ty < 0 || ty >= n) continue;
+        laden.push({ x: tx, y: ty, bild: kachelBild(k.z, ((tx % n) + n) % n, ty) });
+      }
+    }
+    return Promise.all(laden.map(function (t) { return t.bild; })).then(function (bilder) {
+      g.save();
+      g.beginPath(); g.rect(r.x, r.y, r.b, r.h); g.clip();
+      g.fillStyle = "#e9edf0"; g.fillRect(r.x, r.y, r.b, r.h);
+      laden.forEach(function (t, i) {
+        if (bilder[i]) g.drawImage(bilder[i], r.x + t.x * 256 - k.ox, r.y + t.y * 256 - k.oy, 256, 256);
+      });
+      function xy(p) { var q = mercator(p[0], p[1], k.z); return [r.x + q[0] - k.ox, r.y + q[1] - k.oy]; }
+      g.lineJoin = "round"; g.lineCap = "round";
+      [["rgba(255,255,255,.9)", 9], ["#1565c0", 5]].forEach(function (stil) {
+        g.beginPath();
+        punkte.forEach(function (p, i) { var q = xy(p); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+        g.strokeStyle = stil[0]; g.lineWidth = stil[1];
+        if (!(weg && weg.length > 1)) g.setLineDash([14, 10]);
+        g.stroke(); g.setLineDash([]);
+      });
+      [[start, "#2e7d32"], [ziel, "#c62828"]].forEach(function (m) {
+        var q = xy(m[0]);
+        g.beginPath(); g.arc(q[0], q[1], 11, 0, 2 * Math.PI);
+        g.fillStyle = m[1]; g.fill(); g.lineWidth = 4; g.strokeStyle = "#fff"; g.stroke();
+      });
+      g.restore();
+      g.strokeStyle = "#b0b8bf"; g.lineWidth = 2; g.strokeRect(r.x, r.y, r.b, r.h);
+      return bilder.some(Boolean);
+    });
+  }
+  function textKuerzen(g, s, platz) {
+    s = String(s || "");
+    if (g.measureText(s).width <= platz) return s;
+    while (s.length > 1 && g.measureText(s + "…").width > platz) s = s.slice(0, -1);
+    return s + "…";
+  }
+  function kartenSeite(ziele, titel, start, fortschritt) {
+    var W = 1240, H = 1754, RAND = 70, LUECKE = 40, b = (W - 2 * RAND - LUECKE) / 2, kh = 390, zeile = 500;
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#111"; g.font = "bold 36px Helvetica, Arial, sans-serif"; g.fillText(titel, RAND, 110);
+    var mitKacheln = false, luftlinie = false, kette = Promise.resolve();
+    ziele.forEach(function (z, i) {
+      var r = { x: RAND + (i % 2) * (b + LUECKE), y: 160 + Math.floor(i / 2) * zeile, b: b, h: kh };
+      kette = kette.then(function () {
+        fortschritt();
+        if (!(z.weg && z.weg.length > 1)) luftlinie = true;
+        return streckeZeichnen(g, r, start, z.punkt, z.weg);
+      }).then(function (k) {
+        if (k) mitKacheln = true;
+        g.fillStyle = "#111"; g.font = "bold 24px Helvetica, Arial, sans-serif";
+        g.fillText(textKuerzen(g, z.halle, b), r.x, r.y + kh + 36);
+        g.fillStyle = "#555"; g.font = "20px Helvetica, Arial, sans-serif";
+        g.fillText(textKuerzen(g, z.unter, b), r.x, r.y + kh + 66);
+      });
+    });
+    return kette.then(function () {
+      g.fillStyle = "#777"; g.font = "18px Helvetica, Arial, sans-serif";
+      g.fillText((mitKacheln ? "Kartendaten © OpenStreetMap-Mitwirkende · " : "") + "Grün: Start, Rot: Halle"
+        + (luftlinie ? " · gestrichelt: Luftlinie, keine Route bekommen" : ""), RAND, H - 60);
+      return new Promise(function (ok) { c.toBlob(ok, "image/jpeg", 0.82); });
+    }).then(function (blob) {
+      if (!blob) throw new Error("Karte nicht gezeichnet");
+      return blob.arrayBuffer();
+    }).then(function (puffer) { return { jpeg: new Uint8Array(puffer), ganz: true }; });
+  }
+  function fahrtenbuchPdf(alle, jahr, knopf) {
+    var liste = alle.filter(function (sp) { return new Date(sp.beginn).getFullYear() === jahr; })
+      .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
+    if (!liste.length) { meldung("Keine Fahrten mit km-Angabe in " + jahr + ".", "warn"); return; }
+    if (knopf && knopf.disabled) return;
+    var alterText = knopf ? knopf.textContent : "";
+    function zeigen(t) { if (knopf) knopf.textContent = t; }
+    if (knopf) knopf.disabled = true;
+    var einfach = (profil.km_modell || "einfach") === "einfach";
+    var name = (profil.rechnung && profil.rechnung.name) || profil.name || "";
+    if (/,/.test(name)) name = name.split(",").slice(1).join(",").trim() + " " + name.split(",")[0].trim();
+    var summeKm = 0, summeGeld = 0, jeHalle = {}, reihenfolge = [];
+    var z = [
+      { links: "Fahrtenbuch " + jahr, groesse: 18, fett: true },
+      { links: name, grau: true },
+      { links: (einfach ? "Entfernungspauschale: einfache Strecke, volle Kilometer, " + euro(profil.satz_einfach != null ? profil.satz_einfach : 0.38) + " je km."
+        : "Reisekosten: gefahrene Kilometer hin und zurück, " + euro(profil.satz_hinrueck != null ? profil.satz_hinrueck : 0.30) + " je km.")
+        + " Start jeweils: " + (profil.heimat || "Wohnung") + ".", groesse: 9, grau: true },
+      { art: "linie" }
+    ];
+    liste.forEach(function (sp) {
+      var e = einsaetze[sp.kennung], kmWert = einfach ? Math.floor(e.km) : e.km * 2, geld = fahrtkosten(e);
+      summeKm += kmWert; summeGeld += geld;
+      var adresse = (ctx.daten.adressen && ctx.daten.adressen[sp.halle]) || "";
+      z.push({ links: new Date(sp.beginn).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })
+        + "   " + (sp.halle || "Halle") + (adresse ? ", " + adresse : ""),
+        rechts: String(Math.round(kmWert * 10) / 10).replace(".", ",") + " km   " + euro(geld) });
+      z.push({ links: "Schiedsrichtereinsatz " + (sp.liga ? sp.liga + " " : "") + (sp.paarung || "") + " (" + (sp.rolle || "SR") + ")"
+        + (ctx.spielNr ? " · ID " + ctx.spielNr(sp.kennung) : ""), groesse: 8.5, grau: true });
+      z.push({ art: "abstand", hoehe: 3 });
+      var punkt = sp.halle && ctx.daten.hallen && ctx.daten.hallen[sp.halle];
+      if (punkt) {
+        if (!jeHalle[sp.halle]) { jeHalle[sp.halle] = { halle: sp.halle, punkt: punkt, km: e.km, n: 0 }; reihenfolge.push(sp.halle); }
+        jeHalle[sp.halle].n++;
+      }
+    });
+    z.push({ art: "linie" });
+    z.push({ links: liste.length + (liste.length === 1 ? " Fahrt" : " Fahrten"), rechts: Math.round(summeKm) + " km   " + euro(summeGeld), fett: true, groesse: 12 });
+    z.push({ art: "abstand", hoehe: 10 });
+    z.push({ links: "Strecken laut Routendienst (OSRM) oder eigener Eintrag. Die Karten hinten zeigen je Halle den Weg vom Start.",
+      groesse: 8.5, grau: true });
+    var start = profil.heimat_lat != null ? [profil.heimat_lat, profil.heimat_lon] : null;
+    var ziele = start ? reihenfolge.map(function (k) { return jeHalle[k]; }) : [];
+    var gezeichnet = 0;
+    function fortschritt() { gezeichnet++; zeigen("Karte " + gezeichnet + " von " + ziele.length + " …"); }
+    zeigen("PDF wird gebaut …");
+    // Routen nacheinander (osrmRoute reiht selbst ein); fehlt eine, wird
+    // es die Luftlinie, gestrichelt - die Karte ist Beiwerk, kein Grund
+    // fuer ein fehlendes Fahrtenbuch.
+    var routen = ziele.map(function (zz) {
+      return osrmRoute([start, zz.punkt]).then(function (r) { zz.weg = r.weg; }, function () { zz.weg = null; });
+    });
+    Promise.all(routen).then(function () {
+      var seiten = [], kette = Promise.resolve();
+      for (var i = 0; i < ziele.length; i += 6) {
+        (function (stueck, nr) {
+          kette = kette.then(function () {
+            stueck.forEach(function (zz) {
+              zz.unter = String(zz.km).replace(".", ",") + " km einfach · " + zz.n + (zz.n === 1 ? " Fahrt" : " Fahrten");
+            });
+            return kartenSeite(stueck, "Strecken " + jahr + (ziele.length > 6 ? " (" + nr + ")" : ""), start, fortschritt);
+          }).then(function (s) { seiten.push(s); });
+        })(ziele.slice(i, i + 6), i / 6 + 1);
+      }
+      return kette.then(function () { return seiten; });
+    }).catch(function () { return []; }).then(function (seiten) {
+      return ladeRechnung().then(function (R) {
+        if (!R || !R.blatt) throw new Error("PDF-Schreiber fehlt");
+        var blob = R.blatt(z, "Fahrtenbuch " + jahr + " · " + name + " · erstellt " + new Date().toLocaleDateString("de-DE"), seiten);
+        pdfHerunterladen(blob, "Fahrtenbuch-" + jahr + ".pdf");
+        if (start && ziele.length && !seiten.length) meldung("PDF ohne Karten: die ließen sich nicht zeichnen.", "warn");
+      });
+    }).catch(function (e) { meldung("PDF nicht erstellt: " + (e && e.message || e), "warn"); })
+      .then(function () { if (knopf) { knopf.disabled = false; knopf.textContent = alterText; } });
   }
 
   // Jahresabschluss je Steuerjahr: jeder Einsatz mit Verguetung, Fahrt,

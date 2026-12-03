@@ -3498,3 +3498,69 @@ create policy "eigene Marken lesen"    on public.spiel_marken for select using (
 create policy "eigene Marken anlegen"  on public.spiel_marken for insert with check (auth.uid() = user_id);
 create policy "eigene Marken aendern"  on public.spiel_marken for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "eigene Marken loeschen" on public.spiel_marken for delete using (auth.uid() = user_id);
+
+
+-- ======================================================================
+-- v71: Problem melden
+-- ======================================================================
+--
+-- App-Fehler (v65) faengt die App selbst. Was sie nicht sieht - ein
+-- falscher Betrag, ein Knopf, der nichts tut, ein abgeschnittener Text -
+-- kam bisher per WhatsApp, ohne Fassung und Seite. Unter Mehr ->
+-- "Problem melden" schreibt man jetzt einen Satz, haengt auf Wunsch ein
+-- Bildschirmfoto an, Seite, Fassung und Geraet kommen von selbst dazu.
+-- Schreiben: jeder Angemeldete, nur als er selbst. Lesen: die eigenen
+-- Meldungen (mit Stand "erledigt") und der Betreiber alle. Abhaken und
+-- Loeschen: nur der Betreiber. Laengen begrenzt wie bei app_fehler.
+create table if not exists public.rueckmeldungen (
+  id        bigserial primary key,
+  zeit      timestamptz not null default now(),
+  user_id   uuid default auth.uid() references auth.users (id) on delete set null,
+  slug      text,
+  fassung   text,
+  seite     text,
+  geraet    text,
+  text      text not null,
+  bild_pfad text,
+  erledigt  timestamptz,
+  constraint rueckmeldungen_laengen check (length(text) between 1 and 2000
+    and coalesce(length(seite), 0) <= 120 and coalesce(length(fassung), 0) <= 20
+    and coalesce(length(geraet), 0) <= 200 and coalesce(length(slug), 0) <= 80
+    and coalesce(length(bild_pfad), 0) <= 200)
+);
+create index if not exists rueckmeldungen_zeit on public.rueckmeldungen (zeit desc);
+alter table public.rueckmeldungen enable row level security;
+drop policy if exists "Problem melden"         on public.rueckmeldungen;
+drop policy if exists "Meldungen lesen"        on public.rueckmeldungen;
+drop policy if exists "Meldungen abhaken"      on public.rueckmeldungen;
+drop policy if exists "Meldungen aufraeumen"   on public.rueckmeldungen;
+create policy "Problem melden" on public.rueckmeldungen for insert to authenticated
+  with check (user_id = auth.uid() and erledigt is null);
+create policy "Meldungen lesen" on public.rueckmeldungen for select to authenticated
+  using (user_id = auth.uid() or public.ist_admin());
+create policy "Meldungen abhaken" on public.rueckmeldungen for update to authenticated
+  using (public.ist_admin()) with check (public.ist_admin());
+create policy "Meldungen aufraeumen" on public.rueckmeldungen for delete to authenticated
+  using (public.ist_admin());
+
+-- Die Bildschirmfotos: eigener Ordner je Person (<user_id>/<zeit>.jpg),
+-- lesen die Person selbst und der Betreiber. Hoechstens 5 MB, nur Bilder.
+insert into storage.buckets (id, name, public) values ('rueckmeldungen', 'rueckmeldungen', false)
+  on conflict (id) do nothing;
+update storage.buckets
+   set file_size_limit = 5242880,
+       allowed_mime_types = array['image/jpeg','image/png','image/webp']
+ where id = 'rueckmeldungen';
+
+drop policy if exists "Meldebilder lesen"     on storage.objects;
+drop policy if exists "Meldebilder hochladen" on storage.objects;
+drop policy if exists "Meldebilder loeschen"  on storage.objects;
+create policy "Meldebilder lesen" on storage.objects for select to authenticated
+  using (bucket_id = 'rueckmeldungen'
+         and ((storage.foldername(name))[1] = auth.uid()::text or public.ist_admin()));
+create policy "Meldebilder hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'rueckmeldungen'
+              and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Meldebilder loeschen" on storage.objects for delete to authenticated
+  using (bucket_id = 'rueckmeldungen'
+         and ((storage.foldername(name))[1] = auth.uid()::text or public.ist_admin()));

@@ -250,6 +250,44 @@ def freischaltung_erinnerung(profil, jetzt, schon):
     return (k, {"titel": "Freischaltung bei esrw.de",
                 "text": "Sind deine Zeiten ab KW %d eingetragen? Ein Tipp öffnet den Terminkalender im ESRW-Portal." % kw,
                 "url": FREISCHALTUNG_URL, "tag": "freischaltung"})
+def marken_erinnerungen(marken, profile, jetzt, schon):
+    """Eine Woche nach einem markierten Spiel (Stern in der Spielmappe,
+    v70 spiel_marken): "Noch etwas zu erledigen?". Das Fenster ist zwei
+    Tage breit - so lange merkt sich der Lauf, was raus ist, also kommt
+    nichts doppelt, und ein Spiel um 21 Uhr wird am Morgen darauf
+    erinnert statt nachts. Nur 9 bis 20 Uhr; abschaltbar ("pushmarken"
+    = "0"). Liefert {user_id: [(schluessel, nutzlast)]}."""
+    raus = {}
+    if not 9 <= jetzt.hour < 20:
+        return raus
+    for m in marken or []:
+        uid, kennung = m.get("user_id"), m.get("kennung")
+        if not uid or not kennung or not m.get("beginn"):
+            continue
+        einst = ((profile or {}).get(uid) or {}).get("einstellungen") or {}
+        if str(einst.get("pushmarken") or "") == "0":
+            continue
+        try:
+            beginn = datetime.fromisoformat(str(m["beginn"]).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if beginn.tzinfo is None:
+            beginn = beginn.replace(tzinfo=BERLIN)
+        alter = jetzt - beginn
+        if not timedelta(days=7) <= alter < timedelta(days=9):
+            continue
+        schluessel = "marke:" + kennung
+        if schluessel in (schon or {}).get(uid, set()):
+            continue
+        paarung = m.get("paarung") or "ein Spiel"
+        raus.setdefault(uid, []).append((schluessel, {
+            "titel": "Markiertes Spiel",
+            "text": "Du hattest %s markiert. Noch etwas zu erledigen?" % paarung,
+            "url": "./#mitglieder/notizen/" + urllib.parse.quote(kennung, safe=""),
+            "tag": "marke-" + kennung[:40]}))
+    return raus
+
+
 MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 
 
@@ -666,6 +704,19 @@ def main():
                     "url": "./#mitglieder/abrechnung", "tag": "steuer"}))
         except Exception as e:
             print("Push: Steuer-Erinnerung nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
+
+    # Markierte Spiele eine Woche danach (Fassung 337). Fehlt v70, bleibt
+    # es still bei einer Zeile im Protokoll.
+    if an("notizen"):
+        try:
+            von = (jetzt - timedelta(days=9)).astimezone(timezone.utc).isoformat()
+            bis = (jetzt - timedelta(days=7)).astimezone(timezone.utc).isoformat()
+            marken = api(url, service, "spiel_marken?select=user_id,kennung,beginn,paarung&beginn=gt."
+                         + urllib.parse.quote(von) + "&beginn=lte." + urllib.parse.quote(bis)) or []
+            for uid, liste in marken_erinnerungen(marken, profil_von, jetzt, schon).items():
+                nachrichten.setdefault(uid, []).extend(liste)
+        except Exception as e:
+            print("Push: markierte Spiele nicht gelesen: %s" % str(e)[:120], file=sys.stderr)
 
     # Ankuendigungen vom Admin, die als Push markiert sind - an alle
     ank = []

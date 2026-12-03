@@ -135,6 +135,33 @@ jobs:
             echo "Issue ist schon offen."
           fi
 
+      # Montags ein Bericht an den Betreiber (Fassung 337): neue Konten,
+      # offene Freischaltungen, Fehler, Speicher, Sicherung - als Issue,
+      # GitHub mailt es. Der Titel traegt die Kalenderwoche; steht er
+      # schon unter den letzten Berichten, kommt er nicht noch einmal.
+      # "issue list" statt "search": die Suche hinkt dem Anlegen nach.
+      - name: Wochenbericht
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python wochenbericht.py
+          if [ -f wochenbericht.txt ]; then
+            TITEL=$(head -n 1 wochenbericht.txt)
+            tail -n +2 wochenbericht.txt > wrumpf.txt
+            gh label create wochenbericht --color 0e8a16 --description "Montagsbericht aus dem Workflow" 2>/dev/null || true
+            # Ist die Liste nicht lesbar, lieber eine Woche ohne als zwei gleiche
+            LISTE=$(gh issue list --label wochenbericht --state all --limit 10 --json title --jq '.[].title') || { echo "Issue-Liste nicht lesbar"; exit 0; }
+            if printf '%s\n' "$LISTE" | grep -qxF "$TITEL"; then
+              echo "Schon berichtet: $TITEL"
+            else
+              gh issue create --title "$TITEL" --body-file wrumpf.txt --label wochenbericht
+            fi
+            rm -f wochenbericht.txt wrumpf.txt
+          fi
+
       # Zweiter Meldeweg, der ohne zusaetzliche App auskommt: GitHub schickt
       # fuer ein neues Issue von sich aus eine E-Mail an den Repository-
       # Eigentuemer, und die GitHub-App auf dem Handy meldet sich per Push.
