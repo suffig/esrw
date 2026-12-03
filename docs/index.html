@@ -4810,7 +4810,15 @@
      ziehen - "Name ... Person, Probe" stand an beiden Bildschirmraendern */
   @media (min-width: 900px) {
     #einstellungen, #rechner, #status { max-width:760px; margin-left:auto; margin-right:auto; }
-    form.mg-form { max-width:680px; }
+    /* Fassung 332: nicht das Formular allein begrenzen - auf der Anmeldung
+       standen die Felder 680 px breit links, der Knopf daneben 1006 px.
+       Begrenzt wird die ganze Spalte, und sie steht in der Mitte. */
+    /* Der ganze Mitgliederbereich in einer Spalte: Reiter und Inhalt
+       buendig. Bis 331 stand die Abrechnung mittig, die Reiter darueber
+       links, Info und Kollegen ueber 1040 px. */
+    #mitglieder { max-width:760px; margin-left:auto; margin-right:auto; }
+    #mitglieder:has(> .anmelde-kopf) { max-width:480px; }
+    #mitglieder .mg-wechsel { text-align:center; }
     #spalte-seite > * + * { margin-top:12px; }
   }
   /* ----- Fassung 331: Saisonverlauf und Abrechnung ----- */
@@ -5315,6 +5323,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=331"></script>
+<script src="app.js?v=332"></script>
 </body>
 </html>
