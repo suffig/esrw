@@ -92,6 +92,47 @@ DESCRIPTION:In zwei Stunden an der Halle - SR · U17 RL: TuS Wiehl – Hern
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:cfd9008b3576eefae2ff32b19c0634592f7215b3@esrw.de
+SEQUENCE:0
+DTSTAMP:20261203T080054Z
+LAST-MODIFIED:20261203T080054Z
+DTSTART:20261205T143000Z
+DTEND:20261205T180000Z
+SUMMARY:SR · DFEL2 Nord: Düsseldorfer EG – FASS Berlin · Eishalle Breh
+ mstraße
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
+  15:30 Uhr (60 Min vor Spielbeginn)\nLiga: DFEL2 Nord\nHalle: Eishalle Bre
+ hmstraße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Quint\,
+  Sascha\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www.esrw.de/ein
+ teilungen.html
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
+GEO:51.242557;6.802144
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
+ hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
+ hmstraße":geo:51.242557,6.802144
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - SR · DFEL2 Nord: Düsseldorfer 
+ EG – FASS Berlin · Eishalle Brehmstraße
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Morgen Spiel - SR · DFEL2 Nord: Düsseldorfer EG – FASS Berl
+ in · Eishalle Brehmstraße
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT2H
+DESCRIPTION:In zwei Stunden an der Halle - SR · DFEL2 Nord: Düsseldorfer 
+ EG – FASS Berlin · Eishalle Brehmstraße
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:a207a75341f0462a6a439453afb134303bf14b4c@esrw.de
 SEQUENCE:0
 DTSTAMP:20261123T193045Z

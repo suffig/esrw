@@ -84,24 +84,4 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
   Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
  rum Westfalen":geo:51.49525,7.458288
 END:VEVENT
-BEGIN:VEVENT
-UID:55ee6c2053c4922df5d889ad350e4dd157dbcf56@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261214T173000Z
-DTEND:20261214T210000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 18:30 Uhr\, Anstoß 19:30 Uhr in Eissporthalle Düss
- eldorf-Benrath.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Düsseldorf-Benrath\, Kappeler Str. 107\, 40597 Düs
- seldorf
-GEO:51.168801;6.858999
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Düsseldorf-
- Benrath, Kappeler Str. 107, 40597 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE=
- "Eissporthalle Düsseldorf-Benrath":geo:51.168801,6.858999
-END:VEVENT
 END:VCALENDAR

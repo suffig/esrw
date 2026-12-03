@@ -2306,48 +2306,46 @@ DESCRIPTION:In einer Stunde an der Halle - SR · U9 LL Blau: Eisadler Dortm
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:0bd46f54881c798b14c7a65e0806f4eaf7cbe009@esrw.de
+UID:6a5afecd5fd7d159a0eaaff2e52c653a08e40991@esrw.de
 SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261205T143000Z
-DTEND:20261205T180000Z
-SUMMARY:SR · Frauen LL: DEC Düsseldorfer Devils – EJ Kassel Huskies Lad
- ies
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
-  15:30 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen LL\nHalle: Eissporthalle
-  Düsseldorf-Benrath\nAdresse: Kappeler Str. 107\, 40597 Düsseldorf\nGesp
- ann: Kuriata\, Nina\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www
- .esrw.de/einteilungen.html
+DTSTAMP:20261203T080054Z
+LAST-MODIFIED:20261203T080054Z
+DTSTART:20261205T113000Z
+DTEND:20261205T150000Z
+SUMMARY:SR · U7 Rot: Krefelder EV – KEC/DEG/TRO (Yayla Arena)
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
+  12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U7 Rot\nHalle: Rheinlandhalle K
+ refeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Krüger\, M
+ artin\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.de/einte
+ ilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
-LOCATION:Eissporthalle Düsseldorf-Benrath\, Kappeler Str. 107\, 40597 Düs
- seldorf
-GEO:51.168801;6.858999
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Düsseldorf-
- Benrath, Kappeler Str. 107, 40597 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE=
- "Eissporthalle Düsseldorf-Benrath":geo:51.168801,6.858999
+LOCATION:Rheinlandhalle Krefeld\, Westparkstraße 126\, 47803 Krefeld
+GEO:51.339877;6.540168
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
+ stparkstraße 126, 47803 Krefeld";X-APPLE-RADIUS=100;X-TITLE="Rheinlandhal
+ le Krefeld":geo:51.339877,6.540168
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen LL: DEC Düsseldorf
- er Devils – EJ Kassel Huskies Ladies
+DESCRIPTION:In einer Stunde an der Halle - SR · U7 Rot: Krefelder EV – K
+ EC/DEG/TRO (Yayla Arena)
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:c248f9a33c2eef00f8ea21f7bebecc40f8efebe4@esrw.de
 SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
+DTSTAMP:20261203T080054Z
+LAST-MODIFIED:20261203T080054Z
 DTSTART:20261205T143000Z
 DTEND:20261205T180000Z
 SUMMARY:SR · DFEL2 Nord: Düsseldorfer EG – FASS Berlin
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
   15:30 Uhr (60 Min vor Spielbeginn)\nLiga: DFEL2 Nord\nHalle: Eishalle Bre
- hmstraße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Quint\,
-  Sascha\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www.esrw.de/ein
- teilungen.html
+ hmstraße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Schlüt
+ er\, Thomas\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www.esrw.de
+ /einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -5423,35 +5421,6 @@ ACTION:DISPLAY
 TRIGGER:-PT1H
 DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Ratinger Ice Alien
  s – TuS Wiehl
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
-UID:73ca7ae6caf0d4cf048e0d9afa09129532f02430@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261214T173000Z
-DTEND:20261214T210000Z
-SUMMARY:SR · Frauen LL: DEC Düsseldorfer Devils – Ratinger Ice Aliens
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
-  18:30 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen LL\nHalle: Eissporthalle
-  Düsseldorf-Benrath\nAdresse: Kappeler Str. 107\, 40597 Düsseldorf\nGesp
- ann: Moritz\, Alexander\nVergütung lt. Ordnung: 95 €\n\nQuelle: https:/
- /www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Düsseldorf-Benrath\, Kappeler Str. 107\, 40597 Düs
- seldorf
-GEO:51.168801;6.858999
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Düsseldorf-
- Benrath, Kappeler Str. 107, 40597 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE=
- "Eissporthalle Düsseldorf-Benrath":geo:51.168801,6.858999
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen LL: DEC Düsseldorf
- er Devils – Ratinger Ice Aliens
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT

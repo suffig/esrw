@@ -125,34 +125,6 @@ DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: Ratinger Ic
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:c09aea0413329119a18ebe889e203dbce838d60d@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261205T143000Z
-DTEND:20261205T180000Z
-SUMMARY:SR · DFEL2 Nord: Düsseldorfer EG – FASS Berlin
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
-  15:30 Uhr (60 Min vor Spielbeginn)\nLiga: DFEL2 Nord\nHalle: Eishalle Bre
- hmstraße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Quint\,
-  Sascha\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www.esrw.de/ein
- teilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
-GEO:51.242557;6.802144
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
- hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
- hmstraße":geo:51.242557,6.802144
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · DFEL2 Nord: Düsseldorfer 
- EG – FASS Berlin
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
 UID:c17025ea498bd88f4c3dec5ba5d3d1390e71d140@esrw.de
 SEQUENCE:0
 DTSTAMP:20261123T193045Z

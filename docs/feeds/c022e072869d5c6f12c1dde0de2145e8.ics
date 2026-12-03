@@ -53,6 +53,34 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
  E="Emscher-Lippe-Halle Gelsenkirchen":geo:51.553483,7.073102
 END:VEVENT
 BEGIN:VEVENT
+UID:fdca0ba29ebdd1369a30662f9aa8381bc6174d35@esrw.de
+SEQUENCE:0
+DTSTAMP:20261203T080054Z
+LAST-MODIFIED:20261203T080054Z
+DTSTART:20261205T113000Z
+DTEND:20261205T150000Z
+SUMMARY:SR · U7 Rot: Krefelder EV – KEC/DEG/TRO (Yayla Arena)
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
+  12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U7 Rot\nHalle: Rheinlandhalle K
+ refeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Hofer\, Car
+ sten\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.de/eintei
+ lungen.html
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Rheinlandhalle Krefeld\, Westparkstraße 126\, 47803 Krefeld
+GEO:51.339877;6.540168
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
+ stparkstraße 126, 47803 Krefeld";X-APPLE-RADIUS=100;X-TITLE="Rheinlandhal
+ le Krefeld":geo:51.339877,6.540168
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - SR · U7 Rot: Krefelder EV – K
+ EC/DEG/TRO (Yayla Arena)
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:9ba7224dd0b3f109fce23f3c65348391fd4ff2e3@esrw.de
 SEQUENCE:0
 DTSTAMP:20261124T193041Z

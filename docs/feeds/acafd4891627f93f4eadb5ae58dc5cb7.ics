@@ -45,26 +45,6 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
  ":geo:50.947034,7.5553
 END:VEVENT
 BEGIN:VEVENT
-UID:1d6736410238039c3f818d4b5b2c0b9185e9a39d@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261205T143000Z
-DTEND:20261205T180000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 15:30 Uhr\, Anstoß 16:30 Uhr in Eissporthalle Düss
- eldorf-Benrath.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Düsseldorf-Benrath\, Kappeler Str. 107\, 40597 Düs
- seldorf
-GEO:51.168801;6.858999
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Düsseldorf-
- Benrath, Kappeler Str. 107, 40597 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE=
- "Eissporthalle Düsseldorf-Benrath":geo:51.168801,6.858999
-END:VEVENT
-BEGIN:VEVENT
 UID:6ad5df59b855ec5dab847a97519b0c2f399b43c2@esrw.de
 SEQUENCE:0
 DTSTAMP:20261123T193045Z
