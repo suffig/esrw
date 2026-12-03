@@ -4410,7 +4410,12 @@
     if (jetzt[6] || vor[6]) folge.unshift(7);
     var KURZ = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
     var hoch = Math.max.apply(null, folge.map(function (m) { return Math.max(jetzt[m - 1], vor[m - 1]); })) || 1;
-    var H = 92, OBEN = 18, posHeute = folge.indexOf(new Date().getMonth() + 1);
+    // Fassung 331: die Zahlen standen ueber den Saeulen und lagen dort unter
+    // den Punkten der Vorsaison; ein Monat ohne Vorsaison setzte seinen
+    // Punkt unter die Grundlinie. Jetzt steht die Zahl unter dem Monat, der
+    // Punkt mindestens auf der Linie, und Antippen nennt beide Werte.
+    var H = 92, OBEN = 10, posHeute = folge.indexOf(new Date().getMonth() + 1);
+    var hochJetzt = Math.max.apply(null, folge.map(function (m) { return jetzt[m - 1]; }));
     var box = statKarte("Saisonverlauf", "gruen");
     if (s.vorsaison_bis_heute != null) {
       var diff = (s.saison || 0) - s.vorsaison_bis_heute;
@@ -4426,15 +4431,19 @@
     folge.forEach(function (m, i) {
       var n = jetzt[m - 1], v = vor[m - 1], hBar = n ? Math.max(6, Math.round(n / hoch * H)) : 0;
       var sp = document.createElement("div");
-      sp.className = "verlauf-spalte" + (posHeute >= 0 && i > posHeute ? " kommt" : "") + (n && n === hoch ? " max" : "");
+      var kommt = posHeute >= 0 && i > posHeute;
+      sp.className = "verlauf-spalte" + (kommt ? " kommt" : "") + (n && n === hochJetzt ? " max" : "");
       sp.style.setProperty("--i", i);
       var bar = document.createElement("i"); bar.style.height = hBar + "px"; sp.appendChild(bar);
-      if (n) { var z = document.createElement("small"); z.textContent = n; z.style.bottom = (hBar + 3) + "px"; sp.appendChild(z); }
-      var pk = document.createElement("b"); pk.className = "verlauf-punkt"; pk.style.bottom = (Math.round(v / hoch * H) - 4) + "px"; sp.appendChild(pk);
-      sp.title = KURZ[m - 1] + ": " + n + " diese Saison, " + v + " Vorsaison";
+      var vPx = Math.max(4, Math.round(v / hoch * H));
+      var pk = document.createElement("b"); pk.className = "verlauf-punkt"; pk.style.bottom = (vPx - 4) + "px"; sp.appendChild(pk);
+      sp.title = MONAT_LANG[m - 1] + ": " + (kommt ? "noch nicht gespielt" : (n === 1 ? "1 Spiel" : n + " Spiele")) + " · Vorsaison " + v;
+      sp.setAttribute("data-text", sp.title);
       flaeche.appendChild(sp);
-      punkte.push((i * 10 + 5) + "," + (H + OBEN - v / hoch * H).toFixed(1));
-      var nm = document.createElement("span"); nm.textContent = KURZ[m - 1]; namen.appendChild(nm);
+      punkte.push((i * 10 + 5) + "," + (H + OBEN - vPx).toFixed(1));
+      var nm = document.createElement("span"); if (kommt) nm.className = "kommt";
+      var nz = document.createElement("b"); nz.textContent = n ? String(n) : ""; nm.appendChild(nz);
+      nm.appendChild(document.createTextNode(KURZ[m - 1])); namen.appendChild(nm);
     });
     var NS = "http://www.w3.org/2000/svg";
     var svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "verlauf-linie");
@@ -4448,6 +4457,12 @@
     var l1 = document.createElement("span"), i1 = document.createElement("i"); i1.className = "leg-saeule"; l1.appendChild(i1); l1.appendChild(document.createTextNode("diese Saison"));
     var l2 = document.createElement("span"), i2 = document.createElement("i"); i2.className = "leg-linie"; l2.appendChild(i2); l2.appendChild(document.createTextNode("Vorsaison"));
     leg.appendChild(l1); leg.appendChild(l2); box.appendChild(leg);
+    var info = document.createElement("p"); info.className = "meta sr-info"; info.textContent = "Tippe auf einen Monat."; box.appendChild(info);
+    flaeche.addEventListener("click", function (e) {
+      var sp = e.target.closest ? e.target.closest(".verlauf-spalte") : null; if (!sp) return;
+      [].forEach.call(flaeche.querySelectorAll(".gewaehlt"), function (x) { x.classList.remove("gewaehlt"); });
+      sp.classList.add("gewaehlt"); info.textContent = sp.getAttribute("data-text");
+    });
     return box;
   }
   // Die Gespannpartner fuehren zu ihrer Statistik. Der Slug kommt seit
@@ -4546,7 +4561,13 @@
         f.title = text; f.setAttribute("data-text", text);
         sp.appendChild(f);
       }
-      var su = document.createElement("span"); su.className = "sr-summe"; su.textContent = summe ? String(summe) : ""; sp.appendChild(su);
+      // Die Wochen haengen am Monat ihres Montags - ein Spiel am Dienstag,
+      // 1. Dezember, steht in der Novemberspalte. Die Summe darunter zaehlt
+      // trotzdem nach dem Kalendermonat, wie der Saisonverlauf; sonst
+      // stand dort "6", eine Karte tiefer "4".
+      var mz = s.monate_saison ? (s.monate_saison[(si + 7) % 12] || 0) : summe;
+      var su = document.createElement("span"); su.className = "sr-summe"; su.textContent = mz ? String(mz) : "";
+      su.title = mz ? (mz === 1 ? "1 Spiel" : mz + " Spiele") + " im " + MON[si] : ""; sp.appendChild(su);
       raster.appendChild(sp);
     });
     raster.addEventListener("click", function (e) {
@@ -4970,7 +4991,7 @@
       ziel.appendChild(box);
     }
     if (!profil || profil.slug !== p.slug) zuletztMerken(p.slug);
-    zeigeMeldeKarte(); kalenderBoxStand(meins); onboardingStand(); zeigePins(p); startOrdnungAnwenden();
+    zeigeMeldeKarte(); kalenderBoxStand(meins); onboardingStand(); zeigePins(p); startOrdnungAnwenden(); seitenTeile();
     // Die Kalenderkarte abonniert den eigenen Feed - auf der Seite
     // eines Kollegen hat sie nichts zu suchen, und mit 575 px war sie
     // dort der groesste Block.
@@ -8294,10 +8315,26 @@
     };
   }
 
+  // Fassung 331: auf breiten Bildschirmen stand rechts nur der Kalender,
+  // links eine lange Spalte. Die rechte nimmt jetzt auch "Diese Woche"
+  // und die Hinweiskarten (Meilenstein, Rueckblick) auf; auf dem Handy
+  // kehren sie an ihren Platz zurueck - eine Marke merkt ihn sich.
+  var SEITE_TEILE = ["wochenkarte", "nachtrag"], seitePlatz = {};
+  function seitenTeile() {
+    var seite = el("spalte-seite"); if (!seite) return;
+    var breit = window.innerWidth >= 900;
+    SEITE_TEILE.forEach(function (id) {
+      var e = el(id); if (!e || !e.parentNode) return;
+      if (!seitePlatz[id]) { seitePlatz[id] = document.createComment(id); e.parentNode.insertBefore(seitePlatz[id], e); }
+      if (breit && e.parentNode !== seite) seite.appendChild(e);
+      else if (!breit && e.parentNode === seite && seitePlatz[id].parentNode) seitePlatz[id].parentNode.insertBefore(e, seitePlatz[id].nextSibling);
+    });
+  }
+  window.addEventListener("resize", seitenTeile);
   // Kalender-Box: auf breiten Bildschirmen in die rechte Spalte
   function kalenderSpalte() {
     var box = el("kalender-box"), seite = el("spalte-seite"), haupt = el("spiele").parentNode;
-    if (window.innerWidth >= 900) { if (box.parentNode !== seite) seite.appendChild(box); return; }
+    if (window.innerWidth >= 900) { if (box.parentNode !== seite) seite.insertBefore(box, seite.firstChild); return; }
     // Handy: vor den Spielen, solange nicht abonniert - danach dahinter
     var ziel = lesen("abo-geklickt") === "1" ? el("start-anpassen") : el("spiele");
     if (box.nextSibling !== ziel || box.parentNode !== haupt) haupt.insertBefore(box, ziel);

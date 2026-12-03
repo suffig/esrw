@@ -6439,7 +6439,7 @@ window.Mitglieder = (function () {
     // Eingang einer Sammelzahlung. Alle bekommen dieselbe Uhrzeit; daran
     // erkennt abhaken_zuruecknehmen() (schema.sql v68) den Durchgang.
     if (st === "fehlt" && n > 1 && !schrittModus) box.appendChild(h("button", { type: "button", class: "mg-neben mg-schrittweise-start",
-      text: "Schritt für Schritt durchgehen", onclick: function () {
+      text: "Schritt für Schritt", onclick: function () {
         schrittModus = true; schrittWeg = {}; schrittLetzte = null; rendereAbrechnung(); } }));
     var abhakbar = liste.filter(nichtAbgehakt);
     if (abhakbar.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-alleabhaken",
