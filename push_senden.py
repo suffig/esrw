@@ -381,6 +381,22 @@ def _verein_schluessel(name):
     return re.sub(r"[^a-z0-9]+", "", t)
 
 
+def pflege_empfaenger(admins):
+    """Wer den Pflege-Hinweis bekommt (Fassung 330).
+
+    admins: Profile mit id und einstellungen, aeltestes Konto zuerst.
+    Bis Fassung 329 ging er an jeden Admin - auch an die, die der Betreiber
+    nur zum Freischalten ernannt hat. Jetzt bekommt ihn der Betreiber (das
+    erste Admin-Konto), ausser er schaltet ihn ab ("pushpflege" = "0");
+    andere Admins nur, wenn sie ihn selbst einschalten ("1")."""
+    aus = []
+    for i, p in enumerate(admins or []):
+        wahl = str(((p or {}).get("einstellungen") or {}).get("pushpflege") or "")
+        if wahl == "1" or (wahl == "" and i == 0):
+            aus.append(p["id"])
+    return aus
+
+
 def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt):
     """Was der Betreiber nachpflegen sollte, gesammelt in einer Nachricht:
     Hallen, die die Pipeline nicht erkennt, Heimvereine der naechsten zwei
@@ -609,7 +625,9 @@ def main():
     # wir die Tabelle eigens.
     if 8 <= jetzt.hour < 21:
         try:
-            admins = [p["id"] for p in (api(url, service, "profile?select=id&admin=eq.true") or []) if p["id"] in profil_von]
+            admins = [uid for uid in pflege_empfaenger(
+                api(url, service, "profile?select=id,einstellungen&admin=eq.true&order=angelegt.asc") or [])
+                if uid in profil_von]
             if admins:
                 adressen = [z.get("verein") for z in (api(url, service, "vereine_adressen?select=verein") or []) if z.get("verein")]
                 wartend = len(api(url, service, "profile?select=id&freigeschaltet=eq.false&admin=eq.false") or [])

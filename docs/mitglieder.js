@@ -172,6 +172,38 @@ window.Mitglieder = (function () {
     m.hidden = art !== "warn" || !text;
   }
   function kurzMeldung(text, art) { meldung(text, art); }
+  // Fassung 330: nach einem Haken (oder Loeschen) sechs Sekunden lang
+  // "Rueckgaengig" in der Meldung - ein Fehltipp kostete sonst den Weg
+  // in die Stufe "Bezahlt und abgehakt" und dort die Suche nach der Karte.
+  function mitRueckgaengig(text, zurueck) {
+    if (window.zeigeToast) window.zeigeToast(text, "gut", { label: "Rückgängig", dauer: 6000, fn: zurueck });
+    else meldung(text, "gut");
+  }
+  // Fassung 330: Entwuerfe fuer Textfelder, die man nicht verlieren will.
+  // Sie liegen auf dem Geraet, bis abgeschickt wird (weg()), und hoechstens
+  // 30 Tage. Notizen haben ihren eigenen Entwurf (mg_notiz_entwurf).
+  function entwuerfeFelder() {
+    var a = lokalLesen("mg_entwuerfe", {}), grenze = Date.now() - 30 * 864e5;
+    Object.keys(a).forEach(function (k) { if (!a[k] || a[k].z < grenze) delete a[k]; });
+    return a;
+  }
+  function entwurfFeld(feld, schluessel) {
+    var a = entwuerfeFelder(), uhr = null;
+    if (!feld.value && a[schluessel] && a[schluessel].t) { feld.value = a[schluessel].t; feld.classList.add("mit-entwurf"); }
+    feld.addEventListener("input", function () {
+      clearTimeout(uhr);
+      uhr = setTimeout(function () {
+        var b = entwuerfeFelder();
+        if (feld.value.trim()) b[schluessel] = { t: feld.value, z: Date.now() }; else delete b[schluessel];
+        lokalSchreiben("mg_entwuerfe", b);
+      }, 400);
+    });
+    return function weg() {
+      clearTimeout(uhr);
+      var b = entwuerfeFelder(); delete b[schluessel]; lokalSchreiben("mg_entwuerfe", b);
+      feld.classList.remove("mit-entwurf");
+    };
+  }
 
   // Bewegung nur dort, wo sie etwas sagt, und nie fuer wen sie stoert
   function bewegungAus() {
@@ -2999,10 +3031,34 @@ window.Mitglieder = (function () {
     });
   }
 
+  // Fassung 330: Auswahl und Formular der Rechnung lagen nur im Speicher
+  // der Seite - App zu, alles weg. Gesichert bei jeder Eingabe im Blatt,
+  // geloescht, sobald die Rechnung geschrieben oder das Formular geleert ist.
+  function rechnungEntwurfSichern() {
+    if (!rechnungForm) return;
+    lokalSchreiben("mg_rechnung_entwurf", { wahl: Object.keys(rechnungWahl), form: rechnungForm, z: Date.now() });
+  }
+  function rechnungEntwurfWeg() { lokalSchreiben("mg_rechnung_entwurf", null); }
   function rechnungPanel() {
     var box = h("div", { class: "rechnungsblatt" });
     var stamm = rechnungDaten();
+    var entwurfZurueck = null;
+    if (!rechnungForm && !Object.keys(rechnungWahl).length) {
+      var ew = lokalLesen("mg_rechnung_entwurf", null);
+      if (ew && ew.form && Date.now() - ew.z < 14 * 864e5) {
+        var nachKennung = {}; alleSpiele().forEach(function (sp) { nachKennung[sp.kennung] = sp; });
+        (ew.wahl || []).forEach(function (k) { if (nachKennung[k]) rechnungWahl[k] = nachKennung[k]; });
+        rechnungForm = ew.form; entwurfZurueck = ew.z;
+      }
+    }
     if (!rechnungForm) rechnungForm = rechnungFormAusWahl();
+    box.addEventListener("input", function () { setTimeout(rechnungEntwurfSichern, 0); });
+    box.addEventListener("change", function () { setTimeout(rechnungEntwurfSichern, 0); });
+    if (entwurfZurueck) box.appendChild(h("div", { class: "hinweis entwurf-zurueck" }, [
+      h("span", { text: "Entwurf vom " + new Date(entwurfZurueck).toLocaleDateString("de-DE") + " wiederhergestellt." }),
+      h("button", { type: "button", class: "textknopf", text: "Verwerfen", onclick: function () {
+        rechnungEntwurfWeg(); rechnungWahl = {}; rechnungForm = rechnungFormLeer(); abrechnungPanel = "rechnung"; rendereAbrechnung();
+      } })]));
     var f = rechnungForm;
     if (f.klein === null) f.klein = stamm.klein !== false;
     if (!f.nummer) f.nummer = nummerVorschlag(f);
@@ -3372,7 +3428,7 @@ window.Mitglieder = (function () {
     karte.appendChild(pdfKnopf);
     karte.appendChild(h("p", { class: "meta", style: "margin:8px 0 0; text-align:center" }, [
       h("button", { type: "button", class: "textknopf", text: "Formular leeren", onclick: function () {
-        rechnungWahl = {}; rechnungForm = rechnungFormLeer(); rechnungFertig = null;
+        rechnungWahl = {}; rechnungForm = rechnungFormLeer(); rechnungFertig = null; rechnungEntwurfWeg();
         nochmal();
       } })]));
     box.appendChild(karte);
@@ -4500,7 +4556,7 @@ window.Mitglieder = (function () {
         neu.nummer = Math.max((parseInt(stamm.nummer, 10) || 1) + 1, (hinten ? parseInt(hinten[1], 10) : 0) + 1);
         var wann = new Date();
         if (f.kennungen && f.kennungen.length && rechnungWahl[f.kennungen[0]]) wann = new Date(rechnungWahl[f.kennungen[0]].beginn);
-        rechnungWahl = {}; rechnungenVergessen(); rechnungForm = rechnungFormLeer();
+        rechnungWahl = {}; rechnungenVergessen(); rechnungForm = rechnungFormLeer(); rechnungEntwurfWeg();
         // Hier stand frueher: jedes Spiel sofort abhaken ("mit der
         // Rechnung ist das Spiel durch"). Das war zu frueh - eine
         // geschriebene Rechnung ist noch kein Geld. Die Spiele stehen
@@ -4783,10 +4839,14 @@ window.Mitglieder = (function () {
                   : (e.verguetung == null ? "Ohne Betrag abhaken" : "Als bezahlt abhaken"),
         title: ist ? "Marke wieder entfernen" : "Für dich erledigt - taucht dann nicht mehr unter „Offen“ auf",
         onclick: function () {
-          var wert = ist ? null : new Date().toISOString();
-          speichereEinsatz(sp, { bezahlt: wert }, true);
-          e = einsaetze[sp.kennung] || {};
-          neu(); aktualisiereSummen(); aktualisiereZeile(sp); rechnungOffenZeigen();
+          var alt = e.bezahlt || null, wert = ist ? null : new Date().toISOString();
+          function setzen(w) {
+            speichereEinsatz(sp, { bezahlt: w }, true);
+            e = einsaetze[sp.kennung] || {};
+            neu(); aktualisiereSummen(); aktualisiereZeile(sp); rechnungOffenZeigen();
+          }
+          setzen(wert);
+          mitRueckgaengig(ist ? "Haken entfernt." : "Abgehakt ✓", function () { setzen(alt); });
         } }));
       if (ist) box.appendChild(h("span", { class: "meta", style: "align-self:center",
         text: "abgehakt am " + new Date(e.bezahlt).toLocaleDateString("de-DE") }));
@@ -5745,8 +5805,12 @@ window.Mitglieder = (function () {
       h("button", { type: "button", class: "anfrage", text: "bezahlt", title: "Alle gewählten Spiele abhaken",
         disabled: n ? null : "disabled", onclick: function () {
           var wann = new Date().toISOString();
+          var vorher = liste.map(function (sp) { return [sp, (einsaetze[sp.kennung] || {}).bezahlt || null]; });
           liste.forEach(function (sp) { speichereEinsatz(sp, { bezahlt: wann }, true); });
-          kurzMeldung(n + (n === 1 ? " Spiel abgehakt ✓" : " Spiele abgehakt ✓"), "gut");
+          mitRueckgaengig(n + (n === 1 ? " Spiel abgehakt ✓" : " Spiele abgehakt ✓"), function () {
+            vorher.forEach(function (v) { speichereEinsatz(v[0], { bezahlt: v[1] }, true); });
+            rendereAbrechnung();
+          });
           auswahlEnde();
         } }),
       h("button", { type: "button", text: "nicht bezahlt", disabled: n ? null : "disabled", onclick: function () {
@@ -5899,12 +5963,43 @@ window.Mitglieder = (function () {
     var wo = window.scrollY;
     // Was die App vorgeschlagen hat, gilt mit dem Haken als geprueft -
     // wie beim Schreiben einer Rechnung.
+    var altB = e.bezahlt || null, altH = e.herkunft === undefined ? null : e.herkunft;
     speichereEinsatz(sp, { bezahlt: new Date().toISOString(), herkunft: null }, true);
-    kurzMeldung(e.verguetung == null ? "Abgehakt – ohne Rechnung und ohne Betrag ✓" : "Abgehakt – ohne Rechnung ✓", "gut");
+    mitRueckgaengig(e.verguetung == null ? "Abgehakt – ohne Rechnung und ohne Betrag ✓" : "Abgehakt – ohne Rechnung ✓", function () {
+      speichereEinsatz(sp, { bezahlt: altB, herkunft: altH }, true);
+      rendereAbrechnung();
+    });
     rendereAbrechnung();
     window.scrollTo(0, wo);
   }
 
+  // Fassung 330: "Schritt fuer Schritt" in der Stufe Pruefen - eine Karte,
+  // aufgeklappt, der Cursor im ersten leeren Feld; "Weiter" zeigt die
+  // naechste, sobald diese vollstaendig ist. Uebersprungene kommen am Ende
+  // wieder in die normale Liste.
+  var schrittModus = false, schrittWeg = {}, schrittLetzte = null;
+  function schrittLeiste(rest, aktuell) {
+    return h("div", { class: "karte mg-schrittweise" }, [
+      h("span", { class: "mg-schrittweise-text" }, [h("b", { text: "Schritt für Schritt" }),
+        h("small", { text: rest === 1 ? "Das letzte Spiel" : "Noch " + rest + " Spiele" })]),
+      h("button", { type: "button", class: "textknopf", text: "Überspringen", onclick: function () {
+        schrittWeg[aktuell.kennung] = true; rendereAbrechnung(); } }),
+      h("button", { type: "button", class: "mg-haupt", text: "Weiter", onclick: function () {
+        schrittLetzte = aktuell.kennung; rendereAbrechnung(); } }),
+      h("button", { type: "button", class: "textknopf mg-schrittweise-ende", text: "Beenden", onclick: function () {
+        schrittModus = false; schrittWeg = {}; schrittLetzte = null; rendereAbrechnung(); } })
+    ]);
+  }
+  function schrittKarteOeffnen() {
+    var karte = wurzel.querySelector(".mg-eintrag[data-kennung]");
+    if (!karte) return;
+    if (!karte.classList.contains("offen")) { var kopf = karte.querySelector(".mg-kopf"); if (kopf) kopf.click(); }
+    var leiste = wurzel.querySelector(".mg-schrittweise");
+    (leiste || karte).scrollIntoView({ block: "start", behavior: "smooth" });
+    var leer = [].filter.call(karte.querySelectorAll("input[type=text], input[inputmode], input[type=number]"),
+      function (i) { return !i.value && i.offsetParent; })[0];
+    if (leer) setTimeout(function () { leer.focus({ preventScroll: true }); }, 350);
+  }
   function alleAbhaken(liste, woher) {
     var n = liste.length, summe = 0;
     liste.forEach(function (sp) { summe += betragFuer(sp, einsaetze[sp.kennung] || {}).betrag || 0; });
@@ -5917,8 +6012,12 @@ window.Mitglieder = (function () {
         + "Rechnungen bleiben, wie sie sind. Einzeln zurücknehmen geht an jeder Karte mit „Doch nicht bezahlt“.",
       ja: "Alle " + n + " abhaken" })) return;
     var wann = new Date().toISOString(), wo = window.scrollY;
+    var vorher = liste.map(function (sp) { var e = einsaetze[sp.kennung] || {}; return [sp, e.bezahlt || null, e.herkunft === undefined ? null : e.herkunft]; });
     liste.forEach(function (sp) { speichereEinsatz(sp, { bezahlt: wann, herkunft: null }, true); });
-    kurzMeldung(n + " Spiele abgehakt ✓", "gut");
+    mitRueckgaengig(n + " Spiele abgehakt ✓", function () {
+      vorher.forEach(function (v) { speichereEinsatz(v[0], { bezahlt: v[1], herkunft: v[2] }, true); });
+      rendereAbrechnung();
+    });
     rendereAbrechnung();
     window.scrollTo(0, wo);
   }
@@ -6339,6 +6438,9 @@ window.Mitglieder = (function () {
     // ohne Rechnung (bar bezahlt, vom Verband ueberwiesen) und fuer den
     // Eingang einer Sammelzahlung. Alle bekommen dieselbe Uhrzeit; daran
     // erkennt abhaken_zuruecknehmen() (schema.sql v68) den Durchgang.
+    if (st === "fehlt" && n > 1 && !schrittModus) box.appendChild(h("button", { type: "button", class: "mg-neben mg-schrittweise-start",
+      text: "Schritt für Schritt durchgehen", onclick: function () {
+        schrittModus = true; schrittWeg = {}; schrittLetzte = null; rendereAbrechnung(); } }));
     var abhakbar = liste.filter(nichtAbgehakt);
     if (abhakbar.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-alleabhaken",
       text: "Alle " + abhakbar.length + " abhaken", onclick: function () { alleAbhaken(abhakbar); } }));
@@ -6832,7 +6934,25 @@ window.Mitglieder = (function () {
     // der sonst der Saldo stuende.
     if (ak) inhalt.appendChild(ak);
 
-    if (zeilenAnsicht) {
+    // Schritt fuer Schritt: nur die erste offene Karte, aufgeklappt
+    if (schrittModus) {
+      var offenSchritt = nurOffene ? liste.filter(function (sp) { return !schrittWeg[sp.kennung]; }) : [];
+      if (!offenSchritt.length) {
+        var uebrig = Object.keys(schrittWeg).length;
+        schrittModus = false; schrittWeg = {}; schrittLetzte = null;
+        // Der Arbeitskopf oben entstand noch im Schritt-Modus - einmal neu
+        setTimeout(rendereAbrechnung, 0);
+        if (nurOffene) kurzMeldung(uebrig ? "Durch – " + uebrig + (uebrig === 1 ? " übersprungenes Spiel steht" : " übersprungene Spiele stehen") + " wieder in der Liste." : "Alles geprüft ✓", "gut");
+      } else {
+        if (schrittLetzte && offenSchritt[0].kennung === schrittLetzte) kurzMeldung("Hier fehlt noch etwas – eintragen oder überspringen.", "warn");
+        schrittLetzte = null;
+        liste = [offenSchritt[0]];
+        inhalt.appendChild(schrittLeiste(offenSchritt.length, offenSchritt[0]));
+        setTimeout(schrittKarteOeffnen, 0);
+      }
+    }
+
+    if (zeilenAnsicht && !schrittModus) {
       inhalt.appendChild(schnellListe(liste));
       weitereAnhaengen();
       aktualisiereSummen();
@@ -8171,6 +8291,24 @@ window.Mitglieder = (function () {
         });
         box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, [gp, " Wenn sich dein Gespann ändert"]));
 
+        // Fassung 330: der Pflege-Hinweis geht an den Betreiber (das erste
+        // Admin-Konto), nicht mehr an jeden Admin. Ohne eigene Wahl zeigt
+        // der Haken, was der Workflow tut.
+        if (profil && profil.admin) {
+          var pf = h("input", { type: "checkbox" });
+          var pfWahl = ctx && ctx.lesen ? ctx.lesen("pushpflege") : null;
+          pf.checked = pfWahl === "1";
+          if (!pfWahl) Promise.resolve(sb.from("profile").select("id").eq("admin", true).order("angelegt", { ascending: true }).limit(1))
+            .then(function (r) { if (r && !r.error && r.data && r.data[0]) pf.checked = r.data[0].id === session.user.id; }).catch(function () {});
+          pf.addEventListener("change", function () {
+            if (ctx && ctx.schreiben) ctx.schreiben("pushpflege", pf.checked ? "1" : "0");
+            if (ctx && ctx.einstellungenSync) ctx.einstellungenSync();
+            kurzMeldung(pf.checked ? "Pflege-Hinweise an – zwischen 8 und 21 Uhr, wenn sich die Liste ändert." : "Pflege-Hinweise aus.", "");
+          });
+          box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" },
+            [pf, " Pflege-Hinweise (nur Admins): offene Anschriften, Hallen, Freischaltungen"]));
+        }
+
         // Wann die Spieltag-Erinnerung kommt. "07:00" war lange die einzige
         // Antwort - wer um sieben noch schlaeft, hatte sie mittags vergessen.
         var VORLAUF = [["", "07:00 Uhr"], ["3", "3 Std. vorher"], ["6", "6 Std. vorher"], ["12", "12 Std. vorher"], ["abend", "Abend davor"]];
@@ -8747,6 +8885,7 @@ window.Mitglieder = (function () {
           innen.appendChild(z);
         });
         var neu = h("textarea", { rows: "2", placeholder: "Hinweis zur Halle hinzufügen …", maxlength: "500" });
+        var neuWeg = entwurfFeld(neu, "halle|" + spiel.halle);
         var hSpeichern = h("button", { type: "button", class: "anfrage", text: "Hinweis speichern", onclick: function () {
           var t = neu.value.trim(); if (!t) return;
           sperren(hSpeichern, "Hinweis speichern");
@@ -8754,7 +8893,7 @@ window.Mitglieder = (function () {
             .then(function (r) { freigeben(hSpeichern);
               if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
               (cache.hallen[spiel.halle] = cache.hallen[spiel.halle] || []).push((r.data && r.data[0]) || { user_id: session.user.id, name: profil.name, text: t, angelegt: new Date().toISOString() });
-              kurzMeldung("Hinweis gespeichert ✓", "gut"); spielExtras(spiel, ziel, istIch); ziel.querySelector("details").open = true; })
+              neuWeg(); kurzMeldung("Hinweis gespeichert ✓", "gut"); spielExtras(spiel, ziel, istIch); ziel.querySelector("details").open = true; })
             .catch(function (e) { freigeben(hSpeichern); meldung(fehlerText(e), "warn"); });
         } });
         innen.appendChild(h("div", { class: "mg-form" }, [neu, hSpeichern]));
@@ -8818,6 +8957,7 @@ window.Mitglieder = (function () {
         innen.appendChild(verlauf);
         try { if (kommentare.length) localStorage.setItem("gespann-gelesen:" + kennung, String(Date.now())); } catch (e) {}
         var ki = h("input", { type: "text", placeholder: "Nachricht ans Gespann …", maxlength: "300" });
+        var kiWeg = entwurfFeld(ki, "chat|" + kennung);
         // Ohne Sperre schickte ein zweiter Tipp dieselbe Nachricht noch
         // einmal - und mit ihr einen zweiten Push an das ganze Gespann.
         var kSenden = h("button", { type: "button", class: "anfrage", text: "Ans Gespann schicken", onclick: function () {
@@ -8827,7 +8967,7 @@ window.Mitglieder = (function () {
           sb.from("spielkommentare").insert({ user_id: session.user.id, slug: profil.slug, name: profil.name || profil.slug, kennung: kennung, beginn: spiel.beginn, paarung: spiel.paarung, gespann: slugs, text: t })
             .then(function (r) { freigeben(kSenden);
               if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
-              kurzMeldung("Geschickt ✓ Push geht beim nächsten Lauf raus.", "gut"); delete cache.geladen["k|" + kennung];
+              kiWeg(); kurzMeldung("Geschickt ✓ Push geht beim nächsten Lauf raus.", "gut"); delete cache.geladen["k|" + kennung];
               extrasLaden([spiel]).then(function () { spielExtras(spiel, ziel, istIch); var d = ziel.querySelector("details"); if (d) d.open = true; }); })
             .catch(function (e) { freigeben(kSenden); meldung(fehlerText(e), "warn"); });
         } });
@@ -8922,7 +9062,15 @@ window.Mitglieder = (function () {
             h("div", { class: "kopfzeile" }, [h("span", { class: "datum", text: datum(d) + " · " + uhr(d) + " Uhr" }),
               h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function weiter() {
                 if (!gefragt(weiter, this, arguments)("Notiz löschen?")) return;
-                notizSpeichern({ beginn: n.beginn, paarung: n.paarung }, "").then(function () { alle = alle.filter(function (x) { return x !== n; }); rendern(); });
+                var altText = n.text;
+                notizSpeichern({ beginn: n.beginn, paarung: n.paarung }, "").then(function () {
+                  alle = alle.filter(function (x) { return x !== n; }); rendern();
+                  mitRueckgaengig("Notiz gelöscht.", function () {
+                    notizSpeichern({ beginn: n.beginn, paarung: n.paarung, liga: n.liga, halle: n.halle }, altText).then(function (ok) {
+                      if (!ok) return; n.text = altText; alle = alle.concat([n]).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; }); rendern();
+                    });
+                  });
+                });
               } })]),
             h("div", { class: "paarung", text: (n.liga ? n.liga + ": " : "") + n.paarung }),
             h("div", { class: "meta", text: n.halle || "" }),
@@ -12160,6 +12308,7 @@ window.Mitglieder = (function () {
   function ankuendigungFormular() {
     var titel = h("input", { type: "text", placeholder: "Überschrift", maxlength: "120" });
     var text = h("textarea", { rows: "4", placeholder: "Text: Lehrgang, Regeltest, Sitzung, Hinweise …", maxlength: "4000" });
+    var titelWeg = entwurfFeld(titel, "ank|titel"), textWeg = entwurfFeld(text, "ank|text");
     var bis = h("input", { type: "date" });
     var termin = h("input", { type: "date" });
     var wichtig = h("input", { type: "checkbox" });
@@ -12183,6 +12332,7 @@ window.Mitglieder = (function () {
         .then(function (r) {
           knopf.disabled = false;
           if (r.error) { meldung(fehlerText(r.error) + (/an_slugs/.test(r.error.message || "") ? ", schema.sql (v17) ausführen." : ""), "warn"); return; }
+          titelWeg(); textWeg();
           kurzMeldung("Veröffentlicht ✓" + (push.checked ? " Der Push geht beim nächsten Lauf raus, in bis zu 30 Minuten." : ""), "gut"); zeigeInfo();
         });
     } });
@@ -12497,13 +12647,14 @@ window.Mitglieder = (function () {
         box.appendChild(h("div", { class: "kandidat" }, [h("div", { text: n.text }), h("div", { class: "meta", text: n.name + " · " + new Date(n.angelegt).toLocaleDateString("de-DE") })]));
       });
       var neu = h("textarea", { rows: "2", placeholder: "Hinweis hinzufügen …", maxlength: "500" });
+      var neuWeg = entwurfFeld(neu, "halle|" + halle);
       var hhSpeichern = h("button", { type: "button", class: "anfrage", text: "Hinweis speichern", onclick: function () {
         var t = neu.value.trim(); if (!t) return;
         sperren(hhSpeichern, "Hinweis speichern");
         sb.from("hallen_notizen").insert({ user_id: session.user.id, slug: profil.slug, name: profil.name || profil.slug, halle: halle, text: t }).select()
           .then(function (r) { freigeben(hhSpeichern);
             if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
-            delete cache.geladen["h|" + halle]; kurzMeldung("Hinweis gespeichert ✓", "gut"); hallenHinweise(halle, ziel); })
+            neuWeg(); delete cache.geladen["h|" + halle]; kurzMeldung("Hinweis gespeichert ✓", "gut"); hallenHinweise(halle, ziel); })
           .catch(function (e) { freigeben(hhSpeichern); meldung(fehlerText(e), "warn"); });
       } });
       box.appendChild(h("div", { class: "mg-form", style: "margin-top:8px" }, [neu, hhSpeichern]));

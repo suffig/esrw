@@ -875,9 +875,15 @@
 
   // Kurze Rueckmeldung unten ueber der Leiste. Auch mitglieder.js nutzt sie.
   var toastTimer = null;
+  // Eine Meldung mit Knopf ("Rueckgaengig") bleibt stehen, bis sie
+  // ablaeuft - das "Gespeichert" danach kam sonst eine halbe Sekunde
+  // spaeter und nahm den Knopf mit. Nur Warnungen duerfen sie verdraengen.
+  var toastAktionBis = 0;
   function toast(text, art, aktion) {
+    if (text && !aktion && art !== "warn" && Date.now() < toastAktionBis) return;
     var t = el("toast");
     clearTimeout(toastTimer);
+    toastAktionBis = aktion ? Date.now() + (aktion.dauer || 10000) : 0;
     if (!text) { toastZu(t); return; }
     // Fassung 325: eine Erfolgsmeldung ("... ✓") bekommt einen kurzen
     // Haken-Moment und - direkt nach einem Tipp, sonst blockt der Browser -
@@ -890,7 +896,7 @@
     }
     if (aktion && aktion.label) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = aktion.label;
-      b.addEventListener("click", function () { clearTimeout(toastTimer); toastZu(t); try { aktion.fn(); } catch (e) {} });
+      b.addEventListener("click", function () { clearTimeout(toastTimer); toastAktionBis = 0; toastZu(t); try { aktion.fn(); } catch (e) {} });
       t.appendChild(b);
     }
     // Platz unter dem Inhalt, solange die Meldung steht - sonst liegt
@@ -899,7 +905,7 @@
     document.body.style.setProperty("--toast-platz", Math.ceil(t.getBoundingClientRect().height) + "px");
     document.body.classList.add("toast-offen");
     requestAnimationFrame(function () { t.classList.add("zeigt"); });
-    toastTimer = setTimeout(function () { toastZu(t); }, aktion ? 10000 : art === "warn" ? 7000 : 2500);
+    toastTimer = setTimeout(function () { toastZu(t); }, aktion ? (aktion.dauer || 10000) : art === "warn" ? 7000 : 2500);
   }
   function toastZu(t) {
     t.classList.remove("zeigt");
@@ -2683,6 +2689,8 @@
     // liest man zuerst, wer spielt, und die Farbe ist dieselbe wie in
     // Wochenkarte und Spielplan.
     if (s.liga) {
+      // Fassung 330: die Ligafarbe als Kante und als Schimmer unten links
+      h.classList.add("mit-liga"); h.style.setProperty("--liga-ton", ligaTon(s.liga));
       var lg = document.createElement("span"); lg.className = "held-liga";
       var lp = document.createElement("i"); lp.style.background = ligaFarbe(s.liga).punkt; lg.appendChild(lp);
       lg.appendChild(document.createTextNode(s.liga)); h.appendChild(lg);
@@ -3011,7 +3019,7 @@
         setTimeout(function () { hg.remove(); blatt.remove(); }, 260);
         try { if (vorher && vorher.focus) vorher.focus({ preventScroll: true }); } catch (e) {}
         fertig(!!ok);
-        if (ok && navigator.vibrate && art !== "gefahr") { try { navigator.vibrate(10); } catch (e) {} }
+        if (ok && navigator.vibrate && art !== "gefahr" && navigator.userActivation && navigator.userActivation.isActive) { try { navigator.vibrate(10); } catch (e) {} }
       }
       function taste(e) {
         if (e.key === "Escape") { e.preventDefault(); schliessen(false); }
@@ -3986,7 +3994,30 @@
     ["saison50", "Dauerläufer", "50 Spiele in einer Saison", "🚀", function (s) { return abzMax(s.je_saison); }, 50],
     ["woche4", "Volle Kanne", "vier Spiele in einer Woche", "🌡️", function (s) { return abzMax(s.wochen); }, 4],
     ["saisons15", "Fels in der Brandung", "in 15 Saisons dabei", "🗿", function (s) { return (s.je_saison || []).length; }, 15],
-    ["saisons20", "Ehrenamt in Person", "in 20 Saisons dabei", "🎗️", function (s) { return (s.je_saison || []).length; }, 20]
+    ["saisons20", "Ehrenamt in Person", "in 20 Saisons dabei", "🎗️", function (s) { return (s.je_saison || []).length; }, 20],
+    // Fassung 330: Jahreszeiten, Tageszeiten, Wochentage - und noch weiter hinaus
+    ["august10", "Frühstarter", "10 Spiele im August", "⏱️", function (s) { return (s.monate || [])[7] || 0; }, 10],
+    ["dezember20", "Adventsdienst", "20 Spiele im Dezember", "🎄", function (s) { return (s.monate || [])[11] || 0; }, 20],
+    ["januar20", "Neujahrsläufer", "20 Spiele im Januar", "🎆", function (s) { return (s.monate || [])[0] || 0; }, 20],
+    ["maerz20", "Playoff-Zeit", "20 Spiele im März", "🥊", function (s) { return (s.monate || [])[2] || 0; }, 20],
+    ["mittag50", "Mittagsschicht", "50 Spiele mit Anstoß zwischen 12 und 16 Uhr", "🍽️", function (s) { return (s.stunden || [])[1] || 0; }, 50],
+    ["vorabend50", "Vorabendprogramm", "50 Spiele mit Anstoß zwischen 16 und 19 Uhr", "📺", function (s) { return (s.stunden || [])[2] || 0; }, 50],
+    ["nacht250", "Mitternachtsmeister", "250 Spiele mit Anstoß ab 19 Uhr", "🌌", function (s) { return (s.stunden || [])[3] || 0; }, 250],
+    ["werktag50", "Feierabendschicht", "50 Spiele von Montag bis Freitag", "🌆", function (s) { var w = s.wochentage || []; return (w[0] || 0) + (w[1] || 0) + (w[2] || 0) + (w[3] || 0) + (w[4] || 0); }, 50],
+    ["freitag25", "Freitagsheld", "25 Spiele am Freitag", "🎉", function (s) { return (s.wochentage || [])[4] || 0; }, 25],
+    ["samstag100", "Samstagsstammgast", "100 Spiele am Samstag", "🎳", function (s) { return (s.wochentage || [])[5] || 0; }, 100],
+    ["sonntag100", "Sonntagsdauerläufer", "100 Spiele am Sonntag", "🌞", function (s) { return (s.wochentage || [])[6] || 0; }, 100],
+    ["hallen150", "Hallen-Atlas", "in 150 verschiedenen Hallen gepfiffen", "🛰️", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 150],
+    ["ligen20", "Ligen-Lexikon", "in 20 verschiedenen Ligen gepfiffen", "📚", function (s) { return (s.anzahl || {}).ligen || (s.ligen_alle || []).length; }, 20],
+    ["partner150", "Kennt jeden", "mit 150 verschiedenen Kollegen im Gespann", "📇", function (s) { return (s.anzahl || {}).partner || 0; }, 150],
+    ["duo100", "Seelenverwandt", "100 Spiele mit demselben Kollegen", "💞", function (s) { return abzMax(s.partner); }, 100],
+    ["doppel100", "Doppelte Hundert", "100 Tage mit zwei Spielen", "🔁", function (s) { return s.doppel || 0; }, 100],
+    ["dreier250", "Dreierspezialist", "250 Spiele im Dreier-System", "🔷", function (s) { return (s.systeme || {})["3"] || 0; }, 250],
+    ["hsr1000", "Legendärer Chef", "1000 Spiele als Hauptschiedsrichter", "🐉", function (s) { return (s.rollen || {}).HSR || 0; }, 1000],
+    ["spiele3000", "Lebenswerk", "3000 Spiele im Archiv", "🏔️", function (s) { return s.gesamt || 0; }, 3000],
+    ["saison60", "Unermüdlich", "60 Spiele in einer Saison", "🦾", function (s) { return abzMax(s.je_saison); }, 60],
+    ["woche5", "Wahnsinnswoche", "fünf Spiele in einer Woche", "🤯", function (s) { return abzMax(s.wochen); }, 5],
+    ["saisons25", "Vierteljahrhundert", "in 25 Saisons dabei", "🪙", function (s) { return (s.je_saison || []).length; }, 25]
   ];
   // Groesste Zahl aus einer Liste von [name, zahl, ...]
   function abzMax(l) { return (l || []).reduce(function (m, x) { return Math.max(m, +x[1] || 0); }, 0); }
@@ -8462,7 +8493,7 @@
   // Sicherung: alles, was nur hier liegt und nach einem verlorenen Konto
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
-    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin"];
+    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushpflege", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -8610,7 +8641,7 @@
   // nur an einer Stelle eintrug, wurde nie gespeichert (so ging es
   // "pushvorlauf", "pushgespann" und den Kalenderwuenschen).
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
-    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung",
+    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushpflege",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
     // gilt fuer alle Geraete desselben Kontos, sonst steht beides nach jedem
@@ -8993,17 +9024,73 @@
   var miniKopf = document.createElement("div"); miniKopf.className = "mini-kopf"; miniKopf.setAttribute("aria-hidden", "true");
   var miniLogo = document.createElement("img"); miniLogo.src = "logo-96.png"; miniLogo.alt = ""; miniLogo.width = 24; miniLogo.height = 24;
   var miniTitel = document.createElement("b");
-  miniKopf.appendChild(miniLogo); miniKopf.appendChild(miniTitel);
+  // Fassung 330: auf Unterseiten ein Zurueck-Pfeil links - er tippt den
+  // "Zurueck"-Knopf der Seite an, damit beide dasselbe tun.
+  var miniZurueck = document.createElement("button"); miniZurueck.type = "button"; miniZurueck.className = "mini-zurueck";
+  miniZurueck.setAttribute("aria-label", "Zurück"); miniZurueck.hidden = true; miniZurueck.appendChild(ikone("i-back"));
+  miniZurueck.addEventListener("click", function (e) { e.stopPropagation(); if (miniZurueck._ziel) miniZurueck._ziel.click(); });
+  miniKopf.appendChild(miniZurueck); miniKopf.appendChild(miniLogo); miniKopf.appendChild(miniTitel);
   miniKopf.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   document.body.appendChild(miniKopf);
   var MINI_NICHT = { gesperrt: 1 };
   function miniKopfStand() {
     var r = document.documentElement;
     var an = !MINI_NICHT[r.getAttribute("data-ansicht")] && window.scrollY > 90 && !r.classList.contains("abgemeldet");
-    if (an) miniTitel.textContent = (el("titel") && el("titel").textContent) || "ESRW App";
+    if (an) {
+      miniTitel.textContent = (el("titel") && el("titel").textContent) || "ESRW App";
+      var sek = el(r.getAttribute("data-ansicht")), zb = sek && sek.querySelector(":scope > .profilzeile .zurueck");
+      miniZurueck._ziel = zb && zb.offsetParent ? zb : null;
+      miniZurueck.hidden = !miniZurueck._ziel;
+    }
     if (r.classList.contains("kopf-klein") !== an) r.classList.toggle("kopf-klein", an);
   }
   window.addEventListener("scroll", miniKopfStand, { passive: true });
+  // Fassung 330: Speichern klebt unten, sobald man in einem langen
+  // Formular etwas aendert - im Profil stand der Knopf drei Bildschirme
+  // tiefer, und wer oben den Rufnamen aenderte, suchte ihn.
+  function formularGeaendert(e) {
+    var f = e.target && e.target.closest ? e.target.closest("form.mg-form") : null;
+    if (!f || f.classList.contains("ungespeichert")) return;
+    if (!f.querySelector(":scope > button[type=submit]") || f.offsetHeight < window.innerHeight * 0.9) return;
+    f.classList.add("ungespeichert");
+  }
+  document.addEventListener("input", formularGeaendert, true);
+  document.addEventListener("change", formularGeaendert, true);
+  document.addEventListener("submit", function (e) { if (e.target && e.target.classList) e.target.classList.remove("ungespeichert"); }, true);
+
+  // Fassung 330: Suchfeld ueber den Einstellungen - die Seite ist ueber
+  // 3000 px lang, und die Feineinstellungen liegen hinter einem Knopf.
+  // Gesucht wird zeilenweise; Karten ohne Treffer verschwinden.
+  (function () {
+    var sek = el("einstellungen"), sprung = el("einstellungen-sprung"); if (!sek || !sprung || !sprung.parentNode) return;
+    var box = document.createElement("div"); box.className = "einst-suche";
+    var feld = document.createElement("input"); feld.type = "search"; feld.autocomplete = "off";
+    feld.placeholder = "Einstellung suchen – Push, Kalender, Farbe …";
+    feld.setAttribute("aria-label", "Einstellungen durchsuchen");
+    box.appendChild(feld);
+    var leer = document.createElement("p"); leer.className = "meta einst-leer versteckt"; leer.textContent = "Keine Einstellung gefunden.";
+    box.appendChild(leer);
+    sprung.parentNode.insertBefore(box, sprung.nextSibling);
+    function norm(t) { return ohneZeichen(String(t || "")); }
+    function text(e) {
+      return e.textContent + " " + [].map.call(e.querySelectorAll("[aria-label],[title]"), function (x) {
+        return (x.getAttribute("aria-label") || "") + " " + (x.getAttribute("title") || ""); }).join(" ");
+    }
+    feld.addEventListener("input", function () {
+      var q = norm(feld.value.trim()), treffer = 0;
+      sek.classList.toggle("sucht", !!q);
+      [].forEach.call(sek.querySelectorAll(".einstellungen-liste > *, #konto-bereich > *"), function (e) {
+        if (/^H[3-6]$/.test(e.tagName)) return;
+        var ja = !q || norm(text(e)).indexOf(q) >= 0;
+        e.classList.toggle("such-weg", !ja);
+        if (ja && q) { treffer++; [].forEach.call(e.querySelectorAll("details"), function (d) { if (norm(text(d)).indexOf(q) >= 0) d.open = true; }); }
+      });
+      [].forEach.call(sek.querySelectorAll(".einstellungen-liste"), function (k) {
+        k.classList.toggle("such-weg", !!q && !k.querySelector(":scope > :not(.such-weg):not(h3):not(h4):not(h5)"));
+      });
+      leer.classList.toggle("versteckt", !q || treffer > 0);
+    });
+  })();
   // Fassung 329: eine Pille hinter dem aktiven Reiter, die beim Wechsel
   // hinueber gleitet, statt dass der Hintergrund springt; das neue
   // Symbol huepft kurz.
@@ -9021,6 +9108,7 @@
       pille.style.transform = "translate(" + Math.round(ri.left - rr.left) + "px," + Math.round(ri.top - rr.top) + "px)";
       pille.style.opacity = "1";
       document.documentElement.classList.add("mit-pille");
+      document.documentElement.style.setProperty("--leiste-h", tabs.offsetHeight + "px");
       if (pille.classList.contains("ohne")) { void pille.offsetWidth; pille.classList.remove("ohne"); }
       if (letzter && letzter !== b) { i.classList.remove("hupf"); void i.getBoundingClientRect(); i.classList.add("hupf"); }
       letzter = b;

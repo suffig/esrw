@@ -285,6 +285,12 @@ def test_pflege_hinweis():
            "nichts offen: keine Nachricht")
     m = P.pflege_hinweis(daten, ["EV Bekannt"], {}, 1, jetzt)
     pruefe(m[0] == n[0], "gleiche Lage, gleicher Schluessel - keine zweite Nachricht")
+    # Fassung 330: nur der Betreiber (erstes Admin-Konto), andere nur auf Wunsch
+    adm = [{"id": "b", "einstellungen": {}}, {"id": "x", "einstellungen": None}, {"id": "y", "einstellungen": {"pushpflege": "1"}}]
+    pruefe(P.pflege_empfaenger(adm) == ["b", "y"], "Betreiber und wer es einschaltet, sonst kein Admin",
+           str(P.pflege_empfaenger(adm)))
+    pruefe(P.pflege_empfaenger([{"id": "b", "einstellungen": {"pushpflege": "0"}}]) == [], "Betreiber kann abschalten")
+    pruefe(P.pflege_empfaenger([]) == [], "ohne Admins niemand")
 
 
 def test_archivschluessel():

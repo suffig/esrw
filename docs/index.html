@@ -4675,6 +4675,103 @@
   #detail.start-ruhig #gruss { display:none; }
   .wk-fuss .textknopf { min-height:44px; display:inline-flex; align-items:center; padding:0 4px; text-decoration:none; font-size:var(--s-l); }
 
+  /* ===== Fassung 330: Durchgang Abstaende und Bedienung ==============
+     Ganz am Ende, weil die Bloecke ab Fassung 323 vor aelteren stehen -
+     hier gewinnt, was hier steht. Gemessen bei 375 px, hell und dunkel:
+     Kontrast jedes Texts gegen seinen Hintergrund, Abstaende zwischen
+     Karten, Tippflaechen. */
+
+  /* "Als Bild teilen" auf der Meilenstein-Karte: var(--akzent) ist im
+     dunklen Thema hell - helle Schrift auf Weiss, Kontrast 1,3 */
+  .meilenstein .zweit button.haupt { background:#fff; color:#3b1f6e; }
+
+  /* Leere Sterne der Hallenbewertung standen in var(--linie) auf der
+     Karte - im hellen Thema fast unsichtbar */
+  .bewertung-reihe .stern { color:color-mix(in srgb, var(--text) 26%, transparent); }
+  .bewertung-reihe .stern.an { color:#f5b301; }
+
+  /* Ein Kartenabstand: 12 px wie auf Start, Profil und in der Pflege.
+     Statistik und Spielseite hatten 8 px, die Kennzahlen 10 px. */
+  #spiel-inhalt > .karte { margin-bottom:12px; }
+  #statistik > .stat-karte, #statistik > .karte { margin-top:12px; }
+  #statistik .zahlen { gap:12px; margin-bottom:12px; }
+
+  /* Uhr-Symbol im Spielkopf klebte am Text "Treffpunkt" */
+  .spiel-kopf .halle { display:flex; align-items:center; gap:6px; }
+
+  /* Zeilen der Strafmatrix sind antippbar (Erklaerung klappt auf) */
+  .matrix-zeile { min-height:44px; align-items:center; box-sizing:border-box; }
+
+  /* Schalter neben langem Text: oben buendig statt mittig vor fuenf Zeilen */
+  .mg-form .mg-check, .melde .mg-check { align-items:flex-start; }
+  .mg-form .mg-check > input, .melde .mg-check > input { margin-top:2px; flex:0 0 auto; }
+  /* Einzeilige Zustimmung vor der Abrechnung bleibt mittig */
+  .abrechnung-tor .mg-check { align-items:center; }
+  .abrechnung-tor .mg-check > input { margin-top:0; }
+  /* ----- Fassung 330: sechs Designpunkte ----- */
+
+  /* 1. Speichern klebt unten, sobald ein langes Formular geaendert ist */
+  .mg-form.ungespeichert > button[type=submit] { position:sticky; z-index:6;
+    bottom:calc(var(--leiste-h, 64px) + 10px); box-shadow:0 10px 28px rgba(0,0,0,.28); animation:speichern-auf .25s cubic-bezier(.2,.9,.25,1); }
+  @keyframes speichern-auf { from { transform:translateY(16px); opacity:0; } }
+
+  /* 2. Zurueck-Pfeil links in der schmalen Kopfleiste */
+  .mini-zurueck { position:absolute; left:6px; bottom:1px; width:44px; height:44px; display:grid; place-items:center;
+    border:0; border-radius:12px; background:none; color:var(--text); cursor:pointer; }
+  .mini-zurueck[hidden] { display:none; }
+  .mini-zurueck svg.i { width:20px; height:20px; }
+  .mini-zurueck:active { background:color-mix(in srgb, var(--text) 10%, transparent); }
+
+  /* 3. Ein Seitenkopf fuer alle Unterseiten: Symbol 44 px, Titel und eine
+     Zeile darunter (bricht nicht mehr neben "Zurueck" um), rechts der Knopf */
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte { align-items:center; gap:12px; padding:6px 0 14px; }
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte > span:first-child { display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 auto; }
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte > span:first-child > span:last-child { min-width:0; }
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte > span:first-child b,
+  #spiel > .profilzeile.karte > span:first-child b { font-size:1.4rem; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte small { font-size:var(--s-m); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte .kopf-i { width:44px; height:44px; border-radius:14px; flex:none; }
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte .avatar-gross { width:44px; height:44px; font-size:var(--s-xl); flex:none; }
+  section:not(#detail):not(#mitglieder) > .profilzeile.karte .zurueck { margin-top:0; min-height:44px; }
+
+  /* 4. Lichtkante im dunklen Thema: Schatten sieht man auf Schwarz nicht,
+     und das Design setzt sie fuer Karten ohnehin auf none. Die Karten
+     haben einen 1-px-Rand - dessen Oberkante wird zur hellen Kante. Nur
+     die Farbe der Oberkante, damit farbige Seitenkanten bleiben. */
+  :root[data-design="neu"][data-theme="dark"] :is(.karte, .zahl, .spiel, .melde) { border-top-color:rgba(255,255,255,.13); }
+  @media (prefers-color-scheme: dark) {
+    :root[data-design="neu"]:not([data-theme="light"]) :is(.karte, .zahl, .spiel, .melde) { border-top-color:rgba(255,255,255,.13); }
+  }
+
+  /* 5. Suchfeld ueber den Einstellungen */
+  .einst-suche { margin:0 0 12px; }
+  .einst-suche input { width:100%; min-height:46px; box-sizing:border-box; padding:10px 14px; border-radius:14px;
+    border:1px solid var(--linie); background:var(--karte); color:var(--text); font:inherit; }
+  .einst-suche input:focus { outline:2px solid var(--akzent); outline-offset:1px; }
+  .einst-leer { margin:10px 2px 0; }
+  #einstellungen.sucht .such-weg { display:none !important; }
+  #einstellungen.sucht .fein { display:block; }
+  #einstellungen.sucht > h3.abschnitt, #einstellungen.sucht .fein-knopf, #einstellungen.sucht .sprungleiste { display:none; }
+
+  /* 6. Ligafarbe in der Spieltagskarte: Kante links und ein Schimmer unten */
+  .held.mit-liga { background:radial-gradient(120% 90% at 0% 100%, hsl(var(--liga-ton) 80% 55% / .42), transparent 62%),
+    linear-gradient(135deg, var(--held-1, #0f3d6e) 0%, var(--held-2, #1d5a99) 100%);
+    box-shadow:inset 6px 0 0 hsl(var(--liga-ton) 85% 60%), var(--held-schatten); }
+  @media (prefers-reduced-motion: reduce) { .mg-form.ungespeichert > button[type=submit] { animation:none; } }
+  /* ----- Fassung 330: Rueckgaengig, Entwuerfe, Schritt fuer Schritt ----- */
+  .mit-entwurf { box-shadow:inset 3px 0 0 var(--warn, #b55a12); }
+  .entwurf-zurueck { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .entwurf-zurueck .textknopf { min-height:44px; }
+  .mg-schrittweise { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:6px 8px; padding:12px 14px;
+    margin-bottom:12px; border:1px solid var(--akzent); }
+  .mg-schrittweise-text { grid-column:1 / -1; display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .mg-schrittweise-text small { color:var(--dim); font-weight:600; }
+  .mg-schrittweise .textknopf, .mg-schrittweise .mg-haupt { min-height:44px; }
+  .mg-schrittweise .mg-haupt { padding:0 22px; }
+  .mg-schrittweise .mg-schrittweise-ende { justify-self:start; grid-row:2; grid-column:1; }
+  .mg-schrittweise-start { width:100%; min-height:44px; margin-top:8px; }
+  /* scrollIntoView landete unter der schmalen Kopfleiste */
+  .mg-schrittweise, .mg-eintrag { scroll-margin-top:calc(var(--mini-h, 46px) + 10px); }
 </style>
 </head>
 <body>
@@ -4903,7 +5000,7 @@
   <!-- Spiel-Detailseite -->
   <section id="spiel" class="versteckt">
     <div class="profilzeile karte">
-      <span><b id="spiel-titel"></b><small id="spiel-unter"></small></span>
+      <span><span class="kopf-i"><svg class="i"><use href="#i-cal"/></svg></span><span><b id="spiel-titel"></b><small id="spiel-unter"></small></span></span>
       <button class="textknopf zurueck" id="spiel-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
     </div>
     <div class="sprungleiste versteckt" id="spiel-sprung"></div>
@@ -5077,7 +5174,7 @@
 
   <section id="status" class="versteckt">
     <div class="profilzeile karte">
-      <span><b>Diagnose</b><small>für die Fehlersuche, nichts davon geht irgendwohin</small></span>
+      <span><span class="kopf-i"><svg class="i"><use href="#i-shield"/></svg></span><span><b>Diagnose</b><small>für die Fehlersuche, nichts davon geht irgendwohin</small></span></span>
       <button class="textknopf" id="status-kopieren">Kopieren</button>
     </div>
     <div class="karte status-liste" id="status-liste"></div>
@@ -5087,7 +5184,7 @@
   <!-- Hallen-Seite: Adresse, Route, Spiele dort, Hinweise -->
   <section id="halle" class="versteckt">
     <div class="profilzeile karte">
-      <span><span class="avatar-gross"><svg class="i"><use href="#i-pin"/></svg></span><span><b>Halle</b><small>Adresse, Route, Spiele, Hinweise</small></span></span>
+      <span><span class="kopf-i"><svg class="i"><use href="#i-pin"/></svg></span><span><b>Halle</b><small>Adresse, Route, Spiele, Hinweise</small></span></span>
       <button class="textknopf zurueck" id="halle-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
     </div>
     <div class="spiel-kopf halle-kopf">
@@ -5145,6 +5242,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=329"></script>
+<script src="app.js?v=330"></script>
 </body>
 </html>
