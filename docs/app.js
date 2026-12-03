@@ -362,7 +362,53 @@
   // Manuelle Spiele, zusaetzliche Hallen und offizielle Hallen-Hinweise aus
   // Supabase. Der Workflow baut sie in daten.json ein; bis dahin ergaenzt die
   // App sie selbst (Spiele mit id "m:<uuid>" werden nicht doppelt angelegt).
-  var betreiber = { spiele: [], hallen: [], hinweise: {} };
+  var betreiber = { spiele: [], hallen: [], hinweise: {}, vereine: [] };
+  // Fassung 333: Vereins- und Ortszuordnungen aus der Pflege
+  // (vereine_extra) wendet jetzt auch die App an, nicht erst der naechste
+  // Lauf. Bis dahin stand ein eben zugeordneter Verein weiter unter "Nicht
+  // erkannt" - die Zuordnung sah aus wie gescheitert. Gesucht wird wie in
+  // esrw_ical.finde_halle: erst die Ortsangabe "in X", dann der
+  // Heimverein, notfalls ohne die letzten Worte ("EV Probe 1b" -> "EV Probe").
+  function vereinSchluessel(t) { return ausgeschrieben(t).replace(/\s+/g, ""); }
+  function zuordnungFuer(paarung, zuo) {
+    var p = String(paarung || "");
+    var m = p.match(/\bin\s+((?:(?!\s[-\u2013]\s).)+?)\s*!*\s*$/);
+    if (m && zuo[vereinSchluessel(m[1])]) return zuo[vereinSchluessel(m[1])];
+    var heim = p.split(/\s+[-\u2013]\s+/)[0].replace(/\s+in\s+.*$/, "").trim();
+    var w = heim.split(/\s+/);
+    while (w.length) {
+      var k = vereinSchluessel(w.join(" "));
+      if (k.length >= 3 && zuo[k]) return zuo[k];
+      w.pop();
+    }
+    return null;
+  }
+  function halleSetzen(s, halle) {
+    var adr = daten.adressen[halle] || "";
+    s.halle = halle; s.ort = halle + (adr ? ", " + adr : ""); s.halle_erkannt = true;
+    if (daten.hallen[halle]) s.koordinaten = daten.hallen[halle];
+  }
+  function zuordnungenAnwenden() {
+    var zuo = {}, n = 0;
+    (betreiber.vereine || []).forEach(function (z) {
+      if (z && z.verein && z.halle && daten.adressen[z.halle] !== undefined) zuo[vereinSchluessel(z.verein)] = z.halle;
+    });
+    if (!Object.keys(zuo).length) return 0;
+    var ersetzt = {};
+    (daten.spiele || []).forEach(function (s) {
+      if (s.halle_erkannt) return;
+      var halle = zuordnungFuer(s.paarung, zuo); if (!halle) return;
+      halleSetzen(s, halle); ersetzt[s.id || kennungVon(s)] = halle; n++;
+    });
+    (daten.personen || []).forEach(function (p) {
+      (p.spiele || []).forEach(function (s) {
+        if (s.halle_erkannt) return;
+        var halle = ersetzt[s.id || kennungVon(s)] || zuordnungFuer(s.paarung, zuo);
+        if (halle) halleSetzen(s, halle);
+      });
+    });
+    return n;
+  }
   function supabaseRest(pfad) {
     return holeCfg().then(function (cfg) {
       cfg = cfg || {};
@@ -379,6 +425,7 @@
     daten.adressen = daten.adressen || {}; daten.hallen = daten.hallen || {}; daten.hallen_hinweise = daten.hallen_hinweise || {};
     betreiber.hallen.forEach(function (h) { if (!h.name) return; if (daten.adressen[h.name] === undefined) daten.adressen[h.name] = h.adresse || ""; if (h.lat != null && h.lon != null && !daten.hallen[h.name]) daten.hallen[h.name] = [h.lat, h.lon]; });
     Object.keys(betreiber.hinweise).forEach(function (halle) { daten.hallen_hinweise[halle] = betreiber.hinweise[halle]; });
+    zuordnungenAnwenden();
     var vorhanden = {}; (daten.spiele || []).forEach(function (s) { if (s.id) vorhanden[s.id] = true; });
     var neu = false;
     betreiber.spiele.forEach(function (z) {
@@ -408,10 +455,12 @@
     return Promise.all([
       supabaseRest("spiele_manuell?select=id,beginn,treffpunkt,liga,paarung,halle,hinweis,besetzung,von,angelegt"),
       supabaseRest("hallen_extra?select=name,adresse,lat,lon"),
-      supabaseRest("hallen_notizen?select=halle,text&offiziell=eq.true&order=angelegt")
+      supabaseRest("hallen_notizen?select=halle,text&offiziell=eq.true&order=angelegt"),
+      supabaseRest("vereine_extra?select=verein,halle")
     ]).then(function (r) {
       if (r[0]) betreiber.spiele = r[0];
       if (r[1]) betreiber.hallen = r[1];
+      if (r[3]) betreiber.vereine = r[3];
       if (r[2]) { var hw = {}; r[2].filter(function (z) { return z.offiziell !== false && z.halle && z.text; }).forEach(function (z) { (hw[z.halle] = hw[z.halle] || []).push(z.text); }); betreiber.hinweise = hw; }
       var neu = betreiberAnwenden();
       korrekturenAnwenden();
@@ -5675,7 +5724,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { nachfrage: nachfrage, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -10074,6 +10123,7 @@
         if (o.korrekturen !== undefined) korrekturen = o.korrekturen;
         if (o.rechner !== undefined) rechner = o.rechner;
       },
+      zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,

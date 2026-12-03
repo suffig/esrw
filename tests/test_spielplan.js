@@ -1353,6 +1353,24 @@ pruefe(!P.istSpielNr("2026-10-03T19:00:00+02:00|A - B"), "eine Kennung ist keine
 pruefe(P.spielNr(P.kennungVon({ id: "k1" })) === P.spielNr("k1"), "die ID haengt an der Kennung, nicht an Anstoss und Paarung");
 
 
+// ------------------------------------------------- Zuordnung aus der Pflege
+// Fassung 333: eine Zuordnung (vereine_extra) wirkt jetzt sofort in der
+// App. Gesucht wird wie in esrw_ical.finde_halle - Ortsangabe vor
+// Heimverein, Mannschaftszusatz ("1b", "U17") faellt weg.
+console.log("\nZuordnung aus der Pflege");
+var ZUO = {};
+ZUO[P.vereinSchluessel("EV Probestadt")] = "Halle Probe";
+ZUO[P.vereinSchluessel("Essen")] = "Eishalle Essen";
+ZUO[P.vereinSchluessel("Düsseldorfer EG")] = "Halle D";
+gleich(P.zuordnungFuer("EV Probestadt - SC Gast", ZUO), "Halle Probe", "Heimverein genau");
+gleich(P.zuordnungFuer("EV Probestadt 1b - SC Gast", ZUO), "Halle Probe", "Heimverein mit Zusatz 1b");
+gleich(P.zuordnungFuer("EV Probestadt U17 - SC Gast", ZUO), "Halle Probe", "Heimverein mit Zusatz U17");
+gleich(P.zuordnungFuer("Duesseldorfer EG - X", ZUO), "Halle D", "Umlaut ausgeschrieben findet die Zuordnung");
+gleich(P.zuordnungFuer("SC Fremd - EV Probestadt in Essen", ZUO), "Eishalle Essen", "Ortsangabe vor Heimverein");
+gleich(P.zuordnungFuer("EV Probestadt - SC Gast in Essen !!!", ZUO), "Eishalle Essen", "Ortsangabe mit Ausrufezeichen");
+gleich(P.zuordnungFuer("SC Unbekannt - EV Probestadt", ZUO), null, "Gastverein zaehlt nicht");
+gleich(P.zuordnungFuer("EV - X", ZUO), null, "zu kurze Reste treffen nichts");
+
 // ------------------------------------------------------------- Ergebnis
 
 console.log("\n----------------------------------------------------------");

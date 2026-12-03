@@ -4853,6 +4853,32 @@
   /* Rechnungsblatt im Panel: drei Karten ineinander liessen der
      Spieleliste 250 px - die mittlere Ebene wird flach */
   .mg-panel .rechnung-karte { padding:0; border:0; background:transparent; box-shadow:none; }
+  /* ----- Fassung 333: Fotos und Dateien unter Notizen ----- */
+  .notiz-modus { display:flex; margin:0 0 12px; }
+  .notiz-modus button { flex:1 1 0; min-height:44px; }
+  .datei-filter { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 0 12px; padding-bottom:2px; }
+  .datei-filter::-webkit-scrollbar { display:none; }
+  .datei-chip { flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:999px; border:1px solid var(--linie);
+    background:var(--karte); color:var(--text); font:inherit; font-weight:700; font-size:var(--s-s); cursor:pointer; white-space:nowrap; }
+  .datei-chip.aktiv { background:var(--akzent); color:var(--akzent-text, #fff); border-color:transparent; }
+  .datei-gruppe { padding:12px 14px 14px; margin-bottom:12px; }
+  .datei-spiel { display:flex; flex-direction:column; gap:2px; min-height:44px; justify-content:center; margin-bottom:10px; color:var(--text); text-decoration:none; }
+  .datei-spiel b { font-size:var(--s-s); color:var(--dim); font-weight:700; }
+  .datei-spiel span { font-weight:800; }
+  .datei-raster { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px; }
+  .datei-kachel { position:relative; display:flex; flex-direction:column; justify-content:flex-end; gap:6px; aspect-ratio:1; min-width:0; padding:8px;
+    border-radius:12px; border:1px solid var(--linie); background:color-mix(in srgb, var(--text) 5%, var(--karte)); color:var(--text);
+    font:inherit; text-align:left; cursor:pointer; overflow:hidden; }
+  .datei-kachel > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .datei-kachel.mit-vorschau .datei-text { position:relative; margin:-8px; padding:18px 8px 8px; color:#fff;
+    background:linear-gradient(transparent, rgba(0,0,0,.65)); }
+  .datei-kachel.mit-vorschau .datei-text small { color:rgba(255,255,255,.85); }
+  .datei-symbol { flex:1 1 auto; display:grid; place-items:center; color:var(--akzent); }
+  .datei-symbol svg.i { width:28px; height:28px; }
+  .datei-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .datei-text b { font-size:var(--s-xs); line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .datei-text small { font-size:10.5px; color:var(--dim); line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .datei-kachel:active { transform:scale(.97); }
 </style>
 </head>
 <body>
@@ -5323,6 +5349,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=332"></script>
+<script src="app.js?v=333"></script>
 </body>
 </html>

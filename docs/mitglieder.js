@@ -9037,13 +9037,115 @@ window.Mitglieder = (function () {
     }).catch(function (e) { meldung(fehlerText(e), "warn"); return false; });
   }
 
+  // Fassung 333: unter "Notizen" auch alle Dateien zu den eigenen Spielen -
+  // Fotos und Dokumente aus dem Gespann (spiel_dokumente, v58: lesbar fuer
+  // jeden, der im Gespann stand) und die eigenen Belege aus der Abrechnung.
+  // Bisher lag jede Datei an ihrem Spiel, und wer einen Spielbericht
+  // suchte, musste wissen, an welchem.
+  var notizenAnsicht = "notizen", dateiFilter = "alle";
+  function notizenUmschalter() {
+    return h("div", { class: "modus notiz-modus", role: "tablist" }, [["notizen", "Notizen"], ["dateien", "Fotos und Dateien"]].map(function (m) {
+      var b = h("button", { type: "button", class: notizenAnsicht === m[0] ? "aktiv" : "", text: m[1],
+        onclick: function () { if (notizenAnsicht === m[0]) return; notizenAnsicht = m[0]; zeigeNotizen(); } });
+      b.setAttribute("role", "tab"); b.setAttribute("aria-selected", notizenAnsicht === m[0] ? "true" : "false");
+      return b;
+    }));
+  }
+  function istBild(name) { return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(String(name || "")); }
+  function dateienRendern() {
+    var ziel = h("div", { class: "dateien" }); inhalt.appendChild(ziel); ziel.appendChild(skelett(2));
+    var mein = profil && profil.slug;
+    var einsaetzeDa = Object.keys(einsaetze || {}).length ? Promise.resolve() : ladeEinsaetze().catch(function () {});
+    var doks = Promise.resolve(speichern(sb.from("spiel_dokumente").select("*").order("beginn", { ascending: false })))
+      .then(function (r) { return r && !r.error ? (r.data || []) : []; }, function () { return []; });
+    Promise.all([doks, einsaetzeDa]).then(function (erg) {
+      // Der Betreiber darf alle lesen - hier stehen trotzdem nur die eigenen Spiele
+      var liste = erg[0].filter(function (z) { return z.user_id === session.user.id || (z.gespann || []).indexOf(mein) >= 0; })
+        .map(function (z) {
+          return { quelle: "dokumente", pfad: z.pfad, titel: z.titel, art: z.art === "spielbericht" ? "Spielbericht" : z.art === "zusatzmeldung" ? "Zusatzmeldung" : "Dokument",
+                   von: z.user_id === session.user.id ? null : (String(z.name || "").split(",").reverse().join(" ").trim() || null),
+                   kennung: z.kennung, beginn: z.beginn, paarung: z.paarung, groesse: z.groesse };
+        });
+      var nachKennung = {}; alleSpiele().forEach(function (sp) { nachKennung[sp.kennung] = sp; });
+      Object.keys(einsaetze || {}).forEach(function (k) {
+        var e = einsaetze[k] || {}, sp = nachKennung[k] || {};
+        (e.belege || []).forEach(function (pfad) {
+          liste.push({ quelle: "belege", pfad: pfad, titel: String(pfad).split("/").pop().replace(/^\d+_/, ""), art: "Beleg",
+                       von: null, kennung: k, beginn: sp.beginn || e.beginn, paarung: sp.paarung || e.paarung });
+        });
+      });
+      leeren(ziel);
+      if (!liste.length) {
+        ziel.appendChild(leerBild("i-note", ["Noch keine Fotos oder Dateien. Dokumente hängst du auf der Spielseite an, Belege in der Abrechnung.",
+          h("a", { class: "anfrage leer-aktion", href: "#plan", text: "Zum Spielplan" })]));
+        return;
+      }
+      function passt(x, f) {
+        f = f || dateiFilter;
+        return f === "alle" || (f === "fotos" && istBild(x.titel || x.pfad))
+          || (f === "dokumente" && x.quelle === "dokumente" && !istBild(x.titel || x.pfad)) || (f === "belege" && x.quelle === "belege");
+      }
+      var FILTER = [["alle", "Alle"], ["fotos", "Fotos"], ["dokumente", "Dokumente"], ["belege", "Belege"]];
+      ziel.appendChild(h("div", { class: "datei-filter" }, FILTER.map(function (f) {
+        var n = liste.filter(function (x) { return passt(x, f[0]); }).length;
+        var b = h("button", { type: "button", class: "datei-chip" + (dateiFilter === f[0] ? " aktiv" : ""), text: f[1] + " · " + n,
+          onclick: function () { dateiFilter = f[0]; zeigeNotizen(); } });
+        b.setAttribute("aria-pressed", dateiFilter === f[0] ? "true" : "false");
+        return b;
+      })));
+      var gruppen = {}, folge = [];
+      liste.filter(function (x) { return passt(x); }).forEach(function (x) {
+        if (!gruppen[x.kennung]) { gruppen[x.kennung] = []; folge.push(x.kennung); }
+        gruppen[x.kennung].push(x);
+      });
+      folge.sort(function (a, b) { return String(gruppen[b][0].beginn || "") < String(gruppen[a][0].beginn || "") ? -1 : 1; });
+      if (!folge.length) ziel.appendChild(h("p", { class: "leer", text: "In dieser Auswahl liegt nichts." }));
+      var beobachter = window.IntersectionObserver ? new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { beobachter.unobserve(e.target); vorschauLaden(e.target); } });
+      }, { rootMargin: "200px" }) : null;
+      function vorschauLaden(kachel) {
+        var x = kachel._datei;
+        Promise.resolve(sb.storage.from(x.quelle).createSignedUrl(x.pfad, 3600)).then(function (r) {
+          if (!r || r.error || !r.data || !r.data.signedUrl) return;
+          var img = h("img", { alt: "", loading: "lazy" }); img.src = r.data.signedUrl;
+          img.onload = function () { kachel.classList.add("mit-vorschau"); };
+          img.onerror = function () { img.remove(); };
+          kachel.insertBefore(img, kachel.firstChild);
+        }).catch(function () {});
+      }
+      folge.forEach(function (k) {
+        var g = gruppen[k], erste = g[0], d = erste.beginn ? new Date(erste.beginn) : null;
+        var kopf = h("a", { class: "datei-spiel", href: "#spiel/" + encodeURIComponent(k) }, [
+          h("b", { text: d ? datum(d) + " · " + uhr(d) + " Uhr" : "Spiel" }),
+          h("span", { text: (erste.paarung || "") + " ›" })]);
+        var raster = h("div", { class: "datei-raster" });
+        g.forEach(function (x) {
+          var bild = istBild(x.titel || x.pfad);
+          var kachel = h("button", { type: "button", class: "datei-kachel" + (bild ? " ist-bild" : ""), title: x.titel,
+            onclick: function () { if (x.quelle === "belege") belegOeffnen(x.pfad); else dokumentOeffnen(x.pfad); } }, [
+            bild ? null : h("span", { class: "datei-symbol" }, [ikone(x.quelle === "belege" ? "i-euro" : "i-note")]),
+            h("span", { class: "datei-text" }, [
+              h("b", { text: x.titel }),
+              h("small", { text: x.art + (x.von ? " · von " + x.von : "") + (x.groesse ? " · " + dokumentGroesse(x.groesse) : "") })])
+          ].filter(Boolean));
+          kachel._datei = x;
+          raster.appendChild(kachel);
+          if (bild) { if (beobachter) beobachter.observe(kachel); else vorschauLaden(kachel); }
+        });
+        ziel.appendChild(h("div", { class: "karte datei-gruppe" }, [kopf, raster]));
+      });
+    });
+  }
   function zeigeNotizen() {
     leeren(inhalt);
+    inhalt.appendChild(notizenUmschalter());
+    if (notizenAnsicht === "dateien") { dateienRendern(); return; }
     inhalt.appendChild(skelett(2));
     sb.from("spielnotizen").select("*").eq("user_id", session.user.id).order("beginn", { ascending: false }).then(function (r) {
       if (r.error) throw r.error;
       var alle = r.data || [];
       leeren(inhalt);
+      inhalt.appendChild(notizenUmschalter());
       var suche = h("input", { type: "search", placeholder: "Notizen durchsuchen …" });
       var liste = h("div");
       function rendern() {
@@ -10011,11 +10113,18 @@ window.Mitglieder = (function () {
   // damit Geld in der Abrechnung. Die Liste in "Hallen und Zuordnung"
   // sprang ueber vergangene Spiele hinweg und verschwieg also genau die
   // Faelle, die schon wehtun.
+  // Steht "in X" am Ende der Paarung, sucht der Lauf zuerst nach dem Ort X -
+  // dann muss X zugeordnet werden, nicht der Heimverein (Fassung 333).
+  function luekenSchluessel(s) {
+    var m = String(s.paarung || "").match(/\bin\s+((?:(?!\s[-\u2013]\s).)+?)\s*!*\s*$/);
+    return m ? m[1].trim() : heimVereinVon(s).replace(/\s+in\s+.*$/, "").trim();
+  }
+  function betreiberNeu() { return ctx && ctx.betreiberNeu ? Promise.resolve(ctx.betreiberNeu()).catch(function () {}) : Promise.resolve(); }
   function hallenLuecken() {
     var offen = {};
     ((ctx && ctx.daten && ctx.daten.spiele) || []).forEach(function (s) {
       if (s.halle_erkannt) return;
-      var heim = heimVereinVon(s);
+      var heim = luekenSchluessel(s);
       if (!heim) return;
       if (!offen[heim]) offen[heim] = { spiele: 0, vergangen: 0 };
       offen[heim].spiele++;
@@ -10391,6 +10500,7 @@ window.Mitglieder = (function () {
   // Admin -> Hallen und Vereine: fehlende Zuordnungen ohne Commit nachtragen
   function hallenPflegeRendern(box) {
     var hallenNamen = Object.keys(ctx.daten.adressen || {}).sort(function (a, b) { return a.localeCompare(b, "de"); });
+    if (!hallenNamen.length) box.appendChild(h("p", { class: "meta", text: "Die Hallenliste ist noch nicht geladen – kurz warten oder die Seite neu öffnen." }));
     function hallenWahl() { return h("select", { class: "mg-select" }, [h("option", { value: "", text: "Halle wählen" })].concat(hallenNamen.map(function (n) { return h("option", { value: n, text: n }); }))); }
     function neu() { leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Hallen und Zuordnung"])); hallenPflegeRendern(box); }
     leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Hallen und Zuordnung"]));
@@ -10414,11 +10524,16 @@ window.Mitglieder = (function () {
         box.appendChild(h("div", { class: "sperre" + (z.vergangen ? " dringend" : "") }, [
           h("span", {}, [h("b", { text: heim }), h("small", { class: "meta", style: "display:block", text: sagt })]),
           h("span", { style: "display:flex;gap:6px;align-items:center" }, [wahl, h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
-            if (!wahl.value) return;
-            sb.from("vereine_extra").upsert({ verein: heim, halle: wahl.value, von: profil.name || profil.slug }, { onConflict: "verein" }).then(function (r) {
-              if (r.error) { meldung(fehlerText(r.error) + (/vereine_extra/.test(r.error.message || "") ? ", schema.sql (v13) ausführen." : ""), "warn"); return; }
-              kurzMeldung(heim + " → " + wahl.value + " ✓ (Kalender beim nächsten Lauf)", "gut"); neu();
-            });
+            if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
+            var knopf = this, halle = wahl.value; knopf.disabled = true;
+            Promise.resolve(sb.from("vereine_extra").upsert({ verein: heim, halle: halle, von: profil.name || profil.slug }, { onConflict: "verein" })).then(function (r) {
+              if (r && r.error) { knopf.disabled = false; meldung(fehlerText(r.error) + (/vereine_extra/.test(r.error.message || "") ? ", schema.sql (v13) ausführen." : ""), "warn"); return; }
+              // Erst neu zeichnen, wenn die App die Zuordnung angewendet hat -
+              // sonst stand der Verein gleich wieder in der Liste.
+              return betreiberNeu().then(function () {
+                kurzMeldung(heim + " → " + halle + " ✓ In der App sofort, im Kalender beim nächsten Lauf.", "gut"); neu();
+              });
+            }).catch(function (e) { knopf.disabled = false; meldung("Zuordnung nicht gespeichert: " + fehlerText(e), "warn"); });
           } })])
         ]));
       });
@@ -10428,8 +10543,12 @@ window.Mitglieder = (function () {
     var vwahl = hallenWahl();
     box.appendChild(h("details", { class: "tausch", style: "margin-top:8px" }, [h("summary", { text: "Verein oder Ort einer Halle zuordnen" }),
       h("div", { class: "mg-form" }, [verein, vwahl, h("button", { type: "button", class: "anfrage", text: "Speichern", onclick: function () {
-        var v = verein.value.trim(); if (!v || !vwahl.value) return;
-        sb.from("vereine_extra").upsert({ verein: v, halle: vwahl.value, von: profil.name || profil.slug }, { onConflict: "verein" }).then(function (r) { if (r.error) { meldung(fehlerText(r.error), "warn"); return; } kurzMeldung("Zugeordnet ✓", "gut"); neu(); });
+        var v = verein.value.trim();
+        if (!v || !vwahl.value) { meldung(!v ? "Verein oder Ort eintragen." : "Erst eine Halle wählen.", "warn"); return; }
+        Promise.resolve(sb.from("vereine_extra").upsert({ verein: v, halle: vwahl.value, von: profil.name || profil.slug }, { onConflict: "verein" })).then(function (r) {
+          if (r && r.error) { meldung(fehlerText(r.error), "warn"); return; }
+          return betreiberNeu().then(function () { kurzMeldung("Zugeordnet ✓", "gut"); neu(); });
+        }).catch(function (e) { meldung("Zuordnung nicht gespeichert: " + fehlerText(e), "warn"); });
       } })])]));
     // Neue Halle
     var hname = h("input", { type: "text", placeholder: "Hallenname", maxlength: "80" });
@@ -10448,7 +10567,10 @@ window.Mitglieder = (function () {
         if (lat == null) { meldung("Erst die Adresse suchen lassen. Ohne Koordinaten gibt es keine Karte, kein Wetter und keine Strecke.", "warn"); return; }
         sb.from("hallen_extra").upsert({ name: n, adresse: hadresse.value.trim(), lat: lat, lon: lon, von: profil.name || profil.slug }, { onConflict: "name" }).then(function (r) {
           if (r.error) { meldung(fehlerText(r.error) + (/hallen_extra/.test(r.error.message || "") ? ", schema.sql (v13) ausführen." : ""), "warn"); return; }
-          kurzMeldung("Halle angelegt ✓", "gut"); document.dispatchEvent(new CustomEvent("mg-betreiber")); setTimeout(neu, 800);
+          // Die neue Halle muss in der Auswahl stehen - bis Fassung 332 wurde
+          // nach festen 800 ms neu gezeichnet, und dauerte das Laden laenger,
+          // fehlte sie dort, und die Zuordnung ging nicht.
+          kurzMeldung("Halle angelegt ✓", "gut"); betreiberNeu().then(neu);
         });
       } })])]));
     // Bestehende Zuordnungen
@@ -10457,7 +10579,7 @@ window.Mitglieder = (function () {
       if (!v.length && !hl.length) return;
       var det = h("details", { class: "tausch", style: "margin-top:8px" }, [h("summary", { text: "Eingetragen: " + hl.length + " Hallen, " + v.length + " Zuordnungen" })]);
       hl.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.name }), h("small", { class: "meta", style: "display:block", text: x.adresse || "" })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { sb.from("hallen_extra").delete().eq("name", x.name).then(function () { document.dispatchEvent(new CustomEvent("mg-betreiber")); neu(); }); } })])); });
-      v.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.verein }), h("small", { class: "meta", style: "display:block", text: "→ " + x.halle })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { sb.from("vereine_extra").delete().eq("verein", x.verein).then(function () { neu(); }); } })])); });
+      v.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.verein }), h("small", { class: "meta", style: "display:block", text: "→ " + x.halle })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { sb.from("vereine_extra").delete().eq("verein", x.verein).then(function () { return betreiberNeu(); }).then(function () { neu(); }); } })])); });
       box.appendChild(det);
     }).catch(function () {});
   }
