@@ -5202,6 +5202,15 @@
   :root .mg-weg-erklaerung { padding:12px 14px; margin:8px 0; }
   :root .mg-weg-erklaerung p { margin:0 0 6px; font-size:var(--s-m); line-height:1.4; }
   :root .mg-weg-erklaerung .textknopf { min-height:44px; }
+  /* Fassung 342: Kollegenliste - Anrufen, WhatsApp, Kopieren waren 36 x 40,
+     der Kopf zum Profil 34 px hoch */
+  :root[data-design="neu"] .telefon-zeile .ikon-knopf { width:44px; height:44px; }
+  :root .telefon-zeile .kontakt-kopf.kontakt-link { min-height:44px; align-items:center; }
+  /* Fassung 342: Datum, Uhrzeit, Teilen und eine lange Liga ("Sen. Pokal NRW")
+     brauchen bei 375 px mehr als die Kopfzeile hat; flex-shrink:0 (339)
+     liess die Pille rechts aus der Karte ragen, abgeschnitten ohne Zeichen.
+     Jetzt schrumpft sie nur, wenn es eng wird, und endet dann auf "...". */
+  .kopfzeile > .liga { flex-shrink:1; min-width:3.5em; text-overflow:ellipsis; }
 </style>
 </head>
 <body>
@@ -5674,6 +5683,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=341"></script>
+<script src="app.js?v=342"></script>
 </body>
 </html>

@@ -5481,7 +5481,7 @@ window.Mitglieder = (function () {
       speichereEinsatz(sp, aend);
       n++;
     });
-    if (n) kurzMeldung(n + (n === 1 ? " Spiel" : " Spiele") + " automatisch ausgefüllt. Bitte prüfen und Auslagen oder Belege ergänzen.", "gut");
+    if (n) kurzMeldung(n + (n === 1 ? " Spiel" : " Spiele") + " automatisch ausgefüllt. Kurz drüberschauen, bestätigen und Auslagen oder Belege ergänzen.", "gut");
     return n;
   }
 
@@ -6729,7 +6729,7 @@ window.Mitglieder = (function () {
         schrittModus = true; schrittWeg = {}; schrittLetzte = null; rendereAbrechnung(); } }));
     var abhakbar = liste.filter(nichtAbgehakt);
     if (abhakbar.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-alleabhaken",
-      text: "Alle " + abhakbar.length + " abhaken", onclick: function () { alleAbhaken(abhakbar); } }));
+      text: "Alle " + abhakbar.length + (st === "fehlt" ? " ohne Rechnung abhaken" : " abhaken"), onclick: function () { alleAbhaken(abhakbar); } }));
     var vorschlaege = st === "fehlt" || st === "abrechnen" ? [] : liste.filter(function (sp) {
       return new Date(sp.beginn) < new Date() && gerechnetText(einsaetze[sp.kennung]) && !hatLuecke(sp);
     });
@@ -6863,7 +6863,6 @@ window.Mitglieder = (function () {
     leeren(inhalt);
     var spiele = saisonSpiele(gewaehlteSaison);
     rechnungsstandLaden();
-    anfangsStufeSetzen(spiele);
     // In der Eintrage-Stufe liegen die Felder offen; sonst die Karten,
     // die mehr zeigen als drei Zahlen.
     // Frueher: in der Eintrage-Stufe die Zeilen, sonst die Karten. Seit
@@ -6874,7 +6873,6 @@ window.Mitglieder = (function () {
     // Abweichungskasten nicht, und genau um den geht es hier. Nur fuer
     // diese Stufe - bis Fassung 284 wurde die Wahl hier ueberschrieben
     // und war in jeder anderen Stufe danach weg.
-    var zeilenAnsicht = schnellModus && arbeitsStufe() !== "fehlt";
     // Erst nachsehen, was schon dasteht, dann die Luecken fuellen -
     // sonst lernt die App aus dem, was sie selbst gerade eingetragen
     // hat. Ueber alle Saisons, nicht nur die gewaehlte: die Liga von
@@ -6896,6 +6894,12 @@ window.Mitglieder = (function () {
       if (kz) kurzMeldung(kz + (kz === 1 ? " Strecke" : " Strecken") + " von der Luftlinie auf die Route umgestellt.", "gut");
     }
     automatischVorbelegen(spiele, hallenOhneRoute(spiele).length > 0);
+    // Fassung 342: die Stufe erst nach dem Vorbelegen waehlen. Davor hatten
+    // die Spiele noch Luecken, die Seite ging auf "Pruefen" auf - und dort
+    // stand nach dem Fuellen "Alles geprueft", waehrend 955 Euro unter
+    // "Abrechnen" warteten.
+    anfangsStufeSetzen(spiele);
+    var zeilenAnsicht = schnellModus && arbeitsStufe() !== "fehlt";
     // Die Strecken kommen nach - die Seite steht schon, waehrend der
     // Routendienst antwortet (350 ms Pause je Halle).
     if (!streckenLaeuft) {
@@ -7282,14 +7286,23 @@ window.Mitglieder = (function () {
     // bedeutet haette: nichts ist bezahlt.
     // Stehen in "Geld" offene Rechnungen ohne Spiele, ist "keine Spiele"
     // nur verwirrend - die Arbeit steht ja schon darueber.
-    else if (!liste.length && !((nurUnterwegs || nurUnbezahlt) && inhalt.querySelector(".rg-offenblock")))
+    else if (!liste.length && !((nurUnterwegs || nurUnbezahlt) && inhalt.querySelector(".rg-offenblock"))) {
       inhalt.appendChild(h("p", { class: "leer", text:
       nurOffene ? (kmFehltOhneHeimat(spiele) ? "Beträge wie in der Ordnung ✓ Es fehlen nur noch die Kilometer: dafür oben die Heimatadresse eintragen."
         : "Alles geprüft: Angaben vollständig, Beträge wie in der Ordnung ✓")
       : nurOhneRechnung ? "Für alle gespielten Spiele ist eine Rechnung geschrieben ✓"
       : nurUnbezahlt ? "Alles abgehakt, das Geld ist da ✓"
+      // Fassung 342: "Geld" fehlte hier und sagte "Keine Spiele in dieser Auswahl"
+      : nurUnterwegs ? (spiele.some(istErledigt) ? "Alles abgehakt, das Geld ist da ✓"
+        : "Noch keine Rechnung unterwegs. Sobald eine geschrieben ist, wartest du hier aufs Geld.")
       : nurErledigt ? "Noch nichts abgehakt. Sobald Geld ankommt, hakst du das Spiel ab."
       : "Keine Spiele in dieser Auswahl." }));
+      // Fassung 342: "Alles geprueft" - und dann? Der naechste Schritt als Knopf.
+      var weiterAb = (nurOffene || nurUnterwegs) && aufRechnung ? spiele.filter(zumAbrechnen).length : 0;
+      if (weiterAb) inhalt.appendChild(h("button", { type: "button", class: "mg-neben mg-weiter-stufe",
+        text: (nurOffene ? "Weiter zu „Abrechnen“: " : "Zu „Abrechnen“: ") + weiterAb + (weiterAb === 1 ? " Spiel wartet ›" : " Spiele warten ›"),
+        onclick: function () { anfangGesetzt = true; nurOffene = false; nurOhneRechnung = true; rendereAbrechnung(); window.scrollTo(0, 0); } }));
+    }
 
     // Nach Monat gruppiert: Anzahl, Summe, fehlende Betraege
     var monat = null, gruppe = null;
@@ -7297,7 +7310,10 @@ window.Mitglieder = (function () {
       var d = new Date(sp.beginn), m = d.getFullYear() + "-" + d.getMonth();
       if (m !== monat) {
         monat = m;
-        var imMonat = spiele.filter(function (x) { var y = new Date(x.beginn); return y.getFullYear() + "-" + y.getMonth() === m; });
+        // Fassung 342: In "Pruefen" stand "5 Spiele · 650 Euro" ueber zwei
+        // Karten. In den Arbeitsstufen zaehlt der Kopf, was darunter steht;
+        // zum Nachsehen weiter der ganze Monat.
+        var imMonat = (stufeZumNachsehen() ? spiele : liste).filter(function (x) { var y = new Date(x.beginn); return y.getFullYear() + "-" + y.getMonth() === m; });
         var summeMonat = 0, fehlt = 0; imMonat.forEach(function (x) { var e = einsaetze[x.kennung]; summeMonat += e ? (betragFuer(x, e).betrag || 0) : 0; if (new Date(x.beginn) < new Date() && (!e || e.verguetung == null)) fehlt++; });
         var kopf = h("div", { class: "mg-monat" }, [h("span", {}, [h("b", { text: MONATE[d.getMonth()] + " " + d.getFullYear() }),
           // "0,00 EUR" klingt nach einem Monat ohne Geld - gemeint ist
@@ -8165,17 +8181,26 @@ window.Mitglieder = (function () {
           var person = ctx.personMit(slug);
           if (!person) return [];
           var grenze = Date.now() - (tage || 21) * 86400000;
-          return person.spiele.filter(function (s) {
-            if (!s.vergangen || new Date(s.beginn).getTime() < grenze) return false;
-            var e = einsaetze[kennungVon(s)];
-            // Abgehakt heisst erledigt, auch ohne Betrag - bis Fassung 318
-            // blieb der Hinweis bei solchen Spielen drei Wochen stehen.
-            if (e && e.bezahlt) return false;
-            return !e || e.verguetung == null;
-          }).map(function (s) {
-            var b = sollBetrag(s);
-            return { text: datum(new Date(s.beginn)) + " " + s.paarung,
-                     betrag: b, betragText: b != null ? euro(b) : null };
+          // Fassung 342: Gezaehlt wurden nur Spiele ohne Betrag. Die
+          // Abrechnung traegt Betraege aber selbst ein - danach stand auf
+          // Start "1 Spiel abrechnen", in der Abrechnung "12 warten auf ihre
+          // Rechnung". Jetzt: gespielt, nicht abgehakt, keine Rechnung.
+          return rechnungenLaden().then(function (rgs) {
+            var drauf = {};
+            (rgs || []).forEach(function (rg) { (rg.kennungen || []).forEach(function (k) { drauf[k] = 1; }); });
+            return person.spiele.filter(function (s) {
+              if (!s.vergangen || new Date(s.beginn).getTime() < grenze) return false;
+              var k = kennungVon(s), e = einsaetze[k];
+              // Abgehakt heisst erledigt, auch ohne Betrag - bis Fassung 318
+              // blieb der Hinweis bei solchen Spielen drei Wochen stehen.
+              if (e && e.bezahlt) return false;
+              return !drauf[k];
+            }).map(function (s) {
+              var e = einsaetze[kennungVon(s)];
+              var b = e && e.verguetung != null ? betragFuer(s, e).betrag : sollBetrag(s);
+              return { text: datum(new Date(s.beginn)) + " " + s.paarung,
+                       betrag: b, betragText: b != null ? euro(b) : null };
+            });
           });
         });
       });
@@ -9234,7 +9259,8 @@ window.Mitglieder = (function () {
       }
       var gespann = gespannSlugs();
       var alle = telefonbuchZeilen(d, gespann);
-      var gesamt = ((ctx.daten && ctx.daten.personen) || []).length;
+      // Fassung 342: "von 4 Kollegen" zaehlte einen selbst mit
+      var gesamt = ((ctx.daten && ctx.daten.personen) || []).filter(function (x) { return !profil || x.slug !== profil.slug; }).length;
       var mitNr = alle.filter(function (z) { return z.telefon; }).length;
       var mitAdr = alle.filter(function (z) { return z.anschrift; }).length;
       kopf.textContent = mitNr + (mitNr === 1 ? " Nummer" : " Nummern")
@@ -9247,7 +9273,18 @@ window.Mitglieder = (function () {
         });
         leeren(liste);
         if (!treffer.length) {
-          liste.appendChild(h("p", { class: "leer", text: alle.length ? "Niemand gefunden." : "Noch keine Nummern eingetragen." }));
+          if (alle.length) liste.appendChild(h("p", { class: "leer", text: "Niemand gefunden." }));
+          else liste.appendChild(h("div", { class: "leer" }, [
+            h("p", { text: "Noch hat niemand eine Nummer freigegeben." }),
+            fn("mitfahren") ? h("button", { type: "button", class: "mg-neben", text: "Meine Nummer freigeben",
+              onclick: function () {
+                zeigeReiter("profil");
+                // Das Feld steht weit unten im Profil - gleich dorthin
+                setTimeout(function () {
+                  var tel = inhalt.querySelector("input[type=tel]");
+                  if (tel) { tel.scrollIntoView({ block: "center" }); tel.focus({ preventScroll: true }); }
+                }, 300);
+              } }) : null]));
           return;
         }
         // Gespann zuerst, mit einer Zwischenzeile - danach der Rest
@@ -9272,6 +9309,8 @@ window.Mitglieder = (function () {
         treffer.forEach(function (z) { liste.appendChild(telefonZeile(z)); });
       }
       suche.addEventListener("input", zeichne);
+      // Ein Suchfeld ueber einer leeren Liste sucht nichts
+      if (!alle.length) suche.remove();
       zeichne();
     });
   }

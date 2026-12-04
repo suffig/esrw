@@ -242,7 +242,12 @@
   function korrekturAnwendenAuf(s) {
     var k = korrekturen[kennungVon(s)];
     if (!k) {
-      if (s._orig) { s.beginn = s._orig.beginn; s.treffpunkt = s._orig.treffpunkt; s.halle = s._orig.halle; s.ort = s._orig.ort; if (s._orig.koordinaten !== undefined) s.koordinaten = s._orig.koordinaten; s.vergangen = new Date(s.beginn) < Date.now(); }
+      if (s._orig) { s.beginn = s._orig.beginn; s.treffpunkt = s._orig.treffpunkt; s.halle = s._orig.halle; s.ort = s._orig.ort; if (s._orig.koordinaten !== undefined) s.koordinaten = s._orig.koordinaten; }
+      // Fassung 342: "vergangen" rechnet der Workflow beim Erzeugen - die
+      // App laedt daten.json aber nur neu, wenn sich die Marke aendert.
+      // Ein Spiel von gestern stand sonst im Plan unter "Vergangen",
+      // obwohl der Schalter dafuer aus war.
+      s.vergangen = new Date(s.beginn) < Date.now();
       if (s.korrektur && s.korrektur._app) s.korrektur = null;
       return;
     }
@@ -1097,6 +1102,9 @@
     // Neulinge bekommen das Onboarding, nicht die Aenderungsliste
     if (!profil || !profil.slug) { schreiben("neu-gesehen", NEUIGKEITEN.version); box.classList.add("versteckt"); return; }
     if (lesen("neu-gesehen") === NEUIGKEITEN.version) { box.classList.add("versteckt"); return; }
+    // Fassung 342: Auf diesem Geraet noch nie geoeffnet - dann ist alles neu,
+    // und die Liste stand neben "Erste Schritte" als zweite Aufgabe.
+    if (!lesen("neu-gesehen")) { schreiben("neu-gesehen", NEUIGKEITEN.version); box.classList.add("versteckt"); return; }
     var ul = el("neu-liste"); ul.innerHTML = "";
     NEUIGKEITEN.punkte.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
     var auf = el("neu-auf"), zahlN = NEUIGKEITEN.punkte.length;
@@ -1265,7 +1273,10 @@
   }
   function ligaPille(liga) {
     var l = document.createElement("span"); l.className = "liga"; l.textContent = ligaKurz(liga);
-    if (ligaKurz(liga) !== liga) { l.title = liga; l.setAttribute("aria-label", liga); }
+    // Fassung 342: der volle Name immer im title - auch der ungekuerzte
+    // kann in der Kopfzeile mit "..." enden, wenn der Platz nicht reicht
+    l.title = liga;
+    if (ligaKurz(liga) !== liga) l.setAttribute("aria-label", liga);
     var f = ligaFarbe(liga); l.style.background = f.bg; l.style.color = f.fg; l.setAttribute("data-farbe", "1");
     return l;
   }
@@ -2484,6 +2495,9 @@
     var g = grussText(new Date(), vorname(p.name), p.spiele);
     box.innerHTML = "";
     var b = document.createElement("b"); b.textContent = g.gruss; box.appendChild(b);
+    // Fassung 342: "Naechstes Spiel in 8 Tagen." stand direkt ueber der
+    // Kopfkarte mit "IN 8 TAGEN" - nur der Satz ohne Zusatz faellt weg.
+    if (/^Nächstes Spiel in \d+ Tagen\.$/.test(g.lage)) return;
     var sm = document.createElement("small"); sm.textContent = g.lage; box.appendChild(sm);
   }
   // Wer mit wem im Auto sitzt, aus den Eintraegen von "Zusammen fahren"
@@ -3385,7 +3399,7 @@
         var mit = offen.filter(function (o) { return o.betrag != null; }), summe = 0;
         mit.forEach(function (o) { summe += o.betrag; });
         aufgabeChip(leiste, offen.length === 1 ? "1 Spiel abrechnen" : offen.length + " Spiele abrechnen",
-          summe ? euroText(summe) + " warten" : "", "#mitglieder", "orange");
+          summe ? euroText(summe) + " warten" : "", "#mitglieder/abrechnung", "orange");
       }
       lauf.offenN = offen && offen.length ? offen.length : 0;
       // Danach: Rechnungen, auf die seit ueber 30 Tagen kein Geld kam.
@@ -3619,7 +3633,10 @@
   function planModus() { if (planModusEinmal) return planModusEinmal; var m = lesen("plan-modus"); return m === "liste" || m === "monat" || m === "woche" ? m : (lesen("plan-kompakt") === "1" ? "liste" : "karten"); }
   var schnellWahl = null, planWocheStart = null;
   function schnellAnzeigen() {
-    Array.prototype.forEach.call(el("plan-schnell").querySelectorAll(".chip"), function (c) { c.classList.toggle("aktiv", c.getAttribute("data-schnell") === schnellWahl); });
+    Array.prototype.forEach.call(el("plan-schnell").querySelectorAll(".chip"), function (c) {
+      var an = c.getAttribute("data-schnell") === schnellWahl;
+      c.classList.toggle("aktiv", an); c.setAttribute("aria-pressed", an ? "true" : "false");
+    });
   }
 
   // Wochenansicht: sieben Tage, jeder Tag ein Block (Desktop: Spalten)
@@ -3706,6 +3723,7 @@
       var z = document.createElement("i"); z.className = "liga-zahl"; z.textContent = zahl; c.appendChild(z);
       if (farbe) c.style.borderLeftColor = farbe;
       c.addEventListener("click", fn);
+      chipAlsKnopf(c, aktiv);
       return c;
     }
     ziel.appendChild(ligaChip("Alle", spiele.length, !Object.keys(ligenWahl).length, function () { ligenWahl = {}; zeigePlan(); }));
@@ -3919,6 +3937,17 @@
   function filterMerken() {
     try { sessionStorage.setItem("plan-filter", JSON.stringify({ v: el("plan-vergangene").checked, o: el("plan-offen").checked, h: el("plan-hallen").checked, m: el("plan-meine").checked, l: ligenWahl, s: el("plan-filter").value })); } catch (e) {}
   }
+  // Fassung 342: Auf einem neuen Geraet kommt der eigene Name erst mit dem
+  // Konto (mg-profil) - nach filterLaden(). "nur meine Spiele" blieb dann
+  // aus, je nachdem, was schneller war. Wer den Schalter selbst bewegt
+  // hat, behaelt seine Wahl.
+  var meineVonHand = false;
+  function meineVorgabe() {
+    var m = el("plan-meine");
+    if (!m || meineVonHand || m.checked || lesen("plan-meine-aus") === "1") return;
+    m.checked = true;
+    if (!el("plan").classList.contains("versteckt")) zeigePlan(); else filterMerken();
+  }
   function filterLaden() {
     try {
       var f = JSON.parse(sessionStorage.getItem("plan-filter") || "null");
@@ -3960,13 +3989,16 @@
   var PLAN_SOFORT = 24, PLAN_STUECK = 60;
   function zeigePlan() {
     planLauf++; planRest = null;
+    // Fassung 342: erst die Schalter zeigen, dann zaehlen. filterAktiv()
+    // zaehlt nur sichtbare - beim ersten Oeffnen stand "nur meine Spiele"
+    // an, der Filterknopf ohne Zahl und darunter "Kein Treffer".
+    el("plan-hallen-label").classList.toggle("versteckt", !meineHallen());
+    el("plan-meine-label").classList.toggle("versteckt", !(profil && profil.slug));
     filterAktiv();
     aenderungenKnopf();
     var modus = planModus();
     if (el("plan-monate")) el("plan-monate").classList.add("versteckt");
     Array.prototype.forEach.call(el("plan-modus").querySelectorAll("button"), function (b) { b.classList.toggle("aktiv", b.getAttribute("data-modus") === modus); });
-    el("plan-hallen-label").classList.toggle("versteckt", !meineHallen());
-    el("plan-meine-label").classList.toggle("versteckt", !(profil && profil.slug));
     zeigeLigen(planGefiltert(planModus() === "monat", true));
     filterHoehe();
     var ziel = el("plan-liste");
@@ -4059,6 +4091,12 @@
     // Gefiltert und nichts gefunden: der Weg zurueck ist wichtiger als der
     // Weg zum naechsten Spiel - sonst kommt man aus der Filterung nur
     // heraus, indem man sie im Blatt oben einzeln zuruecknimmt.
+    // Nur "nur meine Spiele" an, und man hat keins im Plan: das ist kein
+    // Filterproblem, sondern die Antwort. Der Weg fuehrt zu allen Spielen.
+    if (gefiltert && el("plan-meine").checked && filterAktiv() === 1 && !el("plan-filter").value.trim()) return leerZustand(
+      "Du hast gerade kein Spiel im Plan. Angezeigt werden nur deine (Filter „nur meine Spiele“).",
+      { label: gesamt === 1 ? "Das eine Spiel zeigen" : "Alle " + gesamt + " Spiele zeigen",
+        fn: function () { meineVonHand = true; el("plan-meine").checked = false; zeigePlan(); } }, "i-suche");
     if (gefiltert) return leerZustand(
       (gesamt === 1
         ? "Kein Treffer. Im Plan steht ein Spiel, die Auswahl oben lässt es nicht durch."
@@ -4111,12 +4149,30 @@
     d.addEventListener("click", function (ev) { if (ev.target.closest("a, button")) return; location.hash = "spiel/" + encodeURIComponent(kennungVon(s)); });
     return d;
   }
+  // Fassung 342: Die Chips im Filterblatt sind <span> - fuer den Finger
+  // egal, fuer Tastatur und Screenreader waren sie kein Knopf und ihr
+  // Zustand unsichtbar. Als <button> aendert sich das Aussehen; deshalb
+  // Rolle, Fokus und Zustand hier.
+  function chipAlsKnopf(c, an) {
+    c.setAttribute("role", "button"); c.tabIndex = 0;
+    c.setAttribute("aria-pressed", an ? "true" : "false");
+    if (c._taste) return;
+    c._taste = true;
+    c.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); c.click(); }
+    });
+  }
   function planZeile(s, beginn) {
     var z = document.createElement("div"); z.className = "zeile" + (s.vergangen ? " war" : "") + (istMeins(s) ? " meins" : "");
     var zeit = document.createElement("span"); zeit.className = "zeit"; zeit.textContent = uhr(beginn);
     var mitte = document.createElement("span");
     var titel = document.createElement("span"); titel.textContent = (s.liga ? s.liga + ": " : "") + s.paarung;
-    var klein = document.createElement("small"); klein.appendChild(hallenLink(s.halle));
+    var klein = document.createElement("small");
+    // Fassung 342: unter "Vergangen" standen elf Spiele aus vier Monaten
+    // nur mit Uhrzeit. Ausser bei Heute und Morgen gehoert das Datum dazu.
+    var zr = zeitraum(beginn)[0];
+    if (zr !== "heute" && zr !== "morgen") klein.appendChild(document.createTextNode(datumKurz(beginn) + " · "));
+    klein.appendChild(hallenLink(s.halle));
     mitte.appendChild(titel); mitte.appendChild(klein);
     var wer = document.createElement("span"); wer.className = "zeile-wer"; besetzungOder(s, wer);
     z.appendChild(zeit); z.appendChild(mitte); z.appendChild(wer);
@@ -5205,7 +5261,7 @@
     if (!kommend.length) {
       var zuletzt = (istIch || fremdeErlaubt) && p.statistik && p.statistik.letzte;
       ziel.appendChild(leerZustand(p.spiele.length || !zuletzt
-        ? "Zurzeit keine Einteilung. Der Kalender füllt sich von allein."
+        ? "Zurzeit keine Einteilung. Neue erscheinen hier von selbst."
         : "Zurzeit keine Einteilung, zuletzt im Einsatz am " + zuletzt.split("-").reverse().join(".") + ".",
         { label: "Spielplan ansehen", href: "#plan" }, "i-cal"));
     }
@@ -9296,7 +9352,7 @@
       return true;
     }
     profil = { slug: p.slug, name: p.name, gesehen: {}, begonnen: false };
-    profilSchreiben(); schreiben("person", null); avatarKopf();
+    profilSchreiben(); schreiben("person", null); avatarKopf(); meineVorgabe();
     // Stand gerade die Namensliste da, gehoert jetzt die eigene Seite hin
     if (!el("auswahl").classList.contains("versteckt")) zeigePerson(p);
     return true;
@@ -9319,7 +9375,7 @@
     var slug = e.detail && e.detail.slug, p = slug && personMit(slug);
     if (!p || (profil && profil.slug === slug)) return;
     profil = { slug: p.slug, name: p.name, gesehen: {}, begonnen: false };
-    profilSchreiben(); schreiben("person", null); avatarKopf();
+    profilSchreiben(); schreiben("person", null); avatarKopf(); meineVorgabe();
     toast("„Start“ zeigt jetzt " + p.name, "gut");
   });
   document.addEventListener("mg-zaehler", function (e) { leisteZaehler(e.detail || {}); });
@@ -9453,6 +9509,7 @@
   el("plan-hallen").addEventListener("change", zeigePlan);
   el("plan-offen").addEventListener("change", zeigePlan);
   Array.prototype.forEach.call(el("plan-schnell").querySelectorAll(".chip"), function (c) {
+    chipAlsKnopf(c, false);
     c.addEventListener("click", function () { var w = c.getAttribute("data-schnell"); schnellWahl = schnellWahl === w ? null : w; zeigePlan(); });
   });
   // Fassung 327: Ist der grosse Kopf weggescrollt, gleitet oben eine
@@ -9677,12 +9734,13 @@
   // auch der leere Zustand anbietet - und sie raeumt den gewaehlten Tag der
   // Monatsansicht mit weg, den sie bisher stehen liess.
   function planFilterLeeren() {
+    meineVonHand = true;
     ["plan-vergangene", "plan-offen", "plan-hallen", "plan-meine"].forEach(function (id) { el(id).checked = false; });
     ligenWahl = {}; schnellWahl = null; planTag = null; el("plan-filter").value = "";
     zeigePlan();
   }
   el("plan-filter-leeren").addEventListener("click", planFilterLeeren);
-  el("plan-meine").addEventListener("change", function () { schreiben("plan-meine-aus", el("plan-meine").checked ? null : "1"); zeigePlan(); });
+  el("plan-meine").addEventListener("change", function () { meineVonHand = true; schreiben("plan-meine-aus", el("plan-meine").checked ? null : "1"); zeigePlan(); });
   // Wischen zwischen den Wochen (Wochenansicht) und Monaten (Monatsansicht)
   (function () {
     var x0 = null, y0 = null;
@@ -10354,10 +10412,13 @@
       document.title = daten.titel || "ESRW App"; titelAnpassen(); setTimeout(titelAnpassen, 800); el("quelle").href = daten.quelle;
       standAnzeigen(daten, b[1]);
       el("fuss").textContent = "Termine beginnen " + daten.vorlauf_minuten + " Minuten vor Spielbeginn, damit du rechtzeitig an der Halle bist.";
-      einstellungenLaden(); filterLaden();
+      einstellungenLaden();
       // Der gemerkte Name aus dem Konto gilt, sobald die Einteilungen offen
       // sind - vor dem Routen, sonst zeigt die App kurz die Namensliste.
       kontoNamenAnwenden();
+      // Fassung 342: nach dem Namen - "nur meine Spiele" haengt am Profil,
+      // und auf einem neuen Geraet setzt es erst kontoNamenAnwenden().
+      filterLaden();
       avatarKopf(); zeigeListe("");
       // Erst die Funktions-Schalter (Cache sofort, Server kurz danach), dann routen - sonst
       // landet ein Direktlink auf "Tausch" beim ersten Besuch faelschlich auf "abgeschaltet"
