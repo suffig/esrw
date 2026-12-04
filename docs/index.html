@@ -5096,6 +5096,58 @@
   details.fehler-zeile .zweit { display:flex; flex-wrap:wrap; gap:8px; }
   /* Fassung 338: "Zuhause ca." unter der Abfahrt */
   .zuhause-zeit { display:block; margin-top:2px; }
+  /* ===== Nachtrag Fassung 339: Pflegeseite ============================ */
+  /* "Was ansteht" und die Gruppen hatten kein Innenmass - Ueberschrift und
+     Zeilen klebten am Rand - und jede Zeile war noch einmal eine Karte in
+     der Karte. Jetzt eine gruppierte Liste: Rahmen aussen, Trennlinien
+     innen. */
+  :root .karte.admin-lage, :root .karte.admin-gruppe { padding:14px 14px 4px; }
+  :root .karte.admin-lage > p.meta:last-child { padding-bottom:10px; }
+  :root .karte.admin-lage .reihe-knopf, :root .karte.admin-gruppe .reihe-knopf {
+    background:transparent; border:0; border-radius:0; box-shadow:none; margin:0; padding:10px 0;
+    border-top:1px solid var(--linie); }
+  :root .karte.admin-gruppe > h4 + .reihe-knopf, :root .karte.admin-lage .lage-liste > .reihe-knopf:first-child { border-top:0; }
+  :root .karte.admin-lage .reihe-knopf:active, :root .karte.admin-gruppe .reihe-knopf:active { background:color-mix(in srgb, var(--text) 6%, transparent); }
+  /* Problem- und Fehlerzeilen: links buendig, Pfeil, Text auf zwei Zeilen
+     gekuerzt bis zum Aufklappen, Knoepfe in Inhaltsbreite */
+  /* Praefix: ":root[data-design=neu] summary" (0,2,1) setzt sonst align-items:center */
+  :root[data-design="neu"] details.fehler-zeile > summary { align-items:flex-start; text-align:left; list-style:none; position:relative; padding:6px 26px 6px 0; gap:3px; }
+  details.fehler-zeile > summary::-webkit-details-marker { display:none; }
+  details.fehler-zeile > summary::after { content:"›"; position:absolute; right:4px; top:50%; transform:translateY(-50%); color:var(--dim); font-size:20px; transition:transform .15s; }
+  details.fehler-zeile[open] > summary::after { transform:translateY(-50%) rotate(90deg); }
+  details.fehler-zeile:not([open]) .fehler-text { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  details.fehler-zeile[open] .fehler-text { white-space:pre-wrap; }
+  .fehler-marke { display:inline-block; font-size:var(--s-xs); font-weight:800; padding:1px 8px; border-radius:var(--radius-pille); margin-right:6px;
+    text-transform:uppercase; letter-spacing:.03em; }
+  .fehler-marke.warn { background:color-mix(in srgb, var(--warn) 18%, transparent); color:var(--warn); }
+  .fehler-marke.info { background:color-mix(in srgb, var(--akzent) 18%, transparent); color:var(--akzent); }
+  .fehler-marke.gut { background:var(--gut-bg); color:var(--gut); }
+  details.fehler-zeile .zweit > button { flex:1 1 0; padding:10px 14px; }
+  /* Der haeufigste Weg zuerst und ueber die ganze Breite */
+  details.fehler-zeile .zweit > button.fehler-haupt { order:-1; flex-basis:100%; }
+  details.fehler-zeile.erledigt > summary { opacity:.65; }
+  .uebersicht > .admin-hinweis { grid-column:1 / -1; }
+  /* Fassung 339: Liga-Pille in der Kartenkopfzeile schrumpft nicht unter
+     ihren (gekuerzten) Namen, hoechstens auf 45 % */
+  .kopfzeile > .liga { flex-shrink:0; max-width:45%; }
+  /* Sommerpause auf Start */
+  .karte.sommerpause { padding:16px 16px 6px; }
+  .sommerpause .sp-titel { display:block; font-size:var(--s-2xl); font-weight:800; letter-spacing:-.02em; }
+  .sommerpause > .meta { margin:4px 0 8px; }
+  :root .sommerpause .reihe-knopf { background:transparent; border:0; border-radius:0; box-shadow:none; margin:0; padding:10px 0;
+    border-top:1px solid var(--linie); }
+  /* Fassung 339: Saisonwechsel im Adminbereich - je Punkt Haken, Titel und
+     Stand untereinander, Trennlinien wie in den Gruppen */
+  .saison-stand { margin:10px 0 4px; }
+  :root .saison-punkt { display:flex; align-items:flex-start; gap:10px; padding:10px 0; margin:0;
+    border-top:1px solid var(--linie); min-height:44px; text-align:left; }
+  .saison-punkt > input { flex:0 0 auto; margin-top:3px; }
+  .saison-punkt > span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .saison-punkt small { color:var(--dim); line-height:1.35; }
+  .saison-punkt.fertig b { color:var(--dim); }
+  .saison-punkt.fehlt small { color:var(--warn); }
+  .saison-knoepfe { margin-top:12px; }
+  .saison-knoepfe > .haupt { flex:1 1 100%; }
 </style>
 </head>
 <body>
@@ -5567,6 +5619,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=338"></script>
+<script src="app.js?v=339"></script>
 </body>
 </html>

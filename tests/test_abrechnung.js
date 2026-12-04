@@ -1252,6 +1252,57 @@ require(path.join(WURZEL, "docs", "scanner.js"));
     "schraeg: oben links und unten rechts", JSON.stringify(tq));
 })();
 
+// Fassung 339: ein Spiel rechnet nach den Saetzen seiner Saison (v74)
+console.log("\nGebühren je Saison");
+(function () {
+  grundstellung({ gebuehren: JSON.parse(JSON.stringify(GEBUEHREN)) });
+  P.setze({ gebuehrenZeilen: [
+    { pfad: "senioren.RL.HSR", wert: 170, saison: "2027/28" },
+    { pfad: "senioren.RL.LSR", wert: 115, saison: "2026/27" }] });
+  function satz(rolle, beginn) { return P.grundgebuehr(spiel({ liga: "Senioren RLW", rolle: rolle, system: 3, beginn: beginn })); }
+  gleich(satz("HSR", "2026-10-20T19:30:00"), 160, "2026/27: HSR nach der Datei");
+  gleich(satz("LSR", "2026-10-20T19:30:00"), 115, "2026/27: LSR nach seiner Zeile");
+  gleich(satz("HSR", "2027-09-12T19:30:00"), 170, "2027/28: HSR nach der Zeile von 2027/28");
+  gleich(satz("LSR", "2027-09-12T19:30:00"), 110, "2027/28: LSR-Zeile von 2026/27 gilt nicht");
+  gleich(satz("LSR", "2025-11-02T19:30:00"), 110, "2025/26 ohne Zeilen: Datei");
+  gleich(satz("LSR", "2026-10-20T19:30:00"), 115, "nach einem anderen Spiel wieder die eigene Saison");
+  P.setze({ gebuehrenZeilen: [{ pfad: "senioren.RL.LSR", wert: 120 }] });
+  gleich(satz("LSR", "2027-09-12T19:30:00"), 120, "Zeile ohne Saison (vor v74) gilt ueberall");
+  grundstellung();
+})();
+
+console.log("\nSaisonwechsel: übernehmen");
+(function () {
+  var d = {
+    gebuehren: [{ saison: "2026/27", pfad: "senioren.RL.LSR", wert: 115, von: "Betreiber" },
+                { saison: "2026/27", pfad: "senioren.RL.HSR", wert: 165, von: "Betreiber" },
+                { saison: "2027/28", pfad: "senioren.RL.HSR", wert: 170, von: "Betreiber" }],
+    posten: [{ pfad: "senioren.RL.HSR", datei: 160 }, { pfad: "senioren.RL.LSR", datei: 110 }, { pfad: "frauen.SR", datei: 60 }],
+    stand: "Saison 2026/27",
+    staerken: [{ saison: "2026/27", liga: "U13", feldspieler: "8" }, { saison: "2026/27", liga: "U15", feldspieler: "9" },
+               { saison: "2027/28", liga: "U15", feldspieler: "10" }],
+    einsatz: [{ saison: "2026/27", was: "U15 in U13", saison_a: "Junger Jahrgang", saison_b: null },
+              { saison: "2026/27", was: "U17 in U15", saison_a: "alt", saison_b: "neu" }],
+    zeiten: [{ saison: "2026/27", liga: "RLW", spielzeit: "3 x 20" }], zeit: "T" };
+  var p = P.saisonUebernahme("2026/27", "2027/28", d);
+  gleich(p.gebuehrenAlt.map(function (z) { return z.pfad + "=" + z.wert + "/" + z.saison + "/" + z.von; }).join(), "frauen.SR=60/2026/27/Saisonwechsel",
+    "alte Saison eingefroren, nur wo sie keine eigene Zeile hat");
+  gleich(p.gebuehrenNeu.map(function (z) { return z.pfad + "=" + z.wert + "/" + z.saison; }).join(), "senioren.RL.LSR=115/2027/28",
+    "Abweichung uebernommen, schon eingetragener Satz der neuen Saison bleibt");
+  gleich(p.staerken.map(function (z) { return z.liga + "/" + z.saison; }).join(), "U13/2027/28", "Staerken: U15 hat 2027/28 schon");
+  gleich(p.einsatz.map(function (z) { return z.was + ":" + z.saison_a; }).join(), "U15 in U13:null,U17 in U15:neu",
+    "Einsatzklassen: was angekuendigt war, gilt jetzt");
+  gleich(p.zeiten.length === 1 && p.zeiten[0].saison, "2027/28", "Spielzeiten kopiert");
+  var neuDatei = P.saisonUebernahme("2026/27", "2027/28", Object.assign({}, d, { stand: "Saison 2027/28" }));
+  gleich(neuDatei.einfrieren + "/" + neuDatei.gebuehrenAlt.length, "false/0", "Datei schon neu: alte Saison nicht mit falschen Werten einfrieren");
+  var zweit = P.saisonUebernahme("2026/27", "2027/28", Object.assign({}, d, {
+    gebuehren: d.gebuehren.concat([{ saison: "2026/27", pfad: "frauen.SR", wert: 60, von: "Saisonwechsel" }]) }));
+  gleich(zweit.gebuehrenAlt.length + "/" + zweit.gebuehrenNeu.length, "0/1", "zweimal uebernehmen: eingefrorene Zeile wird nicht kopiert");
+  var alt = P.saisonUebernahme("2026/27", "2027/28", { gebuehren: [{ pfad: "x", wert: 1 }], posten: [], einsatz: [{ was: "U15 in U13" }], zeiten: [{ liga: "RLW" }] });
+  gleich(alt.gebuehren + "/" + alt.einsatz + "/" + alt.zeiten, "null/null/null", "ohne v74/v75: nichts anfassen");
+  gleich(P.saisonVerschieben("2026/27", 1) + " " + P.saisonVerschieben("2000/01", -1), "2027/28 1999/00", "Saison verschieben");
+})();
+
 console.log("\nScan als PDF: ganze Seiten");
 (function () {
   // Kleinster JPEG-Kopf: SOF0 mit 200 x 100 Pixeln

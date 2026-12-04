@@ -435,7 +435,7 @@ def pflege_empfaenger(admins):
     return aus
 
 
-def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0):
+def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, saison_neu=None):
     """Was der Betreiber nachpflegen sollte, gesammelt in einer Nachricht:
     Hallen, die die Pipeline nicht erkennt, Heimvereine der naechsten zwei
     Wochen ohne Anschrift, Konten, die auf die Freischaltung warten.
@@ -478,12 +478,27 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0):
     # Fassung 338: gemeldete Probleme (v71) sofort, nicht erst im Wochenbericht
     if meldungen:
         teile.append("%d gemeldete(s) Problem(e) offen" % meldungen)
+    # Fassung 339: eine neue Saison hat angefangen (Tabelle saisons, v73),
+    # und Gebuehren, Spielzeiten und Co. sind noch nicht uebernommen
+    if saison_neu:
+        teile.append("Neue Saison %s erkannt - Admin, Saisonwechsel" % saison_neu)
     if not teile:
         return None
-    abdruck = hashlib.sha1(json.dumps([sorted(hallen), sorted(vereine), wartend] + ([meldungen] if meldungen else []))
+    abdruck = hashlib.sha1(json.dumps([sorted(hallen), sorted(vereine), wartend] + ([meldungen] if meldungen else [])
+                                      + ([saison_neu] if saison_neu else []))
                            .encode("utf-8")).hexdigest()[:12]
     return ("pflege|" + abdruck, {"titel": "Pflege: %d Punkt%s offen" % (len(teile), "" if len(teile) == 1 else "e"),
                                   "text": "\n".join(teile)[:900], "url": "./#mitglieder/admin", "tag": "pflege"})
+
+
+def saison_offen(api, url, service):
+    """Die neueste Saison mit Spielen, wenn der Betreiber sie noch nicht
+    vorbereitet hat (v73), sonst None. Fehlt die Tabelle: None."""
+    try:
+        z = api(url, service, "saisons?select=saison,vorbereitet&erstes_spiel=not.is.null&order=saison.desc&limit=1") or []
+    except Exception:
+        return None
+    return z[0]["saison"] if z and not z[0].get("vorbereitet") else None
 
 
 def meldung_nachrichten(zeilen, jetzt, schon):
@@ -715,7 +730,8 @@ def main():
                     offen = len(api(url, service, "rueckmeldungen?select=id&erledigt=is.null") or [])
                 except Exception:
                     offen = 0          # v71 fehlt - dann eben ohne
-                n = pflege_hinweis(daten, adressen, lade_json(os.path.join("docs", "vereine-vorschlag.json"), {}), wartend, jetzt, offen)
+                n = pflege_hinweis(daten, adressen, lade_json(os.path.join("docs", "vereine-vorschlag.json"), {}), wartend, jetzt, offen,
+                                   saison_offen(api, url, service))
                 if n:
                     frueher = {g["user_id"] for g in (api(url, service, "push_gesendet?select=user_id&schluessel=eq."
                                                            + urllib.parse.quote(n[0])) or [])}

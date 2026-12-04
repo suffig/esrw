@@ -565,7 +565,9 @@ def test_saisonarchiv_kennung():
             alt_k = "2025-10-04T18:00:00+02:00|A – B"
             reg = {"bekannt": {"q1": alt_k}, "neu": [], "zusammen": {}, "fortsetzung": {}}
             personen = [{"schluessel": E.personen_schluessel("Muster, Max"), "slug": "muster-max"}]
-            stand = datetime(2026, 9, 19, 12, 0, tzinfo=timezone.utc)
+            # Oktober: seit Fassung 339 bleibt die Vorsaison bis zur
+            # Schonfrist in der Arbeitsdatei, spaetestens bis 1. Oktober
+            stand = datetime(2026, 10, 19, 12, 0, tzinfo=timezone.utc)
             E.saisonarchiv_einfrieren(neu(), personen, stand, reg)
             zurueck = E.saisonarchiv_laden()
             pruefe(list(zurueck.keys()) == [alt_k], "Schluessel ist die alte Kennung", str(list(zurueck.keys())))
@@ -1585,6 +1587,61 @@ def test_push_meldungen():
     pruefe(p and "2 gemeldete(s) Problem(e) offen" in p[1]["text"], "offene Meldungen im Pflege-Push", p)
     pruefe(P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt)[0] == P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt, 0)[0],
            "Abdruck ohne Meldungen wie vorher")
+    # Fassung 339: neue Saison, noch nicht vorbereitet
+    s = P.pflege_hinweis({"spiele": []}, [], {}, 0, jetzt, 0, "2027/28")
+    pruefe(s and "Neue Saison 2027/28 erkannt" in s[1]["text"], "neue Saison im Pflege-Push", s)
+    pruefe(P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt, 0, None)[0] == P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt)[0],
+           "Abdruck ohne Saison wie vorher")
+    def api_mit(zeilen):
+        return lambda url, service, pfad: zeilen
+    pruefe(P.saison_offen(api_mit([{"saison": "2027/28", "vorbereitet": None}]), "", "") == "2027/28", "offen erkannt")
+    pruefe(P.saison_offen(api_mit([{"saison": "2027/28", "vorbereitet": "2027-07-03T10:00:00+00:00"}]), "", "") is None, "vorbereitet: still")
+    def kaputt(url, service, pfad):
+        raise RuntimeError("400")
+    pruefe(P.saison_offen(kaputt, "", "") is None, "ohne Tabelle: still")
+
+
+def test_saisonwechsel():
+    """Fassung 339: Schonfrist beim Einfrieren, Saisons fuer die Tabelle,
+    Gebuehren je Saison."""
+    print("\nSaisonwechsel")
+    tz = timezone.utc
+    alt = datetime(2027, 5, 2, 18, 0, tzinfo=tz)
+    f = E.einfrieren_faellig
+    pruefe(not f("2026/27", "2027/28", datetime(2027, 7, 20, tzinfo=tz), alt, False), "Juli ohne neues Spiel: bleibt")
+    pruefe(f("2026/27", "2027/28", datetime(2027, 7, 20, tzinfo=tz), alt, True), "neue Saison erkannt, 79 Tage her: einfrieren")
+    spaet = datetime(2027, 6, 25, 18, 0, tzinfo=tz)
+    pruefe(not f("2026/27", "2027/28", datetime(2027, 7, 10, tzinfo=tz), spaet, True), "letztes Spiel 15 Tage her: Schonfrist")
+    pruefe(f("2026/27", "2027/28", datetime(2027, 10, 1, tzinfo=tz), spaet, False), "1. Oktober: spaetestens jetzt")
+    pruefe(f("2025/26", "2027/28", datetime(2027, 7, 2, tzinfo=tz), None, False), "aeltere Saison sofort")
+    pruefe(not f("2027/28", "2027/28", datetime(2027, 12, 2, tzinfo=tz), None, True), "laufende nie")
+    pruefe(E.saison_davor("2027/28") == "2026/27" and E.saison_davor("2000/01") == "1999/00", "Saison davor")
+    pruefe(E.saison_grenzen("2027/28") == ("2027-07-01", "2028-06-30"), "Grenzen")
+    # Grenze 30.06./01.07. in Berliner Zeit
+    # Ohne tzdata (Windows) ein festes +02:00 - im Sommer ist das Berlin
+    b = E.BERLIN or timezone(timedelta(hours=2))
+    pruefe(E.saison_von(datetime(2027, 6, 30, 23, 59, tzinfo=b)) == "2026/27"
+           and E.saison_von(datetime(2027, 7, 1, 0, 0, tzinfo=b)) == "2027/28", "Grenze 1. Juli")
+    hist = {"a": {"beginn": "2027-05-02T18:00:00+02:00"}, "b": {"beginn": "2027-08-21T17:00:00+02:00"},
+            "c": {"beginn": "2027-09-04T19:30:00+02:00"}, "d": {"beginn": "2024-10-01T19:30:00+02:00"}, "e": {}}
+    z = E.saisons_zeilen(hist, datetime(2027, 9, 10, tzinfo=tz))
+    pruefe([x["saison"] for x in z] == ["2026/27", "2027/28"], "nur Vorsaison und neuere", z)
+    pruefe(z[1]["spiele"] == 2 and z[1]["erstes_spiel"].startswith("2027-08-21") and z[1]["beginn"] == "2027-07-01",
+           "erstes Spiel und Zahl", z[1])
+    pruefe("vorbereitet" not in z[0], "vorbereitet bleibt dem Betreiber")
+    # Gebuehren je Saison
+    g = {"stand": "Saison 2026/27", "senioren": {"RL": {"HSR": 160, "LSR": 80}}, "frauen": {"SR": 60}}
+    n = E.gebuehren_einsetzen(g, [{"pfad": "senioren.RL.HSR", "wert": 170, "saison": "2027/28"},
+                                  {"pfad": "frauen.SR", "wert": 65, "saison": "2026/27"},
+                                  {"pfad": "senioren.RL.LSR", "wert": 85}])
+    pruefe(n == 3, "drei Saetze gesetzt", n)
+    pruefe(E.gebuehren_fuer(g, "2027/28")["senioren"]["RL"]["HSR"] == 170, "2027/28 nach eigener Zeile")
+    pruefe(E.gebuehren_fuer(g, "2027/28")["frauen"]["SR"] == 60, "Zeile von 2026/27 gilt nicht in 2027/28")
+    pruefe(E.gebuehren_fuer(g, "2026/27")["frauen"]["SR"] == 65 and E.gebuehren_fuer(g, "2026/27")["senioren"]["RL"]["HSR"] == 160,
+           "2026/27 nach seiner Zeile, sonst Datei")
+    pruefe(E.gebuehren_fuer(g, "2025/26") is g and g["senioren"]["RL"]["LSR"] == 85, "ohne Zeilen: Datei plus Zeilen ohne Saison")
+    pruefe(E.gebuehren_fuer(g, "2027/28")["senioren"]["RL"]["LSR"] == 85, "Zeile ohne Saison gilt ueberall")
+    pruefe("_saisons" not in E.gebuehren_fuer(g, "2027/28"), "keine Verschachtelung")
 
 
 def test_wochenbericht():
@@ -2286,7 +2343,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel):
+                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

@@ -8,12 +8,12 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-05", punkte: [
+  var NEUIGKEITEN = { version: "2026-12-06", punkte: [
+    "Lange Liga-Namen stehen auf den Spielkarten gekürzt und passen jetzt ganz hinein",
+    "Im Sommer ohne Spiele zeigt Start die Sommerpause, mit dem Rückblick auf deine Saison",
+    "Bis zum ersten Spiel der neuen Saison zählen Statistik und Saisonziel noch die alte",
     "Anmelden mit Passkey: Face ID oder Fingerabdruck statt Passwort, einzurichten unter Konto",
-    "Auf gemeldete Probleme antwortet der Betreiber jetzt direkt, du bekommst dazu eine Mitteilung",
-    "Unter der Abfahrt steht, wann du ungefähr wieder zuhause bist",
-    "Die Lupe merkt sich, was du zuletzt geöffnet hast",
-    "Alle Handys mit Mitteilungen siehst du unter Push und meldest alte einzeln ab"
+    "Auf gemeldete Probleme antwortet der Betreiber jetzt direkt, du bekommst dazu eine Mitteilung"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -1253,8 +1253,19 @@
     return dunkel ? { bg: "hsl(" + hue + ", 55%, 20%)", fg: "hsl(" + hue + ", 90%, 76%)", punkt: "hsl(" + hue + ", 80%, 58%)" }
                   : { bg: "hsl(" + hue + ", 85%, 91%)", fg: "hsl(" + hue + ", 75%, 27%)", punkt: "hsl(" + hue + ", 72%, 46%)" };
   }
+  // Fassung 339: In der Kopfzeile einer Spielkarte teilen sich Datum,
+  // Uhrzeit, Teilen-Knopf und Liga 311 px - lange Namen standen dort als
+  // "DNL Divisio…". Gekuerzt wird nur, was eindeutig bleibt; die
+  // Kuerzel von esrw.de ("U15 RLA", "Senioren RLW") bleiben wie sie sind.
+  function ligaKurz(liga) {
+    var t = String(liga || "").trim();
+    if (t.length <= 12) return t;
+    return t.replace(/\bDivision\s*/i, "Div. ").replace(/\s*\bGr(?:uppe|\.)\s*/i, " ")
+      .replace(/\bSenioren\b/, "Sen.").replace(/\s{2,}/g, " ").trim();
+  }
   function ligaPille(liga) {
-    var l = document.createElement("span"); l.className = "liga"; l.textContent = liga;
+    var l = document.createElement("span"); l.className = "liga"; l.textContent = ligaKurz(liga);
+    if (ligaKurz(liga) !== liga) { l.title = liga; l.setAttribute("aria-label", liga); }
     var f = ligaFarbe(liga); l.style.background = f.bg; l.style.color = f.fg; l.setAttribute("data-farbe", "1");
     return l;
   }
@@ -2743,10 +2754,15 @@
           t.forEach(function (x) { var sp = document.createElement("span"); sp.textContent = x.termin.split("-").reverse().slice(0, 2).join(".") + ". · " + x.titel; sp.style.display = "block"; k.appendChild(sp); });
           box.appendChild(k); ziel.appendChild(box);
         });
-        if (z.wartend) {
-          var hw = document.createElement("a"); hw.href = "#mitglieder/admin"; hw.className = "hinweis warn"; hw.style.display = "flex";
+        // Eine Zeile ueber die ganze Breite: im Raster der Uebersicht
+        // (drei Spalten) stand "1 Konto wartet auf Freischalt…" abgeschnitten
+        var adminTeile = [];
+        if (z.wartend) adminTeile.push(z.wartend + (z.wartend === 1 ? " Konto wartet" : " Konten warten") + " auf Freischaltung");
+        if (z.probleme) adminTeile.push(z.probleme + (z.probleme === 1 ? " gemeldetes Problem offen" : " gemeldete Probleme offen"));
+        if (adminTeile.length) {
+          var hw = document.createElement("a"); hw.href = "#mitglieder/admin"; hw.className = "hinweis warn admin-hinweis"; hw.style.display = "flex";
           hw.appendChild(ikone("i-shield")); var t2 = document.createElement("span");
-          t2.textContent = z.wartend + (z.wartend === 1 ? " Konto wartet" : " Konten warten") + " auf Freischaltung ›"; hw.appendChild(t2); ziel.appendChild(hw);
+          t2.textContent = adminTeile.join(" · ") + " ›"; hw.appendChild(t2); ziel.appendChild(hw);
         }
       }).catch(function () {});
   }
@@ -2784,6 +2800,52 @@
 
   // ---------------------------------------------------------------- Held
 
+  // Fassung 339: Sommerpause. Von Mai bis August steht oft wochenlang
+  // nichts an - die Startseite war dann bis auf den Gruss leer, gerade
+  // wenn Rueckblick, Jahresabschluss und Fahrtenbuch dran sind. Ab Juli
+  // zaehlt die App schon die neue Saison (saison_von: Grenze 1. Juli),
+  // deshalb nennt die Karte die Saison des letzten eigenen Spiels.
+  function pausenLage(jetzt, spiele) {
+    var kommt = (spiele || []).some(function (s) { return !s.vergangen && new Date(s.beginn) >= jetzt; });
+    var m = jetzt.getMonth();
+    if (kommt || m < 4 || m > 7) return null;
+    var letzte = null;
+    (spiele || []).forEach(function (s) { var b = new Date(s.beginn); if (b < jetzt && (!letzte || b > letzte)) letzte = b; });
+    return { letzte: letzte, saison: letzte ? archivSaisonAus(letzte) : null,
+             tage: letzte ? Math.floor((jetzt - letzte) / 86400000) : null };
+  }
+  function sommerpauseKarte(ziel, p) {
+    var lage = pausenLage(new Date(), p.spiele);
+    if (!lage || startEinstellung("ruhig")) return;
+    var s = p.statistik || {};
+    var n = 0;
+    (s.je_saison || []).forEach(function (z) { if (z[0] === lage.saison) n = z[1]; });
+    var k = document.createElement("div"); k.className = "karte sommerpause";
+    var t = document.createElement("b"); t.className = "sp-titel"; t.textContent = "Sommerpause"; k.appendChild(t);
+    var u = document.createElement("p"); u.className = "meta";
+    u.textContent = (lage.saison && n ? "Deine Saison " + lage.saison + ": " + n + (n === 1 ? " Spiel" : " Spiele") + ". " : "")
+      + "Sobald die ersten Einteilungen der neuen Saison auf esrw.de stehen, erscheinen sie hier"
+      + (funktion("push") ? " und per Mitteilung." : ".");
+    k.appendChild(u);
+    var reihe = document.createElement("div"); reihe.className = "sp-knoepfe";
+    function knopf(text, ikon, tun) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "reihe-knopf";
+      b.appendChild(ikone(ikon));
+      var sp = document.createElement("span"); var bb = document.createElement("b"); bb.textContent = text[0]; sp.appendChild(bb);
+      var sm = document.createElement("small"); sm.textContent = text[1]; sp.appendChild(sm); b.appendChild(sp);
+      var pf = document.createElement("span"); pf.className = "pfeil"; pf.textContent = "›"; b.appendChild(pf);
+      b.addEventListener("click", tun); reihe.appendChild(b);
+    }
+    // Der Rueckblick bekommt die Saison mit - ab Juli ist daten.saison
+    // schon die neue, leere
+    if (n && funktion("statistik")) knopf(["Saison-Rückblick", "Deine Saison in ein paar Bildern"], "i-balken", function () { rueckblickStory(p, lage.saison); });
+    if (funktion("abrechnung") && sitzungVorhanden()) knopf(["Abrechnung abschließen", "Offenes nachtragen, Jahresabschluss, Fahrtenbuch"], "i-euro",
+      function () { location.hash = "mitglieder/abrechnung"; });
+    if (funktion("statistik")) knopf(["Statistik", "Ligen, Hallen, Partner, alle Saisons"], "i-balken", function () { location.hash = "statistik"; });
+    if (reihe.childNodes.length) k.appendChild(reihe);
+    ziel.appendChild(k);
+  }
+
   function zeigeHeld(p) {
     var ziel = el("held");
     ziel.innerHTML = "";
@@ -2793,7 +2855,7 @@
       var t = new Date(s.beginn); t.setHours(0, 0, 0, 0);
       return t >= heute;
     });
-    if (!kommend.length) return;
+    if (!kommend.length) { if (istEigen(p.slug)) sommerpauseKarte(ziel, p); return; }
     var s = kommend[0], d = new Date(s.beginn);
     var tag = new Date(d); tag.setHours(0, 0, 0, 0);
     var diff = Math.round((tag - heute) / 86400000);
@@ -4393,8 +4455,10 @@
   // Karten zum Durchwischen: Spiele, Rollen, staerkster Monat, Hallen,
   // Gespann, Abzeichen, zum Schluss das Bild zum Teilen. Ab April steht
   // auf der Startseite eine Karte dazu, sonst ueber die Statistikseite.
-  function rueckblickStory(p) {
+  function rueckblickStory(p, saison) {
     var s = p.statistik; if (!s) return;
+    saison = saison || laufendeSaison(new Date(), daten.saison, p.spiele, s.je_saison);
+    var zahl = saisonZahl(s, saison);
     var alt = document.querySelector(".rb-story"); if (alt) alt.remove();
     var huelle = document.createElement("div"); huelle.className = "rb-story"; huelle.setAttribute("role", "dialog");
     huelle.setAttribute("aria-label", "Saison-Rückblick");
@@ -4408,9 +4472,11 @@
       folien.push(f); spur.appendChild(f); return f;
     }
     var vorn = p.name.split(",").reverse().join(" ").trim().split(" ")[0];
-    var vor = s.vorsaison_bis_heute;
-    folie("blau", "Saison " + (daten.saison || ""), s.saison + (s.saison === 1 ? " Spiel" : " Spiele"),
-      (vor != null ? (s.saison > vor ? s.saison - vor + " mehr als zur gleichen Zeit der Vorsaison. " : s.saison < vor ? vor - s.saison + " weniger als zur gleichen Zeit der Vorsaison. " : "") : "")
+    // Der Vergleich "zur gleichen Zeit der Vorsaison" gilt nur fuer die
+    // Saison, die die Pipeline gerade zaehlt
+    var vor = saison === daten.saison ? s.vorsaison_bis_heute : null;
+    folie("blau", "Saison " + (saison || ""), zahl + (zahl === 1 ? " Spiel" : " Spiele"),
+      (vor != null ? (zahl > vor ? zahl - vor + " mehr als zur gleichen Zeit der Vorsaison. " : zahl < vor ? vor - zahl + " weniger als zur gleichen Zeit der Vorsaison. " : "") : "")
       + "Stark, " + vorn + ".");
     var r = s.rollen || {}, hsr = r.HSR || 0, lsr = r.LSR || 0, sr = r.SR || 0;
     if (hsr + lsr + sr) folie("rot", "Deine Rollen", hsr ? hsr + "× HSR" : sr + "× SR",
@@ -4430,7 +4496,7 @@
     }
     var letzte = folie("blau", "Danke fürs Pfeifen", s.gesamt + " Spiele im Archiv", "Die Saison als Bild für WhatsApp oder Instagram:");
     var teilen = document.createElement("button"); teilen.type = "button"; teilen.className = "haupt"; teilen.textContent = "Als Bild teilen";
-    teilen.addEventListener("click", function () { rueckblickBild(p, teilen); });
+    teilen.addEventListener("click", function () { rueckblickBild(p, teilen, saison); });
     letzte.appendChild(teilen);
     var punkte = document.createElement("div"); punkte.className = "rb-punkte";
     folien.forEach(function () { punkte.appendChild(document.createElement("i")); });
@@ -4457,7 +4523,7 @@
     huelle.appendChild(spur); huelle.appendChild(punkte); huelle.appendChild(zu);
     document.body.appendChild(huelle);
     stand();
-    schreiben("rueckblick-gesehen", daten.saison || "");
+    schreiben("rueckblick-gesehen", saison || "");
   }
   // Ab April eine Karte auf der eigenen Startseite, bis man den
   // Rueckblick einmal angesehen oder die Karte weggetippt hat.
@@ -4844,8 +4910,9 @@
         : "so viele wie Vorsaison";
     }
     var anzahl = s.anzahl || {};
+    var lauf = laufendeSaison(new Date(), daten.saison, p.spiele, s.je_saison);
     [["in 7 Tagen", inSieben, "aus deinem Plan"],
-     ["Saison " + (daten.saison || ""), s.saison, saisonWoher],
+     ["Saison " + (lauf || ""), saisonZahl(s, lauf), lauf === daten.saison ? saisonWoher : "abgeschlossen"],
      ["Insgesamt", s.gesamt, seitText(s.erste)],
      anzahl.partner != null
        ? ["Kollegen", anzahl.partner, "im Gespann gehabt"]
@@ -4887,15 +4954,16 @@
   // Zeichnet die Saison auf eine Leinwand (1080x1350) und teilt sie als PNG.
   // Seit Fassung 322 mit Rollenstreifen und Saisonverlauf - dieselben
   // Bausteine wie die Statistikseite, damit Bild und Seite gleich erzaehlen.
-  function rueckblickBild(p, knopf) {
+  function rueckblickBild(p, knopf, saison) {
     var s = p.statistik, c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+    saison = saison || laufendeSaison(new Date(), daten.saison, p.spiele, s && s.je_saison);
     var x = c.getContext("2d");
     var g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, "#0c0d10"); g.addColorStop(1, "#33353d");
     x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
     x.fillStyle = "#e30613"; x.fillRect(0, 0, 18, 1350);
     try { var lg = document.querySelector(".marke .logo"); if (lg && lg.complete && lg.naturalWidth) { x.save(); x.beginPath(); x.roundRect(900, 60, 120, 120, 26); x.clip(); x.drawImage(lg, 900, 60, 120, 120); x.restore(); } } catch (e) {}
     var schrift = "Manrope, -apple-system, Segoe UI, Roboto, sans-serif";
-    x.fillStyle = "rgba(255,255,255,.75)"; x.font = "700 34px " + schrift; x.fillText("SAISON " + (daten.saison || "").toUpperCase(), 80, 120);
+    x.fillStyle = "rgba(255,255,255,.75)"; x.font = "700 34px " + schrift; x.fillText("SAISON " + (saison || "").toUpperCase(), 80, 120);
     x.fillStyle = "#fff"; x.font = "800 64px " + schrift; x.fillText(p.name.split(",").reverse().join(" ").trim(), 80, 200);
     x.font = "500 32px " + schrift; x.fillStyle = "rgba(255,255,255,.8)"; x.fillText("Schiedsrichter · ESRW", 80, 250);
     function kachel(cx, cy, wert, label) {
@@ -4904,7 +4972,7 @@
       x.fillStyle = "rgba(255,255,255,.75)"; x.font = "600 28px " + schrift; x.fillText(label, cx + 32, cy + 140);
     }
     function ueberschrift(y, text) { x.fillStyle = "rgba(255,255,255,.7)"; x.font = "700 26px " + schrift; x.fillText(text, 80, y); }
-    kachel(80, 300, s.saison, "Spiele diese Saison");
+    kachel(80, 300, saisonZahl(s, saison), saison === daten.saison ? "Spiele diese Saison" : "Spiele " + saison);
     kachel(560, 300, s.gesamt, "Spiele im Archiv");
     var r = s.rollen || {}, teile = [["HSR", "#ff6b74"], ["LSR", "#5fd0d0"], ["SR", "#6ea3ff"]]
       .map(function (t) { return { k: t[0], f: t[1], n: r[t[0]] || 0 }; }).filter(function (t) { return t.n; });
@@ -6135,6 +6203,48 @@
   // Admins koennen alle Spiele aller Kollegen sehen.
   var archivStand = { spiele: [], modus: "", lauf: null, geladen: false };
   function archivSaisonAus(beginn) { var d = new Date(beginn), j = d.getFullYear(); return d.getMonth() >= 6 ? j + "/" + String(j + 1).slice(2) : (j - 1) + "/" + String(j).slice(2); }
+
+  // Fassung 339: die "laufende" Saison eines Schiedsrichters. Ab 1. Juli
+  // ist daten.saison schon die neue, mit 0 Spielen - Kachel, Saisonziel
+  // und Rueckblick erzaehlten dann von nichts, gerade wenn man
+  // zurueckschauen will. Bis Ende Oktober gilt deshalb die Vorsaison, solange
+  // in der neuen weder ein Spiel war noch eines geplant ist.
+  function laufendeSaison(jetzt, datumSaison, spiele, jeSaison) {
+    if (!datumSaison) return datumSaison;
+    var m = jetzt.getMonth();
+    if (m < 6 || m > 9) return datumSaison;
+    if ((spiele || []).some(function (s) { return archivSaisonAus(s.beginn) === datumSaison; })) return datumSaison;
+    var n = 0, beste = null;
+    (jeSaison || []).forEach(function (z) {
+      if (z[0] === datumSaison) n = z[1];
+      else if (z[1] && z[0] < datumSaison && (!beste || z[0] > beste)) beste = z[0];
+    });
+    return n || !beste ? datumSaison : beste;
+  }
+  // Spiele einer Saison: fuer daten.saison zaehlt die Pipeline selbst
+  // (s.saison), fuer jede andere steht die Zahl in je_saison.
+  function saisonZahl(s, saison) {
+    if (!s) return 0;
+    if (!saison || saison === daten.saison) return s.saison || 0;
+    var n = 0;
+    (s.je_saison || []).forEach(function (z) { if (z[0] === saison) n = z[1]; });
+    return n;
+  }
+  // Je Schluessel (Liga, Altersklasse) die Zeile der neuesten Saison bis
+  // zur gegebenen - Spielzeiten und Einsatzklassen tragen seit v75 eine
+  // Saison. Zeilen ohne Saison (vor v75) gelten immer, aber nur, wenn es
+  // keine mit Saison gibt. Was erst fuer eine spaetere Saison eingetragen
+  // ist, steht noch nicht da.
+  function saisonAuswahl(zeilen, schluessel, saison) {
+    var beste = {};
+    (zeilen || []).forEach(function (z) {
+      var s = z.saison || "";
+      if (saison && s && s > saison) return;
+      var k = z[schluessel], b = beste[k];
+      if (!b || (b.saison || "") < s) beste[k] = z;
+    });
+    return (zeilen || []).filter(function (z) { return beste[z[schluessel]] === z; });
+  }
   // Vier Quellen, ein Spiel: Datenfenster, archiv.json, eingefrorene
   // Saisondateien und die Datenbank. Wer dasselbe Spiel unter zwei
   // Schluesseln einliefert, bekommt zwei Zeilen - das ist hier dreimal
@@ -7378,7 +7488,10 @@
         return ausDatei.then(function (d) {
           if (!d) d = { ligen: [], allgemein: [] };
           if (reihen && reihen.length) {
-            d = { _hinweis: d._hinweis, stand: d.stand, quelle: d.quelle, allgemein: d.allgemein, ligen: reihen };
+            // Seit v75 je Saison: die neueste bis zur laufenden
+            var ligen = saisonAuswahl(reihen, "liga", daten && daten.saison);
+            var neueste = ligen.reduce(function (m, l) { return l.saison && l.saison > m ? l.saison : m; }, "");
+            d = { _hinweis: d._hinweis, stand: neueste ? "Saison " + neueste : d.stand, quelle: d.quelle, allgemein: d.allgemein, ligen: ligen };
           }
           return d;
         });
@@ -7710,7 +7823,7 @@
       el("regeln-unter").textContent = "Mindestantrittsstärken";
       if (!sitzungVorhanden()) { ziel.appendChild(hinweisKarte("Die Antrittsstärken stehen angemeldeten Kollegen offen.")); return; }
       var st = (staerkenDaten && staerkenDaten.staerken) || [];
-      var ein = (staerkenDaten && staerkenDaten.einsatz) || [];
+      var ein = saisonAuswahl((staerkenDaten && staerkenDaten.einsatz) || [], "was", daten && daten.saison);
       if (!st.length && !ein.length) {
         ziel.appendChild(hinweisKarte("Noch nichts hinterlegt. Der Betreiber pflegt die Zahlen unter Admin → Antrittsstärken."));
         return;
@@ -7790,7 +7903,8 @@
           // Frueher standen hier "2026/27" und "2027/28" fest im Code -
           // ab der naechsten Saison haetten sie das Falsche behauptet.
           // saison_a ist die laufende, saison_b die darauf folgende.
-          [[jetzt || "diese Saison", e.saison_a], [naechsteSaison(jetzt), e.saison_b]].forEach(function (paar) {
+          // Seit v75 sagt die Zeile selbst, fuer welche Saison saison_a gilt.
+          [[e.saison || jetzt || "diese Saison", e.saison_a], [naechsteSaison(e.saison || jetzt), e.saison_b]].forEach(function (paar) {
             var r3 = document.createElement("div"); r3.className = "zeiten-wert";
             var ks = document.createElement("span"); ks.textContent = paar[0]; r3.appendChild(ks);
             var vs = document.createElement("b"); vs.textContent = paar[1] || "nicht möglich"; r3.appendChild(vs);
@@ -8429,6 +8543,8 @@
 
   function saisonziel(p, ziel) {
     var s = p.statistik; if (!s) return;
+    // Im Sommer zaehlt das Ziel der Saison, die gerade zu Ende ging
+    s = Object.assign({}, s, { saison: saisonZahl(s, laufendeSaison(new Date(), daten.saison, p.spiele, s.je_saison)) });
     var meins = !!(profil && profil.slug === p.slug);
     var zielWert = parseInt(lesen("ziel") || "0", 10);
     if (meins && zielWert > 0) {
@@ -9181,11 +9297,12 @@
     if (alt) alt.remove();
     if (z.offen !== undefined) { wartetOffen = z.offen; warteMarke(); }
     if (!z.angemeldet) return;
-    var n = (z.gesuche || 0) + (z.wartend || 0);
+    var n = (z.gesuche || 0) + (z.wartend || 0) + (z.probleme || 0);
     try { if (navigator.setAppBadge) { if ((z.info || 0) + n > 0) navigator.setAppBadge((z.info || 0) + n); else if (navigator.clearAppBadge) navigator.clearAppBadge(); } } catch (e) {}
     var p = document.createElement("span"); p.className = "punkt" + (n ? " zahl" : "");
     if (n) p.textContent = n > 9 ? "9+" : String(n);
-    p.title = n ? (z.gesuche || 0) + " offene Gesuche" + (z.wartend ? ", " + z.wartend + " warten auf Freischaltung" : "") : "angemeldet";
+    p.title = n ? (z.gesuche || 0) + " offene Gesuche" + (z.wartend ? ", " + z.wartend + " warten auf Freischaltung" : "")
+      + (z.probleme ? ", " + z.probleme + " gemeldete Probleme offen" : "") : "angemeldet";
     b.appendChild(p);
   }
   // Ohne Konto sind nur die Namensauswahl, die Startseite einer Person, der
@@ -10328,7 +10445,8 @@
       kalenderZeiten: kalenderZeiten, icsEvent: icsEvent, seitText: seitText, bildUrl: bildUrl,
       spieltagErlaubt: spieltagErlaubt, spieltagOffen: spieltagOffen, startEinstellung: startEinstellung,
       aendZerlegen: aendZerlegen, aendArt: aendArt, tourAngebote: tourAngebote,
-      titelDoppelt: titelDoppelt, einrichtungSichtbar: einrichtungSichtbar,
+      titelDoppelt: titelDoppelt, einrichtungSichtbar: einrichtungSichtbar, ligaKurz: ligaKurz, pausenLage: pausenLage,
+      laufendeSaison: laufendeSaison, saisonAuswahl: saisonAuswahl, saisonZahl: saisonZahl,
       naechstesEigenes: naechstesEigenes, saisonKennung: saisonKennung, regelnFuerSpiel: regelnFuerSpiel, wocheDaten: wocheDaten, grussText: grussText, gemeinsamGepfiffen: gemeinsamGepfiffen, autoText: autoText, kalenderwoche: kalenderwoche, mitText: mitText, gunzip: gunzip, markeAus: markeAus, adresseMit: adresseMit
     }
   };

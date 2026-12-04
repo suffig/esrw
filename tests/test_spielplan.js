@@ -1373,6 +1373,42 @@ gleich(P.zuordnungFuer("EV Probestadt - SC Gast in Essen !!!", ZUO), "Eishalle E
 gleich(P.zuordnungFuer("SC Unbekannt - EV Probestadt", ZUO), null, "Gastverein zaehlt nicht");
 gleich(P.zuordnungFuer("EV - X", ZUO), null, "zu kurze Reste treffen nichts");
 
+// ------------------------------------------------------- Liga-Kurzname
+// Fassung 339: nur lange Namen kuerzen, die Kuerzel von esrw.de bleiben.
+console.log("\nLiga-Kurzname");
+gleich(P.ligaKurz("U15 RLA"), "U15 RLA", "esrw-Kuerzel bleibt");
+gleich(P.ligaKurz("Senioren RLW"), "Senioren RLW", "12 Zeichen bleiben");
+gleich(P.ligaKurz("DNL Division 1"), "DNL Div. 1", "Division gekuerzt");
+gleich(P.ligaKurz("Frauen Pokal Gr.A"), "Frauen Pokal A", "Gruppe faellt weg");
+gleich(P.ligaKurz("Senioren Pokal NRW"), "Sen. Pokal NRW", "Senioren lang gekuerzt");
+gleich(P.ligaKurz(""), "", "leer bleibt leer");
+
+// ---------------------------------------------------------- Sommerpause
+console.log("\nSommerpause");
+var SP = [{ beginn: "2027-04-18T18:00:00", vergangen: true }, { beginn: "2027-03-01T18:00:00", vergangen: true }];
+var lageJuni = P.pausenLage(new Date(2027, 5, 10), SP);
+gleich(!!lageJuni, true, "Juni ohne Spiel: Pause");
+gleich(lageJuni && lageJuni.saison, "2026/27", "Saison des letzten Spiels");
+var lageJuli = P.pausenLage(new Date(2027, 6, 20), SP);
+gleich(lageJuli && lageJuli.saison, "2026/27", "im Juli noch die alte Saison, nicht 2027/28");
+gleich(P.pausenLage(new Date(2027, 1, 10), []), null, "Februar ist keine Sommerpause");
+gleich(P.pausenLage(new Date(2027, 7, 10), SP.concat([{ beginn: "2027-09-05T18:00:00", vergangen: false }])), null, "kommendes Spiel: keine Pause");
+gleich(P.pausenLage(new Date(2027, 4, 2), []).letzte, null, "ganz ohne Spiele: ohne Saison");
+
+// ------------------------------------------------------ Laufende Saison
+// Fassung 339: im Juli ohne neues Spiel noch die alte Saison.
+console.log("\nLaufende Saison");
+var JS = [["2025/26", 9], ["2026/27", 14]];
+gleich(P.laufendeSaison(new Date(2027, 6, 20), "2027/28", [], JS), "2026/27", "Juli ohne Spiel: Vorsaison");
+gleich(P.laufendeSaison(new Date(2027, 7, 20), "2027/28", [{ beginn: "2027-09-04T18:00:00" }], JS), "2027/28", "geplantes Spiel der neuen Saison");
+gleich(P.laufendeSaison(new Date(2027, 7, 20), "2027/28", [], JS.concat([["2027/28", 1]])), "2027/28", "schon gepfiffen in der neuen");
+gleich(P.laufendeSaison(new Date(2027, 11, 2), "2027/28", [], JS), "2027/28", "Dezember: immer die Saison nach Datum");
+gleich(P.laufendeSaison(new Date(2027, 6, 20), "2027/28", [], []), "2027/28", "ganz ohne Spiele: nach Datum");
+gleich(P.saisonZahl({ saison: 0, je_saison: JS }, "2026/27"), 14, "Zahl aus je_saison");
+gleich(P.saisonAuswahl([{ liga: "RLW", saison: "2026/27", v: 1 }, { liga: "RLW", saison: "2027/28", v: 2 }, { liga: "LL", saison: "2026/27", v: 3 },
+  { liga: "BL", saison: "2028/29", v: 4 }], "liga", "2027/28").map(function (z) { return z.v; }).join(), "2,3", "neueste bis zur laufenden, Zukunft noch nicht");
+gleich(P.saisonAuswahl([{ liga: "RLW", v: 1 }], "liga", "2027/28").length, 1, "Zeilen ohne Saison gelten");
+
 // ------------------------------------------------------------- Ergebnis
 
 console.log("\n----------------------------------------------------------");

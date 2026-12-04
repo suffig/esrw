@@ -265,6 +265,18 @@ def saison_von(zeitpunkt):
         else "%d/%s" % (j - 1, str(j)[2:])
 
 
+def saison_davor(saison):
+    """'2026/27' -> '2025/26'."""
+    j = int(saison[:4]) - 1
+    return "%d/%s" % (j, str(j + 1)[2:])
+
+
+def saison_grenzen(saison):
+    """'2026/27' -> ('2026-07-01', '2027-06-30') fuer die Tabelle saisons."""
+    j = int(saison[:4])
+    return "%d-07-01" % j, "%d-06-30" % (j + 1)
+
+
 # ------------------------------------------------------------------- Parsing
 
 def parse_seite(roh):
@@ -883,21 +895,58 @@ def saison_zeile_kennung(z):
     return (z[5] if len(z) > 5 and z[5] else None) or (z[0] + "|" + z[2])
 
 
-def saisonarchiv_einfrieren(historie, personen, stand, kennungen=None):
+# Fassung 339: Die direkte Vorsaison bleibt nach dem 1. Juli noch in der
+# Arbeitsdatei, bis die neue Saison wirklich angefangen hat (ein Spiel von
+# ihr ist zu sehen) und das letzte Spiel der alten so lange her ist.
+# Vorher wanderte am 1. Juli alles in die Saisondatei, und jede spaete
+# Korrektur schrieb die ganze verschluesselte Datei neu.
+SCHONFRIST_TAGE = 30
+
+
+def einfrieren_faellig(saison, jetzt_saison, stand, letztes_alt, neu_erkannt):
+    """Darf <saison> heute in docs/archiv/ wandern?
+
+    Aeltere Saisons sofort. Die direkte Vorsaison erst, wenn die neue
+    erkannt ist und ihr letztes Spiel SCHONFRIST_TAGE zurueckliegt - und
+    spaetestens am 1. Oktober, damit sie nicht ewig in der Arbeitsdatei
+    bleibt, falls die neue Saison nie ein Spiel zeigt (Pause, kein Zugang)."""
+    if saison >= jetzt_saison:
+        return False
+    if saison < saison_davor(jetzt_saison):
+        return True
+    if neu_erkannt and letztes_alt is not None and stand - letztes_alt >= timedelta(days=SCHONFRIST_TAGE):
+        return True
+    notfrist = datetime(int(jetzt_saison[:4]), 10, 1, tzinfo=stand.tzinfo)
+    return stand >= notfrist
+
+
+def saisonarchiv_einfrieren(historie, personen, stand, kennungen=None, eingefroren=None):
     """Abgeschlossene Saisons aus historie.json in kompakte Dateien
     docs/archiv/<saison>.json schreiben und aus der Arbeitsdatei nehmen.
-    Datensparend: je Spiel eine Zeile, Namen mit Slug, kein Ballast."""
+    Datensparend: je Spiel eine Zeile, Namen mit Slug, kein Ballast.
+    Wann eine Saison abgeschlossen ist, sagt einfrieren_faellig(); die
+    eingefrorenen Saisons kommen in die Liste "eingefroren", falls eine
+    uebergeben ist (fuer die Tabelle saisons)."""
     jetzt = saison_von(stand)
     schluessel_slug = {p["schluessel"]: p["slug"] for p in personen}
-    je_saison = {}
+    je_saison, letztes, neu_erkannt = {}, {}, False
     for kennung, e in list(historie.items()):
         try:
-            saison = saison_von(datetime.fromisoformat(e["beginn"]))
+            b = datetime.fromisoformat(e["beginn"])
+            saison = saison_von(b)
         except (KeyError, ValueError):
             continue
         if saison >= jetzt:
+            neu_erkannt = True
             continue
         je_saison.setdefault(saison, []).append((kennung, e))
+        if saison not in letztes or b > letztes[saison]:
+            letztes[saison] = b
+    for saison in list(je_saison):
+        if not einfrieren_faellig(saison, jetzt, stand, letztes.get(saison), neu_erkannt):
+            del je_saison[saison]
+    if eingefroren is not None:
+        eingefroren.extend(sorted(je_saison))
     ordner = os.path.join(BASIS, "docs", "archiv")
     os.makedirs(ordner, exist_ok=True)
     for saison, eintraege in je_saison.items():
@@ -1301,36 +1350,71 @@ def gebuehren_ueberschreiben(cfg, gebuehren):
     if not gebuehren:
         return 0
     try:
-        zeilen = tabelle_laden(cfg, "gebuehren_saetze?select=pfad,wert")
+        # Seit v74 gehoert jede Zeile zu einer Saison. Fehlt die Spalte
+        # noch, kommt die Abfrage leer zurueck - dann wie bisher ohne.
+        zeilen = tabelle_laden(cfg, "gebuehren_saetze?select=pfad,wert,saison") \
+            or tabelle_laden(cfg, "gebuehren_saetze?select=pfad,wert")
     except Exception as e:
         print("  ! Gebuehrensaetze nicht geladen (%s) - es gilt die Datei."
               % str(e)[:80], file=sys.stderr)
         return 0
-    gesetzt = 0
-    for z in zeilen:
-        pfad = (z.get("pfad") or "").strip()
-        if not pfad or z.get("wert") is None:
-            continue
-        teile = pfad.split(".")
-        ziel = gebuehren
-        for t in teile[:-1]:
-            if not isinstance(ziel, dict) or t not in ziel:
-                ziel = None
-                break
-            ziel = ziel[t]
-        if not isinstance(ziel, dict) or teile[-1] not in ziel:
-            print("  ! Gebuehrensatz '%s' gibt es in gebuehren.json nicht - uebersprungen."
-                  % pfad, file=sys.stderr)
-            continue
-        try:
-            ziel[teile[-1]] = float(z["wert"])
-        except (TypeError, ValueError):
-            print("  ! Gebuehrensatz '%s' ist keine Zahl - uebersprungen." % pfad, file=sys.stderr)
-            continue
-        gesetzt += 1
+    gesetzt = gebuehren_einsetzen(gebuehren, zeilen)
     if gesetzt:
         print("Gebuehren: %d Satz/Saetze aus der Tabelle statt aus der Datei." % gesetzt)
     return gesetzt
+
+
+def _satz_setzen(ordnung, pfad, wert):
+    teile = pfad.split(".")
+    ziel = ordnung
+    for t in teile[:-1]:
+        if not isinstance(ziel, dict) or t not in ziel:
+            ziel = None
+            break
+        ziel = ziel[t]
+    if not isinstance(ziel, dict) or teile[-1] not in ziel:
+        print("  ! Gebuehrensatz '%s' gibt es in gebuehren.json nicht - uebersprungen."
+              % pfad, file=sys.stderr)
+        return False
+    try:
+        ziel[teile[-1]] = float(wert)
+    except (TypeError, ValueError):
+        print("  ! Gebuehrensatz '%s' ist keine Zahl - uebersprungen." % pfad, file=sys.stderr)
+        return False
+    return True
+
+
+def gebuehren_einsetzen(gebuehren, zeilen):
+    """Zeilen ohne Saison (vor v74) gelten fuer jedes Spiel und kommen in
+    die Ordnung selbst. Zeilen mit Saison kommen in eine eigene Kopie
+    unter gebuehren["_saisons"][saison] - gebuehren_fuer() holt sie fuer
+    die Spiele dieser Saison. Eine Saison ohne Zeilen rechnet nach der
+    Datei: das macht die App in ordnungFuer() genauso."""
+    gesetzt = 0
+    je = {}
+    for z in zeilen or []:
+        pfad = (z.get("pfad") or "").strip()
+        if not pfad or z.get("wert") is None:
+            continue
+        if z.get("saison"):
+            je.setdefault(z["saison"], []).append((pfad, z["wert"]))
+        elif _satz_setzen(gebuehren, pfad, z["wert"]):
+            gesetzt += 1
+    if je:
+        basis = json.dumps({k: v for k, v in gebuehren.items() if k != "_saisons"})
+        gebuehren["_saisons"] = {}
+        for saison, paare in je.items():
+            ordnung = json.loads(basis)
+            for pfad, wert in paare:
+                if _satz_setzen(ordnung, pfad, wert):
+                    gesetzt += 1
+            gebuehren["_saisons"][saison] = ordnung
+    return gesetzt
+
+
+def gebuehren_fuer(gebuehren, saison):
+    """Die Ordnung, nach der ein Spiel dieser Saison gerechnet wird."""
+    return ((gebuehren or {}).get("_saisons") or {}).get(saison) or gebuehren
 
 
 def grundgebuehr(gebuehren, liga, rolle, system):
@@ -1974,6 +2058,45 @@ def kennungen_schreiben(reg):
         print("%d Kennung(en) neu festgehalten." % len(reg["neu"]))
 
 
+def saisons_zeilen(historie, stand):
+    """Je Saison ab der Vorsaison: erstes und letztes Spiel und wie viele.
+    Fuer die Tabelle saisons (v73) - die App fragt dort, ob eine neue
+    Saison angefangen hat und ob der Betreiber sie vorbereitet hat."""
+    ab = saison_davor(saison_von(stand))
+    je = {}
+    for e in historie.values():
+        try:
+            b = datetime.fromisoformat(e["beginn"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        s = saison_von(b)
+        if s < ab:
+            continue
+        z = je.setdefault(s, {"erstes": b, "letztes": b, "n": 0})
+        z["erstes"] = min(z["erstes"], b)
+        z["letztes"] = max(z["letztes"], b)
+        z["n"] += 1
+    zeilen = []
+    for s in sorted(je):
+        beginn, ende = saison_grenzen(s)
+        zeilen.append({"saison": s, "beginn": beginn, "ende": ende,
+                       "erstes_spiel": je[s]["erstes"].isoformat(), "letztes_spiel": je[s]["letztes"].isoformat(),
+                       "spiele": je[s]["n"], "geaendert": stand.isoformat()})
+    return zeilen
+
+
+def saisons_melden(zeilen):
+    """Upsert in saisons. Nur Spalten, die mitkommen, werden ueberschrieben
+    - "vorbereitet" vom Betreiber bleibt also stehen."""
+    if not zeilen:
+        return False
+    try:
+        return tabelle_schreiben("saisons?on_conflict=saison", zeilen)
+    except Exception as e:
+        print("  ! Saisons nicht in die Datenbank (%s) - schema.sql v73?" % str(e)[:80], file=sys.stderr)
+        return False
+
+
 def statistik_in_db(stat_je, stand):
     """Die Statistik je Person nach statistik_person (v64). True, wenn es
     geklappt hat - nur dann darf sie aus daten.json heraus."""
@@ -2277,10 +2400,11 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
                 zeilen.append("Gespann: %s" % " / ".join(
                     "%s (%s)" % (n, r) if len(besetzung) >= DREIER_SYSTEM_AB else n
                     for n, r, _ in kollegen))
-            gebuehr = grundgebuehr(gebuehren, liga, rolle, len(besetzung))
+            ordnung = gebuehren_fuer(gebuehren, saison_von(anstoss))
+            gebuehr = grundgebuehr(ordnung, liga, rolle, len(besetzung))
             if gebuehr is not None:
                 deb = (liga_einordnen(liga) or ("",))[0] == "deb"
-                prozent = 0 if deb else zeitzuschlag(gebuehren, anstoss)
+                prozent = 0 if deb else zeitzuschlag(ordnung, anstoss)
                 if prozent:
                     zeilen.append("Vergütung lt. Ordnung: %d € + %d %% Uhrzeit = %d €"
                                   % (gebuehr, prozent, round(gebuehr * (1 + prozent / 100.0))))
@@ -2805,8 +2929,15 @@ def main():
         print("%d abgesetzte(s) Spiel(e) aus dem Archiv genommen: %s" % (
             len(abgesetzt), "; ".join("%s %s" % (e.get("beginn", "")[:10], e.get("paarung", ""))
                                       for _k, e in abgesetzt)))
+    # Die Saisons, die der Lauf sieht, in die Tabelle saisons (v73) - vor
+    # dem Einfrieren, solange die alte noch in der Arbeitsdatei steht
+    saisons_melden(saisons_zeilen(historie, stand))
     # Abgeschlossene Saisons einfrieren (docs/archiv/), Arbeitsdatei bleibt klein
-    saison_index = saisonarchiv_einfrieren(historie, personen, stand, kennungen)
+    eingefroren = []
+    saison_index = saisonarchiv_einfrieren(historie, personen, stand, kennungen, eingefroren)
+    if eingefroren:
+        saisons_melden([dict(zip(("saison", "beginn", "ende"), (s,) + saison_grenzen(s)),
+                             eingefroren=stand.isoformat()) for s in eingefroren])
     umgezogen = archiv_umschluesseln()
     if umgezogen:
         print("%d Saisondatei(en) auf den Archivschluessel umgestellt." % umgezogen)

@@ -2220,15 +2220,22 @@ create policy "Einsatzklassen lesen" on public.einsatz_klassen for select to aut
 create policy "Admin pflegt Einsatz" on public.einsatz_klassen for all    to authenticated
   using (public.darf_recht('stammdaten')) with check (public.darf_recht('stammdaten'));
 
-insert into public.einsatz_klassen (was, saison_a, saison_b, reihenfolge) values
-  ('U9 in U7', null, null, 10),
-  ('U11 in U9', null, null, 20),
-  ('U13 in U11', null, null, 30),
-  ('U15 in U13', 'Junger Jahrgang', null, 40),
-  ('U17 in U15', 'Junger/ alter Jahrgang', 'Junger/ alter Jahrgang', 50),
-  ('U20 in U17', 'Junger/ mittlerer Jahrgang', 'Junger/ mittlerer Jahrgang', 60),
-  ('Frauen in U20', '1./ 2. Senioren-Jahrgang', '1./ 2. Senioren-Jahrgang', 70)
-on conflict (was) do nothing;
+-- Nur in eine leere Tabelle: seit v75 ist der Schluessel (saison, was),
+-- und ein "on conflict (was)" gaebe es nicht mehr. Lief die Datei in
+-- einer spaeteren Saison noch einmal durch, kaemen sonst die Werte von
+-- 2026/27 als neue Saison herein.
+do $$ begin
+  if not exists (select 1 from public.einsatz_klassen) then
+    insert into public.einsatz_klassen (was, saison_a, saison_b, reihenfolge) values
+      ('U9 in U7', null, null, 10),
+      ('U11 in U9', null, null, 20),
+      ('U13 in U11', null, null, 30),
+      ('U15 in U13', 'Junger Jahrgang', null, 40),
+      ('U17 in U15', 'Junger/ alter Jahrgang', 'Junger/ alter Jahrgang', 50),
+      ('U20 in U17', 'Junger/ mittlerer Jahrgang', 'Junger/ mittlerer Jahrgang', 60),
+      ('Frauen in U20', '1./ 2. Senioren-Jahrgang', '1./ 2. Senioren-Jahrgang', 70);
+  end if;
+end $$;
 
 
 -- ======================================================================
@@ -3582,4 +3589,133 @@ do $$ begin
   alter table public.rueckmeldungen add constraint rueckmeldungen_antwort_laenge
     check (coalesce(length(antwort), 0) <= 1000);
 exception when duplicate_object then null;
+end $$;
+
+
+-- ======================================================================
+-- v73: Saisons
+-- ======================================================================
+--
+-- Die Saisongrenze ist der 1. Juli (saison_von() in esrw_ical.py,
+-- saisonAus() in der App). Bisher merkte niemand den Wechsel: Gebuehren,
+-- Spielzeiten, Antrittsstaerken und Abo standen einfach weiter auf der
+-- alten Saison. Je Saison jetzt eine Zeile:
+--   * der stuendliche Lauf traegt erstes und letztes Spiel ein, sobald er
+--     eines der Saison sieht, und wann er sie eingefroren hat;
+--   * der Betreiber setzt "vorbereitet", wenn er unter Admin ->
+--     Saisonwechsel die Einstellungen uebernommen hat. Bis dahin steht der
+--     Wechsel in "Was ansteht" und im Pflege-Push.
+create or replace function public.saison_von(t timestamptz)
+returns text language sql stable as $$
+  select case when extract(month from t at time zone 'Europe/Berlin') >= 7
+    then extract(year from t at time zone 'Europe/Berlin')::int || '/'
+         || lpad(((extract(year from t at time zone 'Europe/Berlin')::int + 1) % 100)::text, 2, '0')
+    else (extract(year from t at time zone 'Europe/Berlin')::int - 1) || '/'
+         || lpad((extract(year from t at time zone 'Europe/Berlin')::int % 100)::text, 2, '0')
+  end
+$$;
+
+create table if not exists public.saisons (
+  saison          text primary key,         -- "2027/28"
+  beginn          date not null,            -- 2027-07-01
+  ende            date not null,            -- 2028-06-30
+  erstes_spiel    timestamptz,              -- vom Lauf gesetzt
+  letztes_spiel   timestamptz,
+  spiele          int,
+  eingefroren     timestamptz,              -- docs/archiv/<saison>.json geschrieben
+  vorbereitet     timestamptz,              -- Betreiber hat uebernommen
+  vorbereitet_von text,
+  notiz           text,
+  geaendert       timestamptz not null default now(),
+  constraint saisons_form check (saison ~ '^[0-9]{4}/[0-9]{2}$'),
+  constraint saisons_notiz check (coalesce(length(notiz), 0) <= 500)
+);
+alter table public.saisons enable row level security;
+drop policy if exists "Saisons lesen"   on public.saisons;
+drop policy if exists "Saisons pflegen" on public.saisons;
+-- Lesen: Freigeschaltete (die App fragt, ob die Saison vorbereitet ist).
+create policy "Saisons lesen" on public.saisons for select to authenticated
+  using (public.ist_freigeschaltet());
+-- Schreiben: nur der Betreiber; der Workflow schreibt mit service_role.
+create policy "Saisons pflegen" on public.saisons for all to authenticated
+  using (public.ist_admin()) with check (public.ist_admin());
+-- Die laufende Saison gilt als vorbereitet: die App kam mitten in ihr
+-- dazu, und alles steht schon auf 2026/27. Sonst meldete der erste Lauf
+-- nach dem Einspielen "neue Saison 2026/27 erkannt".
+insert into public.saisons (saison, beginn, ende, vorbereitet, vorbereitet_von)
+values ('2026/27', '2026-07-01', '2027-06-30', now(), 'schema.sql v73')
+on conflict (saison) do nothing;
+
+
+-- ======================================================================
+-- v74: Gebuehrensaetze je Saison
+-- ======================================================================
+--
+-- Eine Abweichung galt bisher fuer jedes Spiel, egal aus welcher Saison.
+-- Aenderte der ESRW zum 1. Juli einen Satz, haette ein nachgetragenes
+-- Spiel der alten Saison den neuen bekommen - auf einer Rechnung an einen
+-- Verein. Jetzt gehoert jede Zeile zu einer Saison, und ein Spiel wird
+-- nach den Zeilen seiner Saison gerechnet (App: ordnungFuer(), Lauf:
+-- gebuehren_fuer()). Die bisherigen Zeilen galten fuer 2026/27.
+--
+-- Eine neue Saison erbt nichts von selbst: unter Admin -> Saisonwechsel
+-- uebernimmt der Betreiber die Saetze der alten. Dabei friert die App die
+-- alte Saison ein (eine Zeile je Satz, von = "Saisonwechsel"), damit eine
+-- spaetere Aenderung an gebuehren.json sie nicht mehr verschiebt.
+alter table public.gebuehren_saetze add column if not exists saison text;
+update public.gebuehren_saetze set saison = '2026/27' where saison is null;
+alter table public.gebuehren_saetze alter column saison set default public.saison_von(now());
+alter table public.gebuehren_saetze alter column saison set not null;
+do $$ begin
+  if exists (select 1 from pg_constraint
+              where conrelid = 'public.gebuehren_saetze'::regclass and contype = 'p'
+                and array_length(conkey, 1) = 1) then
+    alter table public.gebuehren_saetze drop constraint gebuehren_saetze_pkey;
+    alter table public.gebuehren_saetze add constraint gebuehren_saetze_pkey primary key (saison, pfad);
+  end if;
+end $$;
+do $$ begin
+  alter table public.gebuehren_saetze add constraint gebuehren_saetze_saison
+    check (saison ~ '^[0-9]{4}/[0-9]{2}$');
+exception when duplicate_object then null;
+end $$;
+
+
+-- ======================================================================
+-- v75: Einsatzklassen und Spielzeiten je Saison
+-- ======================================================================
+--
+-- einsatz_klassen hatte saison_a ("gilt 2026/27") und saison_b ("gilt
+-- 2027/28") - im naechsten Jahr haette man die Bedeutung der Spalten
+-- verschieben muessen. Jetzt traegt jede Zeile ihre Saison: saison_a gilt
+-- in "saison", saison_b ist das, was die Bestimmungen fuer die Saison
+-- danach schon ankuendigen. Beim Saisonwechsel wird saison_b zur neuen
+-- saison_a (Admin -> Saisonwechsel).
+--
+-- Spielzeiten genauso: eine Zeile je Saison und Liga, die App zeigt je
+-- Liga die neueste Saison bis zur laufenden.
+alter table public.einsatz_klassen add column if not exists saison text;
+update public.einsatz_klassen set saison = '2026/27' where saison is null;
+alter table public.einsatz_klassen alter column saison set default public.saison_von(now());
+alter table public.einsatz_klassen alter column saison set not null;
+do $$ begin
+  if exists (select 1 from pg_constraint
+              where conrelid = 'public.einsatz_klassen'::regclass and contype = 'p'
+                and array_length(conkey, 1) = 1) then
+    alter table public.einsatz_klassen drop constraint einsatz_klassen_pkey;
+    alter table public.einsatz_klassen add constraint einsatz_klassen_pkey primary key (saison, was);
+  end if;
+end $$;
+
+alter table public.spielzeiten add column if not exists saison text;
+update public.spielzeiten set saison = '2026/27' where saison is null;
+alter table public.spielzeiten alter column saison set default public.saison_von(now());
+alter table public.spielzeiten alter column saison set not null;
+do $$ begin
+  if exists (select 1 from pg_constraint
+              where conrelid = 'public.spielzeiten'::regclass and contype = 'p'
+                and array_length(conkey, 1) = 1) then
+    alter table public.spielzeiten drop constraint spielzeiten_pkey;
+    alter table public.spielzeiten add constraint spielzeiten_pkey primary key (saison, liga);
+  end if;
 end $$;

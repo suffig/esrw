@@ -422,6 +422,8 @@ window.Mitglieder = (function () {
           switch (f[1]) {
             case "eq": return v === f[2];
             case "neq": return v !== f[2];
+            case "is": return f[2] === null ? v == null : v === f[2];
+            case "not_is": return f[2] === null ? v != null : v !== f[2];
             case "in": return f[2].indexOf(v) >= 0;
             case "gte": return v >= f[2];
             case "lte": return v <= f[2];
@@ -449,6 +451,7 @@ window.Mitglieder = (function () {
             }
             var neu = Object.assign({}, i >= 0 ? zeilen[i] : { id: o.id || ("m" + Date.now() + Math.random().toString(36).slice(2)), angelegt: new Date().toISOString() },
                                     o, { geaendert: new Date().toISOString() });
+            if (i >= 0 && opt && opt.ignoreDuplicates) return;
             if (i >= 0) zeilen[i] = neu; else zeilen.push(neu);
             raus.push(neu);
           });
@@ -471,6 +474,8 @@ window.Mitglieder = (function () {
         select: function () { if (!aktion) aktion = "select"; return api; },
         eq: function (f, w) { filter.push([f, "eq", w]); return api; },
         neq: function (f, w) { filter.push([f, "neq", w]); return api; },
+        is: function (f, w) { filter.push([f, "is", w]); return api; },
+        not: function (f, op, w) { filter.push([f, "not_" + op, w]); return api; },
         in: function (f, w) { filter.push([f, "in", w]); return api; },
         contains: function (f, w) { filter.push([f, "cs", w]); return api; },
         gte: function (f, w) { filter.push([f, "gte", w]); return api; },
@@ -2192,7 +2197,11 @@ window.Mitglieder = (function () {
     var p = i === 1 ? m.zweites : m.ab_drittem;
     return p == null ? 1 : p / 100;
   }
-  function grundgebuehr(spiel) {
+  // Fassung 339: jedes Spiel nach der Ordnung seiner Saison (v74). Die
+  // Rechenfunktionen lesen das Modul-"gebuehren"; fuer ein Spiel aus einer
+  // anderen Saison steht dort fuer die Dauer des Aufrufs deren Ordnung.
+  function grundgebuehr(spiel) { return inGebuehrSaison(spiel, function () { return grundgebuehrOrdnung(spiel); }); }
+  function grundgebuehrOrdnung(spiel) {
     if (!gebuehren) return null;
     var e = ligaEinordnen(spiel.liga);
     if (!e) return null;
@@ -2229,7 +2238,8 @@ window.Mitglieder = (function () {
   }
 
   function istDeb(spiel) { var e = ligaEinordnen(spiel && spiel.liga); return !!(e && e.klasse === "deb"); }
-  function zeitzuschlag(spiel) {
+  function zeitzuschlag(spiel) { return inGebuehrSaison(spiel, function () { return zeitzuschlagOrdnung(spiel); }); }
+  function zeitzuschlagOrdnung(spiel) {
     var z = gebuehren && gebuehren.zuschlag_zeit;
     if (!z) return false;
     // Die DEB-Ordnung kennt keinen Uhrzeit-Zuschlag.
@@ -2267,7 +2277,8 @@ window.Mitglieder = (function () {
     if (!teile.length) return "";
     return teile.join(" · ") + ". Tipp den Wert an, wenn er so stimmt oder geändert gehört.";
   }
-  function betragFuer(spiel, e) {
+  function betragFuer(spiel, e) { return inGebuehrSaison(spiel, function () { return betragFuerOrdnung(spiel, e); }); }
+  function betragFuerOrdnung(spiel, e) {
     // Reihenfolge (Annahme, die Ordnung sagt es nicht): Zeitzuschlag auf die
     // Grundgebuehr, dann der Zuschlag fuer uebergreifenden Einsatz, zum
     // Schluss die Halbierung bei Ausfall vor Ort.
@@ -3076,8 +3087,9 @@ window.Mitglieder = (function () {
     //     ganz, weil rechnungSpiele() nach "Betrag != null" filtert.
     var g = sollBetrag(sp);
     if (g == null) return null;
-    var zeit = zeitzuschlag(sp) && gebuehren && gebuehren.zuschlag_zeit
-      ? g * ((gebuehren.zuschlag_zeit.prozent || 0) / 100) : 0;
+    var zeit = inGebuehrSaison(sp, function () {
+      return zeitzuschlag(sp) && gebuehren && gebuehren.zuschlag_zeit ? g * ((gebuehren.zuschlag_zeit.prozent || 0) / 100) : 0;
+    });
     return { grund: g, zeit: zeit, ueber: 0, ausfall: 0, betrag: g + zeit, geschaetzt: true };
   }
 
@@ -10687,6 +10699,44 @@ window.Mitglieder = (function () {
   // Beide Seiten muessen es tun: die Pipeline schreibt die Gebuehr in
   // daten.json (Spielseite), die App rechnet die Abrechnung selbst.
   var gebuehrenAbweichung = null, gebuehrenOrdnung = null;
+  // Seit v74 traegt jede Zeile eine Saison. "gebuehren" steht auf der
+  // Saison von heute (gebuehrenSaison); jede andere baut ordnungFuer() aus
+  // der Datei und ihren eigenen Zeilen. Eine Saison ohne Zeilen rechnet
+  // nach der Datei - dasselbe tut gebuehren_fuer() in esrw_ical.py.
+  // null = noch nicht gefragt, false = Spalte fehlt (v74 nicht eingespielt).
+  var gebuehrenSaisonSpalte = null, gebuehrenSaison = null, ordnungCache = {};
+  function satzZeilenEinsetzen(ordnung, zeilen) {
+    (zeilen || []).forEach(function (z) {
+      var teile = String(z.pfad || "").split("."), ziel = ordnung;
+      for (var i = 0; i < teile.length - 1; i++) {
+        if (!ziel || typeof ziel !== "object" || !(teile[i] in ziel)) return;
+        ziel = ziel[teile[i]];
+      }
+      var letzter = teile[teile.length - 1];
+      if (!ziel || typeof ziel !== "object" || !(letzter in ziel)) return;
+      var n = Number(z.wert);
+      if (isFinite(n)) ziel[letzter] = n;
+    });
+  }
+  function zeilenDerSaison(zeilen, saison) {
+    return (zeilen || []).filter(function (z) { return !z.saison || z.saison === saison; });
+  }
+  function ordnungFuer(saison) {
+    if (!gebuehren || !gebuehrenOrdnung || !saison || saison === gebuehrenSaison) return gebuehren;
+    if (!ordnungCache[saison]) {
+      var o = JSON.parse(JSON.stringify(gebuehrenOrdnung));
+      satzZeilenEinsetzen(o, zeilenDerSaison(gebuehrenAbweichung, saison));
+      ordnungCache[saison] = o;
+    }
+    return ordnungCache[saison];
+  }
+  function inGebuehrSaison(spiel, tun) {
+    var o = ordnungFuer(spiel && spiel.beginn ? saisonAus(spiel.beginn) : null);
+    if (o === gebuehren) return tun();
+    var vorher = gebuehren;
+    gebuehren = o;
+    try { return tun(); } finally { gebuehren = vorher; }
+  }
 
   // Alle Zahlen der Ordnung, mit Pfad. Abgeleitet, nicht einprogrammiert:
   // ein neuer Satz in der Datei erscheint von selbst. Nur Zahlen - Texte
@@ -10713,22 +10763,22 @@ window.Mitglieder = (function () {
     Object.keys(gebuehrenOrdnung).forEach(function (k) {
       gebuehren[k] = JSON.parse(JSON.stringify(gebuehrenOrdnung[k]));
     });
-    (zeilen || []).forEach(function (z) {
-      var teile = String(z.pfad || "").split("."), ziel = gebuehren;
-      for (var i = 0; i < teile.length - 1; i++) {
-        if (!ziel || typeof ziel !== "object" || !(teile[i] in ziel)) return;
-        ziel = ziel[teile[i]];
-      }
-      var letzter = teile[teile.length - 1];
-      if (!ziel || typeof ziel !== "object" || !(letzter in ziel)) return;
-      var n = Number(z.wert);
-      if (isFinite(n)) ziel[letzter] = n;
-    });
+    ordnungCache = {};
+    gebuehrenSaison = saisonAus(new Date());
+    satzZeilenEinsetzen(gebuehren, zeilenDerSaison(zeilen, gebuehrenSaison));
   }
   function gebuehrenAbweichungLaden(nochmal) {
     if (gebuehrenAbweichung && !nochmal) return Promise.resolve(gebuehrenAbweichung);
     if (!sb || !session) return Promise.resolve([]);
-    return sb.from("gebuehren_saetze").select("pfad,wert,von,geaendert")
+    function holen(mitSaison) {
+      return sb.from("gebuehren_saetze").select("pfad,wert,von,geaendert" + (mitSaison ? ",saison" : ""));
+    }
+    var erst = gebuehrenSaisonSpalte === false ? holen(false) : holen(true).then(function (r) {
+      if (r && r.error && /saison/i.test(r.error.message || "")) { gebuehrenSaisonSpalte = false; return holen(false); }
+      if (r && !r.error) gebuehrenSaisonSpalte = true;
+      return r;
+    });
+    return Promise.resolve(erst)
       .then(function (r) {
         gebuehrenAbweichung = (r && r.data) || [];
         gebuehrenAnwenden(gebuehrenAbweichung);
@@ -10783,6 +10833,14 @@ window.Mitglieder = (function () {
     return rest.map(gebuehrenName).join(" · ");
   }
 
+  // "2026/27", +1 -> "2027/28"
+  function saisonVerschieben(s, d) {
+    var j = parseInt(String(s || "").slice(0, 4), 10);
+    if (!isFinite(j)) return s;
+    j += d;
+    return j + "/" + String(j + 1).slice(2);
+  }
+  var gebuehrenAdminSaison = null;
   function gebuehrenRendern(box) {
     function neu() { leeren(box); gebuehrenRendern(box); }
     leeren(box);
@@ -10790,6 +10848,19 @@ window.Mitglieder = (function () {
     if (!gebuehren) {
       box.appendChild(h("p", { class: "achtung", text: "gebuehren.json konnte nicht geladen werden." }));
       return;
+    }
+    var heute = saisonAus(new Date());
+    var S = gebuehrenAdminSaison || heute;
+    // Ohne v74 gibt es keine Saison an den Zeilen - dann keine Wahl
+    if (gebuehrenSaisonSpalte !== false) {
+      var wahl = h("select", { "aria-label": "Saison", onchange: function () { gebuehrenAdminSaison = wahl.value; neu(); } },
+        [-1, 0, 1].map(function (d) {
+          var s = saisonVerschieben(heute, d);
+          return h("option", { value: s, text: "Saison " + s + (d === 0 ? " (läuft)" : d > 0 ? " (nächste)" : "") });
+        }));
+      wahl.value = S;
+      box.appendChild(h("label", { class: "meta", text: "Sätze für Spiele der Saison" }));
+      box.appendChild(wahl);
     }
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
       "Vorgabe ist die Gebührenordnung in gebuehren.json ("
@@ -10812,14 +10883,19 @@ window.Mitglieder = (function () {
     gebuehrenAbweichungLaden(true).then(function (zeilen) {
       if (!innen.isConnected) return;
       var abw = {};
-      zeilen.forEach(function (z) { abw[z.pfad] = z; });
+      zeilenDerSaison(zeilen, S).forEach(function (z) { abw[z.pfad] = z; });
       var posten = gebuehrenPosten(gebuehrenOrdnung || gebuehren);
       leeren(innen);
+      // Beim Saisonwechsel eingefroren: eine Zeile je Satz mit dem Wert
+      // der Datei. Das ist keine Abweichung, sondern der Stand der Saison.
+      function echt(p) { var a = abw[p.pfad]; return a && !(a.von === "Saisonwechsel" && Number(a.wert) === p.datei); }
+      var eingefroren = posten.some(function (p) { var a = abw[p.pfad]; return a && a.von === "Saisonwechsel"; });
 
-      var anders = posten.filter(function (p) { return abw[p.pfad]; }).length;
+      var anders = posten.filter(echt).length;
       innen.appendChild(h("p", { class: anders ? "meta" : "meta gut-text", style: "margin:0 0 8px",
-        text: anders ? anders + (anders === 1 ? " Satz weicht" : " Sätze weichen") + " von der Ordnung ab."
-                     : "Alle " + posten.length + " Sätze stehen wie in der Ordnung." }));
+        text: (eingefroren ? "Saison " + S + " ist eingefroren. " : "")
+          + (anders ? anders + (anders === 1 ? " Satz weicht" : " Sätze weichen") + " von der Ordnung ab."
+                    : "Alle " + posten.length + " Sätze stehen wie in der Ordnung.") }));
 
       // Nach Abschnitt gruppiert - senioren, nachwuchs, kilometer ...
       var gruppen = {}, reihe = [];
@@ -10830,7 +10906,7 @@ window.Mitglieder = (function () {
       });
 
       reihe.forEach(function (g) {
-        var geaendert = gruppen[g].filter(function (p) { return abw[p.pfad]; }).length;
+        var geaendert = gruppen[g].filter(echt).length;
         var det = h("details", { class: "tausch" },
           [h("summary", {}, [h("b", { text: gebuehrenName(g) }),
             h("small", { text: gruppen[g].length + (gruppen[g].length === 1 ? " Satz" : " Sätze")
@@ -10838,19 +10914,21 @@ window.Mitglieder = (function () {
         // Ein Abschnitt mit einer Abweichung ist offen - da sieht man nach.
         det.open = !!geaendert;
         gruppen[g].forEach(function (p) {
-          var a = abw[p.pfad];
+          var a = abw[p.pfad], anders1 = echt(p);
           var feld = h("input", { type: "text", inputmode: "decimal",
             value: String(a ? a.wert : p.datei) });
-          var hinweis = h("small", { class: a ? "achtung" : "meta" });
-          hinweis.textContent = a
-            ? "Ordnung: " + p.datei + (a.von ? " · geändert von " + a.von : "")
-            : "wie in der Ordnung";
+          var hinweis = h("small", { class: anders1 ? "achtung" : "meta" });
+          hinweis.textContent = anders1
+            ? "Ordnung: " + p.datei + (a.von ? " · " + (a.von === "Saisonwechsel" ? "eingefroren" : "geändert von " + a.von) : "")
+            : a ? "eingefroren, wie in der Ordnung" : "wie in der Ordnung";
           function fertig() {
             gebuehrenAbweichung = null;
             gebuehrenAbweichungLaden(true).then(neu);
           }
           function zurueck() {
-            speichern(sb.from("gebuehren_saetze").delete().eq("pfad", p.pfad)).then(function (r) {
+            var weg = sb.from("gebuehren_saetze").delete().eq("pfad", p.pfad);
+            if (gebuehrenSaisonSpalte) weg = weg.eq("saison", S);
+            speichern(weg).then(function (r) {
               if (r && r.error) { meldung(fehlerText(r.error), "warn"); return; }
               kurzMeldung(p.pfad + " wieder nach der Ordnung ✓", "gut");
               fertig();
@@ -10867,11 +10945,14 @@ window.Mitglieder = (function () {
             if (!isFinite(n)) { meldung("Bitte einen Betrag eintragen.", "warn"); return; }
             if (n < 0) { meldung("Ein Satz kann nicht unter 0 liegen.", "warn"); return; }
             // Gleich der Ordnung heisst: keine Zeile in der Tabelle.
-            if (n === p.datei) { if (a) zurueck(); else kurzMeldung("Steht schon so in der Ordnung.", ""); return; }
+            // In einer eingefrorenen Saison bleibt die Zeile stehen - sonst
+            // rechnete sie nach einer spaeter umgetragenen Datei.
+            if (n === p.datei && !eingefroren) { if (a) zurueck(); else kurzMeldung("Steht schon so in der Ordnung.", ""); return; }
             uebernehmen.disabled = true;
-            speichern(sb.from("gebuehren_saetze").upsert({ pfad: p.pfad, wert: n,
-              von: (profil && (profil.name || profil.slug)) || null,
-              geaendert: new Date().toISOString() }, { onConflict: "pfad" })).then(function (r) {
+            var satz = { pfad: p.pfad, wert: n, von: (profil && (profil.name || profil.slug)) || null,
+                         geaendert: new Date().toISOString() };
+            if (gebuehrenSaisonSpalte) satz.saison = S;
+            speichern(sb.from("gebuehren_saetze").upsert(satz, { onConflict: gebuehrenSaisonSpalte ? "saison,pfad" : "pfad" })).then(function (r) {
               uebernehmen.disabled = false;
               if (r && r.error) {
                 meldung(fehlerText(r.error) + (/gebuehren_saetze/.test(r.error.message || "")
@@ -10885,9 +10966,9 @@ window.Mitglieder = (function () {
             });
           });
           var knoepfe = [feld, uebernehmen];
-          if (a) knoepfe.push(h("button", { type: "button", class: "textknopf",
+          if (anders1) knoepfe.push(h("button", { type: "button", class: "textknopf",
             text: "Zurück auf die Ordnung", onclick: zurueck }));
-          det.appendChild(h("div", { class: "gebuehr-zeile" + (a ? " anders" : "") }, [
+          det.appendChild(h("div", { class: "gebuehr-zeile" + (anders1 ? " anders" : "") }, [
             h("span", {}, [h("b", { text: gebuehrenZeilenName(p.pfad) }),
                            h("small", { class: "meta gebuehr-pfad", text: p.pfad }), hinweis]),
             h("span", { class: "zweit" }, knoepfe)]));
@@ -10900,6 +10981,210 @@ window.Mitglieder = (function () {
         + "Ligen der übergreifende Zuschlag gilt) ändert man weiter in gebuehren.json. Dort steht "
         + "auch die Begründung je Satz." }));
     });
+  }
+
+  // ------------------------------------------------ Betreiber: Saisonwechsel
+  // Fassung 339. Zum 1. Juli stand alles weiter auf der alten Saison, und
+  // niemand merkte es. Hier uebernimmt der Betreiber mit einem Knopf, was
+  // aus der alten Saison weiter gilt - ausser dem, was fuer die neue schon
+  // eingetragen oder angekuendigt ist:
+  //   * Gebuehren: die alte Saison wird eingefroren (Zeile je Satz), ihre
+  //     Abweichungen gehen in die neue, ausser die neue hat den Satz schon;
+  //   * Antrittsstaerken und Spielzeiten: kopiert, wo die neue nichts hat;
+  //   * Einsatzklassen: was fuer "die Saison danach" angekuendigt war
+  //     (saison_b), gilt jetzt;
+  //   * Abo-Saison: umgestellt, Preis und Schalter bleiben.
+  // Rein rechnend, ohne Datenbank - der Abrechnungstest prueft es.
+  function saisonUebernahme(von, nach, d) {
+    var zeit = d.zeit || null, raus = { gebuehrenAlt: [], gebuehrenNeu: [], einfrieren: true,
+      staerken: [], einsatz: null, zeiten: null, gebuehren: null };
+    function gibt(liste, schluessel, wert) {
+      return liste.some(function (z) { return z.saison === nach && z[schluessel] === wert; });
+    }
+    function kopie(z, extra) {
+      var o = {};
+      Object.keys(z).forEach(function (k) { if (k !== "id") o[k] = z[k]; });
+      Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+      return o;
+    }
+    var g = d.gebuehren || [];
+    // Ohne Spalte saison (v74 fehlt) laesst sich nichts je Saison ablegen
+    if (!g.length || g.every(function (z) { return z.saison; })) {
+      raus.gebuehren = true;
+      // Steht die Datei schon auf der neuen Saison, waeren ihre Werte die
+      // falschen fuer die alte - dann nicht einfrieren.
+      var stand = /(\d{4}\/\d{2})/.exec(d.stand || "");
+      raus.einfrieren = !stand || stand[1] < nach;
+      (d.posten || []).forEach(function (p) {
+        var alt = g.filter(function (z) { return z.saison === von && z.pfad === p.pfad; })[0];
+        if (!alt) {
+          if (raus.einfrieren) raus.gebuehrenAlt.push({ saison: von, pfad: p.pfad, wert: p.datei, von: "Saisonwechsel", geaendert: zeit });
+          return;
+        }
+        if (alt.von === "Saisonwechsel" || gibt(g, "pfad", p.pfad)) return;
+        raus.gebuehrenNeu.push({ saison: nach, pfad: p.pfad, wert: Number(alt.wert), von: alt.von || null, geaendert: zeit });
+      });
+    }
+    var st = d.staerken || [];
+    st.forEach(function (z) {
+      if (z.saison === von && !gibt(st, "liga", z.liga)) raus.staerken.push(kopie(z, { saison: nach, geaendert: zeit }));
+    });
+    var ein = d.einsatz || [];
+    if (ein.every(function (z) { return "saison" in z; })) {
+      raus.einsatz = [];
+      ein.forEach(function (z) {
+        if (z.saison !== von || gibt(ein, "was", z.was)) return;
+        raus.einsatz.push(kopie(z, { saison: nach, saison_a: z.saison_b, saison_b: z.saison_b, geaendert: zeit }));
+      });
+    }
+    var zt = d.zeiten || [];
+    if (zt.every(function (z) { return "saison" in z; })) {
+      raus.zeiten = [];
+      zt.forEach(function (z) {
+        if (z.saison === von && !gibt(zt, "liga", z.liga)) raus.zeiten.push(kopie(z, { saison: nach, geaendert: zeit }));
+      });
+    }
+    return raus;
+  }
+
+  var saisonWahl = null;
+  function saisonRendern(box) {
+    function neu() { leeren(box); saisonRendern(box); }
+    leeren(box);
+    box.appendChild(h("h4", {}, [ikone("i-cal"), " Saisonwechsel"]));
+    var heute = saisonAus(new Date()), mon = new Date().getMonth();
+    // Mai und Juni: die naechste vorbereiten, sonst die laufende
+    var nach = saisonWahl || (mon >= 4 && mon <= 5 ? saisonVerschieben(heute, 1) : heute);
+    var von = saisonVerschieben(nach, -1);
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
+      "Was aus der alten Saison weiter gilt, übernimmst du hier mit einem Knopf. Was für die neue schon "
+      + "eingetragen oder in den Bestimmungen angekündigt ist, bleibt, wie es ist. Danach steht die Saison als vorbereitet "
+      + "da, und der Hinweis in „Was ansteht“ und im Pflege-Push verschwindet." }));
+    var wahl = h("select", { "aria-label": "Welcher Wechsel", onchange: function () { saisonWahl = wahl.value; neu(); } },
+      [0, 1].map(function (d) {
+        var n = saisonVerschieben(heute, d);
+        return h("option", { value: n, text: saisonVerschieben(n, -1) + " → " + n });
+      }));
+    wahl.value = nach;
+    box.appendChild(h("label", { class: "meta", text: "Wechsel" }));
+    box.appendChild(wahl);
+
+    var innen = h("div", {}, [skelett(2)]);
+    box.appendChild(innen);
+    function liste(r) { return r && !r.error ? (r.data || []) : null; }
+    Promise.all([
+      speichern(sb.from("saisons").select("*").order("saison", { ascending: false }).limit(6)),
+      gebuehrenAbweichungLaden(true),
+      speichern(sb.from("antrittsstaerken").select("*")),
+      speichern(sb.from("einsatz_klassen").select("*")),
+      speichern(sb.from("spielzeiten").select("*")),
+      speichern(sb.from("abo_einstellungen").select("*").eq("id", 1))
+    ]).then(function (r) {
+      if (!innen.isConnected) return;
+      leeren(innen);
+      var saisons = liste(r[0]);
+      var zeile = saisons ? saisons.filter(function (s) { return s.saison === nach; })[0] : null;
+      var abo = (liste(r[5]) || [])[0] || null;
+      var plan = saisonUebernahme(von, nach, {
+        gebuehren: gebuehrenSaisonSpalte === false ? [{ pfad: "-" }] : r[1], posten: gebuehrenPosten(gebuehrenOrdnung || gebuehren),
+        stand: (gebuehrenOrdnung || gebuehren || {}).stand, staerken: liste(r[2]) || [],
+        einsatz: liste(r[3]) || [], zeiten: liste(r[4]) || [], zeit: new Date().toISOString() });
+
+      if (!saisons) {
+        innen.appendChild(h("p", { class: "achtung", text: "Tabelle saisons fehlt, schema.sql (v73) ausführen." }));
+      } else {
+        innen.appendChild(h("p", { class: "meta saison-stand", text: zeile
+          ? (zeile.erstes_spiel ? "Erstes Spiel der Saison " + nach + ": " + datumKurz(zeile.erstes_spiel)
+              + (zeile.spiele ? " · " + zeile.spiele + " Spiele bisher" : "") + ". " : "Von " + nach + " ist noch kein Spiel zu sehen. ")
+            + (zeile.vorbereitet ? "Vorbereitet am " + datumKurz(zeile.vorbereitet) + (zeile.vorbereitet_von ? " von " + zeile.vorbereitet_von : "") + "." : "Noch nicht vorbereitet.")
+          : "Von " + nach + " ist noch kein Spiel zu sehen. Vorbereiten kannst du trotzdem." }));
+      }
+
+      var haken = {};
+      function punkt(k, titel, stand, anzahl, an, fehlt) {
+        var cb = h("input", { type: "checkbox" });
+        cb.checked = !fehlt && !!an && !!anzahl; cb.disabled = !!fehlt || !anzahl;
+        haken[k] = cb;
+        innen.appendChild(h("label", { class: "mg-check saison-punkt" + (fehlt ? " fehlt" : !anzahl ? " fertig" : "") }, [cb,
+          h("span", {}, [h("b", { text: titel }), h("small", { text: fehlt || stand })])]));
+      }
+      var g = r[1] || [];
+      var gNach = g.filter(function (z) { return z.saison === nach; }).length;
+      var gStand = (gebuehrenOrdnung || gebuehren || {}).stand || "ohne Stand";
+      punkt("gebuehren", "Gebührensätze",
+        (plan.gebuehrenAlt.length ? von + " einfrieren (" + plan.gebuehrenAlt.length + " Sätze), " : plan.einfrieren ? "" : von + " nicht einfrieren: gebuehren.json steht schon auf " + gStand + ". ")
+        + (plan.gebuehrenNeu.length ? plan.gebuehrenNeu.length + " Abweichung(en) übernehmen" : "keine Abweichung zu übernehmen")
+        + (gNach ? ", " + gNach + " für " + nach + " schon eingetragen" : "") + ". Datei: " + gStand + ".",
+        plan.gebuehrenAlt.length + plan.gebuehrenNeu.length, true,
+        plan.gebuehren ? null : "Spalte saison fehlt, schema.sql (v74) ausführen.");
+      function zahl(liste0, s) { return liste0.filter(function (z) { return z.saison === s; }).length; }
+      var st = liste(r[2]) || [];
+      punkt("staerken", "Antrittsstärken", plan.staerken.length + " von " + zahl(st, von) + " Ligen übernehmen"
+        + (zahl(st, nach) ? ", " + zahl(st, nach) + " für " + nach + " schon eingetragen" : ""), plan.staerken.length, true,
+        liste(r[2]) ? null : "Tabelle antrittsstaerken fehlt (v45).");
+      punkt("einsatz", "Einsatz in tieferer Klasse", plan.einsatz
+        ? plan.einsatz.length + " Regeln: was für " + nach + " angekündigt war, gilt jetzt" : "", plan.einsatz ? plan.einsatz.length : 0, true,
+        plan.einsatz ? null : "Spalte saison fehlt, schema.sql (v75) ausführen.");
+      var zt = liste(r[4]) || [];
+      punkt("zeiten", "Spielzeiten", plan.zeiten ? plan.zeiten.length + " von " + zahl(zt, von) + " Ligen übernehmen"
+        + (zahl(zt, nach) ? ", " + zahl(zt, nach) + " für " + nach + " schon eingetragen" : "") : "",
+        plan.zeiten ? plan.zeiten.length : 0, true, plan.zeiten ? null : "Spalte saison fehlt, schema.sql (v75) ausführen.");
+      // Bei eingeschalteter Abo-Pflicht sperrt die neue Saison jeden aus,
+      // der noch nicht fuer sie bezahlt hat - deshalb dann nicht vorgewaehlt.
+      punkt("abo", "Abo-Saison", abo ? (abo.saison === nach ? "steht schon auf " + nach
+          : "von " + (abo.saison || "leer") + " auf " + nach + (abo.aktiv ? ". Achtung: Abo-Pflicht ist an, wer für " + nach + " nicht bezahlt hat, ist nach der Schonfrist draußen" : ". Preis und Schalter bleiben")) : "",
+        abo && abo.saison !== nach ? 1 : 0, abo && !abo.aktiv, abo ? null : "Tabelle abo_einstellungen fehlt (v46).");
+
+      var los = h("button", { type: "button", class: "haupt", text: "Aus Saison " + von + " übernehmen" });
+      los.addEventListener("click", function weiter() {
+        var teile = Object.keys(haken).filter(function (k) { return haken[k].checked; });
+        if (!gefragt(weiter, this, arguments)({ titel: "Saison " + nach + " vorbereiten?",
+          text: (teile.length ? "Übernommen wird: " + teile.map(function (k) {
+            return { gebuehren: "Gebührensätze", staerken: "Antrittsstärken", einsatz: "Einsatzklassen", zeiten: "Spielzeiten", abo: "Abo-Saison" }[k];
+          }).join(", ") + ". " : "Nichts zu übernehmen. ") + "Was für " + nach + " schon eingetragen ist, bleibt." })) return;
+        los.disabled = true;
+        saisonUebernehmen(von, nach, plan, haken).then(function (bericht) {
+          meldung(bericht.join(" · "), bericht.some(function (b) { return /✗/.test(b); }) ? "warn" : "gut");
+          gebuehrenAbweichung = null;
+          gebuehrenAbweichungLaden(true).then(neu);
+        });
+      });
+      innen.appendChild(h("div", { class: "zweit saison-knoepfe" }, [los]));
+      innen.appendChild(h("p", { class: "meta mg-fuss", style: "margin-top:10px", text:
+        "Die Gebührenordnung selbst (gebuehren.json), die Bestimmungen und neue Ligen trägst du weiter von Hand ein. "
+        + "Eine neue Ordnung erst nach dem Übernehmen in die Datei: dann ist " + von + " schon eingefroren und rechnet weiter richtig." }));
+    });
+  }
+  function datumKurz(t) {
+    return new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  }
+  function saisonUebernehmen(von, nach, plan, haken) {
+    var bericht = [], kette = Promise.resolve();
+    function an(k) { return haken[k] && haken[k].checked; }
+    function schritt(name, aufruf) {
+      kette = kette.then(function () { return speichern(aufruf()); }).then(function (r) {
+        bericht.push(name + (r && r.error ? " ✗ " + fehlerText(r.error) : " ✓"));
+      });
+    }
+    // ignoreDuplicates: was fuer die neue Saison schon da ist, bleibt
+    function mit(k) { return { onConflict: k, ignoreDuplicates: true }; }
+    if (an("gebuehren")) {
+      if (plan.gebuehrenAlt.length) schritt(von + " eingefroren", function () { return sb.from("gebuehren_saetze").upsert(plan.gebuehrenAlt, mit("saison,pfad")); });
+      if (plan.gebuehrenNeu.length) schritt("Gebühren", function () { return sb.from("gebuehren_saetze").upsert(plan.gebuehrenNeu, mit("saison,pfad")); });
+    }
+    if (an("staerken")) schritt("Antrittsstärken", function () { return sb.from("antrittsstaerken").upsert(plan.staerken, mit("saison,liga")); });
+    if (an("einsatz")) schritt("Einsatzklassen", function () { return sb.from("einsatz_klassen").upsert(plan.einsatz, mit("saison,was")); });
+    if (an("zeiten")) schritt("Spielzeiten", function () { return sb.from("spielzeiten").upsert(plan.zeiten, mit("saison,liga")); });
+    if (an("abo")) schritt("Abo-Saison", function () {
+      return sb.from("abo_einstellungen").update({ saison: nach, geaendert: new Date().toISOString() }).eq("id", 1);
+    });
+    var j = parseInt(nach.slice(0, 4), 10);
+    schritt("Saison " + nach + " vorbereitet", function () {
+      return sb.from("saisons").upsert({ saison: nach, beginn: j + "-07-01", ende: (j + 1) + "-06-30",
+        vorbereitet: new Date().toISOString(), vorbereitet_von: (profil && (profil.name || profil.slug)) || null,
+        geaendert: new Date().toISOString() }, { onConflict: "saison" });
+    });
+    return kette.then(function () { return bericht; });
   }
 
   // ------------------------------------------------ Betreiber: Pflegeseite
@@ -10950,6 +11235,9 @@ window.Mitglieder = (function () {
       // Rechnung an einen Verein.
       ["gebuehren", "Gebührensätze", "i-euro", gebuehrenRendern, null,
        "Sätze je Liga und Rolle, Zuschläge, Kilometersatz"],
+      // Schreibt Gebuehrensaetze - deshalb wie diese nur der Betreiber
+      ["saison", "Saisonwechsel", "i-cal", saisonRendern, null,
+       "Neue Saison erkennen und Sätze, Spielzeiten, Stärken übernehmen"],
       ["push", "Push", "i-bell", pushLaufRendern, null,
        "Was der Workflow verschickt hat, und wie viele Geräte dranhängen"],
       ["speicher", "Speicher", "i-note", speicherRendern, null,
@@ -10971,7 +11259,7 @@ window.Mitglieder = (function () {
   var ADMIN_GRUPPEN = [
     ["Konten und Rechte", "i-users", ["freischaltung", "funktionen", "ansehen"]],
     ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "einsaetze"]],
-    ["Stammdaten", "i-pin", ["hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
+    ["Stammdaten", "i-pin", ["saison", "hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
     ["System", "i-shield", ["betrieb", "push", "speicher", "abo", "probleme", "fehler", "abzeichen"]]
   ];
   var ADMIN_FUSS = "Freigeschaltete sehen Tauschbörse, Verfügbarkeiten, Hallen-Hinweise, Kontakte und Mitfahrten. "
@@ -11162,7 +11450,10 @@ window.Mitglieder = (function () {
       // Mit in die Zaehlung: bis Fassung 281 kam die Zeile nachgeladen
       // und fehlte in "x von y".
       istAdminAn() ? verdachtLaden() : Promise.resolve(null),
-      istAdminAn() ? speichern(sb.from("app_fehler").select("meldung").limit(500)) : Promise.resolve(null)
+      istAdminAn() ? speichern(sb.from("app_fehler").select("meldung").limit(500)) : Promise.resolve(null),
+      istAdminAn() ? speichern(sb.from("rueckmeldungen").select("id").is("erledigt", null)) : Promise.resolve(null),
+      istAdminAn() ? speichern(sb.from("saisons").select("saison,erstes_spiel,vorbereitet").not("erstes_spiel", "is", null)
+        .order("saison", { ascending: false }).limit(1)) : Promise.resolve(null)
     ]).then(function (r) {
       if (!karte.isConnected) return;
       var profile = (r[0] && r[0].data) || null;
@@ -11256,8 +11547,17 @@ window.Mitglieder = (function () {
       if (appFehler) {
         var fArten = {}; appFehler.forEach(function (z) { fArten[z.meldung] = 1; });
         var fn = Object.keys(fArten).length;
-        zeile(fn, "App-Fehler", fn ? fn + (fn === 1 ? " Meldung" : " verschiedene Meldungen") + " von Mitgliedern" : "nichts gemeldet", "fehler");
+        // Die App meldet sie selbst - "von Mitgliedern" las sich wie
+        // "Problem melden" (Fassung 339)
+        zeile(fn, "App-Fehler", fn ? (fn === 1 ? "eine Fehlerart" : fn + " Fehlerarten") + " aufgezeichnet" : "nichts aufgezeichnet", "fehler");
       }
+      var probleme = r[7] && !r[7].error ? (r[7].data || []) : null;
+      // Fassung 339: neueste Saison mit Spielen, noch nicht vorbereitet
+      var saisonZ = r[8] && !r[8].error ? (r[8].data || [])[0] : null;
+      if (saisonZ) zeile(saisonZ.vorbereitet ? 0 : 1, "Saison " + saisonZ.saison,
+        saisonZ.vorbereitet ? "vorbereitet" : "hat angefangen, Sätze und Spielzeiten übernehmen", "saison");
+      if (probleme) zeile(probleme.length, "Gemeldete Probleme",
+        probleme.length ? (probleme.length === 1 ? "eine Meldung" : probleme.length + " Meldungen") + " ohne „erledigt“" : "alles beantwortet", "probleme");
       if (korrekturen) zeile(korrekturen.length, "Korrekturen",
         korrekturen.length ? "hinterlegt und gültig" : "keine hinterlegt",
         "korrekturen", "auskunft");
@@ -12391,7 +12691,9 @@ window.Mitglieder = (function () {
       "Drittel, Pausen, Verlängerung und Penaltyschießen je Liga. Alle angemeldeten Kollegen sehen sie unter Regeln, "
       + "ändern kannst nur du. Leere Felder tauchen in der App nicht auf." }));
 
-    var felder = [["liga", "Liga (Name, eindeutig)"], ["gruppe", "Gruppe, etwa Herren oder Nachwuchs"],
+    // Fassung 339 (v75): je Saison eine Zeile. Fehlt die Spalte noch,
+    // speichert das Formular wie vorher ohne sie.
+    var felder = [["saison", "Saison, etwa 2026/27"], ["liga", "Liga (Name, eindeutig je Saison)"], ["gruppe", "Gruppe, etwa Herren oder Nachwuchs"],
                   ["spielzeit", "Spielzeit"], ["pause", "Pause"], ["verlaengerung", "Verlängerung"],
                   ["penalty", "Penaltyschießen"], ["hinweis", "Hinweis"], ["quelle", "Fundstelle"]];
 
@@ -12399,7 +12701,8 @@ window.Mitglieder = (function () {
       var ein = {};
       var kasten = h("div", { class: "mg-form" });
       felder.forEach(function (f) {
-        ein[f[0]] = h("input", { type: "text", value: (zeile && zeile[f[0]]) || "", placeholder: f[1] });
+        var vor = (zeile && zeile[f[0]]) || (f[0] === "saison" && !zeile ? saisonAus(new Date()) : "");
+        ein[f[0]] = h("input", { type: "text", value: vor, placeholder: f[1] });
         kasten.appendChild(h("label", { class: "meta", text: f[1] }));
         kasten.appendChild(ein[f[0]]);
       });
@@ -12407,13 +12710,26 @@ window.Mitglieder = (function () {
         var werte = { reihenfolge: (zeile && zeile.reihenfolge) || 100, geaendert: new Date().toISOString() };
         felder.forEach(function (f) { werte[f[0]] = ein[f[0]].value.trim() || null; });
         if (!werte.liga) { meldung("Die Liga braucht einen Namen.", "warn"); return; }
-        speichern(sb.from("spielzeiten").upsert(werte, { onConflict: "liga" })).then(function (r) {
+        if (werte.saison && !/^\d{4}\/\d{2}$/.test(werte.saison)) { meldung("Saison bitte wie 2026/27 schreiben.", "warn"); return; }
+        zeitenSpeichern(werte).then(function (r) {
           if (r && r.error) { meldung(fehlerText(r.error) + (/spielzeiten/.test(r.error.message || "") ? ", schema.sql (v28) ausführen." : ""), "warn"); return null; }
-          if (zeile && zeile.liga && zeile.liga !== werte.liga) return speichern(sb.from("spielzeiten").delete().eq("liga", zeile.liga));
+          if (zeile && zeile.liga && (zeile.liga !== werte.liga || (zeile.saison && zeile.saison !== werte.saison))) {
+            var weg = sb.from("spielzeiten").delete().eq("liga", zeile.liga);
+            return speichern(zeile.saison ? weg.eq("saison", zeile.saison) : weg);
+          }
           return true;
         }).then(function (ok) { if (ok) { kurzMeldung("Gespeichert ✓", "gut"); if (fertig) fertig(); } });
       } }));
       return kasten;
+    }
+
+    // Mit Saison; scheitert das an der fehlenden Spalte (v75), ohne
+    function zeitenSpeichern(werte) {
+      return speichern(sb.from("spielzeiten").upsert(werte, { onConflict: "saison,liga" })).then(function (r) {
+        if (!(r && r.error && /saison|constraint|conflict/i.test(r.error.message || ""))) return r;
+        var ohne = [].concat(werte).map(function (w) { var o = {}; Object.keys(w).forEach(function (k) { if (k !== "saison") o[k] = w[k]; }); return o; });
+        return speichern(sb.from("spielzeiten").upsert(Array.isArray(werte) ? ohne : ohne[0], { onConflict: "liga" }));
+      });
     }
 
     box.appendChild(h("details", { class: "tausch" }, [
@@ -12423,13 +12739,15 @@ window.Mitglieder = (function () {
       h("button", { type: "button", class: "textknopf", text: "Startfassung aus der App übernehmen", onclick: function () {
         holeJson("spielzeiten.json", null).then(function weiter(d) {
           if (!d || !d.ligen) { meldung("Startfassung nicht gefunden.", "warn"); return; }
-          if (!gefragt(weiter, this, arguments)(d.ligen.length + " Ligen übernehmen? Einträge mit gleichem Namen werden überschrieben.")) return;
+          var sn = /(\d{4}\/\d{2})/.exec(d.stand || "");
+          sn = sn ? sn[1] : saisonAus(new Date());
+          if (!gefragt(weiter, this, arguments)(d.ligen.length + " Ligen für " + sn + " übernehmen? Einträge mit gleichem Namen werden überschrieben.")) return;
           var reihen = d.ligen.map(function (l, i) {
-            return { liga: l.liga, gruppe: l.gruppe || null, spielzeit: l.spielzeit || null, pause: l.pause || null,
+            return { saison: sn, liga: l.liga, gruppe: l.gruppe || null, spielzeit: l.spielzeit || null, pause: l.pause || null,
                      verlaengerung: l.verlaengerung || null, penalty: l.penalty || null, hinweis: l.hinweis || null,
                      quelle: l.quelle || null, reihenfolge: (i + 1) * 10, geaendert: new Date().toISOString() };
           });
-          speichern(sb.from("spielzeiten").upsert(reihen, { onConflict: "liga" })).then(function (r) {
+          zeitenSpeichern(reihen).then(function (r) {
             if (r && r.error) { meldung(fehlerText(r.error) + ", schema.sql (v28) ausführen.", "warn"); return; }
             kurzMeldung(reihen.length + " Ligen übernommen ✓", "gut"); neu();
           });
@@ -12447,15 +12765,26 @@ window.Mitglieder = (function () {
       }
       var liste = (r && r.data) || [];
       if (!liste.length) { innen.appendChild(h("p", { class: "leer", text: "Noch nichts eingetragen. Oben die Startfassung übernehmen." })); return; }
+      // Neueste Saison oben, wie bei den Antrittsstaerken
+      liste = liste.slice().sort(function (x, y) {
+        if ((x.saison || "") !== (y.saison || "")) return (x.saison || "") < (y.saison || "") ? 1 : -1;
+        return (x.reihenfolge || 100) - (y.reihenfolge || 100);
+      });
+      var saisonKopf = null;
       liste.forEach(function (z) {
+        if (z.saison && z.saison !== saisonKopf) {
+          saisonKopf = z.saison;
+          innen.appendChild(h("p", { class: "listen-kopf", style: "margin:12px 0 2px", text: "Saison " + saisonKopf }));
+        }
         var det = h("details", { class: "tausch", style: "margin-top:6px" }, [h("summary", {}, [h("span", {}, [
           h("b", { text: z.liga }),
           h("small", { style: "display:block;color:var(--dim)", text: [z.gruppe, z.spielzeit].filter(Boolean).join(" · ") || "ohne Angaben" })])])]);
         det.appendChild(formular(z, neu));
         det.appendChild(h("p", { class: "meta", style: "margin:6px 0 0" }, [
           h("button", { type: "button", class: "textknopf", text: "Liga löschen", onclick: function weiter() {
-            if (!gefragt(weiter, this, arguments)(z.liga + " löschen?")) return;
-            speichern(sb.from("spielzeiten").delete().eq("liga", z.liga)).then(function () { kurzMeldung("Gelöscht.", ""); neu(); });
+            if (!gefragt(weiter, this, arguments)(z.liga + (z.saison ? " (" + z.saison + ")" : "") + " löschen?")) return;
+            var weg = sb.from("spielzeiten").delete().eq("liga", z.liga);
+            speichern(z.saison ? weg.eq("saison", z.saison) : weg).then(function () { kurzMeldung("Gelöscht.", ""); neu(); });
           } })]));
         innen.appendChild(det);
       });
@@ -12740,9 +13069,16 @@ window.Mitglieder = (function () {
 
   // Neue Spalten erst mit, bei Fehler ohne sie fragen (CLAUDE.md, Fassung
   // 284): fehlt v72, kaeme sonst still eine leere Liste.
+  // Jeder Fehlversuch steht als "column ... does not exist" im
+  // Postgres-Log (Fassung 338, bis v72 eingespielt war). Einmal
+  // gescheitert, fragt diese Sitzung deshalb gleich ohne die Spalte.
+  var antwortSpalteFehlt = false;
   function rueckHolen(mit, ohne) {
+    if (antwortSpalteFehlt) return speichern(ohne());
     return speichern(mit()).then(function (r) {
-      return r && r.error && /antwort/i.test(r.error.message || "") ? speichern(ohne()) : r;
+      if (!(r && r.error && /antwort/i.test(r.error.message || ""))) return r;
+      antwortSpalteFehlt = true;
+      return speichern(ohne());
     });
   }
   // ---- Problem melden (Fassung 337, v71) ----------------------------------
@@ -12850,12 +13186,15 @@ window.Mitglieder = (function () {
       var liste = (r.data || []).slice().sort(function (a, b) { return (a.erledigt ? 1 : 0) - (b.erledigt ? 1 : 0); });
       if (!liste.length) { innen.appendChild(h("p", { class: "meta", text: "Nichts gemeldet ✓" })); return; }
       liste.forEach(function (z) {
+        // Fassung 339: der ganze Text steht in der Kopfzeile, zu zwei
+        // Zeilen gekuerzt, bis sie aufgeht - vorher stand er doppelt da
+        var lage = z.erledigt ? ["erledigt", "gut"] : z.antwort ? ["beantwortet", "info"] : ["offen", "warn"];
         var det = h("details", { class: "fehler-zeile" + (z.erledigt ? " erledigt" : "") }, [
-          h("summary", {}, [h("b", { text: (z.erledigt ? "✓ " : "") + (z.text.length > 80 ? z.text.slice(0, 78) + "…" : z.text) }),
-            h("small", { text: (z.slug || "?") + " · " + new Date(z.zeit || z.angelegt || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-              + " · Fassung " + (z.fassung || "?") + (z.bild_pfad ? " · mit Bild" : "") })])]);
-        if (z.text.length > 80) det.appendChild(h("p", { style: "white-space:pre-wrap", text: z.text }));
-        det.appendChild(h("p", { class: "meta", text: "Seite " + (z.seite || "?") + " · " + (z.geraet || "") }));
+          h("summary", {}, [h("b", { class: "fehler-text", text: z.text }),
+            h("small", {}, [h("span", { class: "fehler-marke " + lage[1], text: lage[0] }),
+              (z.slug || "?") + " · " + new Date(z.zeit || z.angelegt || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+              + " · " + (z.fassung || "?") + (z.bild_pfad ? " · 📷" : "")])])]);
+        det.appendChild(h("p", { class: "meta", text: "Seite " + (z.seite || "?") + (z.geraet ? " · " + z.geraet : "") }));
         if (z.bild_pfad) {
           var platz = h("div", { class: "melden-bild" });
           det.appendChild(platz);
@@ -12889,7 +13228,7 @@ window.Mitglieder = (function () {
           if (!t) { meldung("Erst eine Antwort schreiben.", "warn"); antwort.focus(); return; }
           setzen({ antwort: t, antwort_am: new Date().toISOString() }, "Antwort gespeichert ✓ Der Push geht beim nächsten Lauf raus.");
         } }));
-        if (mitAntwort && !z.erledigt) reihe.appendChild(h("button", { type: "button", class: "mg-neben", text: "Antworten und erledigt", onclick: function () {
+        if (mitAntwort && !z.erledigt) reihe.appendChild(h("button", { type: "button", class: "haupt fehler-haupt", text: "Antworten und erledigt", onclick: function () {
           var t = antwort.value.trim(), jetzt = new Date().toISOString();
           setzen(t ? { antwort: t, antwort_am: jetzt, erledigt: jetzt } : { erledigt: jetzt }, "Erledigt ✓");
         } }));
@@ -12931,7 +13270,7 @@ window.Mitglieder = (function () {
         reihe.forEach(function (g) {
           var letzte = g.zeilen[0];
           var det = h("details", { class: "fehler-zeile" }, [
-            h("summary", {}, [h("b", { text: g.meldung }),
+            h("summary", {}, [h("b", { class: "fehler-text", text: g.meldung }),
               h("small", { text: g.zeilen.length + "× · " + Object.keys(g.leute).length + " Person(en) · zuletzt "
                 + new Date(letzte.zeit || letzte.angelegt || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
                 + " · Fassung " + Object.keys(g.fassungen).join(", ") })])]);
@@ -13036,12 +13375,16 @@ window.Mitglieder = (function () {
       }).catch(function () {}));
       if (istAdminAn()) laeufe.push(sb.from("profile").select("id,freigeschaltet,admin").eq("freigeschaltet", false)
         .then(function (r) { z.wartend = (r.data || []).filter(function (p) { return !p.admin; }).length; }));
+      // Fassung 339: offene Meldungen aus "Problem melden" - bisher sah
+      // man sie erst, wenn man die Pflegeseite aufmachte
+      if (istAdminAn()) laeufe.push(Promise.resolve(sb.from("rueckmeldungen").select("id").is("erledigt", null))
+        .then(function (r) { z.probleme = r && !r.error ? (r.data || []).length : 0; }).catch(function () {}));
       return Promise.all(laeufe).then(function () { document.dispatchEvent(new CustomEvent("mg-zaehler", { detail: z })); return z; });
     }).catch(function () { return { angemeldet: true }; });
   }
   function zaehlerAnzeigen(z) {
     if (!wurzel) return;
-    [["tausch", z.gesuche], ["admin", z.wartend], ["info", z.info]].forEach(function (p) {
+    [["tausch", z.gesuche], ["admin", (z.wartend || 0) + (z.probleme || 0)], ["info", z.info]].forEach(function (p) {
       var b = wurzel.querySelector('.mg-untertabs button[data-reiter="' + p[0] + '"] .zaehler');
       if (!b) return;
       b.textContent = p[1] || ""; b.classList.toggle("versteckt", !p[1]);
@@ -14639,7 +14982,9 @@ window.Mitglieder = (function () {
   var pruefstand = {
     setze: function (o) {
       if (o.profil !== undefined) profil = o.profil;
-      if (o.gebuehren !== undefined) gebuehren = o.gebuehren;
+      if (o.gebuehren !== undefined) { gebuehren = o.gebuehren; gebuehrenOrdnung = null; gebuehrenSaison = null; ordnungCache = {}; }
+      // Fassung 339: Zeilen aus gebuehren_saetze, mit oder ohne Saison
+      if (o.gebuehrenZeilen !== undefined) { gebuehrenAbweichung = o.gebuehrenZeilen; gebuehrenAnwenden(o.gebuehrenZeilen); }
       if (o.einsaetze !== undefined) einsaetze = o.einsaetze;
       if (o.rechnungListe !== undefined) rechnungListe = o.rechnungListe;
       if (o.rechnungWahl !== undefined) rechnungWahl = o.rechnungWahl;
@@ -14675,7 +15020,8 @@ window.Mitglieder = (function () {
     umwegFuer: umwegFuer, umwegText: umwegText, fahrZeiten: fahrZeiten,
     luckenSatz: luckenSatz,
     absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
-    debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag
+    debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag,
+    ordnungFuer: ordnungFuer, saisonUebernahme: saisonUebernahme, saisonVerschieben: saisonVerschieben
   };
 
   return { oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand,
