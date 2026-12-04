@@ -1556,6 +1556,37 @@ def test_push_rechnungen():
            "nach 60 Tagen die naechste Stufe")
 
 
+def test_push_meldungen():
+    """Antwort auf "Problem melden" an den Meldenden (Fassung 338)."""
+    print("\nPush: Antwort auf gemeldete Probleme")
+    try:
+        import push_senden as P
+    except Exception as e:
+        print("  --   push_senden nicht ladbar (%s), Test uebersprungen" % e)
+        return
+    from datetime import datetime
+    jetzt = datetime(2026, 12, 5, 12, 0, tzinfo=P.BERLIN)
+    z = [{"id": 7, "user_id": "u", "text": "Knopf tut nichts", "antwort": "Behoben in Fassung 338",
+          "antwort_am": "2026-12-05T09:00:00+00:00", "erledigt": "2026-12-05T09:00:00+00:00"},
+         {"id": 8, "user_id": "v", "text": "x" * 80, "erledigt": "2026-12-04T20:00:00+00:00"},
+         {"id": 9, "user_id": "w", "text": "alt", "erledigt": "2026-11-20T20:00:00+00:00"},
+         {"id": 10, "user_id": "w", "text": "offen"}]
+    raus = P.meldung_nachrichten(z, jetzt, {})
+    pruefe(sorted(raus) == ["u", "v"], "nur frische Antworten und Erledigte", sorted(raus))
+    k, n = raus["u"][0]
+    pruefe(len(raus["u"]) == 1 and n["titel"] == "Antwort auf deine Meldung" and n["text"] == "Behoben in Fassung 338",
+           "Antwort statt doppelt erledigt", raus["u"])
+    pruefe(n["url"] == "./#mitglieder/melden", "fuehrt zu den eigenen Meldungen")
+    pruefe(raus["v"][0][1]["titel"].endswith("erledigt") and "…" in raus["v"][0][1]["text"], "erledigt mit gekuerztem Text")
+    pruefe(not P.meldung_nachrichten(z[:1], jetzt, {"u": {k}}), "nur einmal je Antwort")
+    z2 = dict(z[0], antwort="Doch noch etwas", antwort_am="2026-12-05T10:00:00+00:00")
+    pruefe(len(P.meldung_nachrichten([z2], jetzt, {"u": {k}}).get("u", [])) == 1, "neue Antwort kommt wieder")
+    p = P.pflege_hinweis({"spiele": []}, [], {}, 0, jetzt, 2)
+    pruefe(p and "2 gemeldete(s) Problem(e) offen" in p[1]["text"], "offene Meldungen im Pflege-Push", p)
+    pruefe(P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt)[0] == P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt, 0)[0],
+           "Abdruck ohne Meldungen wie vorher")
+
+
 def test_wochenbericht():
     """Montagsbericht an den Betreiber (Fassung 337): nur Zahlen."""
     print("\nWochenbericht")
@@ -2255,7 +2286,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel):
+                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

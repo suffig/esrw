@@ -3564,3 +3564,22 @@ create policy "Meldebilder hochladen" on storage.objects for insert to authentic
 create policy "Meldebilder loeschen" on storage.objects for delete to authenticated
   using (bucket_id = 'rueckmeldungen'
          and ((storage.foldername(name))[1] = auth.uid()::text or public.ist_admin()));
+
+
+-- ======================================================================
+-- v72: Antwort auf gemeldete Probleme
+-- ======================================================================
+--
+-- Bis Fassung 337 sah, wer ein Problem gemeldet hatte, nur "offen" oder
+-- "erledigt". Jetzt schreibt der Betreiber eine kurze Antwort; der
+-- Meldende liest sie unter "Deine Meldungen" (Lese-Regel aus v71: die
+-- eigenen Zeilen), und der stuendliche Lauf schickt dazu einen Push.
+-- Schreiben darf die Spalten nur der Betreiber - die Regel "Meldungen
+-- abhaken" aus v71 gilt fuer die ganze Zeile.
+alter table public.rueckmeldungen add column if not exists antwort    text;
+alter table public.rueckmeldungen add column if not exists antwort_am timestamptz;
+do $$ begin
+  alter table public.rueckmeldungen add constraint rueckmeldungen_antwort_laenge
+    check (coalesce(length(antwort), 0) <= 1000);
+exception when duplicate_object then null;
+end $$;

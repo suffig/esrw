@@ -545,6 +545,17 @@ window.Mitglieder = (function () {
         resetPasswordForEmail: function () { return Promise.resolve({ error: null }); },
         signInWithOtp: function () { return Promise.resolve({ data: {}, error: null }); },
         resend: function () { return Promise.resolve({ error: null }); },
+        // Passkeys nur zum Ansehen der Oberflaeche: echte WebAuthn-Zeremonien
+        // gibt es in der Attrappe nicht
+        signInWithPasskey: function () { return Promise.resolve({ data: {}, error: { code: "passkey_disabled", message: "Passkey disabled (Attrappe)" } }); },
+        registerPasskey: function () {
+          var l = lies("passkeys", []); l.push({ id: "pk" + Date.now(), friendly_name: "iCloud-Schlüsselbund", created_at: new Date().toISOString() });
+          localStorage.setItem("mock_passkeys", JSON.stringify(l)); return Promise.resolve({ data: l[l.length - 1], error: null });
+        },
+        passkey: {
+          list: function () { return Promise.resolve({ data: lies("passkeys", []), error: null }); },
+          delete: function (o) { localStorage.setItem("mock_passkeys", JSON.stringify(lies("passkeys", []).filter(function (x) { return x.id !== o.passkeyId; }))); return Promise.resolve({ error: null }); }
+        },
         updateUser: function (p) {
           var s = sitzung(); if (!s) return Promise.resolve({ error: { message: "nicht angemeldet" } });
           var nutzer = lies("users", {}); if (nutzer[s.user.email] && p.password) nutzer[s.user.email].pw = p.password;
@@ -691,7 +702,11 @@ window.Mitglieder = (function () {
         if (cfg.mock) { sb = attrappe(); return; }
         if (!cfg.url || !cfg.anon_key) { sb = null; return; }
         return skriptLaden(SUPABASE_CDN).then(function () {
-          sb = window.supabase.createClient(cfg.url, cfg.anon_key);
+          // Passkeys (Fassung 338) sind bei Supabase seit 2.105 als
+          // "experimental" drin und muessen am Client eingeschaltet werden.
+          // Ob sie gehen, entscheidet der Schalter im Dashboard - ohne ihn
+          // kommt passkey_disabled, und die App sagt das.
+          sb = window.supabase.createClient(cfg.url, cfg.anon_key, { auth: { experimental: { passkey: true } } });
         });
       })
       .then(function () {
@@ -1134,6 +1149,16 @@ window.Mitglieder = (function () {
       ? h("button", { type: "button", class: "mg-neben mg-ohnepw", onclick: function () { zeigeAnmeldung("link"); } },
           [h("span", { text: "Ohne Passwort anmelden" }), h("small", { text: "Link per Mail" })])
       : null;
+    var mitPasskey = modus === "anmelden" && passkeyMoeglich()
+      ? h("button", { type: "button", class: "mg-neben mg-ohnepw", onclick: function () {
+          var k = this; k.disabled = true;
+          sb.auth.signInWithPasskey().then(function (r) {
+            k.disabled = false;
+            if (r.error) { passkeyFehler(r.error); return; }
+            session = r.data.session; nachLogin();
+          }).catch(function (e) { k.disabled = false; passkeyFehler(e); });
+        } }, [h("span", { text: "Mit Passkey anmelden" }), h("small", { text: "Face ID, Fingerabdruck oder Geräte-PIN" })])
+      : null;
     var wechsel = h("p", { class: "meta mg-wechsel" }, modus === "anmelden" ? [
       h("button", { type: "button", class: "textknopf", text: "Konto anlegen", onclick: function () { zeigeAnmeldung("registrieren"); } }),
       " · ",
@@ -1148,7 +1173,7 @@ window.Mitglieder = (function () {
       h("h2", { text: modus === "registrieren" ? "Konto anlegen" : "Willkommen" }),
       h("p", { text: "Die Einteilungen, deine Abrechnung und Push, für Schiedsrichter des ESRW." })
     ]));
-    wurzel.appendChild(h("div", { class: "melde karte" }, [form, ohnePasswort, erneutSenden, wechsel].filter(Boolean)));
+    wurzel.appendChild(h("div", { class: "melde karte" }, [form, ohnePasswort, mitPasskey, erneutSenden, wechsel].filter(Boolean)));
     // Drei Schritte, mehr muss hier nicht stehen.
     wurzel.appendChild(h("div", { class: "melde karte" }, [
       h("h4", { text: "In drei Schritten dabei" }),
@@ -4921,13 +4946,17 @@ window.Mitglieder = (function () {
         text: schon ? "Ausfall gemeldet ✓" : "Ausfall melden", onclick: function weiter() {
           if (!gefragt(weiter, this, arguments)("„" + sp.paarung + "“ dem Betreiber als ausgefallen melden?\n\n" +
                        "Er prüft es und blendet das Spiel dann für alle aus.")) return;
-          var grund = prompt("Kurz warum (optional):", "") || null;
+          eingabeBlatt({ titel: "Kurz warum?", text: "Freiwillig. Hilft dem Betreiber beim Prüfen.",
+            eingabe: { platzhalter: "z. B. Halle gesperrt, Gegner abgesagt", max: 200 }, ja: "Melden", nein: "Ohne Grund" }, "Kurz warum (optional):")
+            .then(function (grund) {
+          grund = grund && grund.trim() ? grund.trim() : null;
           speichern(sb.from("spiel_meldungen").insert({ user_id: session.user.id, slug: profil.slug,
             name: profil.name || profil.slug, kennung: sp.kennung, beginn: sp.beginn, paarung: sp.paarung, grund: grund }))
             .then(function (r) {
               if (r && r.error) { meldung(fehlerText(r.error) + (/spiel_meldungen/.test(r.error.message || "") ? ", schema.sql (v25) ausführen." : ""), "warn"); return; }
               meldungenEigen = null; kurzMeldung("Gemeldet ✓ Der Betreiber sieht es im Adminbereich.", "gut");
               meldungenLaden().then(function () { if (box.isConnected) ausfallErneuern(box, sp); });
+            });
             });
         } }));
     });
@@ -8444,6 +8473,11 @@ window.Mitglieder = (function () {
         sb.auth.updateUser({ password: pw.value }).then(function (r) { if (r.error) meldung(fehlerText(r.error), "warn"); else { pw.value = ""; kurzMeldung("Passwort geändert ✓", "gut"); } });
       } })
     ]));
+    if (passkeyMoeglich()) {
+      var pkBox = h("div", { class: "melde karte", id: seite ? "konto-passkey" : null }, [h("h4", { text: "Passkey" }), skelett(1)]);
+      inhalt.appendChild(pkBox);
+      passkeysRendern(pkBox);
+    }
 
     inhalt.appendChild(h("div", { class: "melde karte", id: seite ? "konto-daten" : null }, [
       h("h4", { text: "Daten" }),
@@ -8456,6 +8490,66 @@ window.Mitglieder = (function () {
         h("button", { type: "button", style: "color:var(--warn)", text: "Konto löschen", onclick: kontoLoeschen })
       ])
     ]));
+  }
+
+  // ---- Passkey (Fassung 338) ----------------------------------------------
+  // Anmelden mit Face ID, Fingerabdruck oder Geraete-PIN statt Passwort.
+  // Der Passkey liegt im Schluesselbund des Geraets (bei Apple und Google
+  // auch auf den anderen Geraeten desselben Kontos); Supabase kennt nur
+  // den oeffentlichen Teil. Das Passwort bleibt als Rueckfall.
+  function passkeyMoeglich() {
+    return !!(sb && sb.auth && sb.auth.signInWithPasskey && window.PublicKeyCredential && window.isSecureContext);
+  }
+  function passkeyFehler(e) {
+    var code = (e && (e.code || e.name)) || "", t = String((e && e.message) || "");
+    // Abgebrochen am Geraet: kein Fehler, nur nichts passiert
+    if (code === "NotAllowedError" || /ABORTED|NotAllowed|cancel/i.test(code + " " + t)) return;
+    meldung(code === "passkey_disabled" || /passkey.*disabled/i.test(t)
+      ? "Passkeys sind beim Betreiber noch nicht eingeschaltet. Bitte mit Passwort oder Link anmelden."
+      : code === "webauthn_credential_not_found"
+      ? "Diesen Passkey kennt die App nicht (mehr). Melde dich anders an und lege unter Konto einen neuen an."
+      : code === "webauthn_credential_exists" ? "Auf diesem Gerät gibt es schon einen Passkey für dein Konto."
+      : code === "webauthn_challenge_expired" ? "Das hat zu lange gedauert. Bitte noch einmal."
+      : fehlerText(e), "warn");
+  }
+  function passkeysRendern(box) {
+    var api = sb.auth.passkey;
+    function zeichnen(liste, fehler) {
+      leeren(box);
+      box.appendChild(h("h4", { text: "Passkey" }));
+      box.appendChild(h("p", { text: liste && liste.length
+        ? "Du kannst dich mit Face ID, Fingerabdruck oder Geräte-PIN anmelden, ohne Passwort."
+        : "Statt Passwort: Face ID, Fingerabdruck oder Geräte-PIN. Einmal hier anlegen, danach auf der Anmeldeseite „Mit Passkey anmelden“." }));
+      if (fehler) box.appendChild(h("p", { class: "meta", text: fehler }));
+      (liste || []).forEach(function (p) {
+        box.appendChild(h("div", { class: "sperre" }, [
+          h("span", {}, [h("b", { text: p.friendly_name || "Passkey" }),
+            h("small", { class: "meta", style: "display:block", text: "angelegt " + new Date(p.created_at).toLocaleDateString("de-DE")
+              + (p.last_used_at ? " · zuletzt " + new Date(p.last_used_at).toLocaleDateString("de-DE") : "") })]),
+          h("button", { type: "button", class: "textknopf", text: "entfernen", onclick: function entfernen() {
+            if (!gefragt(entfernen, this, arguments)({ titel: "Passkey entfernen?", text: "Mit „" + (p.friendly_name || "diesem Passkey") + "“ kannst du dich dann nicht mehr anmelden. Im Schlüsselbund des Geräts löschst du ihn selbst.", ja: "Entfernen", art: "gefahr" })) return;
+            api.delete({ passkeyId: p.id }).then(function (r) {
+              if (r && r.error) { passkeyFehler(r.error); return; }
+              kurzMeldung("Passkey entfernt.", ""); passkeysRendern(box);
+            }).catch(passkeyFehler);
+          } })
+        ]));
+      });
+      box.appendChild(h("button", { type: "button", class: liste && liste.length ? "mg-neben" : "haupt", style: "margin-top:8px",
+        text: liste && liste.length ? "Weiteren Passkey anlegen" : "Passkey anlegen", onclick: function () {
+          var k = this; k.disabled = true;
+          sb.auth.registerPasskey().then(function (r) {
+            k.disabled = false;
+            if (r && r.error) { passkeyFehler(r.error); return; }
+            kurzMeldung("Passkey angelegt ✓ Ab jetzt geht die Anmeldung ohne Passwort.", "gut"); passkeysRendern(box);
+          }).catch(function (e) { k.disabled = false; passkeyFehler(e); });
+        } }));
+    }
+    if (!api || !api.list) { zeichnen([]); return; }
+    api.list().then(function (r) {
+      if (r && r.error) zeichnen([], /disabled/i.test(String(r.error.code || r.error.message)) ? "Beim Betreiber noch nicht eingeschaltet." : null);
+      else zeichnen((r && r.data) || []);
+    }).catch(function () { zeichnen([]); });
   }
 
   function kontoUebersicht(box) {
@@ -8479,30 +8573,7 @@ window.Mitglieder = (function () {
       zeilen.push(["Push-Geräte", abos.length ? String(abos.length) : "keins"]);
       rendern();
       if (!abos.length) return;
-      var liste = h("div", { style: "margin-top:8px" });
-      var eigener = null;
-      var weiter = function () {
-        abos.forEach(function (a) {
-          liste.appendChild(h("div", { class: "sperre" }, [
-            h("span", {}, [h("b", { text: (a.geraet || "Gerät") + (eigener && eigener === a.endpoint ? " (dieses)" : "") }), h("small", { class: "meta", style: "display:block", text: "seit " + new Date(a.angelegt).toLocaleDateString("de-DE") })]),
-            h("span", {}, [
-              h("button", { type: "button", class: "textknopf", text: "Test", title: "Test-Push vom Server (beim nächsten Lauf, bis 30 Min.)", onclick: function () {
-                sb.from("push_test").insert({ user_id: session.user.id, abo_id: a.id }).then(function (r2) { if (r2.error) meldung(fehlerText(r2.error), "warn"); else kurzMeldung("Test angefordert, er kommt beim nächsten Lauf (bis 30 Min.).", "gut"); });
-              } }), " · ",
-              h("button", { type: "button", class: "textknopf", text: "abmelden", onclick: function () {
-                sb.from("push_abos").delete().eq("id", a.id).then(function () {
-                  if (eigener && eigener === a.endpoint && navigator.serviceWorker) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (abo) { if (abo) abo.unsubscribe(); }).catch(function () {});
-                  kurzMeldung("Gerät abgemeldet.", ""); kontoNeu();
-                });
-              } })
-            ])
-          ]));
-        });
-        box.appendChild(liste);
-      };
-      if (navigator.serviceWorker && "PushManager" in window) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
-        .then(function (abo) { eigener = abo ? abo.endpoint : null; weiter(); }).catch(weiter);
-      else weiter();
+      box.appendChild(pushGeraeteListe(abos, kontoNeu));
     }).catch(function () {});
   }
 
@@ -8646,6 +8717,17 @@ window.Mitglieder = (function () {
         // Ob der Server ueberhaupt etwas geschickt hat, weiss push_gesendet.
         var quittung = h("small", { class: "meta mg-quittung", style: "display:block;margin-top:8px", text: "Letzte Erinnerung: wird nachgesehen \u2026" });
         box.appendChild(quittung);
+        // Fassung 338: die Geraete auch hier, nicht nur im Konto - hier
+        // sucht man, wenn auf dem alten Handy noch Mitteilungen ankommen
+        var geraeteRahmen = h("div", { class: "mg-woche" });
+        box.appendChild(geraeteRahmen);
+        sb.from("push_abos").select("id,geraet,angelegt,endpoint").eq("user_id", session.user.id).order("angelegt", { ascending: false })
+          .then(function (rg) {
+            var abos = (rg && rg.data) || [];
+            if (!geraeteRahmen.isConnected || !abos.length) return;
+            geraeteRahmen.appendChild(h("p", { class: "listen-kopf", style: "margin:12px 0 2px", text: abos.length === 1 ? "Gerät mit Mitteilungen" : abos.length + " Geräte mit Mitteilungen" }));
+            geraeteRahmen.appendChild(pushGeraeteListe(abos, function () { pushRendern(box); }));
+          }).catch(function () {});
         sb.from("push_gesendet").select("schluessel,gesendet").eq("user_id", session.user.id)
           .order("gesendet", { ascending: false }).limit(1)
           .then(function (rq) {
@@ -8732,9 +8814,64 @@ window.Mitglieder = (function () {
         nochmal])]));
   }
 
+  // Fassung 338: "iPhone" zweimal in der Liste half beim Aufraeumen
+  // nicht - welches ist das alte? Jetzt mit Browser und, wo Android es
+  // verraet, dem Modell.
+  function geraetName(ua) {
+    ua = ua || "";
+    var sys = /iPad/.test(ua) ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android"
+      : /Windows/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : "Gerät";
+    var modell = sys === "Android" ? ((ua.match(/Android [\d.]+; ([^;)]+?)(?: Build\/[^;)]*)?\)/) || [])[1] || "") : "";
+    if (/^K$|^wv$/i.test(modell)) modell = "";   // Chrome kuerzt das Modell seit 2023 auf "K"
+    var br = /EdgA?\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+      : /OPR\//.test(ua) ? "Opera" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+    return [sys, modell, br].filter(Boolean).join(" · ").slice(0, 80);
+  }
+  function geraetAnzeige(name) {
+    return name === "Macintosh" ? "Mac" : name === "?" || !name ? "Gerät" : name;
+  }
+  // Liste der Geraete mit Mitteilungen: im Konto und in den Push-
+  // Einstellungen. Die Zeilen entstehen erst, wenn feststeht, welches
+  // Abo dieses Geraet ist; der Rahmen steht sofort, damit ein zweites
+  // setze() in pushRendern ihn mit wegraeumt (Klasse mg-woche).
+  function pushGeraeteListe(abos, nachher) {
+    var liste = h("div", { class: "mg-woche push-geraete", style: "margin-top:8px" });
+    var eigener = null;
+    function weiter() {
+      if (abos.length > 1) liste.appendChild(h("p", { class: "meta", style: "margin:0 0 4px",
+        text: "Ein altes Handy bekommt sonst weiter Mitteilungen. Was du nicht mehr benutzt, meldest du hier ab." }));
+      abos.forEach(function (a) {
+        var dieses = eigener && eigener === a.endpoint;
+        liste.appendChild(h("div", { class: "sperre" }, [
+          h("span", {}, [h("b", { text: geraetAnzeige(a.geraet) + (dieses ? " (dieses Gerät)" : "") }),
+            h("small", { class: "meta", style: "display:block", text: "seit " + new Date(a.angelegt).toLocaleDateString("de-DE") })]),
+          h("span", {}, [
+            h("button", { type: "button", class: "textknopf", text: "Test", title: "Test-Push vom Server (beim nächsten Lauf, bis 30 Min.)", onclick: function () {
+              sb.from("push_test").insert({ user_id: session.user.id, abo_id: a.id }).then(function (r2) { if (r2.error) meldung(fehlerText(r2.error), "warn"); else kurzMeldung("Test angefordert, er kommt beim nächsten Lauf (bis 30 Min.).", "gut"); });
+            } }), " · ",
+            h("button", { type: "button", class: "textknopf", text: "abmelden", onclick: function abmelden() {
+              if (!gefragt(abmelden, this, arguments)({ titel: geraetAnzeige(a.geraet) + " abmelden?",
+                text: dieses ? "Dieses Gerät bekommt dann keine Mitteilungen mehr." : "Das Gerät bekommt dann keine Mitteilungen mehr. Einschalten geht dort jederzeit wieder.",
+                ja: "Abmelden", art: "gefahr" })) return;
+              sb.from("push_abos").delete().eq("id", a.id).then(function (r3) {
+                if (r3 && r3.error) { meldung(fehlerText(r3.error), "warn"); return; }
+                if (dieses && navigator.serviceWorker) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (abo) { if (abo) abo.unsubscribe(); }).catch(function () {});
+                kurzMeldung("Gerät abgemeldet.", ""); if (nachher) nachher(dieses);
+              });
+            } })
+          ])
+        ]));
+      });
+    }
+    if (navigator.serviceWorker && "PushManager" in window) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (abo) { eigener = abo ? abo.endpoint : null; weiter(); }).catch(weiter);
+    else weiter();
+    return liste;
+  }
+
   function pushEintragen(abo) {
     var j = abo.toJSON();
-    var geraet = (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Macintosh/) || ["?"])[0];
+    var geraet = geraetName(navigator.userAgent);
     return sb.from("push_abos").upsert({ user_id: session.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, geraet: geraet },
                                        { onConflict: "endpoint" })
       .then(function (r) { if (r.error) throw r.error; });
@@ -8857,8 +8994,16 @@ window.Mitglieder = (function () {
     return a;
   }
   function kopieren(text, was) {
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { kurzMeldung(was + " kopiert ✓", "gut"); });
-    else prompt(was + ":", text);
+    function blatt() { if (ctx && ctx.kopierBlatt) ctx.kopierBlatt(was, text); else window.prompt(was + ":", text); }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { kurzMeldung(was + " kopiert ✓", "gut"); }, blatt);
+    else blatt();
+  }
+  // Fassung 338: Eingaben im Blatt der App (ctx.eingabe). prompt() nur als
+  // Rueckfall ohne app.js - auf dem Handy war es ein einzeiliges Feld,
+  // in dem man den eigenen Text nicht sah.
+  function eingabeBlatt(o, alt) {
+    if (ctx && ctx.eingabe) return ctx.eingabe(o);
+    return Promise.resolve(window.prompt(alt || o.titel, (o.eingabe && o.eingabe.wert) || ""));
   }
   // Karte: die App-Einstellung des Kollegen entscheidet, wo die Adresse aufgeht
   function kartenLink(adresse) {
@@ -9720,6 +9865,8 @@ window.Mitglieder = (function () {
         chips.appendChild(b);
       });
       if (zuletzt) zuletzt.classList.toggle("versteckt", !!mappeSuche || mappeFilter !== "alle");
+      // Leere Mappe: ein einzelner Chip "Alle · 0" filtert nichts
+      chips.classList.toggle("versteckt", !alle.length);
       if (!alle.length) {
         liste.appendChild(leerBild("i-mappe", ["Noch nichts in der Spielmappe. Zu jedem Spiel kannst du hier eine Notiz schreiben, Dokumente scannen und Belege ablegen" + (offen.length ? ". Fang oben mit einem der letzten Spiele an." : "."),
           offen.length ? null : h("a", { class: "anfrage leer-aktion", href: "#plan", text: "Zum Spielplan" })]));
@@ -12591,6 +12738,13 @@ window.Mitglieder = (function () {
     }).catch(function () { return { staerken: [], einsatz: [] }; });
   }
 
+  // Neue Spalten erst mit, bei Fehler ohne sie fragen (CLAUDE.md, Fassung
+  // 284): fehlt v72, kaeme sonst still eine leere Liste.
+  function rueckHolen(mit, ohne) {
+    return speichern(mit()).then(function (r) {
+      return r && r.error && /antwort/i.test(r.error.message || "") ? speichern(ohne()) : r;
+    });
+  }
   // ---- Problem melden (Fassung 337, v71) ----------------------------------
   // App-Fehler faengt die App selbst; was sie nicht sieht (falscher Betrag,
   // Knopf tut nichts, Text abgeschnitten), kam bisher per WhatsApp ohne
@@ -12627,8 +12781,11 @@ window.Mitglieder = (function () {
       if (!text) { meldung("Schreib kurz, was passiert ist.", "warn"); feld.focus(); return; }
       if (!sb || !session) { meldung("Dafür musst du angemeldet sein.", "warn"); return; }
       senden.disabled = true; senden.textContent = "Wird gesendet …";
-      var pfad = bild ? session.user.id + "/" + Date.now() + ".jpg" : null;
-      var hoch = pfad ? Promise.resolve(sb.storage.from("rueckmeldungen").upload(pfad, bild, { upsert: false, contentType: "image/jpeg" }))
+      // Kleine Bildschirmfotos laesst belegVerkleinern als PNG - Endung
+      // und Typ kommen deshalb von der Datei, nicht pauschal JPEG
+      var typ = bild && /^image\/(png|webp)$/.test(bild.type) ? bild.type : "image/jpeg";
+      var pfad = bild ? session.user.id + "/" + Date.now() + "." + typ.split("/")[1].replace("jpeg", "jpg") : null;
+      var hoch = pfad ? Promise.resolve(sb.storage.from("rueckmeldungen").upload(pfad, bild, { upsert: false, contentType: typ }))
         .then(function (r) { if (r && r.error) throw r.error; }) : Promise.resolve();
       hoch.then(function () {
         return Promise.resolve(sb.from("rueckmeldungen").insert({ user_id: session.user.id, slug: (profil && profil.slug) || null,
@@ -12648,15 +12805,18 @@ window.Mitglieder = (function () {
     var eigene = h("div", {});
     function eigeneLaden() {
       if (!sb || !session) return;
-      speichern(sb.from("rueckmeldungen").select("id,zeit,text,erledigt").eq("user_id", session.user.id)
-        .order("zeit", { ascending: false }).limit(10)).then(function (r) {
+      function frage(felder) {
+        return sb.from("rueckmeldungen").select(felder).eq("user_id", session.user.id).order("zeit", { ascending: false }).limit(10);
+      }
+      rueckHolen(function () { return frage("id,zeit,text,erledigt,antwort,antwort_am"); }, function () { return frage("id,zeit,text,erledigt"); }).then(function (r) {
         leeren(eigene);
         if (!r || r.error || !(r.data || []).length) return;
         eigene.appendChild(h("h4", { class: "abschnitt", text: "Deine Meldungen" }));
         r.data.forEach(function (z) {
           eigene.appendChild(h("div", { class: "melden-zeile" }, [
             h("span", { text: z.text.length > 90 ? z.text.slice(0, 88) + "…" : z.text }),
-            h("small", { text: new Date(z.zeit || z.angelegt || Date.now()).toLocaleDateString("de-DE") + " · " + (z.erledigt ? "erledigt ✓" : "offen") })]));
+            h("small", { text: new Date(z.zeit || z.angelegt || Date.now()).toLocaleDateString("de-DE") + " · " + (z.erledigt ? "erledigt ✓" : z.antwort ? "beantwortet" : "offen") }),
+            z.antwort ? h("p", { class: "melden-antwort" }, [h("b", { text: "Antwort: " }), z.antwort]) : null]));
         });
       });
     }
@@ -12677,8 +12837,10 @@ window.Mitglieder = (function () {
       "Was Mitglieder unter Mehr → „Problem melden“ schicken. Seite und Fassung hängt die App an." }));
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
-    speichern(sb.from("rueckmeldungen").select("id,zeit,slug,fassung,seite,geraet,text,bild_pfad,erledigt")
-      .order("zeit", { ascending: false }).limit(200)).then(function (r) {
+    function frage(felder) { return sb.from("rueckmeldungen").select(felder).order("zeit", { ascending: false }).limit(200); }
+    var F = "id,zeit,slug,fassung,seite,geraet,text,bild_pfad,erledigt";
+    var mitAntwort = true;
+    rueckHolen(function () { return frage(F + ",antwort,antwort_am"); }, function () { mitAntwort = false; return frage(F); }).then(function (r) {
       if (!box.isConnected) return;
       leeren(innen);
       if (r && r.error) {
@@ -12706,12 +12868,35 @@ window.Mitglieder = (function () {
             });
           });
         }
-        det.appendChild(h("button", { type: "button", class: "mg-neben", text: z.erledigt ? "Wieder offen" : "Erledigt", onclick: function () {
-          speichern(sb.from("rueckmeldungen").update({ erledigt: z.erledigt ? null : new Date().toISOString() }).eq("id", z.id)).then(function (r2) {
+        // Fassung 338: eine kurze Antwort, die der Meldende unter "Deine
+        // Meldungen" liest; der stuendliche Lauf schickt ihm dazu einen Push
+        if (mitAntwort) {
+          var antwort = h("textarea", { rows: "2", maxlength: "1000", class: "melden-antwortfeld", "aria-label": "Antwort an " + (z.slug || "das Mitglied"),
+            placeholder: "Kurze Antwort an " + (z.slug || "das Mitglied") + " …" });
+          antwort.value = z.antwort || "";
+          det.appendChild(antwort);
+          if (z.antwort_am) det.appendChild(h("p", { class: "meta", text: "Geantwortet am " + new Date(z.antwort_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }));
+        }
+        function setzen(felder, text) {
+          speichern(sb.from("rueckmeldungen").update(felder).eq("id", z.id)).then(function (r2) {
             if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
-            kurzMeldung(z.erledigt ? "Wieder offen" : "Erledigt ✓", "gut"); problemeRendern(box);
+            kurzMeldung(text, "gut"); problemeRendern(box);
           });
+        }
+        var reihe = h("div", { class: "zweit" });
+        if (mitAntwort) reihe.appendChild(h("button", { type: "button", class: "mg-neben", text: "Antworten", onclick: function () {
+          var t = antwort.value.trim();
+          if (!t) { meldung("Erst eine Antwort schreiben.", "warn"); antwort.focus(); return; }
+          setzen({ antwort: t, antwort_am: new Date().toISOString() }, "Antwort gespeichert ✓ Der Push geht beim nächsten Lauf raus.");
         } }));
+        if (mitAntwort && !z.erledigt) reihe.appendChild(h("button", { type: "button", class: "mg-neben", text: "Antworten und erledigt", onclick: function () {
+          var t = antwort.value.trim(), jetzt = new Date().toISOString();
+          setzen(t ? { antwort: t, antwort_am: jetzt, erledigt: jetzt } : { erledigt: jetzt }, "Erledigt ✓");
+        } }));
+        reihe.appendChild(h("button", { type: "button", class: "mg-neben", text: z.erledigt ? "Wieder offen" : "Erledigt", onclick: function () {
+          setzen({ erledigt: z.erledigt ? null : new Date().toISOString() }, z.erledigt ? "Wieder offen" : "Erledigt ✓");
+        } }));
+        det.appendChild(reihe);
         innen.appendChild(det);
       });
     });
@@ -12983,12 +13168,14 @@ window.Mitglieder = (function () {
     }
 
     function mailAendern(p) {
-      var neuMail = prompt("E-Mail im Verzeichnis ändern.\n\nAchtung: Das ändert nur den Eintrag hier (Anzeige und Einladungen). " +
-        "Die Adresse zum Anmelden ändert der Kollege selbst unter Konto, oder du im Supabase-Dashboard.", p.email || "");
-      if (neuMail === null) return;
-      speichern(sb.from("profile").update({ email: neuMail.trim() || null }).eq("id", p.id)).then(function (r) {
-        if (r && r.error) { meldung(fehlerText(r.error), "warn"); return; }
-        kurzMeldung("Eintrag geändert ✓", "gut"); neu();
+      eingabeBlatt({ titel: "E-Mail im Verzeichnis ändern", ja: "Speichern",
+        text: "Das ändert nur den Eintrag hier (Anzeige und Einladungen). Die Adresse zum Anmelden ändert der Kollege selbst unter Konto, oder du im Supabase-Dashboard.",
+        eingabe: { typ: "email", wert: p.email || "", platzhalter: "name@beispiel.de" } }, "E-Mail im Verzeichnis:").then(function (neuMail) {
+        if (neuMail === null) return;
+        speichern(sb.from("profile").update({ email: neuMail.trim() || null }).eq("id", p.id)).then(function (r) {
+          if (r && r.error) { meldung(fehlerText(r.error), "warn"); return; }
+          kurzMeldung("Eintrag geändert ✓", "gut"); neu();
+        });
       });
     }
     function entfernen(p) {
@@ -13279,14 +13466,17 @@ window.Mitglieder = (function () {
   }
 
   function kontoLoeschen() {
-    var eingabe = prompt("Das löscht dein Konto mit Abrechnung, Belegen, Notizen und Push-Abos, endgültig. Zum Bestätigen LÖSCHEN eingeben:");
-    if (eingabe !== "LÖSCHEN") return;
+    eingabeBlatt({ titel: "Konto endgültig löschen?", art: "gefahr", ja: "Löschen",
+      text: "Abrechnung, Belege, Notizen und Push-Abos sind danach weg, auch für dich. Zum Bestätigen LÖSCHEN eingeben.",
+      eingabe: { platzhalter: "LÖSCHEN", pruefen: function (v) { return v.trim() === "LÖSCHEN"; } } }, "Zum Bestätigen LÖSCHEN eingeben:").then(function (eingabe) {
+    if (!eingabe || eingabe.trim() !== "LÖSCHEN") return;
     sb.rpc("konto_loeschen").then(function (r) {
       if (r.error) { meldung("Löschen fehlgeschlagen: " + fehlerText(r.error), "warn"); return; }
       session = null; profil = null; profilVersprechen = null; einsaetze = {};
       try { sb.auth.signOut(); } catch (e) {}
       meldung("Konto gelöscht.", "gut");
       zeigeAnmeldung();
+    });
     });
   }
 

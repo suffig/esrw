@@ -8,12 +8,12 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-04", punkte: [
-    "Etwas geht nicht? Mehr → Problem melden, mit Bildschirmfoto. Seite und Fassung gehen von selbst mit",
-    "Das Fahrtenbuch gibt es als PDF, mit einer kleinen Karte je Strecke",
-    "Auf der Spielseite klappst du Abschnitte zu, die du nie brauchst",
-    "Eine Woche nach einem markierten Spiel fragt die App per Push nach",
-    "Mit großer Schrift am Handy passt jetzt alles auf den Bildschirm"
+  var NEUIGKEITEN = { version: "2026-12-05", punkte: [
+    "Anmelden mit Passkey: Face ID oder Fingerabdruck statt Passwort, einzurichten unter Konto",
+    "Auf gemeldete Probleme antwortet der Betreiber jetzt direkt, du bekommst dazu eine Mitteilung",
+    "Unter der Abfahrt steht, wann du ungefähr wieder zuhause bist",
+    "Die Lupe merkt sich, was du zuletzt geöffnet hast",
+    "Alle Handys mit Mitteilungen siehst du unter Push und meldest alte einzeln ab"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -1173,8 +1173,8 @@
     b.setAttribute("aria-label", b.title);
     b.addEventListener("click", function (ev) {
       ev.preventDefault(); ev.stopPropagation();
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast((was || "Adresse") + " kopiert ✓", "gut"); }, function () { prompt("Kopieren:", text); });
-      else prompt("Kopieren:", text);
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast((was || "Adresse") + " kopiert ✓", "gut"); }, function () { kopierBlatt("Kopieren", text); });
+      else kopierBlatt("Kopieren", text);
     });
     return b;
   }
@@ -1275,7 +1275,7 @@
       var text = spielText(s);
       if (navigator.share) navigator.share({ text: text }).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spiel kopiert ✓", "gut"); });
-      else prompt("Spiel:", text);
+      else kopierBlatt("Spiel", text);
     });
     return b;
   }
@@ -1373,13 +1373,45 @@
   function suchVerlaufMerken(q) {
     q = (q || "").trim(); if (q.length < 3 || !suchModus) return;
     var l = []; try { l = JSON.parse(lesen("suchverlauf") || "[]"); } catch (e) {}
-    l = [q].concat(l.filter(function (x) { return x !== q; })).slice(0, 4);
+    l = [q].concat(l.filter(function (x) { return x !== q; })).slice(0, 8);
     schreiben("suchverlauf", JSON.stringify(l)); suchVerlaufRendern();
   }
   function suchEintrag(liste, titel, unter, aktion) {
     var li = document.createElement("li"); var b = document.createElement("button"); b.type = "button";
     var t = document.createElement("span"); t.textContent = titel; if (unter) { var sm = document.createElement("small"); sm.textContent = unter; t.appendChild(sm); }
-    b.appendChild(t); b.addEventListener("click", aktion); li.appendChild(b); liste.appendChild(li); return li;
+    b.appendChild(t);
+    b.addEventListener("click", function (e) {
+      var vor = location.hash, merken = suchModus;
+      aktion(e);
+      // Der Plan-Filter eines Vereins wird erst nach 100 ms gesetzt
+      if (merken) setTimeout(function () { suchZielMerken(titel, unter, vor); }, 200);
+    });
+    li.appendChild(b); liste.appendChild(li); return li;
+  }
+  // Fassung 338: Der Verlauf oben merkt den getippten Text - wer aber
+  // jede Woche dieselbe Halle nachschlaegt, will das Ziel, nicht noch
+  // einmal die Trefferliste. Gemerkt wird, wohin der Tipp gefuehrt hat
+  // (Hash, beim Plan auch der Filter); Seiten ausserhalb der App nicht.
+  function suchZieleLesen() { try { return JSON.parse(lesen("suchziele") || "[]") || []; } catch (e) { return []; } }
+  function suchZielMerken(titel, unter, vor) {
+    var h = location.hash.replace(/^#/, "");
+    if (!h || h === "suche" || "#" + h === vor) return;
+    var pf = h === "plan" && el("plan-filter") ? el("plan-filter").value : "";
+    var l = suchZieleLesen().filter(function (z) { return !(z.h === h && (z.pf || "") === pf); });
+    l.unshift({ t: titel, u: unter || "", h: h, pf: pf });
+    schreiben("suchziele", JSON.stringify(l.slice(0, 6)));
+  }
+  function suchZieleZeigen(liste) {
+    var l = suchZieleLesen();
+    if (!l.length) return 0;
+    suchGruppe(liste, "Zuletzt geöffnet");
+    l.forEach(function (z) {
+      suchEintrag(liste, z.t, z.u, function () {
+        location.hash = z.h;
+        if (z.pf) setTimeout(function () { var i = el("plan-filter"); if (!i) return; i.value = z.pf; i.dispatchEvent(new Event("input", { bubbles: true })); }, 100);
+      });
+    });
+    return l.length;
   }
   function suchGruppe(liste, name) { var li = document.createElement("li"); li.className = "gruppe"; li.textContent = name; liste.appendChild(li); }
   // Was die Suche findet, getrennt vom Anzeigen.
@@ -1433,6 +1465,7 @@
     liste.innerHTML = "";
     var f = ohneZeichen(filter);
     var lauf = liste._lauf = {};
+    if (suchModus && !f && suchZieleZeigen(liste)) suchGruppe(liste, "Kollegen");
     if (suchModus && f.length >= 2) {
       // Hallen
       var hallen = !funktion("hallen") ? [] : suchHallen(f);
@@ -1944,6 +1977,9 @@
     }
     kopf.addEventListener("click", umschalten);
     kopf.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); umschalten(); } });
+    // Die Sprungleiste oeffnet einen zugeklappten Abschnitt - nur fuer
+    // dieses Mal, gemerkt bleibt, was man selbst zugeklappt hat
+    karte.addEventListener("aufklappen", function () { if (zu) { zu = false; zeigen(); } });
     zeigen();
   }
   function spielRendern(s0, kennung) {
@@ -2045,7 +2081,17 @@
           // zwar ohne Stau. Das gehoert dazu, sonst steht da eine
           // Genauigkeit, die es nicht gibt.
           s1.textContent = sk.minuten + " Min., " + kmDeutsch(sk.km) + " km · " + verkehrText();
-          t1.appendChild(s1); abfahrtZeile.appendChild(t1);
+          t1.appendChild(s1);
+          // Fassung 338: wann man wieder da ist - fuer den Abend danach
+          // und fuer die, die zuhause Bescheid geben
+          var heim = zuhauseUm(s, roh.minuten);
+          if (heim > Date.now()) {
+            var s2 = document.createElement("small"); s2.className = "zuhause-zeit";
+            s2.textContent = "Zuhause ca. " + uhr(heim) + " Uhr";
+            s2.title = "Spielende plus Heimfahrt ohne Reserve";
+            t1.appendChild(s2);
+          }
+          abfahrtZeile.appendChild(t1);
           abfahrtZeile.classList.remove("versteckt");
           abfahrtNachWetter(s.halle, ab, function (neu, zusatz) {
             if (!b1.isConnected) return;
@@ -3066,6 +3112,11 @@
   }
   // Fassung 329: Nachfrage als Blatt von unten. o: Text (erster Absatz
   // wird Titel) oder { titel, text, liste, zahl, ja, nein, art }.
+  // Fassung 338: mit o.eingabe ({ wert, mehrzeilig, zeilen, typ, max,
+  // platzhalter, nurLesen, pruefen }) steht ein Feld im Blatt, und das
+  // Versprechen liefert dessen Text (Abbrechen: null) statt true/false.
+  // nein: false blendet "Abbrechen" aus; vorJa(feld) laeuft noch im Tipp
+  // (Kopieren braucht den), false haelt das Blatt offen.
   // art "gefahr" faerbt den Knopf rot - von selbst bei Loeschen & Co.
   function nachfrage(o) {
     if (typeof o === "string") o = { text: o };
@@ -3099,10 +3150,28 @@
         if (liste.length > 6) { var mehr = document.createElement("li"); mehr.className = "frage-mehr"; mehr.textContent = "und " + (liste.length - 6) + " weitere"; ul.appendChild(mehr); }
         blatt.appendChild(ul);
       }
+      var feld = null, e = o.eingabe;
+      if (e) {
+        feld = document.createElement(e.mehrzeilig ? "textarea" : "input");
+        feld.className = "frage-feld";
+        if (e.mehrzeilig) feld.rows = e.zeilen || 5; else feld.type = e.typ || "text";
+        feld.value = e.wert || "";
+        if (e.platzhalter) feld.placeholder = e.platzhalter;
+        if (e.max) feld.maxLength = e.max;
+        if (e.nurLesen) { feld.readOnly = true; feld.addEventListener("focus", function () { feld.select(); }); }
+        feld.setAttribute("aria-label", titelText);
+        blatt.appendChild(feld);
+      }
       var reihe = document.createElement("div"); reihe.className = "frage-knoepfe";
       var nein = document.createElement("button"); nein.type = "button"; nein.className = "frage-nein"; nein.textContent = o.nein || "Abbrechen";
       var ja = document.createElement("button"); ja.type = "button"; ja.className = "frage-ja"; ja.textContent = jaText;
+      if (o.nein === false) { nein.style.display = "none"; reihe.style.gridTemplateColumns = "1fr"; }
       reihe.appendChild(nein); reihe.appendChild(ja); blatt.appendChild(reihe);
+      if (feld && e.pruefen) {
+        var pruefen = function () { ja.disabled = !e.pruefen(feld.value); };
+        feld.addEventListener("input", pruefen); pruefen();
+      }
+      if (feld && !e.mehrzeilig) feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && !ja.disabled) { ev.preventDefault(); ja.click(); } });
       var zu = false;
       function schliessen(ok) {
         if (zu) return; zu = true;
@@ -3110,18 +3179,24 @@
         hg.classList.remove("offen"); blatt.classList.remove("offen");
         setTimeout(function () { hg.remove(); blatt.remove(); }, 260);
         try { if (vorher && vorher.focus) vorher.focus({ preventScroll: true }); } catch (e) {}
-        fertig(!!ok);
+        fertig(feld ? (ok ? feld.value : null) : !!ok);
         if (ok && navigator.vibrate && art !== "gefahr" && navigator.userActivation && navigator.userActivation.isActive) { try { navigator.vibrate(10); } catch (e) {} }
       }
       function taste(e) {
         if (e.key === "Escape") { e.preventDefault(); schliessen(false); }
         else if (e.key === "Tab") {
           // Fokus bleibt im Blatt
-          if (document.activeElement === ja && !e.shiftKey) { e.preventDefault(); nein.focus(); }
-          else if (document.activeElement === nein && e.shiftKey) { e.preventDefault(); ja.focus(); }
+          var reih = [feld, o.nein === false ? null : nein, ja].filter(Boolean);
+          var erst = reih[0], letzt = reih[reih.length - 1];
+          if (document.activeElement === letzt && !e.shiftKey) { e.preventDefault(); erst.focus(); }
+          else if (document.activeElement === erst && e.shiftKey) { e.preventDefault(); letzt.focus(); }
         }
       }
-      ja.addEventListener("click", function () { schliessen(true); });
+      ja.addEventListener("click", function () {
+        if (ja.disabled) return;
+        if (o.vorJa && o.vorJa(feld) === false) return;
+        schliessen(true);
+      });
       nein.addEventListener("click", function () { schliessen(false); });
       hg.addEventListener("click", function () { schliessen(false); });
       document.addEventListener("keydown", taste, true);
@@ -3129,9 +3204,26 @@
       requestAnimationFrame(function () {
         hg.classList.add("offen"); blatt.classList.add("offen");
         // Bei Gefahr steht der Fokus auf Abbrechen - ein Enter loescht nichts
-        (art === "gefahr" ? nein : ja).focus({ preventScroll: true });
+        if (feld) { feld.focus({ preventScroll: true }); if (e.nurLesen) feld.select(); }
+        else (art === "gefahr" ? nein : ja).focus({ preventScroll: true });
       });
     });
+  }
+  function eingabeFrage(o) { return nachfrage(o); }
+  // Rueckfall, wenn die Zwischenablage nicht geht (alter Browser, keine
+  // Berechtigung): der Text markiert im Blatt, "Kopieren" versucht es
+  // noch einmal im Tipp selbst. Bis Fassung 337 kam dafuer prompt() -
+  // auf dem Handy ein einzeiliges Feld, in dem man nichts sah.
+  function kopierBlatt(titel, text) {
+    return nachfrage({ titel: titel, text: "Der Text ist markiert. Tippe auf Kopieren oder halte ihn gedrückt.",
+      eingabe: { wert: text, mehrzeilig: true, zeilen: Math.min(8, Math.max(2, String(text).split("\n").length)), nurLesen: true },
+      ja: "Kopieren", nein: "Schließen",
+      vorJa: function (f) {
+        var ok = false;
+        try { f.focus(); f.select(); ok = document.execCommand("copy"); } catch (e) {}
+        if (ok) toast(titel + " kopiert ✓", "gut");
+        return ok;
+      } });
   }
   // Fassung 329: Nachfragen als Blatt von unten statt confirm(). Weil die
   // Antwort spaeter kommt, ruft gefragt() die Funktion nach dem "Ja" noch
@@ -3338,8 +3430,8 @@
   }
   function anfragen(text) {
     if (navigator.share) navigator.share({ text: text }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { alert("Anfrage kopiert, jetzt in WhatsApp einfügen."); });
-    else prompt("Anfrage:", text);
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Anfrage kopiert, jetzt in WhatsApp einfügen ✓", "gut"); }, function () { kopierBlatt("Anfrage", text); });
+    else kopierBlatt("Anfrage", text);
   }
   function kandidatZeile(k, spiel, ich, seinSpiel) {
     var z = document.createElement("div"); z.className = "kandidat";
@@ -5767,7 +5859,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -6262,10 +6354,13 @@
     neu.addEventListener("click", function () {
       var f = archivFilterStand();
       if (!f.q && !f.s && !f.l && !f.r && !f.h) { toast("Erst filtern, dann merken.", ""); return; }
-      var name = prompt("Name für diesen Filter:", [f.l, f.r, f.s, f.q].filter(Boolean).join(" ") || "Mein Filter");
-      if (!name) return;
-      vorlagen.push({ name: name.slice(0, 30), f: f });
-      schreiben("archiv-filter", JSON.stringify(vorlagen.slice(-8))); archivChips(); toast("Filter gemerkt.", "gut");
+      eingabeFrage({ titel: "Name für diesen Filter", ja: "Merken",
+        eingabe: { wert: [f.l, f.r, f.s, f.q].filter(Boolean).join(" ") || "Mein Filter", max: 30,
+                   pruefen: function (v) { return !!v.trim(); } } }).then(function (name) {
+        if (!name || !name.trim()) return;
+        vorlagen.push({ name: name.trim().slice(0, 30), f: f });
+        schreiben("archiv-filter", JSON.stringify(vorlagen.slice(-8))); archivChips(); toast("Filter gemerkt.", "gut");
+      });
     });
     box.appendChild(neu);
   }
@@ -6944,8 +7039,8 @@
     }).catch(function (e) { diagnose["Mitglieder"] = "Fehler: " + (e.message || e); rendern(); });
     else diagnose["Mitglieder"] = "nicht angemeldet";
     el("status-kopieren").onclick = function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(diagnoseText()).then(function () { toast("Diagnose kopiert ✓", "gut"); }, function () { prompt("Diagnose:", diagnoseText()); });
-      else prompt("Diagnose:", diagnoseText());
+      if (navigator.clipboard) navigator.clipboard.writeText(diagnoseText()).then(function () { toast("Diagnose kopiert ✓", "gut"); }, function () { kopierBlatt("Diagnose", diagnoseText()); });
+      else kopierBlatt("Diagnose", diagnoseText());
     };
     window.scrollTo(0, 0);
   }
@@ -7984,6 +8079,7 @@
       c.addEventListener("click", function () {
         var e = typeof p[0] === "string" ? el(p[0]) : p[0];
         if (!e) return;
+        if (e.classList.contains("zu")) e.dispatchEvent(new CustomEvent("aufklappen"));
         var kopf = e.previousElementSibling && e.previousElementSibling.classList.contains("abschnitt") ? e.previousElementSibling : e;
         var y = kopf.getBoundingClientRect().top + window.scrollY - 70;
         // Dieselbe Weiche wie beim Sprung in die Einstellungen: ab anderthalb
@@ -8231,13 +8327,18 @@
   // festem Wecker "-PT1H" - wer im Kalender "zum Anpfiff" und andere
   // Wecker eingestellt hatte, bekam in der Datei trotzdem das Alte.
   var ABFAHRT_VORWARNUNG = 10;
+  // Spielende wie im Kalender (spieldauer_minuten ab Anpfiff) plus die
+  // reine Fahrzeit ohne Reserve: zurueck drängt nichts.
+  function zuhauseUm(s, minuten) {
+    return new Date(new Date(s.beginn).getTime() + ((daten.spieldauer_minuten || 150) + (minuten || 0)) * 60000);
+  }
   function kalenderZeiten(s, sk, w) {
     var treff = new Date(s.treffpunkt), anpfiff = new Date(s.beginn);
     var start = w.beginn === "anstoss" ? anpfiff : treff;
     var g = mitPuffer(sk);
     var abfahrt = g && g.minuten ? new Date(treff.getTime() - g.minuten * 60000) : null;
     return { treff: treff, anpfiff: anpfiff, start: start,
-      ende: new Date(anpfiff.getTime() + (daten.spieldauer_minuten || 150) * 60000),
+      ende: w.ende === "zuhause" && sk && sk.minuten ? zuhauseUm(s, sk.minuten) : new Date(anpfiff.getTime() + (daten.spieldauer_minuten || 150) * 60000),
       abfahrt: abfahrt, gepuffert: g,
       // Relativ zum Beginn des Termins - steht er zum Anpfiff, liegt die
       // Abfahrt um den Vorlauf weiter davor.
@@ -8313,11 +8414,13 @@
     });
     var bearb = document.createElement("button"); bearb.type = "button"; bearb.className = "textknopf"; bearb.textContent = "Vorlage bearbeiten";
     bearb.addEventListener("click", function () {
-      var neu = prompt("Ein Punkt je Zeile:", vorlage.join("\n"));
-      if (neu === null) return;
-      var liste = neu.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
-      schreiben("check-vorlage", liste.length ? JSON.stringify(liste) : null); toast("Vorlage gespeichert, gilt für alle Spiele.", "gut");
-      box.innerHTML = ""; var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Spieltag-Checkliste")); box.appendChild(hh); checkliste(box, s);
+      eingabeFrage({ titel: "Checkliste bearbeiten", text: "Ein Punkt je Zeile. Gilt für alle Spiele; leer heißt: zurück zur Vorgabe.",
+        eingabe: { wert: vorlage.join("\n"), mehrzeilig: true, zeilen: Math.min(10, vorlage.length + 2) }, ja: "Speichern" }).then(function (neu) {
+        if (neu === null) return;
+        var liste = neu.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+        schreiben("check-vorlage", liste.length ? JSON.stringify(liste) : null); toast("Vorlage gespeichert, gilt für alle Spiele.", "gut");
+        box.innerHTML = ""; var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Spieltag-Checkliste")); box.appendChild(hh); checkliste(box, s);
+      });
     });
     wrap.appendChild(bearb); box.appendChild(wrap); aktualisieren();
   }
@@ -8810,7 +8913,7 @@
   // naechsten Lauf. Sichtbar wird eine Aenderung also erst, wenn der
   // Kalender das naechste Mal nachsieht.
   var KAL_STANDARD = { rolle: true, liga: true, halle: false, gespann: false,
-                       beginn: "treffpunkt", alarme: ["-PT1H"] };
+                       beginn: "treffpunkt", ende: "spiel", alarme: ["-PT1H"] };
   function kalenderEinst() {
     var g = {};
     try { g = JSON.parse(lesen("kalender") || "{}") || {}; } catch (e) {}
@@ -8909,6 +9012,22 @@
     wahl.addEventListener("change", function () { w.beginn = wahl.value; kalenderMerken(w); });
     l2.appendChild(wahl);
     box.appendChild(l2);
+
+    // Ende (Fassung 338). Nur die Kalenderdatei mit Abfahrtsalarm kennt
+    // die Fahrzeit - das Abo nicht, aus demselben Grund wie unten.
+    var l3 = document.createElement("label");
+    var s3 = document.createElement("span");
+    var b3 = document.createElement("b"); b3.textContent = "Termin endet"; s3.appendChild(b3);
+    var sm3 = document.createElement("small"); sm3.textContent = "„Zuhause“ gilt nur in der Kalenderdatei mit Abfahrtsalarm"; s3.appendChild(sm3);
+    l3.appendChild(s3);
+    var wahl3 = document.createElement("select"); wahl3.className = "mg-select";
+    [["spiel", "nach dem Spiel"], ["zuhause", "wenn du zuhause bist"]].forEach(function (o) {
+      var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1];
+      if (w.ende === o[0]) op.selected = true; wahl3.appendChild(op);
+    });
+    wahl3.addEventListener("change", function () { w.ende = wahl3.value; kalenderMerken(w); });
+    l3.appendChild(wahl3);
+    box.appendChild(l3);
 
     // Erinnerungen
     var kopf2 = document.createElement("p"); kopf2.className = "listen-kopf"; kopf2.style.margin = "12px 0 2px";
@@ -9106,7 +9225,7 @@
     if (!aktuell) return;
     var url = feedUrl(aktuell.slug, location.protocol), knopf = el("kopieren");
     var fertig = function () { toast("Link kopiert ✓", "gut"); knopf.textContent = "Kopiert ✓"; setTimeout(function () { knopf.textContent = "Link kopieren"; }, 2000); };
-    if (navigator.clipboard) navigator.clipboard.writeText(url).then(fertig, function () { prompt("Link:", url); }); else prompt("Link:", url);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(fertig, function () { kopierBlatt("Link", url); }); else kopierBlatt("Link", url);
   });
   // Wie auf dem iPhone ueblich: ein zweiter Tipp auf den Platz, auf dem man
   // schon steht, scrollt die Seite nach oben.
@@ -9148,8 +9267,8 @@
       if (navigator.share) {
         navigator.share({ title: "Meine Schiri-Termine", text: text, url: url }).catch(function () {});
       } else if (navigator.clipboard) {
-        navigator.clipboard.writeText(url).then(function () { toast("Familien-Link kopiert ✓", "gut"); }, function () { prompt("Link:", url); });
-      } else prompt("Link:", url);
+        navigator.clipboard.writeText(url).then(function () { toast("Familien-Link kopiert ✓", "gut"); }, function () { kopierBlatt("Link", url); });
+      } else kopierBlatt("Link", url);
     });
   });
   el("ziel").addEventListener("change", function (e) { var v = parseInt(e.target.value, 10); schreiben("ziel", v > 0 ? String(v) : null); toast(v > 0 ? "Saisonziel: " + v + " Spiele" : "Saisonziel entfernt", "gut"); einstellungenSync(); });
@@ -9377,7 +9496,7 @@
     var text = "Spielplan" + (filterAktiv() ? " (gefiltert)" : "") + ":" + zeilen.join("\n") + "\n\n" + basis + "#plan";
     if (navigator.share) navigator.share({ text: text }).catch(function () {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spielplan kopiert ✓", "gut"); });
-    else prompt("Spielplan:", text);
+    else kopierBlatt("Spielplan", text);
   });
   // Der Knopf sass im Filter-Blatt und war damit genau dort versteckt, wo
   // man ihn sucht, wenn die Liste leer ist. Jetzt ist es eine Funktion, die

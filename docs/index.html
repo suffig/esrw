@@ -5082,6 +5082,20 @@
   /* Wie die Tab-Leiste einer App: ihre Beschriftung waechst nicht mit,
      sonst stuende bei fuenf Plaetzen nur noch "St..." und "Abrech..." da */
   :root[data-grosstext] .leiste button .tab-text { font-size:12px; }
+  /* Fassung 338: Eingabefeld im Nachfrage-Blatt (statt prompt()) */
+  .frage-feld { display:block; width:100%; box-sizing:border-box; margin:14px 0 0; padding:12px 14px; font:inherit; font-size:16px;
+    color:var(--text); background:color-mix(in srgb, var(--text) 6%, transparent); border:1px solid var(--linie); border-radius:12px; }
+  textarea.frage-feld { resize:vertical; min-height:72px; line-height:1.45; }
+  .frage-feld:focus { outline:2px solid var(--akzent); outline-offset:-1px; }
+  .frage-feld[readonly] { font-size:14px; }
+  .frage-knoepfe button:disabled { opacity:.45; cursor:default; }
+  /* Fassung 338: Antwort auf gemeldete Probleme */
+  .melden-antwort { margin:4px 0 0; padding:8px 10px; border-radius:10px; background:color-mix(in srgb, var(--akzent) 10%, transparent); font-size:var(--s-s); }
+  .melden-antwortfeld { display:block; width:100%; box-sizing:border-box; margin:8px 0 6px; padding:10px 12px; font:inherit; font-size:16px;
+    color:var(--text); background:color-mix(in srgb, var(--text) 5%, transparent); border:1px solid var(--linie); border-radius:10px; resize:vertical; }
+  details.fehler-zeile .zweit { display:flex; flex-wrap:wrap; gap:8px; }
+  /* Fassung 338: "Zuhause ca." unter der Abfahrt */
+  .zuhause-zeit { display:block; margin-top:2px; }
 </style>
 </head>
 <body>
@@ -5553,6 +5567,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=337"></script>
+<script src="app.js?v=338"></script>
 </body>
 </html>

@@ -435,7 +435,7 @@ def pflege_empfaenger(admins):
     return aus
 
 
-def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt):
+def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0):
     """Was der Betreiber nachpflegen sollte, gesammelt in einer Nachricht:
     Hallen, die die Pipeline nicht erkennt, Heimvereine der naechsten zwei
     Wochen ohne Anschrift, Konten, die auf die Freischaltung warten.
@@ -475,11 +475,53 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt):
         teile.append("%d Heimverein(e) ohne Anschrift: %s" % (len(vereine), ", ".join(sorted(vereine)[:4])))
     if wartend:
         teile.append("%d Konto/Konten warten auf die Freischaltung" % wartend)
+    # Fassung 338: gemeldete Probleme (v71) sofort, nicht erst im Wochenbericht
+    if meldungen:
+        teile.append("%d gemeldete(s) Problem(e) offen" % meldungen)
     if not teile:
         return None
-    abdruck = hashlib.sha1(json.dumps([sorted(hallen), sorted(vereine), wartend]).encode("utf-8")).hexdigest()[:12]
+    abdruck = hashlib.sha1(json.dumps([sorted(hallen), sorted(vereine), wartend] + ([meldungen] if meldungen else []))
+                           .encode("utf-8")).hexdigest()[:12]
     return ("pflege|" + abdruck, {"titel": "Pflege: %d Punkt%s offen" % (len(teile), "" if len(teile) == 1 else "e"),
                                   "text": "\n".join(teile)[:900], "url": "./#mitglieder/admin", "tag": "pflege"})
+
+
+def meldung_nachrichten(zeilen, jetzt, schon):
+    """Antwort oder "erledigt" auf eine Meldung unter "Problem melden"
+    (v71/v72) an den, der sie geschickt hat. Je Antwort einmal (der
+    Schluessel traegt ihre Zeit - eine zweite Antwort kommt wieder), ein
+    "erledigt" ohne Antwort einmal je Meldung. Nur was in den letzten zwei
+    Tagen geschah: so lange merkt sich der Lauf, was raus ist.
+    Liefert {user_id: [(schluessel, nutzlast)]}."""
+    raus = {}
+    seit = jetzt - timedelta(days=2)
+    for z in zeilen or []:
+        uid = z.get("user_id")
+        if not uid:
+            continue
+        def frisch(feld):
+            try:
+                t = datetime.fromisoformat(str(z.get(feld) or "").replace("Z", "+00:00"))
+            except ValueError:
+                return None
+            return t if t >= seit else None
+        text = (z.get("text") or "").strip()
+        kurz = text if len(text) <= 60 else text[:58].rstrip() + "…"
+        if z.get("antwort") and frisch("antwort_am"):
+            k = "meldung:%s:%s" % (z.get("id"), str(z.get("antwort_am"))[:19])
+            titel = "Antwort auf deine Meldung"
+            rumpf = z["antwort"].strip()[:180]
+        elif z.get("erledigt") and frisch("erledigt"):
+            k = "meldung:%s:erledigt" % z.get("id")
+            titel = "Dein gemeldetes Problem ist erledigt"
+            rumpf = "„%s“. Danke fürs Melden!" % kurz
+        else:
+            continue
+        if k in (schon or {}).get(uid, set()):
+            continue
+        raus.setdefault(uid, []).append((k, {"titel": titel, "text": rumpf,
+                                            "url": "./#mitglieder/melden", "tag": "meldung-%s" % z.get("id")}))
+    return raus
 
 
 def euro_text(betrag):
@@ -669,7 +711,11 @@ def main():
             if admins:
                 adressen = [z.get("verein") for z in (api(url, service, "vereine_adressen?select=verein") or []) if z.get("verein")]
                 wartend = len(api(url, service, "profile?select=id&freigeschaltet=eq.false&admin=eq.false") or [])
-                n = pflege_hinweis(daten, adressen, lade_json(os.path.join("docs", "vereine-vorschlag.json"), {}), wartend, jetzt)
+                try:
+                    offen = len(api(url, service, "rueckmeldungen?select=id&erledigt=is.null") or [])
+                except Exception:
+                    offen = 0          # v71 fehlt - dann eben ohne
+                n = pflege_hinweis(daten, adressen, lade_json(os.path.join("docs", "vereine-vorschlag.json"), {}), wartend, jetzt, offen)
                 if n:
                     frueher = {g["user_id"] for g in (api(url, service, "push_gesendet?select=user_id&schluessel=eq."
                                                            + urllib.parse.quote(n[0])) or [])}
@@ -704,6 +750,20 @@ def main():
                     "url": "./#mitglieder/abrechnung", "tag": "steuer"}))
         except Exception as e:
             print("Push: Steuer-Erinnerung nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
+
+    # Antworten auf "Problem melden" (Fassung 338). Ohne v72 (antwort)
+    # wenigstens das "erledigt".
+    try:
+        seit2 = urllib.parse.quote((jetzt - timedelta(days=2)).astimezone(timezone.utc).isoformat())
+        try:
+            zeilen = api(url, service, "rueckmeldungen?select=id,user_id,text,erledigt,antwort,antwort_am"
+                         "&or=(erledigt.gte.%s,antwort_am.gte.%s)" % (seit2, seit2)) or []
+        except Exception:
+            zeilen = api(url, service, "rueckmeldungen?select=id,user_id,text,erledigt&erledigt=gte." + seit2) or []
+        for uid, liste in meldung_nachrichten(zeilen, jetzt, schon).items():
+            nachrichten.setdefault(uid, []).extend(liste)
+    except Exception as e:
+        print("Push: Meldungen nicht gelesen: %s" % str(e)[:120], file=sys.stderr)
 
     # Markierte Spiele eine Woche danach (Fassung 337). Fehlt v70, bleibt
     # es still bei einer Zeile im Protokoll.
