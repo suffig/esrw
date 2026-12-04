@@ -1668,6 +1668,7 @@
     var karte = el("melde"), status = el("melde-status"), text = el("melde-text"), knopf = el("melde-knopf");
     karte.classList.remove("versteckt"); knopf.classList.add("versteckt");
     var lage = meldeLage();
+    var altSchritte = el("melde-schritte"); if (altSchritte) altSchritte.remove();
     status.className = "status " + (lage === "an" ? "an" : "aus");
     if (lage === "an") {
       status.textContent = "an";
@@ -1679,7 +1680,11 @@
       knopf.textContent = "Benachrichtigungen einschalten"; knopf.classList.remove("versteckt");
     } else if (lage === "abgelehnt") {
       status.textContent = "abgelehnt";
-      text.textContent = "Du hast Mitteilungen abgelehnt. Wieder erlauben in Einstellungen → Apps → Einteilungen → Mitteilungen.";
+      text.textContent = "Du hast Mitteilungen abgelehnt. So erlaubst du sie wieder:";
+      if (window.Mitglieder && window.Mitglieder.mitteilungenSchritte) {
+        var ol = window.Mitglieder.mitteilungenSchritte(); ol.id = "melde-schritte";
+        text.parentNode.insertBefore(ol, text.nextSibling);
+      }
     } else if (lage === "erst-installieren") {
       status.textContent = "aus";
       text.textContent = "Dafür muss die App auf dem Bildschirm liegen: " + appAblegen() + ".";
@@ -2624,7 +2629,7 @@
     var fuss = document.createElement("div"); fuss.className = "wk-fuss";
     // Wer die Woche ansieht, denkt an die naechsten: Freischaltung im Portal
     var fr = document.createElement("a"); fr.href = FREISCHALTUNG_URL; fr.target = "_blank"; fr.rel = "noopener";
-    fr.className = "textknopf wk-frei"; fr.textContent = "Freischaltung ↗"; fr.title = "Zeiten im ESRW-Portal eintragen";
+    fr.className = "textknopf wk-frei"; fr.textContent = "Termine freischalten ↗"; fr.title = "Zeiten im ESRW-Portal eintragen";
     fuss.appendChild(fr);
     var zum = document.createElement("a"); zum.href = "#plan"; zum.className = "textknopf"; zum.textContent = "Woche im Spielplan ›";
     zum.addEventListener("click", function () { planModusEinmal = "woche"; planWocheStart = mo; });
@@ -5439,7 +5444,11 @@
     });
   }
 
-  // "Alles eingerichtet?": fehlende Schritte mit Direktlink, verschwindet, wenn alles da ist
+  // "Erste Schritte": fehlende Schritte mit Direktlink, verschwindet, wenn alles da ist.
+  // Fassung 341: hiess "Alles eingerichtet?" und fuehrte "Wohnort teilen"
+  // als vierten Pflichtpunkt - der ist freiwillig und blieb dauerhaft
+  // offen. Dazu bietet die Karte den Rundgang an, statt dass er von
+  // selbst daneben aufgeht.
   function zeigeEinrichtung(p, meins) {
     var box = el("einrichtung"); box.innerHTML = ""; box.className = "versteckt";
     if (!einrichtungSichtbar(meins)) return;
@@ -5460,7 +5469,6 @@
     }).then(function (r) {
       if (!r || box._lauf !== lauf) return;
       if (funktion("abrechnung")) punkte.push({ ok: !!r[0], titel: "Heimatadresse", text: "für Strecken, Abfahrtszeit, km in der Abrechnung", href: "#einstellungen" });
-      if (funktion("mitfahren")) punkte.push({ ok: !!r[2], titel: "Wohnort teilen (freiwillig)", text: "damit „Zusammen fahren“ vorschlagen kann", href: "#einstellungen" });
       rendern();
     }).catch(function () { rendern(); });
     function rendern() {
@@ -5468,7 +5476,7 @@
       if (!offen.length) { schreiben("einrichtung-weg", String(Date.now() + 365 * 86400000)); einstellungenSync(); return; }
       box.className = "karte einrichtung";
       var kz = document.createElement("div"); kz.className = "kopfzeile";
-      var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Alles eingerichtet? " + (punkte.length - offen.length) + " von " + punkte.length)); kz.appendChild(hh);
+      var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Erste Schritte: " + (punkte.length - offen.length) + " von " + punkte.length)); kz.appendChild(hh);
       var zu = document.createElement("button"); zu.type = "button"; zu.className = "textknopf"; zu.textContent = "Später"; zu.addEventListener("click", function () { schreiben("einrichtung-weg", String(Date.now())); einstellungenSync(); box.className = "versteckt"; }); kz.appendChild(zu);
       box.appendChild(kz);
       var fort = document.createElement("div"); fort.className = "fortschritt"; var fi = document.createElement("i"); fi.style.width = Math.round((punkte.length - offen.length) / punkte.length * 100) + "%"; fort.appendChild(fi); box.appendChild(fort);
@@ -5495,6 +5503,13 @@
           + (offen.length === 2 ? " weiterer Schritt" : " weitere Schritte");
         mehr.addEventListener("click", function () { box.classList.add("alle"); mehr.remove(); });
         box.appendChild(mehr);
+      }
+      if (sitzungVorhanden() && !lesen("tour-konto")) {
+        var rund = document.createElement("button");
+        rund.type = "button"; rund.className = "textknopf einrichtung-rundgang";
+        rund.textContent = "Kurzer Rundgang durch die App ›";
+        rund.addEventListener("click", function () { tourOeffnen("konto"); rund.remove(); });
+        box.appendChild(rund);
       }
     }
   }
@@ -5797,7 +5812,29 @@
       }).catch(function () {});
   }
 
+  // Fassung 341: "Hilfe zu dieser Seite" im Fuss fuehrt in das Kapitel der
+  // Anleitung, das zur gerade offenen Ansicht gehoert. Kapitel-IDs wie in
+  // docs/tutorial/index.html - wer dort eines umbenennt, aendert es hier mit.
+  var HILFE_KAPITEL = { auswahl: "loslegen", detail: "loslegen", plan: "mehr", spiel: "unterwegs", halle: "mehr",
+    karte: "unterwegs", mitfahren: "unterwegs", einstellungen: "push", status: "hilfe", statseite: "mehr",
+    archiv: "mehr", aenderungen: "kalender", regeln: "mehr", rechner: "mehr", mitglieder: "loslegen",
+    "mitglieder/abrechnung": "abrechnung", "mitglieder/rechnung": "abrechnung", "mitglieder/kollegen": "profil",
+    "mitglieder/konto": "profil", "mitglieder/melden": "hilfe", "mitglieder/notizen": "mehr", "mitglieder/info": "mehr" };
+  function hilfeSetzen(name, reiter) {
+    var a = el("hilfe-seite"); if (!a) return;
+    if (!a._gemerkt) {
+      a._gemerkt = true;
+      // fuer "Zur App" in der Anleitung (dort ausgewertet)
+      a.addEventListener("click", function () { try { sessionStorage.setItem("hilfe-von", location.hash); } catch (x) {} });
+    }
+    var k = HILFE_KAPITEL[name + "/" + reiter] || HILFE_KAPITEL[name] || "";
+    a.href = "tutorial/" + (k ? "#" + k : "");
+  }
   var letzteAnsicht = "auswahl";
+  // Fassung 341: aus dem Spielplan geoeffnet, stand unten "Start" markiert -
+  // man wusste nicht mehr, wo man war. Die Spielseite erbt die Markierung
+  // der Ansicht, aus der sie kam.
+  var spielHerkunft = null, spielHerkunftReiter = "", letzterReiter = "";
   function ansicht(name) {
     var vorher = letzteAnsicht;
     letzteAnsicht = name;
@@ -5827,19 +5864,24 @@
     }
     if (name !== "plan" && typeof filterBlatt === "function" && !el("plan-filter-blatt").classList.contains("versteckt")) filterBlatt(false);
     var reiter = (location.hash.split("/")[1] || "");
+    if (name === "spiel" && vorher !== "spiel") { spielHerkunft = vorher; spielHerkunftReiter = letzterReiter; }
+    if (name !== "spiel") letzterReiter = reiter;
+    var fuerLeiste = name === "spiel" && spielHerkunft ? spielHerkunft : name;
+    var leisteReiter = name === "spiel" && spielHerkunft ? spielHerkunftReiter : reiter;
+    hilfeSetzen(name, reiter);
     if (name !== "auswahl" && name !== "detail") { el("onboarding").classList.add("versteckt"); el("onboarding-kurz").classList.add("versteckt"); el("neu").classList.add("versteckt"); }
     else if (name === "detail" && el("neu")._offen) el("neu").classList.remove("versteckt");
-    el("tab-meine").classList.toggle("aktiv", name === "auswahl" || name === "detail" || name === "spiel" || name === "statseite");
+    el("tab-meine").classList.toggle("aktiv", fuerLeiste === "auswahl" || fuerLeiste === "detail" || fuerLeiste === "spiel" || fuerLeiste === "statseite");
     // Die drei mittleren Plaetze: aktiv ist, wessen Ziel gerade offen ist
     var einer = false;
     PLAETZE.forEach(function (p) {
       var b = el(p.knopf); if (!b) return;
-      var an = tabZielAktiv(b._ziel, name, reiter);
+      var an = tabZielAktiv(b._ziel, fuerLeiste, leisteReiter);
       b.classList.toggle("aktiv", an);
       if (an) einer = true;
     });
-    el("tab-mitglieder").classList.toggle("aktiv", !einer && (name === "mehr" || name === "einstellungen"
-      || name === "karte" || name === "status" || name === "regeln" || name === "rechner" || name === "mitglieder"));
+    el("tab-mitglieder").classList.toggle("aktiv", !einer && (fuerLeiste === "mehr" || fuerLeiste === "einstellungen"
+      || fuerLeiste === "karte" || fuerLeiste === "status" || fuerLeiste === "regeln" || fuerLeiste === "rechner" || fuerLeiste === "mitglieder"));
     Array.prototype.forEach.call(document.querySelectorAll(".leiste button"), function (b) {
       if (b.classList.contains("aktiv")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -7098,8 +7140,23 @@
     ziel.insertBefore(d, ziel.firstChild);
     window.scrollTo(0, 0);
   }
-  document.addEventListener("mg-neu-konto", function () { if (!lesen("tour-konto")) setTimeout(function () { tourOeffnen("konto"); }, 600); });
-  document.addEventListener("mg-profil", function () { if (!lesen("tour-konto") && sitzungVorhanden() && el("tour").classList.contains("versteckt")) setTimeout(function () { if (!lesen("tour-konto")) tourOeffnen("konto"); }, 900); });
+  // Fassung 341: die Konto-Anleitung geht nur auf Start auf. Sie kam, sobald
+  // das Profil geladen war - wer zuerst auf "Abrechnung" tippte, bekam sechs
+  // Schritte ueber den Pflichthinweis "Bevor es losgeht" gelegt. Auf einer
+  // anderen Seite wartet sie, bis man wieder auf Start ist.
+  var kontoTourWartet = false;
+  function kontoTourWennStart() {
+    if (lesen("tour-konto") || !sitzungVorhanden() || !el("tour").classList.contains("versteckt")) return;
+    if (location.hash && location.hash !== "#") { kontoTourWartet = true; return; }
+    kontoTourWartet = false;
+    // Steht "Erste Schritte" da, bietet die Karte den Rundgang selbst an -
+    // zwei Dinge auf einmal waren zu viel fuer den ersten Besuch.
+    var es = el("einrichtung"); if (es && !es.classList.contains("versteckt")) return;
+    tourOeffnen("konto");
+  }
+  window.addEventListener("hashchange", function () { if (kontoTourWartet) setTimeout(kontoTourWennStart, 500); });
+  document.addEventListener("mg-neu-konto", function () { setTimeout(kontoTourWennStart, 600); });
+  document.addEventListener("mg-profil", function () { setTimeout(kontoTourWennStart, 900); });
 
   function diagnoseText() {
     return Object.keys(diagnose).map(function (k) { return k + ": " + diagnose[k]; }).join("\n");
@@ -7196,10 +7253,10 @@
       ["Konto und App"],
       ["#einstellungen", "i-key", "Einstellungen", "Konto, Push, Startseite, Schrift, Farbe"],
       ["#mitglieder/admin", "i-shield", "Admin", "Freischaltung, Ank\u00fcndigungen", "wartend", true],
-      ["#anleitung", "i-mehr", "Anleitung", "Kalender, Push und Konto, Schritt für Schritt"],
+      ["#anleitung", "i-mehr", "Anleitung", "Kurzer Rundgang durch die App, gleich hier"],
       // Eine eigene Seite, keine Ansicht der App: zum Nachlesen und zum
       // Weiterschicken an jemanden, der die App noch nicht hat.
-      ["tutorial/", "i-buch", "Anleitung zum Nachlesen", "Alles Schritt für Schritt, auch zum Weiterschicken"],
+      ["tutorial/", "i-buch", "Anleitung zum Nachlesen", "Ausführlich als eigene Seite, auch zum Weiterschicken"],
       ["#status", "i-check", "Diagnose", "F\u00fcr die Fehlersuche"],
       sitzungVorhanden() ? ["#mitglieder/melden", "i-chat", "Problem melden", "Mit Bildschirmfoto, Seite und Fassung gehen mit"] : null
     ];
@@ -8757,7 +8814,7 @@
     ["ruhig", "Nur nächstes Spiel", "ganz ruhige Startseite: Kopfkarte und deine Spiele, sonst nichts", false],
     ["schnell", "Schnellzugriff", "eine Reihe Knöpfe unter der Kopfkarte, ohne das, was unten schon in der Leiste steht", false],
     ["vollbild", "Spieltag-Modus", "ist heute ein Spiel, füllt die Kopfkarte den Bildschirm, der Rest kommt auf Tipp. Ohne diesen Schalter bleibt die Startseite, wie sie ist", false],
-    ["einrichtung", "„Alles eingerichtet?“", "zeigt fehlende Schritte (Kalender, Push, Heimatadresse, Wohnort) mit Direktlink", true],
+    ["einrichtung", "„Erste Schritte“", "zeigt fehlende Schritte (Kalender, Push, Heimatadresse) mit Direktlink", true],
     ["danach", "„Danach“ auf der Karte oben", "das übernächste Spiel in einer Zeile", false],
     ["wetter", "Wetter auf der Karte oben", "zum Treffpunkt, mit Glättehinweis", true, "wetter"],
     ["abfahrt", "Abfahrtszeit auf der Karte oben", "braucht die Heimatadresse im Konto", true],
@@ -8788,7 +8845,7 @@
   }
   // Reihenfolge der Bloecke auf Start (die uebrigen sitzen fest in der Kopfkarte)
   var START_ORDNUNG = ["schnellzugriff", "einrichtung", "pins", "uebersicht", "radar", "nachtrag", "wochenkarte", "spiele", "kalender-box"];
-  var START_NAMEN = { schnellzugriff: "Schnellzugriff", einrichtung: "„Alles eingerichtet?“", pins: "Angepinnte Kollegen", uebersicht: "Kacheln und Termine", radar: "Vertretungs-Radar", nachtrag: "Hinweis zur Abrechnung", wochenkarte: "Diese Woche", spiele: "Deine Spiele", "kalender-box": "Kalender-Karte" };
+  var START_NAMEN = { schnellzugriff: "Schnellzugriff", einrichtung: "„Erste Schritte“", pins: "Angepinnte Kollegen", uebersicht: "Kacheln und Termine", radar: "Vertretungs-Radar", nachtrag: "Hinweis zur Abrechnung", wochenkarte: "Diese Woche", spiele: "Deine Spiele", "kalender-box": "Kalender-Karte" };
   // Oben das naechste Spiel und genau eine Aufgabe, dann die Spiele.
   // Einrichtung und Kalenderkarte stehen darunter - wichtig beim ersten
   // Mal, danach nur noch im Weg. Wer selbst sortiert hat, behaelt seins.

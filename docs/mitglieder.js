@@ -1013,11 +1013,58 @@ window.Mitglieder = (function () {
     } }, [h("h4", { text: "Neues Passwort" }), pw, pw2, knopf])]));
   }
 
+  // Fassung 341: "gmial.com" oder "web.dee" - die Bestaetigungsmail geht
+  // ins Leere, und das Konto bleibt unbestaetigt liegen. Vorgeschlagen wird
+  // nur bei bekannten Postfaechern mit ein, zwei Buchstaben Abstand; eine
+  // Adresse, die es so gibt, bleibt unangetastet.
+  var MAIL_DOMAINS = ["gmail.com", "googlemail.com", "web.de", "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "gmx.com",
+    "t-online.de", "outlook.de", "outlook.com", "hotmail.com", "hotmail.de", "live.de", "live.com", "icloud.com",
+    "me.com", "mac.com", "yahoo.de", "yahoo.com", "freenet.de", "arcor.de", "aol.com", "aol.de", "mail.de",
+    "posteo.de", "mailbox.org", "protonmail.com", "proton.me", "vodafone.de", "online.de", "email.de"];
+  function mailAbstand(a, b) {
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) d[i] = [i];
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  function mailVorschlag(adresse) {
+    var m = String(adresse || "").trim().toLowerCase().match(/^([^@\s]+)@([^@\s]+)$/);
+    if (!m) return null;
+    var dom = m[2];
+    if (MAIL_DOMAINS.indexOf(dom) >= 0) return null;
+    var beste = null, bAbst = 99;
+    MAIL_DOMAINS.forEach(function (d) {
+      var x = mailAbstand(dom, d);
+      if (x < bAbst) { bAbst = x; beste = d; }
+    });
+    var grenze = dom.length >= 8 ? 2 : 1;
+    return beste && bAbst <= grenze ? m[1] + "@" + beste : null;
+  }
+
   function zeigeAnmeldung(modus) {
     modus = modus || "anmelden";
     angezeigt = "anmeldung";
     leeren(wurzel);
     var email = h("input", { type: "email", placeholder: "E-Mail", autocomplete: "email", required: "" });
+    var mailTipp = h("p", { class: "meta mail-vorschlag versteckt", "aria-live": "polite" });
+    function mailTippZeigen() {
+      var v = mailVorschlag(email.value);
+      leeren(mailTipp);
+      mailTipp.classList.toggle("versteckt", !v);
+      if (!v) return false;
+      mailTipp.appendChild(document.createTextNode("Meintest du "));
+      mailTipp.appendChild(h("button", { type: "button", class: "textknopf", text: v,
+        onclick: function () { email.value = v; mailTippZeigen(); email.focus(); } }));
+      mailTipp.appendChild(document.createTextNode("?"));
+      return true;
+    }
+    var mailTippGesehen = false;
+    email.addEventListener("blur", function () { if (mailTippZeigen()) mailTippGesehen = true; });
+    email.addEventListener("input", function () { if (!mailTipp.classList.contains("versteckt")) mailTippZeigen(); });
     var pw = h("input", { type: "password", placeholder: "Passwort (mind. 8 Zeichen)",
                           autocomplete: modus === "registrieren" ? "new-password" : "current-password", minlength: "8" });
     // Auge im Feld: auf dem Handy vertippt man sich sonst dauernd
@@ -1067,6 +1114,8 @@ window.Mitglieder = (function () {
 
     var form = h("form", { class: "mg-form", onsubmit: function (e) {
       e.preventDefault();
+      // Einmal anhalten und fragen - wer die Adresse so meint, schickt einfach noch einmal ab
+      if (!mailTippGesehen && mailTippZeigen()) { mailTippGesehen = true; email.focus(); return; }
       knopf.disabled = true;
       var p = { email: email.value.trim(), password: pw.value };
       if (modus === "registrieren" && namenDa && !nameWahl.value) {
@@ -1127,6 +1176,7 @@ window.Mitglieder = (function () {
         "Wir schicken dir einen Link an deine Adresse. Antippen genügt, ein Passwort brauchst du dafür nicht." }) : null,
       h("label", { class: "anmelde-label", text: "E-Mail-Adresse" }),
       email,
+      mailTipp,
       modus === "vergessen" || modus === "link" ? null : h("label", { class: "anmelde-label", text: "Passwort" }),
       modus === "vergessen" || modus === "link" ? null : pwFeld,
       nameLabel,
@@ -1190,6 +1240,10 @@ window.Mitglieder = (function () {
         h("li", {}, [h("span", {}, [h("b", { text: "Freischaltung abwarten" }),
           h("small", { text: "Der Betreiber gibt dich frei, dann siehst du Einteilungen, Abrechnung und alles Weitere." })])])
       ]),
+      // Fassung 341: der Weg fuer Neue war ein kleiner Textlink unter dem
+      // Anmeldeformular. Hier, wo die Schritte stehen, ein richtiger Knopf.
+      modus === "anmelden" ? h("button", { type: "button", class: "mg-neben mg-neu-hier", text: "Neu hier? Konto anlegen",
+        onclick: function () { zeigeAnmeldung("registrieren"); window.scrollTo(0, 0); } }) : null,
       h("p", { class: "meta", style: "margin:10px 0 0", text: sb && sb._attrappe
         ? "Gerade als Attrappe im Browser, nichts geht raus."
         : "Konto und Daten liegen bei Supabase. Jeder sieht nur seine eigenen Einträge." })
@@ -1630,7 +1684,28 @@ window.Mitglieder = (function () {
       if (!liste.classList.contains("versteckt") && !box.contains(e.target)) schliessen();
     }
     document.addEventListener("click", daneben);
-    var box = h("div", { class: "adress-feld" }, [feld, liste, hinweis]);
+    // Fassung 341: wer gerade zuhause ist, muss nichts tippen. Der Standort
+    // geht wie eine getippte Adresse an Nominatim, nur rueckwaerts.
+    var standortKnopf = werte.standort && navigator.geolocation ? h("button", { type: "button", class: "textknopf standort-knopf",
+      onclick: function () {
+        hinweis.className = "meta adress-hinweis"; hinweis.textContent = "Standort wird bestimmt …";
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=de"
+                + "&lat=" + pos.coords.latitude + "&lon=" + pos.coords.longitude)
+            .then(function (r) { return r.json(); })
+            .then(function (t) {
+              if (!t || !t.address) throw new Error("leer");
+              feld.value = "";
+              waehlen(t);
+            })
+            .catch(function () { hinweis.className = "achtung adress-hinweis"; hinweis.textContent = "Zu diesem Standort keine Adresse gefunden. Bitte von Hand eingeben."; });
+        }, function (err) {
+          hinweis.className = "achtung adress-hinweis";
+          hinweis.textContent = err && err.code === 1 ? "Standort nicht freigegeben. Bitte die Adresse eintippen."
+            : "Standort gerade nicht bestimmbar. Bitte die Adresse eintippen.";
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      } }, [ikone("i-pin"), " Ich bin zuhause: Standort verwenden"]) : null;
+    var box = h("div", { class: "adress-feld" }, [feld, standortKnopf, liste, hinweis]);
     return { box: box, feld: feld, stand: stand,
              // "gueltig" ist, was aus der Liste kam - oder unveraendert von frueher
              gueltig: function () { return stand.gewaehlt || (feld.value.trim() && feld.value.trim() === stand.start); },
@@ -1661,7 +1736,7 @@ window.Mitglieder = (function () {
     var fest = !!(p.slug && !p.admin);
     // Obmaenner pfeifen nicht selbst - von ihnen verlangt die App keinen Namen
     var istObmann = !!p.obmann;
-    var adresse = adressFeld({ wert: p.heimat || "", lat: p.heimat_lat, lon: p.heimat_lon });
+    var adresse = adressFeld({ wert: p.heimat || "", lat: p.heimat_lat, lon: p.heimat_lon, standort: true });
     var heimat = adresse.feld;
     var teilen = h("input", { type: "checkbox" });
     sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) { teilen.checked = !!(r.data); }).catch(function () {});
@@ -5503,7 +5578,7 @@ window.Mitglieder = (function () {
   // naechsten Mal nur noch an einer Stelle richtig.
   function startpunktFormular(nachher) {
     var adresse = adressFeld({ wert: (profil && profil.heimat) || "",
-      lat: profil && profil.heimat_lat, lon: profil && profil.heimat_lon });
+      lat: profil && profil.heimat_lat, lon: profil && profil.heimat_lon, standort: true });
     var sichern = h("button", { type: "button", class: "mg-haupt", text: "Im Profil speichern" });
     var form = h("div", { class: "mg-startpunkt" }, [
       h("p", { class: "meta", style: "margin:0 0 6px", text:
@@ -5559,9 +5634,9 @@ window.Mitglieder = (function () {
     if (fehlt.betrag) teile.push(fehlt.betrag + (fehlt.betrag === 1 ? " Vergütung" : " Vergütungen"));
     if (fehlt.km) teile.push(fehlt.km + (fehlt.km === 1 ? " Strecke" : " Strecken"));
     satz.textContent = "Es fehlen " + teile.join(" und ") + ".";
-    knopf.textContent = fehlt.startpunkt ? "Wohnort eintragen und ausfüllen" : "Alles ausfüllen";
+    knopf.textContent = fehlt.startpunkt ? "Heimatadresse eintragen und ausfüllen" : "Alles ausfüllen";
     stand.textContent = fehlt.startpunkt
-      ? "In deinem Profil fehlt der Wohnort. Ohne ihn rechnet die App keine Kilometer. Einmal eintragen, dann kommen Strecken und Beträge für alle Spiele."
+      ? "In deinem Profil fehlt die Heimatadresse. Ohne sie rechnet die App keine Kilometer. Einmal eintragen, dann kommen Strecken und Beträge für alle Spiele."
       : "Beträge aus der Gebührenordnung, Kilometer aus der Route. Das sind Vorschläge, bitte prüfen.";
 
     function rechnen() {
@@ -5907,7 +5982,7 @@ window.Mitglieder = (function () {
           } }));
       } else {
         wohnBox.appendChild(h("p", { class: "achtung", style: "margin:0 0 6px",
-          text: "Noch nichts eingetragen. Ohne Wohnort bleiben die Kilometer bei jedem Spiel leer." }));
+          text: "Noch nichts eingetragen. Ohne Heimatadresse bleiben die Kilometer bei jedem Spiel leer." }));
         wohnBox.appendChild(startpunktFormular(function () { rendereAbrechnung(); }));
       }
     }
@@ -5951,7 +6026,7 @@ window.Mitglieder = (function () {
       ["auto", "Automatisch", "14 € bei mehr als 8 Std. unterwegs, Fahrzeit zählt mit"],
       ["immer", "Immer", "14 € bei jedem Spiel"]], "Verpflegung");
     return h("div", { class: "mg-form mg-einstellblatt" }, [
-      h("h4", { class: "mg-einst-titel", text: "Wohnort" }), wohnBox,
+      h("h4", { class: "mg-einst-titel", text: "Heimatadresse" }), wohnBox,
       h("h4", { class: "mg-einst-titel", text: "Kilometer" }), kmKnoepfe, hallenKm(spiele),
       h("h4", { class: "mg-einst-titel", text: "Verpflegung" }), vKnoepfe,
       h("h4", { class: "mg-einst-titel", text: "Darstellung der Liste" }), darst,
@@ -6660,6 +6735,14 @@ window.Mitglieder = (function () {
     });
     if (vorschlaege.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-allebestaetigen",
       text: "Alle " + vorschlaege.length + " Vorschläge bestätigen", onclick: function () { alleBestaetigen(vorschlaege); } }));
+    // Fassung 341: in "Abrechnen" stand an jeder Karte "Bestätigen" und
+    // man tippte sie einzeln durch. Ein zweiter grosser Knopf unter
+    // "Rechnungen schreiben" verwirrte (siehe oben) - deshalb ein leiser.
+    if (st === "abrechnen") {
+      var vorAb = liste.filter(function (sp) { return new Date(sp.beginn) < new Date() && gerechnetText(einsaetze[sp.kennung]) && !hatLuecke(sp); });
+      if (vorAb.length > 1) box.appendChild(h("button", { type: "button", class: "textknopf mg-allebestaetigen-leise",
+        text: "Alle " + vorAb.length + " Beträge als geprüft vermerken", onclick: function () { alleBestaetigen(vorAb); } }));
+    }
     if (st === "fehlt") box.appendChild(h("small", { class: "meta mg-wischtipp",
       text: "Oder eine Karte unten antippen, gespeichert wird sofort. Gibt es für ein Spiel "
         + "kein Geld oder keine Rechnung: „Ohne Rechnung abhaken“ an der Karte." }));
@@ -6701,6 +6784,15 @@ window.Mitglieder = (function () {
       return !gewaehlteSaison || saisonAus(rg.datum) === gewaehlteSaison;
     });
   }
+  // Gespielte Spiele ohne km, weil die Heimatadresse fehlt
+  function kmFehltOhneHeimat(spiele) {
+    if (!profil || profil.heimat_lat != null) return 0;
+    var jetzt = new Date();
+    return spiele.filter(function (sp) {
+      var e = einsaetze[sp.kennung];
+      return sp.halle && new Date(sp.beginn) < jetzt && !(e && e.bezahlt) && !(e && e.km != null);
+    }).length;
+  }
   function wegZahlen(spiele) {
     var p = spiele.filter(zuPruefen).length;
     var ab = aufRechnung ? spiele.filter(zumAbrechnen) : [];
@@ -6713,7 +6805,8 @@ window.Mitglieder = (function () {
     // alte Fassung): "Geld erledigt" stand da, waehrend sie offen waren.
     var extra = rechnungenOhneSpiele(spiele).length;
     return [
-      { t: p ? p + (p === 1 ? " Spiel" : " Spiele") : "stimmt", f: !p },
+      p ? { t: p + (p === 1 ? " Spiel" : " Spiele"), f: false }
+        : kmFehltOhneHeimat(spiele) ? { t: "km fehlen", f: false } : { t: "stimmt", f: true },
       // Solange die Liste laedt, waere "erledigt" eine Behauptung.
       { t: ab.length ? euro(summe) : (aufRechnung ? "erledigt" : "…"), f: !!aufRechnung && !ab.length },
       // "Geld ✓ erledigt" stand da, bevor ueberhaupt eine Rechnung
@@ -6913,7 +7006,7 @@ window.Mitglieder = (function () {
     // Verpflegung. Vorher lag das in einem Blatt namens
     // "Abrechnungsart" hinter "Weitere Werkzeuge" - drei Tipps tief.
     var zahnrad = h("button", { type: "button", class: "mg-zahnrad" + (abrechnungPanel === "art" ? " auf" : ""),
-      title: "Einstellungen: Wohnort, Strecke, Verpflegung",
+      title: "Einstellungen: Heimatadresse, Strecke, Verpflegung",
       "aria-label": "Einstellungen", "aria-expanded": abrechnungPanel === "art" ? "true" : "false",
       onclick: function () { panelOeffnen("art", false); } }, [ikone("i-regler")]);
     // Nachstossen von Hand: fuer neue Spiele, bei denen noch nichts
@@ -6929,6 +7022,19 @@ window.Mitglieder = (function () {
     });
     inhalt.appendChild(h("div", { class: "mg-abrechnung-kopf" }, [
       h("div", { class: "mg-kopfzeile" }, [saisonWahl, neuLaden, zahnrad]), chips]));
+    // Fassung 341: was die drei Schritte bedeuten, einmal in je einem Satz.
+    // Danach weiss man es; die Erklaerung steht auch im title der Knoepfe.
+    if (!(ctx && ctx.lesen && ctx.lesen("weg-erklaert"))) {
+      var erkl = h("div", { class: "karte mg-weg-erklaerung" }, [
+        h("p", {}, [h("b", { text: "Prüfen: " }), "Die App rechnet Betrag und Kilometer vor, du schaust drüber."]),
+        h("p", {}, [h("b", { text: "Abrechnen: " }), "Für geprüfte Spiele die Rechnung an den Verein schreiben."]),
+        h("p", {}, [h("b", { text: "Geld: " }), "Die Rechnung ist raus. Abhaken, sobald das Geld da ist."]),
+        h("button", { type: "button", class: "textknopf", text: "Verstanden", onclick: function () {
+          if (ctx && ctx.schreiben) ctx.schreiben("weg-erklaert", "1");
+          erkl.remove();
+        } })]);
+      inhalt.appendChild(erkl);
+    }
     // Das Archiv ist kein Schritt - Nachsehen ist kein Arbeiten.
     // Deshalb liegt es als ruhige Zeile daneben, nicht in der Leiste.
     var archivN = spiele.filter(istErledigt).length;
@@ -7178,7 +7284,8 @@ window.Mitglieder = (function () {
     // nur verwirrend - die Arbeit steht ja schon darueber.
     else if (!liste.length && !((nurUnterwegs || nurUnbezahlt) && inhalt.querySelector(".rg-offenblock")))
       inhalt.appendChild(h("p", { class: "leer", text:
-      nurOffene ? "Alles geprüft: Angaben vollständig, Beträge wie in der Ordnung ✓"
+      nurOffene ? (kmFehltOhneHeimat(spiele) ? "Beträge wie in der Ordnung ✓ Es fehlen nur noch die Kilometer: dafür oben die Heimatadresse eintragen."
+        : "Alles geprüft: Angaben vollständig, Beträge wie in der Ordnung ✓")
       : nurOhneRechnung ? "Für alle gespielten Spiele ist eine Rechnung geschrieben ✓"
       : nurUnbezahlt ? "Alles abgehakt, das Geld ist da ✓"
       : nurErledigt ? "Noch nichts abgehakt. Sobald Geld ankommt, hakst du das Spiel ab."
@@ -8453,7 +8560,7 @@ window.Mitglieder = (function () {
   function kontoInhalt(inhalt, seite) {
     var ueber = h("div", { class: "melde karte" }, [h("h4", { text: "Dein Konto" }), skelett(1)]);
     inhalt.appendChild(ueber);
-    kontoUebersicht(ueber);
+    kontoUebersicht(ueber, function () { zeigeEinrichtung(seite ? "seite" : true); });
     inhalt.appendChild(h("div", { class: "melde karte", id: seite ? "konto-profil" : null }, [
       h("h4", { text: "Mein Profil" }),
       h("p", { text: "Name, Anschrift, Handynummer, Kilometermodell und die Rechnungsdaten, alles an einer Stelle. Auch über das Zeichen oben rechts erreichbar." }),
@@ -8564,16 +8671,18 @@ window.Mitglieder = (function () {
     }).catch(function () { zeichnen([]); });
   }
 
-  function kontoUebersicht(box) {
+  function kontoUebersicht(box, bearbeiten) {
     var zeilen = [["Name", profil.name || profil.slug || "?"], ["E-Mail", session.user.email || "?"],
                   ["Freischaltung", (profil.admin ? (adminModus() ? "Admin" : "Admin (Modus aus)") : profil.freigeschaltet ? "freigeschaltet ✓" : "wartet auf den Betreiber")
                     + (profil.obmann ? " · Obmann" : "")],
-                  ["Heimatadresse", profil.heimat ? "hinterlegt ✓" : "fehlt (für Strecken und Abfahrt)"],
+                  ["Heimatadresse", profil.heimat ? "hinterlegt ✓" : "fehlt (für Strecken und Abfahrt)", !profil.heimat && bearbeiten ? bearbeiten : null],
                   fn("obmann") ? ["Obmann-E-Mail", profil.obmann_email || "fehlt (für Mails aus der App)"] : null].filter(Boolean);
     function rendern() {
       leeren(box); box.appendChild(h("h4", { text: "Dein Konto" }));
       var liste = h("div", { class: "status-liste", style: "padding:0" });
-      zeilen.forEach(function (z) { liste.appendChild(h("div", {}, [h("span", { text: z[0] }), h("span", { text: z[1] })])); });
+      // Fassung 341: was fehlt, laesst sich gleich hier nachtragen
+      zeilen.forEach(function (z) { liste.appendChild(h("div", {}, [h("span", { text: z[0] }),
+        z[2] ? h("button", { type: "button", class: "textknopf achtung", text: "fehlt, jetzt eintragen ›", onclick: z[2] }) : h("span", { text: z[1] })])); });
       box.appendChild(liste);
       box.appendChild(aboZeile());
       if (fn("abrechnung")) box.appendChild(h("button", { type: "button", class: "textknopf", style: "margin-top:8px",
@@ -8649,6 +8758,23 @@ window.Mitglieder = (function () {
     if (t === 1) return "gestern";
     return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
   }
+  // Fassung 341: "Wieder erlauben in den Einstellungen" half wenig - wo genau?
+  // Hier die Schritte fuer das Geraet, auf dem die App gerade laeuft.
+  function mitteilungenSchritte() {
+    var ua = navigator.userAgent || "";
+    var android = /Android/i.test(ua);
+    var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var schritte = android ? [["Lange auf das App-Symbol drücken", "auf dem Startbildschirm"], ["„App-Info“ antippen", "das ⓘ im kleinen Menü"],
+        ["„Benachrichtigungen“ öffnen", ""], ["Benachrichtigungen einschalten", "der Schalter ganz oben"], ["Zurück in die App", "und hier Push einschalten"]]
+      : ios ? [["Die Einstellungen-App öffnen", "das graue Zahnrad"], ["„Mitteilungen“ antippen", ""], ["„ESRW App“ wählen", "in der Liste der Apps"],
+        ["„Mitteilungen erlauben“ einschalten", ""], ["Zurück in die App", "und hier Push einschalten"]]
+      : [["Auf das Schloss links neben der Adresse klicken", "in der Adresszeile des Browsers"], ["„Benachrichtigungen“ auf „Zulassen“ stellen", ""],
+        ["Seite neu laden", "und hier Push einschalten"]];
+    return h("ol", { class: "schritte mitteilungen-schritte" }, schritte.map(function (s) {
+      return h("li", {}, [h("span", {}, [h("b", { text: s[0] }), s[1] ? h("small", { text: s[1] }) : null])]);
+    }));
+  }
+
   function pushRendern(box) {
     var status = box.querySelector(".status"), text = box.querySelector("p");
     function setze(lage, txt, knopfText, aktion) {
@@ -8659,7 +8785,7 @@ window.Mitglieder = (function () {
       // Vier Felder haengen hier, querySelector traf nur das erste: nach dem
       // Ausschalten standen Wochenvorschau, Abrechnung, Gespann und Vorlauf
       // weiter da, beim Wiedereinschalten doppelt.
-      Array.prototype.forEach.call(box.querySelectorAll(".mg-woche, .mg-quittung"), function (x) { x.remove(); });
+      Array.prototype.forEach.call(box.querySelectorAll(".mg-woche, .mg-quittung, .mitteilungen-schritte"), function (x) { x.remove(); });
       if (knopfText) box.appendChild(h("button", { type: "button", class: "haupt", text: knopfText, onclick: aktion }));
       if (lage === "an") {
         var w = h("input", { type: "checkbox" }); w.checked = !(ctx && ctx.lesen && ctx.lesen("pushwoche") === "0");
@@ -8769,7 +8895,11 @@ window.Mitglieder = (function () {
       var ablegen = (ctx && ctx.appAblegen) ? ctx.appAblegen() : "in Safari auf „Teilen“ → „Zum Home-Bildschirm“";
       return setze("nein", alsApp ? "Dieser Browser kann kein Web Push." : "Dafür muss die App auf dem Bildschirm liegen: " + ablegen + ", dann hier wieder öffnen.");
     }
-    if (Notification.permission === "denied") return setze("aus", "Mitteilungen sind abgelehnt. Wieder erlauben in Einstellungen → Apps → Einteilungen → Mitteilungen.");
+    if (Notification.permission === "denied") {
+      setze("aus", "Mitteilungen sind abgelehnt. So erlaubst du sie wieder:");
+      box.appendChild(mitteilungenSchritte());
+      return;
+    }
     navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (abo) {
         if (abo) {
@@ -15045,10 +15175,10 @@ window.Mitglieder = (function () {
     absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
     debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag,
     ordnungFuer: ordnungFuer, saisonUebernahme: saisonUebernahme, saisonVerschieben: saisonVerschieben,
-    vereineOhneAnschrift: vereineOhneAnschrift
+    vereineOhneAnschrift: vereineOhneAnschrift, mailVorschlag: mailVorschlag
   };
 
-  return { oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand,
+  return { oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand, mitteilungenSchritte: mitteilungenSchritte,
            sperrenAm: sperrenAm, gesuchAnlegen: gesuchAnlegen, offeneAbrechnungen: offeneAbrechnungen,
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,

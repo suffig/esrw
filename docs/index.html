@@ -5186,6 +5186,22 @@
   :root[data-design="neu"] .admin-bereich .gebuehr-zeile > .zweit > button.textknopf { flex:1 1 100%; justify-content:flex-start; text-align:left; }
   :root .admin-bereich .gebuehr-zeile { padding:10px 0; border-top:1px solid var(--linie); }
   :root .admin-bereich .gebuehr-zeile.anders { padding-left:10px; }
+  /* Fassung 341: Hilfe je Seite, Mail-Vorschlag, Standort, Schritte */
+  :root .hilfe-zeile { margin:0 0 12px; }
+  :root footer .hilfe-seite { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 16px;
+    border:1px solid var(--linie); border-radius:999px; color:var(--text); text-decoration:none; font-weight:700; }
+  :root .hilfe-zeichen { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%;
+    background:var(--akzent); color:var(--akzent-text); font-size:var(--s-s); font-weight:800; }
+  :root .mail-vorschlag { margin:-2px 0 4px; color:var(--warn); }
+  :root .mail-vorschlag .textknopf { color:var(--akzent); font-weight:800; min-height:44px; }
+  :root .standort-knopf { display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:4px 0 0; }
+  :root .mitteilungen-schritte { margin:8px 0 4px; }
+  :root .einrichtung-rundgang { display:block; min-height:44px; margin-top:4px; }
+  :root .mg-allebestaetigen-leise { display:block; width:100%; min-height:44px; margin-top:4px; text-align:center;
+    font-size:var(--s-m); font-weight:600; color:var(--akzent); }
+  :root .mg-weg-erklaerung { padding:12px 14px; margin:8px 0; }
+  :root .mg-weg-erklaerung p { margin:0 0 6px; font-size:var(--s-m); line-height:1.4; }
+  :root .mg-weg-erklaerung .textknopf { min-height:44px; }
 </style>
 </head>
 <body>
@@ -5619,6 +5635,7 @@
   <section id="mitglieder" class="versteckt"></section>
 
   <footer>
+    <p class="hilfe-zeile"><a id="hilfe-seite" class="hilfe-seite" href="tutorial/"><span class="hilfe-zeichen" aria-hidden="true">?</span>Hilfe zu dieser Seite</a></p>
     <p id="fuss"></p>
     <p>Alle Spiele als Kalender: <a id="alle" href="feeds/alle.ics">alle.ics</a><br>
        Daten von <a id="quelle" href="https://www.esrw.de/einteilungen.html" target="_blank" rel="noopener">esrw.de</a>. Dort steht, was gilt.</p>
@@ -5657,6 +5674,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=340"></script>
+<script src="app.js?v=341"></script>
 </body>
 </html>

@@ -1287,6 +1287,16 @@ console.log("\nVereine ohne Anschrift");
   grundstellung();
 })();
 
+console.log("\nMail: Tippfehler in der Domain");
+(function () {
+  gleich(P.mailVorschlag("max@gmial.com"), "max@gmail.com", "gmial.com -> gmail.com (Dreher)");
+  gleich(P.mailVorschlag("max@web.dee"), "max@web.de", "web.dee -> web.de");
+  gleich(P.mailVorschlag("Max@GMX.de"), null, "bekannte Domain bleibt");
+  gleich(P.mailVorschlag("max@firma.de"), null, "fremde Firmendomain bleibt");
+  gleich(P.mailVorschlag("max.gmail.com"), null, "ohne @ kein Vorschlag");
+  gleich(P.mailVorschlag("max@t-onlin.de"), "max@t-online.de", "t-onlin.de -> t-online.de");
+})();
+
 console.log("\nSaisonwechsel: übernehmen");
 (function () {
   var d = {

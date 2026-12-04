@@ -315,7 +315,7 @@
       <h3>Einmal einrichten</h3>
       <p>Über das Zahnrad oben in der Abrechnung:</p>
       <ul>
-        <li><b>Wohnort:</b> ohne ihn gibt es keine Kilometer.</li>
+        <li><b>Heimatadresse:</b> ohne sie gibt es keine Kilometer.</li>
         <li><b>Kilometer:</b> einfache Strecke oder Hin- und Rückweg.</li>
         <li><b>Verpflegung:</b> 14 € ab 8 Stunden Abwesenheit, immer oder nie.</li>
         <li><b>Gebühren:</b> die Ordnung des ESRW, für DNL, U17 I/II, DFEL und Oberliga die des DEB. Wer einen Satz anders bekommt, ändert ihn hier für sich.</li>
@@ -402,6 +402,16 @@
 // Inhalte stehen nur im HTML oben - hier steht nichts, was man pflegen muss.
 (function () {
   document.documentElement.classList.add("js");
+  // Aus der App gekommen ("Hilfe zu dieser Seite"): "Zur App" fuehrt
+  // zurueck auf die Seite, von der man kam, statt auf Start. Nicht ueber
+  // history.back() - beim Blaettern kommen Kapitel-Anker in die Historie.
+  // Am Dokument, weil "Fertig - Zur App" sein href erst beim Blaettern bekommt.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href="../"]');
+    if (!a) return;
+    var von = ""; try { von = sessionStorage.getItem("hilfe-von") || ""; } catch (x) {}
+    if (/^#[A-Za-z0-9\/_-]+$/.test(von)) a.href = "../" + von;
+  });
   var kapitel = [].slice.call(document.querySelectorAll(".kapitel"));
   var start = document.getElementById("start");
   var gelesen = {};
