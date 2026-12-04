@@ -10671,7 +10671,8 @@ window.Mitglieder = (function () {
             fertig();
           });
         });
-        var knoepfe = [feld, h("span", { class: "meta", text: b[2] }), uebernehmen];
+        nurBeiAenderung(feld, uebernehmen);
+        var knoepfe = [feld, h("span", { class: "meta einheit", text: b[2] }), uebernehmen];
         if (a) knoepfe.push(h("button", { type: "button", class: "textknopf",
           text: "Zurück auf config.json", onclick: zurueck }));
         innen.appendChild(h("div", { class: "gebuehr-zeile" + (a ? " anders" : "") }, [
@@ -10824,6 +10825,16 @@ window.Mitglieder = (function () {
     // U17, U20 und Co. stehen nicht in der Tabelle - sie sind schon lesbar.
     return teil.replace(/_/g, " ");
   }
+  // Fassung 340: Uebernehmen erst zeigen, wenn im Feld etwas anderes steht
+  // als vorher. Unter jedem der 60 Saetze stand sonst ein grosser Knopf,
+  // die Seite war eine Wand aus Knoepfen. Enter loest ihn aus.
+  function nurBeiAenderung(feld, knopf) {
+    var start = String(feld.value).trim();
+    knopf.style.display = "none";
+    feld.addEventListener("input", function () { knopf.style.display = String(feld.value).trim() !== start ? "" : "none"; });
+    feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && knopf.style.display !== "none") knopf.click(); });
+  }
+
   function gebuehrenZeilenName(pfad) {
     var teile = pfad.split(".");
     // Der erste Teil ist die Abschnittsueberschrift - er stuende sonst
@@ -10965,7 +10976,8 @@ window.Mitglieder = (function () {
               fertig();
             });
           });
-          var knoepfe = [feld, uebernehmen];
+          nurBeiAenderung(feld, uebernehmen);
+          var knoepfe = [feld, h("span", { class: "meta einheit", text: "€" }), uebernehmen];
           if (anders1) knoepfe.push(h("button", { type: "button", class: "textknopf",
             text: "Zurück auf die Ordnung", onclick: zurueck }));
           det.appendChild(h("div", { class: "gebuehr-zeile" + (anders1 ? " anders" : "") }, [
@@ -11330,13 +11342,14 @@ window.Mitglieder = (function () {
   // Ohne die laesst sich keine Rechnung an den Verein schreiben.
   // Gezaehlt je Verein, nicht je Teamname - "Duesseldorfer EG U15" und
   // "Duesseldorfer EG" sind eine Anschrift, nicht zwei Luecken.
+  // Fassung 340: dieselbe Vereinsliste wie die Seite "Vereinsanschriften"
+  // (vereineAusDaten) - vorher zaehlte "Was ansteht" mit eigener Logik und
+  // meldete Vereine, die dort mit Anschrift standen.
   function vereineOhneAnschrift(map) {
     var fehlt = {};
-    ((ctx && ctx.daten && ctx.daten.spiele) || []).forEach(function (s) {
-      var heim = heimVereinVon(s);
-      if (!heim || keinVerein(heim, s.liga)) return;
-      var a = vereinAnschrift(map, heim);
-      if (!a || !a.strasse) { var k = vereinKanon(heim); fehlt[k] = (fehlt[k] || 0) + 1; }
+    vereineAusDaten().forEach(function (v) {
+      var a = vereinAnschrift(map, v);
+      if (!a || !a.strasse) fehlt[v] = 1;
     });
     return fehlt;
   }
@@ -11370,7 +11383,8 @@ window.Mitglieder = (function () {
     var box = h("div", { class: "melde karte admin-bereich" }, [skelett(1)]);
     inhalt.appendChild(box);
     b[3](box);
-    inhalt.appendChild(h("p", { class: "meta mg-fuss", text: ADMIN_FUSS }));
+    // Der Satz erklaert Rechte - unter Hallen oder Gebuehren stand er nur im Weg
+    if (adminBereich === "freischaltung") inhalt.appendChild(h("p", { class: "meta mg-fuss", text: ADMIN_FUSS }));
   }
 
   function adminStartseite(abschnitte) {
@@ -11445,7 +11459,11 @@ window.Mitglieder = (function () {
       frage("freischalten", sb.from("profile").select("id,freigeschaltet,admin")),
       frage("spiele", sb.from("spiel_meldungen").select("kennung")),
       frage("korrekturen", sb.from("spiel_korrekturen").select("kennung,geloescht")),
-      frage("stammdaten", sb.from("vereine_adressen").select("verein,name,strasse")),
+      // Fassung 340: ueber vereinAdressenLaden(), nicht die nackte Tabelle -
+      // erst damit sind die Aliase aus vereine-vorschlag.json da. Ohne sie
+      // zaehlte "Was ansteht" Vereine als ohne Anschrift, die unter
+      // "Vereinsanschriften" laengst eine hatten (anderer Name im Plan).
+      offenFuer("stammdaten") ? (function () { vereinAdressen = null; return vereinAdressenLaden(); })() : Promise.resolve(null),
       adminStandHolen(),
       // Mit in die Zaehlung: bis Fassung 281 kam die Zeile nachgeladen
       // und fehlte in "x von y".
@@ -11459,7 +11477,7 @@ window.Mitglieder = (function () {
       var profile = (r[0] && r[0].data) || null;
       var meldungen = (r[1] && r[1].data) || null;
       var korrekturen = (r[2] && r[2].data) || null;
-      var adressen = (r[3] && r[3].data) || null;
+      var adressen = r[3] || null;
       var stand = r[4];
       var verdacht = r[5];
 
@@ -11532,9 +11550,7 @@ window.Mitglieder = (function () {
       }
 
       if (adressen) {
-        var map = {};
-        adressen.forEach(function (a) { map[a.verein] = a; });
-        var ohneA = Object.keys(vereineOhneAnschrift(map)).length;
+        var ohneA = Object.keys(vereineOhneAnschrift(adressen)).length;
         zeile(ohneA, "Vereine ohne Anschrift",
           ohneA ? "an die lässt sich keine Rechnung schreiben"
                 : "jeder Verein im Spielplan hat eine", "adressen");
@@ -11770,7 +11786,7 @@ window.Mitglieder = (function () {
         lat = parseFloat(t[0].lat); lon = parseFloat(t[0].lon); koord.textContent = "gefunden: " + t[0].display_name.split(",").slice(0, 3).join(",");
       }).catch(function () { koord.textContent = "Suche nicht erreichbar"; });
     } });
-    box.appendChild(h("details", { class: "tausch", style: "margin-top:8px" }, [h("summary", { text: "Neue Halle anlegen" }),
+    box.appendChild(h("details", { class: "tausch", style: "margin-top:8px" }, [h("summary", { class: "neu-anlegen", text: "Neue Halle anlegen" }),
       h("div", { class: "mg-form" }, [hname, h("div", { class: "mg-zeile" }, [hadresse, suchen]), koord, h("button", { type: "button", class: "anfrage", text: "Halle speichern", onclick: function () {
         var n = hname.value.trim(); if (!n) { meldung("Name fehlt.", "warn"); return; }
         if (lat == null) { meldung("Erst die Adresse suchen lassen. Ohne Koordinaten gibt es keine Karte, kein Wetter und keine Strecke.", "warn"); return; }
@@ -11924,7 +11940,11 @@ window.Mitglieder = (function () {
                 text: a ? "auf esrw.de: " + vonSeite + (a.von ? " · geändert von " + a.von : "")
                         : "wie auf esrw.de" })])]);
           var knoepfe = h("div", { class: "zweit" });
-          knoepfe.appendChild(h("button", { type: "button", text: "Speichern", onclick: function () {
+          // Fassung 340: Speichern erst, wenn sich etwas geaendert hat - vorher
+          // stand unter jedem Namen ein grosser Knopf, die Liste war eine
+          // Wand aus Knoepfen. Enter speichert auch.
+          var start = feld.value;
+          var sichern = h("button", { type: "button", class: "haupt", text: "Speichern", style: "display:none", onclick: function () {
             var wert = (feld.value || "").trim();
             if (!wert) { meldung("Ein Name darf nicht leer sein.", "warn"); return; }
             if (wert === vonSeite) {
@@ -11944,7 +11964,10 @@ window.Mitglieder = (function () {
               namenAliasLaden(true);
               kurzMeldung("Gespeichert ✓ Steht sofort in der Kollegenliste.", "gut"); neu();
             });
-          } }));
+          } });
+          knoepfe.appendChild(sichern);
+          feld.addEventListener("input", function () { sichern.style.display = feld.value.trim() !== start ? "" : "none"; });
+          feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && sichern.style.display !== "none") sichern.click(); });
           if (a) knoepfe.appendChild(h("button", { type: "button", class: "mg-neben",
             title: "Wieder den Namen von esrw.de anzeigen",
             text: "Zurücksetzen", onclick: function () {
@@ -12212,7 +12235,7 @@ window.Mitglieder = (function () {
       gewaehlt: function (teil) { if (teil.plz_ort) nOrt.value = teil.plz_ort; } });
     var nStr = nAdr.feld;
     box.appendChild(h("details", { class: "tausch" }, [
-      h("summary", { text: "+ Verein anlegen" }),
+      h("summary", { class: "neu-anlegen", text: "Verein anlegen" }),
       h("div", { class: "mg-form" }, [nVerein, nName, nAdr.box, nOrt,
         h("button", { type: "button", class: "anfrage", text: "Anlegen", onclick: function () {
           var v = nVerein.value.trim();
@@ -12702,7 +12725,7 @@ window.Mitglieder = (function () {
       var kasten = h("div", { class: "mg-form" });
       felder.forEach(function (f) {
         var vor = (zeile && zeile[f[0]]) || (f[0] === "saison" && !zeile ? saisonAus(new Date()) : "");
-        ein[f[0]] = h("input", { type: "text", value: vor, placeholder: f[1] });
+        ein[f[0]] = h("input", { type: "text", value: vor, "aria-label": f[1] });
         kasten.appendChild(h("label", { class: "meta", text: f[1] }));
         kasten.appendChild(ein[f[0]]);
       });
@@ -12733,7 +12756,7 @@ window.Mitglieder = (function () {
     }
 
     box.appendChild(h("details", { class: "tausch" }, [
-      h("summary", { text: "Liga anlegen" }), formular(null, neu)]));
+      h("summary", { class: "neu-anlegen", text: "Liga anlegen" }), formular(null, neu)]));
 
     box.appendChild(h("p", { class: "meta", style: "margin:8px 0" }, [
       h("button", { type: "button", class: "textknopf", text: "Startfassung aus der App übernehmen", onclick: function () {
@@ -13000,7 +13023,7 @@ window.Mitglieder = (function () {
       var ein = {};
       var kasten = h("div", { class: "mg-form" });
       felder.forEach(function (f) {
-        ein[f[0]] = h("input", { type: "text", value: (zeile && zeile[f[0]]) || "", placeholder: f[1] });
+        ein[f[0]] = h("input", { type: "text", value: (zeile && zeile[f[0]]) || "", "aria-label": f[1] });
         kasten.appendChild(h("label", { class: "meta", text: f[1] }));
         kasten.appendChild(ein[f[0]]);
       });
@@ -13020,7 +13043,7 @@ window.Mitglieder = (function () {
     }
 
     box.appendChild(h("details", { class: "tausch" }, [
-      h("summary", { text: "Eintrag anlegen" }), formular(null, neu)]));
+      h("summary", { class: "neu-anlegen", text: "Eintrag anlegen" }), formular(null, neu)]));
 
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
@@ -13602,7 +13625,7 @@ window.Mitglieder = (function () {
       var eFrei = h("input", { type: "checkbox" }); eFrei.checked = true;
       var eAdmin = h("input", { type: "checkbox" });
       var einlBox = h("details", { class: "tausch", style: "margin-top:8px" }, [
-        h("summary", { text: "Konto vorbereiten (Einladung)" }),
+        h("summary", { class: "neu-anlegen", text: "Konto vorbereiten (Einladung)" }),
         h("div", { class: "mg-form" }, [
           h("p", { class: "meta", style: "margin:0", text: "Trag die Adresse des Kollegen ein. Registriert er sich damit, ist er sofort dabei, "
             + "mit dem hinterlegten Namen und ohne dass du noch einmal freischalten musst. Das Passwort vergibt er selbst; "
@@ -15021,7 +15044,8 @@ window.Mitglieder = (function () {
     luckenSatz: luckenSatz,
     absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
     debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag,
-    ordnungFuer: ordnungFuer, saisonUebernahme: saisonUebernahme, saisonVerschieben: saisonVerschieben
+    ordnungFuer: ordnungFuer, saisonUebernahme: saisonUebernahme, saisonVerschieben: saisonVerschieben,
+    vereineOhneAnschrift: vereineOhneAnschrift
   };
 
   return { oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand,

@@ -1271,6 +1271,22 @@ console.log("\nGebühren je Saison");
   grundstellung();
 })();
 
+// Fassung 340: "Was ansteht" meldete drei Vereine ohne Anschrift, die unter
+// "Vereinsanschriften" eine hatten - gezaehlt ohne die Aliase
+console.log("\nVereine ohne Anschrift");
+(function () {
+  grundstellung({ ctx: { daten: { spiele: [
+    { paarung: "EHC Essen U15 - Krefelder EV", liga: "U15" },
+    { paarung: "Duesseldorfer EG 1b - Neusser EV", liga: "U17" },
+    { paarung: "Neuer Verein - Krefelder EV", liga: "U13" },
+    { paarung: "NRW Auswahl - Hessen", liga: "DA" }] } } });
+  P.vereinAliaseSetzen({ aliase: { "EHC Essen": "EHC Essen Ruhr" }, vereine: [] });
+  var fehlt = P.vereineOhneAnschrift({ "EHC Essen Ruhr": { strasse: "Weg 1" }, "Duesseldorfer EG": { strasse: "Str 2" } });
+  gleich(Object.keys(fehlt).join(), "Neuer Verein", "nur der Verein ohne Anschrift, Alias und Teamzusatz aufgeloest");
+  P.vereinAliaseSetzen(null);
+  grundstellung();
+})();
+
 console.log("\nSaisonwechsel: übernehmen");
 (function () {
   var d = {
