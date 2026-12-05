@@ -8,28 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:06b0dfe8ed0252ac1856eedc60a735cab982747a@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T130057Z
-LAST-MODIFIED:20261123T130057Z
-DTSTART:20261128T060000Z
-DTEND:20261128T093000Z
-SUMMARY:SR · U13 BZL Gr.A: ESC Rheine Young Cats – GSC Moers
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 08:00 Uhr\nTreffpunkt:
-  07:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Rheiner Ei
- ssporthalle\nAdresse: Kopernikusstraße 34\, 48429 Rheine\nGespann: Schmid
- t\, Eugen\nVergütung lt. Ordnung: 80 € + 20 % Uhrzeit = 96 €\n\nQuell
- e: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Rheiner Eissporthalle\, Kopernikusstraße 34\, 48429 Rheine
-GEO:52.281013;7.455599
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheiner Eissporthalle, Kop
- ernikusstraße 34, 48429 Rheine";X-APPLE-RADIUS=100;X-TITLE="Rheiner Eissp
- orthalle":geo:52.281013,7.455599
-END:VEVENT
-BEGIN:VEVENT
 UID:3495d44f6438ed88a29d4167b1b45f11b351cb17@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
