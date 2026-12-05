@@ -8,52 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:cea3a6db8d6103fe37cb29d1d753d250e0c2a9d2@esrw.de
-SEQUENCE:0
-DTSTAMP:20261121T171535Z
-LAST-MODIFIED:20261121T171535Z
-DTSTART:20261128T100000Z
-DTEND:20261128T133000Z
-SUMMARY:SR · U13 RLB: EJ Kassel – Düsseldorfer EG 1b In Düsseldorf !!!
-DESCRIPTION:Korrektur vom Betreiber: Halle: Eishalle Brehmstraße\n\nRolle:
-  Schiedsrichter (SR)\nSpielbeginn: 12:00 Uhr\nTreffpunkt: 11:00 Uhr (60 Mi
- n vor Spielbeginn)\nLiga: U13 RLB\nHalle: Eishalle Brehmstraße\nAdresse: 
- Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Krawinkel\, Markus\nVergüt
- ung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
-GEO:51.242557;6.802144
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
- hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
- hmstraße":geo:51.242557,6.802144
-END:VEVENT
-BEGIN:VEVENT
-UID:ccb7d6d93bab838a160c505de19cf2de8cfd7dc7@esrw.de
-SEQUENCE:0
-DTSTAMP:20261120T094530Z
-LAST-MODIFIED:20261120T094530Z
-DTSTART:20261128T100000Z
-DTEND:20261128T133000Z
-SUMMARY:SR · U13 BZL Gr.B: ESV Bergisch Gladbach – EHC Die Bären Ne
- uwied 1b
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:00 Uhr\nTreffpunkt:
-  11:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: Eissportha
- lle Bergisch Gladbach\nAdresse: Saaler Mühle 100\, 51429 Bergisch Gladbac
- h\nGespann: Zimmermann\, Noah (L)\nVergütung lt. Ordnung: 80 €\n\nQuell
- e: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Bergisch Gladbach\, Saaler Mühle 100\, 51429 Bergis
- ch Gladbach
-GEO:50.967548;7.135355
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
- dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
- TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
-END:VEVENT
-BEGIN:VEVENT
 UID:12814af82a886b692b31447e29e8cbe5dae5f9b7@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
@@ -1562,12 +1516,6 @@ GEO:51.656859;8.354724
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Der Eisschuppen Lippstadt,
   Grasweg 5, 59557 Lippstadt";X-APPLE-RADIUS=100;X-TITLE="Der Eisschuppen L
  ippstadt":geo:51.656859,8.354724
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.A: SpG Kristall
-  Lippstadt / Soester EG – ESC Rheine Young Cats
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:135406bb18d16848d1ac4542d8f5ce560d5835a5@esrw.de
@@ -1591,12 +1539,6 @@ GEO:50.967548;7.135355
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
  dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
  TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U11 LL Grün: ESV Bergisch
-  Gladbach
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:74c8d0d5fbbd7cd01d3b760b86f227020a196e43@esrw.de

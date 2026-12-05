@@ -51,12 +51,6 @@ GEO:51.656859;8.354724
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Der Eisschuppen Lippstadt,
   Grasweg 5, 59557 Lippstadt";X-APPLE-RADIUS=100;X-TITLE="Der Eisschuppen L
  ippstadt":geo:51.656859,8.354724
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.A: SpG Kristall
-  Lippstadt / Soester EG – ESC Rheine Young Cats
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:44f361b9b2e337001315df21c752b364fbd583da@esrw.de

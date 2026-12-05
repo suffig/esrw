@@ -8,28 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:20bbde1d57f08a37b8b18b25c4ead429297c6228@esrw.de
-SEQUENCE:1
-DTSTAMP:20261121T171535Z
-LAST-MODIFIED:20261121T171535Z
-DTSTART:20261128T100000Z
-DTEND:20261128T133000Z
-SUMMARY:SR · U13 RLB: EJ Kassel – Düsseldorfer EG 1b In Düsseldorf !!!
-DESCRIPTION:Korrektur vom Betreiber: Halle: Eishalle Brehmstraße\n\nRolle:
-  Schiedsrichter (SR)\nSpielbeginn: 12:00 Uhr\nTreffpunkt: 11:00 Uhr (60 Mi
- n vor Spielbeginn)\nLiga: U13 RLB\nHalle: Eishalle Brehmstraße\nAdresse: 
- Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Hindley\, David\nVergütung
-  lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
-GEO:51.242557;6.802144
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
- hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
- hmstraße":geo:51.242557,6.802144
-END:VEVENT
-BEGIN:VEVENT
 UID:6465f27e41a62747bdf7813a64ff046d87d50711@esrw.de
 SEQUENCE:1
 DTSTAMP:20261129T120057Z
