@@ -8,28 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:14a85199d0ede221b30700d1def2ebf0f5354072@esrw.de
-SEQUENCE:1
-DTSTAMP:20261123T130057Z
-LAST-MODIFIED:20261123T130057Z
-DTSTART:20261128T054500Z
-DTEND:20261128T091500Z
-SUMMARY:SR · U15 BZL: TSVE Bielefeld – Grefrather EG
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 07:45 Uhr\nTreffpunkt:
-  06:45 Uhr (60 Min vor Spielbeginn)\nLiga: U15 BZL\nHalle: Oetker Eisbahn 
- Bielefeld\nAdresse: Duisburger Str. 14\, 33647 Bielefeld\nGespann: Funk\, 
- Marvin\nVergütung lt. Ordnung: 80 € + 20 % Uhrzeit = 96 €\n\nQuelle: 
- https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
-GEO:51.979731;8.496038
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
- Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
- sbahn Bielefeld":geo:51.979731,8.496038
-END:VEVENT
-BEGIN:VEVENT
 UID:d6ccf69f0abc1d095ae446fcd278750ffb8859f0@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
