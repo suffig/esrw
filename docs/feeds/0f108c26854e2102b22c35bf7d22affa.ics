@@ -8,28 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:bd6285a84f3124b540967264a22b47dac99d5be7@esrw.de
-SEQUENCE:1
-DTSTAMP:20261120T131534Z
-LAST-MODIFIED:20261120T131534Z
-DTSTART:20261128T153000Z
-DTEND:20261128T190000Z
-SUMMARY:HSR · OsWeNo Pokal: ESV Grizzlys Bvergkamen – Hamburg Crocodiles
-DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 17:30 Uhr\nTreff
- punkt: 16:30 Uhr (60 Min vor Spielbeginn)\nLiga: OsWeNo Pokal\nHalle: Eiss
- porthalle Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Sc
- hmidt\, Waldemar (LSR) / Scholz\, Arien (LSR)\n\nQuelle: https://www.esrw.
- de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
-GEO:51.602578;7.626858
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
- äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
- ergkamen":geo:51.602578,7.626858
-END:VEVENT
-BEGIN:VEVENT
 UID:c5dce6fbe44ae673fe543f9c964b487b755f36e8@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
@@ -116,12 +94,6 @@ GEO:51.602578;7.626858
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
  äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
  ergkamen":geo:51.602578,7.626858
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U20 LL: ESV Grizzlys Bergk
- amen – Lippe Hockey Hamm
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:2cdab43f82e26c2e80c1147c9a45b43e2c4217fa@esrw.de
