@@ -73,12 +73,6 @@ GEO:51.602578;7.626858
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
  äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
  ergkamen":geo:51.602578,7.626858
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 LL: ESV Grizzlys Bergk
- amen – Mädchen W.I.N. 1
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:f596f33e2e5c291f4dfd13dca60a90a0f3dbf628@esrw.de
