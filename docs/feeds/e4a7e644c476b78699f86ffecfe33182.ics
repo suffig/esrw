@@ -8,28 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:b12ea3694181df298c0ef6bdc39b170e56a32545@esrw.de
-SEQUENCE:2
-DTSTAMP:20261128T140255Z
-LAST-MODIFIED:20261128T140255Z
-DTSTART:20261128T084500Z
-DTEND:20261128T121500Z
-SUMMARY:SR · U9 LL Gelb: TuS Wiehl
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:45 Uhr\nTreffpunkt:
-  09:45 Uhr (60 Min vor Spielbeginn)\nLiga: U9 LL Gelb\nHalle: Eissporthall
- e Wiehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Kalischke Chri
- stian\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.de/einte
- ilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Wiehl\, Mühlenstraße 23\, 51674 Wiehl
-GEO:50.947034;7.5553
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
- enstraße 23, 51674 Wiehl";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Wiehl
- ":geo:50.947034,7.5553
-END:VEVENT
-BEGIN:VEVENT
 UID:95aabf4e441916d9c34df9214eb09dd8beb0842b@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
