@@ -82,16 +82,16 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:2f1571a070b6c0b4dc63e68c793f150fdfda53e1@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
+SEQUENCE:1
+DTSTAMP:20261205T130051Z
+LAST-MODIFIED:20261205T130051Z
 DTSTART:20261211T163000Z
 DTEND:20261211T200000Z
 SUMMARY:SR · U17 RL: Lippe Hockey Hamm – Ratinger Ice Aliens
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
   17:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: beta FINANZ Eiss
- portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: M
- üller\, Lars\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.
+ portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: Me
+ ißner\, Nils\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.
  de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter

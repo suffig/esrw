@@ -138,17 +138,17 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:7dc01f47c59cd7ee2c29709151a73d02637d19db@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
+SEQUENCE:1
+DTSTAMP:20261205T130051Z
+LAST-MODIFIED:20261205T130051Z
 DTSTART:20261212T144500Z
 DTEND:20261212T181500Z
 SUMMARY:SR · Senioren BZL: EHC Gelsenkirchen – EHC Troisdorf 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:45 Uhr\nTreffpunkt:
   15:45 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Emscher-Li
  ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
- nGespann: Meißner\, Nils\nVergütung lt. Ordnung: 100 €\n\nQuelle: http
- s://www.esrw.de/einteilungen.html
+ nGespann: Müller\, Lars\nVergütung lt. Ordnung: 100 €\n\nQuelle: https
+ ://www.esrw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE

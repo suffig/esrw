@@ -2078,16 +2078,16 @@ END:VEVENT
 BEGIN:VEVENT
 UID:0f0c080f3a35195ffea4eee7f8ce2e232621dc45@esrw.de
 SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
+DTSTAMP:20261205T130051Z
+LAST-MODIFIED:20261205T130051Z
 DTSTART:20261206T100000Z
 DTEND:20261206T133000Z
 SUMMARY:SR · U17 I: Kölner Junghaie – Augsburger EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:00 Uhr\nTreffpunkt:
   11:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 I\nHalle: Kölnarena 2\nAdr
- esse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Reuter\, Fynn\nVerg
- ütung lt. DEB-Ordnung: 125 €\n\nQuelle: https://www.esrw.de/einteilunge
- n.html
+ esse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Schöche\, Gian-Carl
+ o\nVergütung lt. DEB-Ordnung: 125 €\n\nQuelle: https://www.esrw.de/eint
+ eilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -2754,15 +2754,15 @@ END:VEVENT
 BEGIN:VEVENT
 UID:414953fad9ae70aba0025b2657a530949a674c9b@esrw.de
 SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
+DTSTAMP:20261205T130051Z
+LAST-MODIFIED:20261205T130051Z
 DTSTART:20261211T163000Z
 DTEND:20261211T200000Z
 SUMMARY:SR · U17 RL: Lippe Hockey Hamm – Ratinger Ice Aliens
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
   17:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: beta FINANZ Eiss
- portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: M
- üller\, Lars\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.
+ portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: Me
+ ißner\, Nils\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.
  de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
@@ -3626,8 +3626,8 @@ END:VEVENT
 BEGIN:VEVENT
 UID:954586edaced51b953c75edc95432204aaa5fec5@esrw.de
 SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
+DTSTAMP:20261205T130051Z
+LAST-MODIFIED:20261205T130051Z
 DTSTART:20261212T144500Z
 DTEND:20261212T181500Z
 SUMMARY:SR · Senioren BZL: EHC Gelsenkirchen – EHC Troisdorf 1b

@@ -104,32 +104,32 @@ DESCRIPTION:In einer Stunde an der Halle - SR · Senioren BZL: ESC Kristall
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:c93ee152cf393dddff16899d5ae76dc6503003d5@esrw.de
+UID:c40339b3bdf217789b6f80fd6bcb10a166932580@esrw.de
 SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261211T163000Z
-DTEND:20261211T200000Z
-SUMMARY:SR · U17 RL: Lippe Hockey Hamm – Ratinger Ice Aliens
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
-  17:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: beta FINANZ Eiss
- portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: Ma
- lik\, Orlando\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.
- de/einteilungen.html
+DTSTAMP:20261205T130051Z
+LAST-MODIFIED:20261205T130051Z
+DTSTART:20261212T144500Z
+DTEND:20261212T181500Z
+SUMMARY:SR · Senioren BZL: EHC Gelsenkirchen – EHC Troisdorf 1b
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:45 Uhr\nTreffpunkt:
+  15:45 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Emscher-Li
+ ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
+ nGespann: Pacalaj\, Erik\nVergütung lt. Ordnung: 100 €\n\nQuelle: https
+ ://www.esrw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
-LOCATION:beta FINANZ Eissportarena Hamm\, Karl-Koßmann-Straße 1\, 59071 H
- amm
-GEO:51.686934;7.886138
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="beta FINANZ Eissportarena 
- Hamm, Karl-Koßmann-Straße 1, 59071 Hamm";X-APPLE-RADIUS=100;X-TITLE="bet
- a FINANZ Eissportarena Hamm":geo:51.686934,7.886138
+LOCATION:Emscher-Lippe-Halle Gelsenkirchen\, Adenauerallee 118\, 45891 Gels
+ enkirchen
+GEO:51.553483;7.073102
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
+ kirchen, Adenauerallee 118, 45891 Gelsenkirchen";X-APPLE-RADIUS=100;X-TITL
+ E="Emscher-Lippe-Halle Gelsenkirchen":geo:51.553483,7.073102
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Lippe Hockey Hamm 
- – Ratinger Ice Aliens
+DESCRIPTION:In einer Stunde an der Halle - SR · Senioren BZL: EHC Gelsenki
+ rchen – EHC Troisdorf 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

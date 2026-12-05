@@ -98,17 +98,17 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
 END:VEVENT
 BEGIN:VEVENT
 UID:c17025ea498bd88f4c3dec5ba5d3d1390e71d140@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
+SEQUENCE:1
+DTSTAMP:20261205T130051Z
+LAST-MODIFIED:20261205T130051Z
 DTSTART:20261206T100000Z
 DTEND:20261206T133000Z
 SUMMARY:SR · U17 I: Kölner Junghaie – Augsburger EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:00 Uhr\nTreffpunkt:
   11:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 I\nHalle: Kölnarena 2\nAdr
- esse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Reuter\, Fynn\nVerg
- ütung lt. DEB-Ordnung: 125 €\n\nQuelle: https://www.esrw.de/einteilunge
- n.html
+ esse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Schöche\, Gian-Carl
+ o\nVergütung lt. DEB-Ordnung: 125 €\n\nQuelle: https://www.esrw.de/eint
+ eilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
