@@ -8,29 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:b68e07c427ee48c7048d545685bc194110422719@esrw.de
-SEQUENCE:2
-DTSTAMP:20261121T123043Z
-LAST-MODIFIED:20261121T123043Z
-DTSTART:20261129T080000Z
-DTEND:20261129T113000Z
-SUMMARY:LSR · DNL III: EV Duisburg – ES Weißwasser
-DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 10:00 Uhr\nTreffpunkt:
-  09:00 Uhr (60 Min vor Spielbeginn)\nLiga: DNL III\nHalle: PreZero Rheinla
- ndhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGespann:
-  Kiefer\, Dennis (HSR) / Kudal\, Lars (LSR)\nVergütung lt. DEB-Ordnung: 8
- 5 €\n\nQuelle: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:PreZero Rheinlandhalle Duisburg\, Margaretenstr. 17-19\, 47055 Dui
- sburg
-GEO:51.405718;6.780082
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
- sburg, Margaretenstr. 17-19, 47055 Duisburg";X-APPLE-RADIUS=100;X-TITLE="P
- reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
-END:VEVENT
-BEGIN:VEVENT
 UID:0440fe60c4e951e18c0679e5463a90ba39c3eaa9@esrw.de
 SEQUENCE:0
 DTSTAMP:20261127T104230Z
