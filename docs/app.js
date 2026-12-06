@@ -2905,9 +2905,47 @@
     ziel.appendChild(k);
   }
 
+  // Fassung 344: Zum Saisonstart und zur Playoff-Zeit gleitet ein Puck in
+  // den Kopf der Startseite. Feste Fenster statt Spielplan: die Ligen
+  // starten nicht am selben Tag, und ein Gruss muss nicht auf den Tag
+  // stimmen. Weggetippt bleibt er bis zum naechsten Fenster weg.
+  function saisonMotiv(d) {
+    var m = d.getMonth() + 1, t = d.getDate(), j = d.getFullYear();
+    if (m === 9 || (m === 10 && t <= 15))
+      return { art: "start", schluessel: "start-" + j, titel: "Die Saison läuft wieder", text: "Gute Spiele und eine sichere Fahrt!" };
+    if (m === 3 || (m === 4 && t <= 15))
+      return { art: "playoffs", schluessel: "playoffs-" + j, titel: "Playoff-Zeit", text: "Jetzt zählt jedes Spiel. Viel Erfolg da draußen!" };
+    return null;
+  }
+  var PUCK_SVG = '<svg class="saison-puck" viewBox="0 0 32 20" aria-hidden="true" focusable="false">'
+    + '<ellipse cx="16" cy="18.6" rx="13" ry="1.3" fill="#000" fill-opacity=".2"/>'
+    + '<path d="M2 7v6.2c0 3 6.3 5.3 14 5.3s14-2.3 14-5.3V7z" fill="#17191e"/>'
+    + '<path d="M7 12.2v4.1M10 13v4M13 13.4v4M16 13.5v4M19 13.4v4M22 13v4M25 12.2v4.1" stroke="#fff" stroke-opacity=".16" stroke-width=".7"/>'
+    + '<ellipse cx="16" cy="7" rx="14" ry="5.5" fill="#2b2e35"/>'
+    + '<ellipse cx="16" cy="7" rx="13.6" ry="5.2" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".5"/></svg>';
+  function saisonMotivZeigen(ziel) {
+    var mo = saisonMotiv(new Date()); if (!mo) return;
+    try { if (localStorage.getItem("saison_motiv_weg") === mo.schluessel) return; } catch (e) {}
+    var k = document.createElement("div"); k.className = "saison-motiv " + mo.art;
+    var eis = document.createElement("span"); eis.className = "saison-eis"; eis.innerHTML = PUCK_SVG;
+    var tx = document.createElement("span"); tx.className = "saison-text";
+    var b = document.createElement("b"); b.textContent = mo.titel;
+    var sm = document.createElement("small"); sm.textContent = mo.text;
+    tx.appendChild(b); tx.appendChild(sm);
+    var zu = document.createElement("button"); zu.type = "button"; zu.className = "saison-zu";
+    zu.setAttribute("aria-label", "Gruß ausblenden"); zu.textContent = "×";
+    zu.addEventListener("click", function () {
+      try { localStorage.setItem("saison_motiv_weg", mo.schluessel); } catch (e) {}
+      if (k.parentNode) k.parentNode.removeChild(k);
+    });
+    k.appendChild(eis); k.appendChild(tx); k.appendChild(zu);
+    ziel.appendChild(k);
+  }
+
   function zeigeHeld(p) {
     var ziel = el("held");
     ziel.innerHTML = "";
+    if (istEigen(p.slug)) saisonMotivZeigen(ziel);
     var heute = new Date(); heute.setHours(0, 0, 0, 0);
     var kommend = p.spiele.filter(function (s) {
       if (s.vergangen) return false;
@@ -6130,10 +6168,11 @@
         var sp2 = document.createElement("span"); sp2.textContent = "Von zu Hause: " + kmDeutsch(sk.km) + " km, ca. " + mitPuffer(sk).minuten + " Min. (" + verkehrText() + ")."; h.appendChild(sp2); st.appendChild(h);
       });
       if (funktion("hallen")) window.Mitglieder.hallenHinweise(name, hw);
-      // Bewertung (v66): auf der Hallenseite der Mittelwert, die eigene
+      // Bewertung (v66): auf der Hallenseite seit Fassung 344 der
+      // Steckbrief (Pucks, Platz, Parken, neuester Hinweis); die eigene
       // Bewertung gibt man auf der Spielseite ab - dort weiss die App,
       // dass man wirklich dort war.
-      if (funktion("hallen") && el("halle-bewertung")) window.Mitglieder.hallenBewertung(name, el("halle-bewertung"), null, false);
+      if (funktion("hallen") && el("halle-bewertung")) window.Mitglieder.hallenSteckbrief(name, el("halle-bewertung"));
     }).catch(function () {});
     var offiziell = (daten.hallen_hinweise || {})[name] || [];
     if (offiziell.length) {
@@ -8505,8 +8544,8 @@
         var nm = document.createElement("span"); nm.className = "rang-name"; nm.textContent = n;
         var sm = document.createElement("small"); sm.textContent = w.n + (w.n === 1 ? " Bewertung" : " Bewertungen"); nm.appendChild(sm);
         var wert = document.createElement("b"); wert.className = "rang-wert";
-        if (window.Mitglieder && window.Mitglieder.bewPuck) wert.appendChild(window.Mitglieder.bewPuck());
         wert.appendChild(document.createTextNode(w[wahl].toFixed(1).replace(".", ",")));
+        if (window.Mitglieder && window.Mitglieder.puckLeiste) wert.appendChild(window.Mitglieder.puckLeiste(w[wahl], true));
         a.appendChild(nm); a.appendChild(wert); li.appendChild(a); liste.appendChild(li);
       });
     }
@@ -10697,7 +10736,7 @@
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,
-      zeitraum: zeitraum, tagTitel: tagTitel, ligaGruppe: ligaGruppe,
+      zeitraum: zeitraum, tagTitel: tagTitel, ligaGruppe: ligaGruppe, saisonMotiv: saisonMotiv,
       planFilter: planFilter, aboAdresse: aboAdresse, tourBauen: tourBauen,
       istAndroid: istAndroid, appAblegen: appAblegen, kalenderName: kalenderName,
       suchHallen: suchHallen, suchVereine: suchVereine,

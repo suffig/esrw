@@ -4580,13 +4580,11 @@
   .bewertung-mittel { display:flex; gap:8px; flex-wrap:wrap; }
   .bewertung-wert { flex:1 1 80px; padding:8px 10px; border-radius:12px; background:var(--karte); display:flex; flex-direction:column; }
   .bewertung-wert small { color:var(--dim); font-size:var(--s-xs); }
-  .bewertung-wert b { font-size:var(--s-xl); color:var(--text); display:flex; align-items:center; gap:6px; }
-  .bewertung-wert .bew-puck { width:24px; height:16px; flex:none; }
+  .bewertung-wert b { font-size:var(--s-xl); color:var(--text); }
   .bewertung-reihe { display:flex; align-items:center; gap:2px; }
   .bewertung-reihe > span { flex:0 0 64px; font-weight:600; font-size:var(--s-s); }
   .bewertung-reihe .bew-knopf { width:44px; height:44px; border:0; background:none; color:var(--linie); cursor:pointer; padding:0; display:inline-flex; align-items:center; justify-content:center; }
-  .bewertung-reihe .bew-puck { width:30px; height:20px; transition:transform .12s; }
-  .bewertung-reihe .bew-knopf:active .bew-puck { transform:scale(.88); }
+
   /* Fassung 322: Meilenstein-Karte und Kartenwechsel */
   .meilenstein { padding:16px; background:linear-gradient(135deg, var(--akzent), #7b3fd0); color:#fff; border:0; }
   .meilenstein b { display:block; font-size:var(--s-3xl); font-weight:800; }
@@ -4687,17 +4685,6 @@
      dunklen Thema hell - helle Schrift auf Weiss, Kontrast 1,3 */
   .meilenstein .zweit button.haupt { background:#fff; color:#3b1f6e; }
 
-  /* Leere Pucks der Hallenbewertung (bis 343 Sterne) standen in
-     var(--linie) auf der Karte - im hellen Thema fast unsichtbar.
-     Ein voller Puck ist schwarz. */
-  .bewertung-reihe .bew-knopf { color:color-mix(in srgb, var(--text) 26%, transparent); }
-  /* leer: nur der Umriss - gefuellt-grau stand im dunklen Thema heller da als der volle schwarze */
-  .bewertung-reihe .bew-knopf:not(.an) .bew-puck path,
-  .bewertung-reihe .bew-knopf:not(.an) .bew-puck ellipse { fill:none; stroke:currentColor; stroke-width:1.2; }
-  .bewertung-reihe .bew-knopf.an, .bewertung-wert .bew-puck { color:#15171c; }
-  /* Ein Puck ist schwarz - im dunklen Thema traegt ihn ein heller Rand
-     (var(--text) ist dort hell, im hellen Thema verschwindet er im Schwarz) */
-  .bewertung-reihe .bew-knopf.an .bew-puck, .bewertung-wert .bew-puck { stroke:color-mix(in srgb, var(--text) 85%, transparent); stroke-width:1; }
 
   /* Ein Kartenabstand: 12 px wie auf Start, Profil und in der Pflege.
      Statistik und Spielseite hatten 8 px, die Kennzahlen 10 px. */
@@ -5233,9 +5220,115 @@
   .rang-zeile::before { content:counter(rang); flex:0 0 1.6em; text-align:right; font-weight:700; color:var(--dim); }
   .rang-name { flex:1; min-width:0; font-weight:600; overflow-wrap:anywhere; }
   .rang-name small { display:block; color:var(--dim); font-size:var(--s-xs); font-weight:500; }
-  .rang-wert { display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:1.05rem; }
-  .rang-wert .bew-puck { width:22px; height:15px; color:#15171c; stroke:color-mix(in srgb, var(--text) 85%, transparent); stroke-width:1; }
+  .rang-wert { display:flex; flex-direction:column; align-items:flex-end; gap:3px; white-space:nowrap; font-size:1.05rem; }
   .bew-rang-link { display:inline-flex; align-items:center; min-height:44px; font-weight:700; }
+  /* Fassung 344: der Puck. Voll ist er schwarz mit Glanz und Riffelung
+     (puck-deko), leer nur ein Umriss in gedaempfter Schrift. Im dunklen
+     Thema traegt ihn ein heller Rand - var(--text) ist dort hell, im
+     hellen Thema verschwindet der Rand im Schwarz. */
+  .bew-puck { display:block; overflow:visible; color:#17191e; }
+  .bew-puck .puck-form { stroke:color-mix(in srgb, var(--text) 45%, transparent); stroke-width:.7; }
+  .bew-puck.puck-leer { color:color-mix(in srgb, var(--text) 30%, transparent); }
+  .bew-puck.puck-leer .puck-deko { display:none; }
+  .bew-puck.puck-leer .puck-form { fill:none; stroke:currentColor; stroke-width:1.3; }
+
+  .bewertung-mittel { gap:8px; }
+  .bewertung-wert { flex:1 1 86px; gap:2px; padding:10px 10px 12px; background:color-mix(in srgb, var(--text) 5%, transparent); }
+  .bewertung-wert b { font-size:var(--s-xl); line-height:1.1; font-variant-numeric:tabular-nums; }
+  .bew-anzahl { display:block; margin-top:6px; }
+  .bew-hinweis { margin:12px 0 2px; }
+
+  .bewertung-reihe { display:flex; align-items:center; gap:0; padding:2px 0; }
+  .bewertung-reihe + .bewertung-reihe { border-top:1px solid color-mix(in srgb, var(--linie) 70%, transparent); }
+  .bewertung-reihe > .bew-titel { flex:1 1 64px; min-width:0; display:flex; flex-direction:column; line-height:1.15; }
+  .bew-titel b { font-size:var(--s-s); font-weight:700; }
+  .bew-titel small { font-size:var(--s-xs); color:var(--text); font-weight:600; }
+  .bew-titel small.bew-offen { color:var(--dim); font-weight:500; }
+  .bewertung-reihe .bew-knopf { flex:none; width:46px; height:46px; border:0; border-radius:12px; background:none; padding:0;
+    display:inline-flex; align-items:center; justify-content:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .bewertung-reihe .bew-knopf .bew-puck { width:34px; height:22px; transition:transform .14s ease; }
+  .bewertung-reihe .bew-knopf:active .bew-puck { transform:scale(.86) translateY(1px); }
+  .bewertung-reihe .bew-knopf:focus-visible { outline:2px solid var(--akzent); outline-offset:-2px; }
+  @media (hover:hover) { .bewertung-reihe .bew-knopf:hover .bew-puck.puck-leer { color:color-mix(in srgb, var(--text) 55%, transparent); } }
+  .bewertung-reihe .bew-knopf.rutscht .bew-puck { animation:puck-rein .32s cubic-bezier(.3,1.5,.5,1) both; animation-delay:inherit; }
+  @keyframes puck-rein { from { transform:translateY(-7px) scale(.8); opacity:.3; } to { transform:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .bewertung-reihe .bew-knopf.rutscht .bew-puck { animation:none; } }
+  .bew-danke { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0 0; padding:8px 12px; border-radius:12px;
+    background:color-mix(in srgb, var(--gut, #1d8a4a) 12%, transparent); font-size:var(--s-s); font-weight:600; }
+  .bew-danke a { margin-left:auto; display:inline-flex; align-items:center; min-height:44px; font-weight:700; }
+
+  /* Puck-Leiste: fuenf kleine Pucks, die vollen ueber den leeren,
+     abgeschnitten auf den Mittelwert (Breite rechnet puckLeiste) */
+  .puck-leiste { position:relative; display:inline-block; line-height:0; vertical-align:middle; }
+  .puck-leiste-reihe { display:flex; gap:2px; white-space:nowrap; }
+  .puck-leiste-voll { position:absolute; left:0; top:0; overflow:hidden; }
+  .puck-leiste .bew-puck { flex:none; width:12px; height:7.5px; }
+  /* klein sind Umriss und schwarzer Puck mit Rand kaum zu trennen - leer tritt zurueck */
+  .puck-leiste .bew-puck.puck-leer { opacity:.4; }
+  .puck-leiste.gross .puck-leiste-reihe { gap:3px; }
+  .puck-leiste.gross .bew-puck { width:16px; height:10px; }
+
+  /* ---- Nachtrag Fassung 344b: Hallen-Steckbrief, Puck als Ladeanzeige,
+     Saison-Motiv, Hinweis wer was sieht */
+  .steckbrief { padding:14px 14px 10px; margin:0 0 12px; }
+  .steckbrief-kopf { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; margin:-10px 0 2px; }
+  .steckbrief-titel { margin:0; font-size:var(--s-m); font-weight:700; color:var(--dim); text-transform:uppercase; letter-spacing:.04em; }
+  .steckbrief-gesamt { display:flex; align-items:center; gap:12px; }
+  .steckbrief-zahl { font-size:2rem; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  .steckbrief-mitte { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+  .steckbrief-rang { flex:none; min-height:44px; display:inline-flex; align-items:center; font-weight:700; color:var(--akzent); text-decoration:none; font-size:var(--s-m); }
+  .steckbrief-teile { display:flex; gap:6px; margin-top:10px; }
+  .steckbrief-teil { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:2px; padding:8px 8px 9px; border-radius:var(--radius-xs, 8px);
+    background:color-mix(in srgb, var(--text) 5%, transparent); }
+  .steckbrief-teil small { color:var(--dim); font-size:var(--s-xs); }
+  .steckbrief-teil b { font-size:var(--s-m); }
+  .steckbrief-zeile { display:flex; gap:10px; align-items:baseline; padding:9px 0 2px; margin-top:8px; border-top:1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+  .steckbrief-art { flex:none; width:58px; font-weight:700; color:var(--dim); font-size:var(--s-xs); text-transform:uppercase; letter-spacing:.03em; }
+  .steckbrief-zeile > span { min-width:0; display:flex; flex-direction:column; gap:2px; line-height:1.35; overflow-wrap:anywhere; }
+  .steckbrief-alle { min-height:44px; margin-top:2px; padding:0; font-weight:700; color:var(--akzent); }
+  .bew-privat { margin:8px 0 0; font-size:var(--s-xs); }
+
+  /* Ladeanzeige: ein Puck gleitet uebers Eis. Der Startbalken ist die
+     Eisflaeche, die Fuellung die Spur, vorne liegt der Puck. */
+  .start-balken { height:12px; background:
+      repeating-linear-gradient(100deg, transparent 0 22px, color-mix(in srgb, var(--text) 7%, transparent) 22px 23px),
+      color-mix(in srgb, #5aa6d6 16%, transparent); }
+  .start-balken i { position:relative; min-width:22px;
+    background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--akzent) 60%, transparent)); }
+  .start-balken i::after { content:""; position:absolute; right:0; top:0; width:20px; height:12px; border-radius:50%;
+    background:radial-gradient(ellipse at 40% 32%, color-mix(in srgb, var(--text) 55%, #888), var(--text) 72%);
+    box-shadow:0 1px 2px rgba(0,0,0,.3); }
+  /* Die schmalen Leisten oben: rote Spur, vorne der Puck */
+  .lade-streifen i, .ladebalken i { border-radius:2px;
+    background:linear-gradient(90deg, transparent, var(--akzent) calc(100% - 16px), var(--text) calc(100% - 16px)); box-shadow:none; }
+  .ladeleiste::before { background:linear-gradient(90deg, transparent, var(--akzent) calc(100% - 16px), var(--text) calc(100% - 16px)); }
+  /* Der kleine Kreisel in Zeilen wird ein Puck, der hin und her rutscht */
+  .lade-punkt { position:relative; width:28px; height:12px; border:0; border-radius:6px; animation:none;
+    background:color-mix(in srgb, #5aa6d6 20%, transparent); }
+  .lade-punkt::after { content:""; position:absolute; left:2px; top:3px; width:10px; height:6px; border-radius:50%;
+    background:var(--text); animation:puck-pendel .8s ease-in-out infinite alternate; }
+  @keyframes puck-pendel { to { transform:translateX(14px); } }
+
+  /* Saison-Motiv im Kopf der Startseite */
+  .saison-motiv { display:flex; align-items:center; gap:12px; margin:0 0 12px; padding:8px 0 8px 10px; border-radius:var(--radius);
+    background:linear-gradient(115deg, color-mix(in srgb, #5aa6d6 16%, var(--bg)), color-mix(in srgb, #5aa6d6 6%, var(--bg)));
+    border:1px solid color-mix(in srgb, #5aa6d6 30%, transparent); color:var(--text); overflow:hidden; }
+  .saison-motiv.playoffs { border-left:4px solid var(--akzent); }
+  .saison-eis { flex:none; position:relative; width:72px; height:36px; border-radius:10px; overflow:hidden;
+    background:repeating-linear-gradient(100deg, transparent 0 11px, rgba(255,255,255,.55) 11px 12px),
+      linear-gradient(180deg, #eaf5fc, #cfe6f4); box-shadow:inset 0 0 0 1px rgba(90,166,214,.35); }
+  .saison-eis::before { content:""; position:absolute; left:0; right:18px; bottom:9px; height:2px; border-radius:2px;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.95)); animation:saison-spur 1.2s ease-out both; transform-origin:right; }
+  .saison-puck { position:absolute; right:6px; bottom:5px; width:32px; height:20px; animation:saison-gleit 1.2s cubic-bezier(.15,.75,.25,1) both; }
+  @keyframes saison-gleit { from { transform:translateX(-90px); } to { transform:none; } }
+  @keyframes saison-spur { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+  .saison-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .saison-text b { font-size:var(--s-l, 1rem); font-weight:800; }
+  .saison-text small { color:var(--dim); font-size:var(--s-m); line-height:1.3; }
+  .saison-zu { flex:none; width:44px; height:44px; border:0; background:none; color:var(--dim); font-size:1.4rem; cursor:pointer; }
+  @media (prefers-reduced-motion: reduce) {
+    .lade-punkt::after, .saison-puck, .saison-eis::before { animation:none; }
+  }
 </style>
 </head>
 <body>
@@ -5658,8 +5751,8 @@
       <p class="paarung" id="halle-adresse" style="font-weight:500;opacity:.9"></p>
       <div class="aktionen" id="halle-knoepfe"></div>
     </div>
-    <div id="halle-strecke"></div>
     <div id="halle-bewertung"></div>
+    <div id="halle-strecke"></div>
     <div id="halle-hinweise"></div>
     <h3 class="abschnitt">Spiele in dieser Halle</h3>
     <div id="halle-spiele"></div>
@@ -5708,6 +5801,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=343"></script>
+<script src="app.js?v=344"></script>
 </body>
 </html>

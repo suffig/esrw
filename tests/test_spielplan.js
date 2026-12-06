@@ -1417,6 +1417,15 @@ if (fehler.length) {
   fehler.forEach(function (f) { console.log("  - " + f); });
   process.exit(1);
 }
+// ------------------------------------------------- Saison-Motiv (344)
+gleich(P.saisonMotiv(new Date(2026, 8, 1)).art, "start", "1. September: Saisonstart");
+gleich(P.saisonMotiv(new Date(2026, 9, 15)).schluessel, "start-2026", "15. Oktober noch Saisonstart");
+pruefe(P.saisonMotiv(new Date(2026, 9, 16)) === null, "16. Oktober kein Motiv mehr");
+pruefe(P.saisonMotiv(new Date(2026, 11, 6)) === null, "Dezember kein Motiv");
+gleich(P.saisonMotiv(new Date(2027, 2, 1)).schluessel, "playoffs-2027", "1. Maerz: Playoffs");
+gleich(P.saisonMotiv(new Date(2027, 3, 15)).art, "playoffs", "15. April noch Playoffs");
+pruefe(P.saisonMotiv(new Date(2027, 3, 16)) === null, "16. April vorbei");
+
 console.log("Alle Pruefungen bestanden.");
 // app.js laesst Zeitgeber laufen (Standzeile, Wetter). Ohne das hier
 // haengt Node, bis sie von selbst aufhoeren - und das tun sie nicht.

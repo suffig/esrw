@@ -14598,7 +14598,7 @@ window.Mitglieder = (function () {
     return Promise.resolve(sb.from("hallen_bewertung").select("halle,kabine,parken,eis")).then(function (r) {
       if (!r || r.error) return null;
       var roh = {}, aus = {};
-      (r.data || []).forEach(function (z) {
+      (r.data || []).filter(bewertet).forEach(function (z) {
         var e = roh[z.halle] || (roh[z.halle] = { n: 0, summe: {}, zahl: {} });
         e.n++;
         BEWERTUNG.forEach(function (b) { if (z[b[0]]) { e.summe[b[0]] = (e.summe[b[0]] || 0) + z[b[0]]; e.zahl[b[0]] = (e.zahl[b[0]] || 0) + 1; } });
@@ -14613,20 +14613,62 @@ window.Mitglieder = (function () {
       return aus;
     }, function () { return null; });
   }
-  // Fassung 343: Pucks statt Sternen - wir sind auf dem Eis. Ein Puck von
-  // der Seite: Mantel, Oberseite, ein heller Schimmer obendrauf.
-  function bewPuck() {
-    var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
-    s.setAttribute("viewBox", "0 0 24 16"); s.setAttribute("class", "bew-puck"); s.setAttribute("aria-hidden", "true");
-    [["path", { d: "M2 5v5.5c0 2.2 4.5 4 10 4s10-1.8 10-4V5z", fill: "currentColor" }],
-     ["ellipse", { cx: "12", cy: "5", rx: "10", ry: "4", fill: "currentColor" }],
-     ["ellipse", { cx: "12", cy: "5", rx: "10", ry: "4", fill: "#fff", "fill-opacity": ".2" }]].forEach(function (t) {
-      var x = document.createElementNS(NS, t[0]);
-      Object.keys(t[1]).forEach(function (k) { x.setAttribute(k, t[1][k]); });
-      s.appendChild(x);
-    });
+  // Fassung 343: Pucks statt Sternen - wir sind auf dem Eis.
+  // Fassung 344: ein echter Puck von schraeg oben - Mantel mit Riffelung,
+  // Deckel mit Glanz, Rand, ein Hauch Schatten aufs Eis. Die Verlaeufe
+  // stehen einmal im Dokument (puckDefs), die Farbe kommt ueber
+  // currentColor; "leer" zeigt nur den Umriss.
+  var NS_SVG = "http://www.w3.org/2000/svg";
+  function puckDefs() {
+    if (document.getElementById("puck-defs")) return;
+    var s = document.createElementNS(NS_SVG, "svg");
+    s.setAttribute("id", "puck-defs"); s.setAttribute("width", "0"); s.setAttribute("height", "0");
+    s.setAttribute("aria-hidden", "true"); s.setAttribute("style", "position:absolute;width:0;height:0;overflow:hidden");
+    s.innerHTML = '<defs>'
+      + '<linearGradient id="puck-mantel" x1="0" x2="1" y1="0" y2="0">'
+      + '<stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".42" stop-color="#fff" stop-opacity=".16"/>'
+      + '<stop offset=".6" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>'
+      + '<radialGradient id="puck-deckel" cx=".36" cy=".28" r=".8">'
+      + '<stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/>'
+      + '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>';
+    document.body.appendChild(s);
+  }
+  function puckTeil(eltern, tag, attr) {
+    var x = document.createElementNS(NS_SVG, tag);
+    Object.keys(attr).forEach(function (k) { x.setAttribute(k, attr[k]); });
+    eltern.appendChild(x); return x;
+  }
+  function bewPuck(leer) {
+    puckDefs();
+    var s = document.createElementNS(NS_SVG, "svg");
+    s.setAttribute("viewBox", "0 0 32 20"); s.setAttribute("class", "bew-puck" + (leer ? " puck-leer" : ""));
+    s.setAttribute("aria-hidden", "true"); s.setAttribute("focusable", "false");
+    var mantel = "M2 7v6.2c0 3 6.3 5.3 14 5.3s14-2.3 14-5.3V7z";
+    puckTeil(s, "ellipse", { "class": "puck-deko", cx: "16", cy: "18.6", rx: "13", ry: "1.3", fill: "#000", "fill-opacity": ".16", stroke: "none" });
+    puckTeil(s, "path", { "class": "puck-form", d: mantel, fill: "currentColor" });
+    puckTeil(s, "path", { "class": "puck-deko", d: mantel, fill: "url(#puck-mantel)", stroke: "none" });
+    puckTeil(s, "path", { "class": "puck-deko", fill: "none", stroke: "#fff", "stroke-opacity": ".17", "stroke-width": ".7", "stroke-linecap": "round",
+      d: "M7 12.2v4.1M10 13v4M13 13.4v4M16 13.5v4M19 13.4v4M22 13v4M25 12.2v4.1" });
+    puckTeil(s, "ellipse", { "class": "puck-form", cx: "16", cy: "7", rx: "14", ry: "5.5", fill: "currentColor" });
+    puckTeil(s, "ellipse", { "class": "puck-deko", cx: "16", cy: "7", rx: "14", ry: "5.5", fill: "url(#puck-deckel)", stroke: "none" });
+    puckTeil(s, "ellipse", { "class": "puck-deko", cx: "16", cy: "7", rx: "6.5", ry: "2.4", fill: "none", stroke: "#fff", "stroke-opacity": ".1", "stroke-width": ".6" });
+    puckTeil(s, "ellipse", { "class": "puck-deko", cx: "16", cy: "7", rx: "13.6", ry: "5.2", fill: "none", stroke: "#fff", "stroke-opacity": ".3", "stroke-width": ".5" });
     return s;
   }
+  // Mittelwerte als Reihe aus fuenf Pucks, anteilig gefuellt: 3,6 sind
+  // drei volle und sechs Zehntel des vierten. Masse wie im CSS.
+  function puckLeiste(wert, gross) {
+    var B = gross ? 16 : 12, L = gross ? 3 : 2;
+    var leerR = h("span", { class: "puck-leiste-reihe" }), vollR = h("span", { class: "puck-leiste-reihe puck-leiste-voll" });
+    for (var i = 0; i < 5; i++) { leerR.appendChild(bewPuck(true)); vollR.appendChild(bewPuck(false)); }
+    var w = Math.max(0, Math.min(5, Number(wert) || 0)), ganz = Math.floor(w);
+    vollR.style.width = (ganz * (B + L) + (w - ganz) * B) + "px";
+    return h("span", { class: "puck-leiste" + (gross ? " gross" : ""), role: "img",
+      "aria-label": w.toFixed(1).replace(".", ",") + " von 5 Pucks" }, [leerR, vollR]);
+  }
+  // Ein Wort je Stufe: "4 Pucks" sagt wenig, "gut" sofort, was gemeint ist
+  var BEWERTUNG_WORT = ["", "schlecht", "mäßig", "okay", "gut", "top"];
+  function bewertet(z) { return !!(z && (z.kabine || z.parken || z.eis)); }
   function hallenBewertung(halle, ziel, kennung, eigeneZeigen) {
     leeren(ziel);
     if (!halle || !session || !frei()) return;
@@ -14636,7 +14678,8 @@ window.Mitglieder = (function () {
         if (eigeneZeigen) ziel.appendChild(h("p", { class: "meta", text: /hallen_bewertung/.test(r.error.message || "") ? "Bewerten geht nach schema.sql (v66)." : fehlerText(r.error) }));
         return;
       }
-      var zeilen = (r && r.data) || [], meine = zeilen.filter(function (z) { return z.user_id === session.user.id; })[0] || {};
+      var zeilen = ((r && r.data) || []).filter(bewertet), meine = zeilen.filter(function (z) { return z.user_id === session.user.id; })[0] || {};
+      var zuletzt = null;   // { feld, n } - fuer die Animation der eben getippten Reihe
       function zeichnen() {
         leeren(ziel);
         var box = h("div", { class: "bewertung" });
@@ -14647,53 +14690,138 @@ window.Mitglieder = (function () {
             var w = zeilen.map(function (z) { return z[b[0]]; }).filter(function (x) { return x; });
             if (!w.length) return;
             var m = w.reduce(function (a, x) { return a + x; }, 0) / w.length;
-            mittel.appendChild(h("span", { class: "bewertung-wert" }, [h("small", { text: b[1] }),
-              h("b", null, [bewPuck(), " " + m.toFixed(1).replace(".", ",")])]));
+            mittel.appendChild(h("span", { class: "bewertung-wert" }, [
+              h("small", { text: b[1] }),
+              h("b", { text: m.toFixed(1).replace(".", ",") }),
+              puckLeiste(m)]));
           });
           box.appendChild(mittel);
-          box.appendChild(h("small", { class: "meta", text: anzahl + (anzahl === 1 ? " Bewertung" : " Bewertungen") + " von Kollegen" }));
+          box.appendChild(h("small", { class: "meta bew-anzahl", text: anzahl + (anzahl === 1 ? " Bewertung" : " Bewertungen") + " von Kollegen" }));
           if (!eigeneZeigen) box.appendChild(h("a", { class: "bew-rang-link", href: "#karte/pucks", text: "Alle Hallen im Vergleich ›" }));
         } else if (!eigeneZeigen) {
           box.appendChild(h("small", { class: "meta", text: "Noch keine Bewertung. Die gibt man nach einem Spiel auf der Spielseite ab." }));
         }
         if (eigeneZeigen) {
-          box.appendChild(h("p", { class: "meta", style: "margin:10px 0 4px", text: meine.kabine || meine.parken || meine.eis
-            ? "Deine Bewertung (antippen ändert sie):" : "Wie war es? Ein Tipp je Zeile reicht." }));
+          var hat = bewertet(meine), alle = BEWERTUNG.every(function (b) { return meine[b[0]]; });
+          box.appendChild(h("p", { class: "meta bew-hinweis", text: hat
+            ? "Deine Bewertung. Antippen ändert sie, derselbe Puck nochmal nimmt sie zurück."
+            : "Wie war es? Ein Tipp je Zeile reicht." }));
           BEWERTUNG.forEach(function (b) {
-            var reihe = h("div", { class: "bewertung-reihe" }, [h("span", { text: b[1] })]);
+            var wert = meine[b[0]] || 0;
+            var reihe = h("div", { class: "bewertung-reihe", role: "radiogroup", "aria-label": b[1] }, [
+              h("span", { class: "bew-titel" }, [h("b", { text: b[1] }),
+                h("small", { class: wert ? "" : "bew-offen", text: wert ? BEWERTUNG_WORT[wert] : "offen" })])]);
             for (var n = 1; n <= 5; n++) (function (n) {
-              var knopf = h("button", { type: "button", class: "bew-knopf" + ((meine[b[0]] || 0) >= n ? " an" : ""),
-                "aria-label": b[1] + ": " + n + (n === 1 ? " Puck" : " Pucks") + " von 5",
-                "aria-pressed": (meine[b[0]] || 0) >= n ? "true" : "false" }, [bewPuck()]);
-              knopf.addEventListener("click", function () {
-                var zeile = { halle: halle, user_id: session.user.id, kennung: kennung || null, zeit: new Date().toISOString() };
-                BEWERTUNG.forEach(function (x) { zeile[x[0]] = meine[x[0]] || null; });
-                zeile[b[0]] = n;
-                // Fassung 343: sofort uebernehmen - wer Kabine und gleich
-                // danach Parken tippte, verlor die Kabine: das zweite
-                // Speichern ging noch vom alten Stand aus
-                var vorher = meine, vorherZeilen = zeilen;
-                meine = zeile;
-                zeilen = zeilen.filter(function (z) { return z.user_id !== session.user.id; }).concat([zeile]);
-                zeichnen();
-                speichern(sb.from("hallen_bewertung").upsert(zeile, { onConflict: "halle,user_id" })).then(function (r2) {
-                  if (r2 && r2.error) {
-                    meldung(fehlerText(r2.error), "warn");
-                    if (meine === zeile) { meine = vorher; zeilen = vorherZeilen; zeichnen(); }
-                    return;
-                  }
-                  kurzMeldung(b[1] + ": " + n + (n === 1 ? " Puck ✓" : " Pucks ✓"), "gut");
-                });
-              });
+              var an = wert >= n;
+              var knopf = h("button", { type: "button", class: "bew-knopf" + (an ? " an" : ""), role: "radio",
+                "aria-checked": wert === n ? "true" : "false",
+                "aria-label": b[1] + ": " + n + " von 5, " + BEWERTUNG_WORT[n] }, [bewPuck(!an)]);
+              if (an && zuletzt && zuletzt.feld === b[0] && zuletzt.n) {
+                knopf.classList.add("rutscht"); knopf.style.animationDelay = ((n - 1) * 45) + "ms";
+              }
+              knopf.addEventListener("click", function () { setzen(b, wert === n ? null : n); });
               reihe.appendChild(knopf);
             })(n);
             box.appendChild(reihe);
           });
+          if (alle) box.appendChild(h("p", { class: "bew-danke" }, [
+            h("span", { text: "Danke! Zählt ab sofort in der Rangliste." }),
+            h("a", { href: "#karte/pucks", text: "Rangliste ›" })]));
+          // Fassung 344: Wer ehrlich bewerten soll, will wissen, ob der
+          // Hallenwart oder der Kollege nebenan mitliest. Die App zeigt
+          // nur Mittelwerte - die Tabelle selbst ist fuer Freigeschaltete
+          // lesbar (v66), deshalb steht hier "die App zeigt", nicht mehr.
+          box.appendChild(h("p", { class: "meta bew-privat", text: "Die App zeigt Kollegen nur den Mittelwert, nicht wer wie bewertet hat." }));
         }
+        zuletzt = null;
         ziel.appendChild(box);
+      }
+      function setzen(b, n) {
+        ruckeln();
+        var zeile = { halle: halle, user_id: session.user.id, kennung: kennung || null, zeit: new Date().toISOString() };
+        BEWERTUNG.forEach(function (x) { zeile[x[0]] = meine[x[0]] || null; });
+        zeile[b[0]] = n;
+        // Fassung 343: sofort uebernehmen - wer Kabine und gleich danach
+        // Parken tippte, verlor die Kabine: das zweite Speichern ging noch
+        // vom alten Stand aus
+        var vorher = meine, vorherZeilen = zeilen;
+        meine = zeile; zuletzt = { feld: b[0], n: n };
+        zeilen = zeilen.filter(function (z) { return z.user_id !== session.user.id; }).concat(bewertet(zeile) ? [zeile] : []);
+        zeichnen();
+        // Fassung 344: alles zurueckgenommen - dann auch keine leere Zeile,
+        // die in der Rangliste als Bewertung mitzaehlt
+        var auftrag = bewertet(zeile)
+          ? sb.from("hallen_bewertung").upsert(zeile, { onConflict: "halle,user_id" })
+          : sb.from("hallen_bewertung").delete().eq("halle", halle).eq("user_id", session.user.id);
+        speichern(auftrag).then(function (r2) {
+          if (r2 && r2.error) {
+            meldung(fehlerText(r2.error), "warn");
+            if (meine === zeile) { meine = vorher; zeilen = vorherZeilen; zeichnen(); }
+            return;
+          }
+          kurzMeldung(n ? b[1] + ": " + BEWERTUNG_WORT[n] + " ✓" : b[1] + ": zurückgenommen", n ? "gut" : "");
+        });
       }
       zeichnen();
     }, function () {});
+  }
+
+  // Fassung 344: Steckbrief oben auf der Hallenseite - was man vor der
+  // Abfahrt wissen will, in einer Karte: wie die Halle abschneidet
+  // (Pucks, Platz in der Rangliste), was es zum Parken gibt und was
+  // zuletzt jemand eingetragen hat. Bewerten bleibt auf der Spielseite,
+  // dort weiss die App, dass man wirklich dort war.
+  function hallenSteckbrief(halle, ziel) {
+    leeren(ziel);
+    if (!halle || !session || !frei()) return;
+    var hinweiseDa = extrasLaden([{ halle: halle, beginn: "", paarung: "", gespann: [] }]).catch(function () { return false; });
+    Promise.all([hallenWertungen(), hinweiseDa]).then(function (e) {
+      if (!ziel.isConnected) return;
+      var alle = e[0] || {}, w = alle[halle];
+      var hinweise = (cache.hallen[halle] || []).slice().sort(function (a, b) {
+        return String(b.angelegt || "").localeCompare(String(a.angelegt || "")); });
+      // Der Link zur Rangliste steht in der Kopfzeile - neben der Zahl
+      // brach er "Platz 2 von 3 · 2 Bewertungen" auf zwei Zeilen um
+      var kopf = h("div", { class: "steckbrief-kopf" }, [h("h4", { class: "steckbrief-titel", text: "Auf einen Blick" })]);
+      if (w) kopf.appendChild(h("a", { class: "steckbrief-rang", href: "#karte/pucks", text: "Rangliste ›" }));
+      var box = h("div", { class: "karte steckbrief" }, [kopf]);
+      if (w) {
+        var namen = Object.keys(alle);
+        var platz = namen.filter(function (x) { return alle[x].gesamt > w.gesamt + 1e-9; }).length + 1;
+        box.appendChild(h("div", { class: "steckbrief-gesamt" }, [
+          h("b", { class: "steckbrief-zahl", text: w.gesamt.toFixed(1).replace(".", ",") }),
+          h("span", { class: "steckbrief-mitte" }, [puckLeiste(w.gesamt, true),
+            h("small", { class: "meta", text: (namen.length > 1 ? "Platz " + platz + " von " + namen.length + " · " : "")
+              + w.n + (w.n === 1 ? " Bewertung" : " Bewertungen") })])]));
+        var teile = h("div", { class: "steckbrief-teile" });
+        BEWERTUNG.forEach(function (b) {
+          if (!w[b[0]]) return;
+          teile.appendChild(h("span", { class: "steckbrief-teil" }, [h("small", { text: b[1] }),
+            h("b", { text: BEWERTUNG_WORT[Math.round(w[b[0]])] }), puckLeiste(w[b[0]])]));
+        });
+        box.appendChild(teile);
+      } else {
+        box.appendChild(h("p", { class: "meta", text: "Noch keine Bewertung. Die gibt man nach einem Spiel auf der Spielseite ab." }));
+      }
+      // Der Parktipp ist der neueste Hinweis, der vom Parken spricht -
+      // danach der neueste ueberhaupt, wenn es ein anderer ist
+      var park = hinweise.filter(function (n) { return /park/i.test(n.text || ""); })[0], neu = hinweise[0];
+      if (park) box.appendChild(steckbriefZeile("Parken", park));
+      if (neu && neu !== park) box.appendChild(steckbriefZeile("Zuletzt", neu));
+      if (hinweise.length) box.appendChild(h("button", { type: "button", class: "textknopf steckbrief-alle",
+        text: hinweise.length === 1 ? "Zum Hinweis ↓" : "Alle " + hinweise.length + " Hinweise ↓", onclick: function () {
+          var z = document.getElementById("halle-hinweise"); if (!z) return;
+          window.scrollTo(0, Math.max(0, z.getBoundingClientRect().top + window.scrollY - 70));
+        } }));
+      ziel.appendChild(box);
+    }, function () {});
+  }
+  function steckbriefZeile(titel, n) {
+    var t = String(n.text || "").replace(/\s+/g, " ").trim();
+    if (t.length > 140) t = t.slice(0, 136).replace(/\s+\S*$/, "") + " …";
+    var wann = n.angelegt ? new Date(n.angelegt).toLocaleDateString("de-DE") : "";
+    return h("div", { class: "steckbrief-zeile" }, [h("small", { class: "steckbrief-art", text: titel }),
+      h("span", null, [h("span", { text: t }), h("small", { class: "meta", text: [n.name, wann].filter(Boolean).join(" · ") })])]);
   }
 
   // ---- Hallen-Hinweise fuer die Hallen-Seite (index.html)
@@ -15317,7 +15445,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, adminSprung: adminSprung, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
