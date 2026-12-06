@@ -954,6 +954,9 @@
     if (text && !aktion && art !== "warn" && Date.now() < toastAktionBis) return;
     var t = el("toast");
     clearTimeout(toastTimer);
+    // Fassung 343: fehlerZeigen() setzt onclick nach dem Aufruf - ohne das
+    // kopierte (oder meldete) auch jede spaetere Meldung beim Antippen
+    t.onclick = null;
     toastAktionBis = aktion ? Date.now() + (aktion.dauer || 10000) : 0;
     if (!text) { toastZu(t); return; }
     // Fassung 325: eine Erfolgsmeldung ("... ✓") bekommt einen kurzen
@@ -1307,8 +1310,18 @@
   function fehlerZeigen(text) {
     letzterFehler = { zeit: new Date().toISOString(), text: text };
     var t = el("toast");
-    toast("Fehler: " + text.slice(0, 80) + " · antippen zum Kopieren", "warn");
+    // Fassung 343: Angemeldet fuehrt der Tipp gleich zu "Problem melden",
+    // der Fehlertext steht schon im Feld; Seite, Fassung und Geraet haengt
+    // das Formular selbst an. Ohne Konto bleibt es beim Kopieren.
+    var melden = sitzungVorhanden();
+    toast("Fehler: " + text.slice(0, 80) + (melden ? " · antippen zum Melden" : " · antippen zum Kopieren"), "warn");
     t.onclick = function () {
+      if (melden) {
+        t.onclick = null; toastZu(t);
+        try { sessionStorage.setItem("melden-vorlage", "Fehlermeldung der App: " + text.slice(0, 500) + "\n\nDas habe ich gerade gemacht: "); } catch (e) {}
+        location.hash = "mitglieder/melden";
+        return;
+      }
       var voll = diagnoseText() + "\n\nFehler:\n" + text;
       if (navigator.clipboard) navigator.clipboard.writeText(voll).then(function () { toast("Fehlerbericht kopiert ✓", "gut"); });
       t.onclick = null;
@@ -1319,9 +1332,19 @@
   function netzproblem(text) {
     return !navigator.onLine || /Failed to fetch|Load failed|NetworkError|network error|aborted|The operation was aborted/i.test(text || "");
   }
+  // Fassung 343: Brave auf dem iPhone zeigte gleich beim Oeffnen "Fehler:
+  // Script error." - so meldet der Browser einen Fehler in einem fremden
+  // Skript (eigene Einschuebe des Browsers, Erweiterungen, CDN), ohne
+  // Inhalt. Mit der App hat er nichts zu tun; der Fehlerbericht liess
+  // ihn schon seit 323 weg (FEHLER_LEISE), der Toast nicht.
+  function fremderFehler(e) {
+    if (!e || (e.target && e.target !== window)) return true;
+    if (FEHLER_LEISE.test(String(e.message || "").trim())) return true;
+    return !!e.filename && !/esrw\.app|localhost|127\.0\.0\.1/.test(e.filename);
+  }
   window.addEventListener("error", function (e) {
     var t = (e.message || "unbekannt") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "");
-    if (netzproblem(e.message)) return;
+    if (netzproblem(e.message) || fremderFehler(e)) return;
     fehlerZeigen(t);
   });
   window.addEventListener("unhandledrejection", function (e) {
@@ -2273,6 +2296,7 @@
         var bk = karteAbschnitt("Halle bewerten");
         // Die Spiel-ID bleibt die letzte Zeile der Seite
         if (idZeile.parentNode === inhalt) inhalt.insertBefore(bk, idZeile);
+        if (bewertenSprung) { bewertenSprung = false; zurBewertung(bk); }
         var bz = document.createElement("div"); bk.appendChild(bz);
         ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
           if (st.eingerichtet && st.session && window.Mitglieder.hallenBewertung) window.Mitglieder.hallenBewertung(s.halle, bz, kennungVon(s), true);
@@ -2295,6 +2319,22 @@
       sprungleiste("spiel-sprung", "spiel", punkte);
     }, 900);
     window.scrollTo(0, 0);
+  }
+
+  // Fassung 343: Der Chip "Halle bewerten" fuehrte auf die Spielseite und
+  // liess einen oben bei Halle und Anfahrt stehen - die Bewertung lag
+  // drei Bildschirme tiefer. Jetzt rollt die Seite hin: einmal sofort,
+  // einmal nach der Sprungleiste (900 ms), die oben noch Platz nimmt.
+  var bewertenSprung = false;
+  function zurBewertung(karte) {
+    var ziel = null;
+    function hin() {
+      if (!karte.isConnected || karte.classList.contains("versteckt")) return;
+      if (ziel !== null && Math.abs(window.scrollY - ziel) > 40) return;   // schon selbst gerollt
+      ziel = Math.max(0, karte.getBoundingClientRect().top + window.scrollY - 70);
+      window.scrollTo(0, ziel);
+    }
+    setTimeout(hin, 80); setTimeout(hin, 1000);
   }
 
   // Admin-Formular auf der Spielseite: Halle, Anstoss, Treffpunkt, Hinweis, Absage
@@ -3371,7 +3411,7 @@
     if (heldEl && heldEl.parentNode && leiste.previousSibling !== heldEl) heldEl.parentNode.insertBefore(leiste, heldEl.nextSibling);
     if (!profil || profil.slug !== p.slug) leiste.innerHTML = "";
     // Halle bewerten: das eigene Spiel der letzten drei Tage, wenn die
-    // Halle von mir noch keine Sterne hat
+    // Halle von mir noch keine Bewertung hat
     if (profil && profil.slug === p.slug && funktion("hallen") && sitzungVorhanden()) {
       var jetztMs = Date.now();
       var frisch = (p.spiele || []).filter(function (s) {
@@ -3381,7 +3421,8 @@
         return st.eingerichtet && st.session && window.Mitglieder.meineBewertungen ? window.Mitglieder.meineBewertungen() : null;
       }).then(function (hallen) {
         if (!hallen || hallen[frisch.halle] || !leiste.isConnected) return;
-        aufgabeChip(leiste, "Halle bewerten", frisch.halle, "#spiel/" + encodeURIComponent(kennungVon(frisch)), "gelb");
+        aufgabeChip(leiste, "Halle bewerten", frisch.halle, "#spiel/" + encodeURIComponent(kennungVon(frisch)), "gelb",
+          function () { bewertenSprung = true; });
       }).catch(function () {});
     }
     if (profil && profil.slug === p.slug && funktion("statistik")) {
@@ -6089,7 +6130,7 @@
         var sp2 = document.createElement("span"); sp2.textContent = "Von zu Hause: " + kmDeutsch(sk.km) + " km, ca. " + mitPuffer(sk).minuten + " Min. (" + verkehrText() + ")."; h.appendChild(sp2); st.appendChild(h);
       });
       if (funktion("hallen")) window.Mitglieder.hallenHinweise(name, hw);
-      // Sterne (v66): auf der Hallenseite der Mittelwert, die eigene
+      // Bewertung (v66): auf der Hallenseite der Mittelwert, die eigene
       // Bewertung gibt man auf der Spielseite ab - dort weiss die App,
       // dass man wirklich dort war.
       if (funktion("hallen") && el("halle-bewertung")) window.Mitglieder.hallenBewertung(name, el("halle-bewertung"), null, false);
@@ -7277,7 +7318,7 @@
   var MEHR_FARBEN = { "#archiv": "blau", "#statistik": "lila", "#aenderungen": "orange", "#mitglieder/notizen": "gelb",
     "#rechnung": "gruen", "#regeln": "tuerkis", "#rechner": "lila", "#mitfahren": "tuerkis", "#mitglieder/kollegen": "blau",
     "#mitglieder/info": "orange", "#mitglieder/frei": "pink", "#karte": "rot", "#einstellungen": "grau",
-    "#mitglieder/admin": "grau", "#mitglieder/melden": "rot", "#anleitung": "gelb", "tutorial/": "gelb", "#status": "grau", "#mitglieder": "blau" };
+    "#mitglieder/admin": "grau", "#mitglieder/melden": "rot", "#neu-laden": "grau", "#anleitung": "gelb", "tutorial/": "gelb", "#status": "grau", "#mitglieder": "blau" };
   MEHR_FARBEN[FREISCHALTUNG_URL] = "orange";
   // Leer seit Fassung 308 (Nutzer): "Selten gebraucht" klappte Statistik,
   // Verfuegbarkeit, Anleitung und Diagnose weg - man suchte sie und fand
@@ -7314,6 +7355,7 @@
       // Weiterschicken an jemanden, der die App noch nicht hat.
       ["tutorial/", "i-buch", "Anleitung zum Nachlesen", "Ausführlich als eigene Seite, auch zum Weiterschicken"],
       ["#status", "i-check", "Diagnose", "F\u00fcr die Fehlersuche"],
+      ["#neu-laden", "i-neuladen", "App neu laden", "Fassung " + APP_VERSION + ". Holt die neueste, wenn etwas alt aussieht"],
       sitzungVorhanden() ? ["#mitglieder/melden", "i-chat", "Problem melden", "Mit Bildschirmfoto, Seite und Fassung gehen mit"] : null
     ];
     var links = {}, selten = [];
@@ -8421,14 +8463,66 @@
     var oben = div.getBoundingClientRect().top + window.scrollY;
     var frei = unten - oben - (legende ? legende.offsetHeight + 8 : 0) - 12;
     var neu = Math.max(260, Math.round(frei));
+    // Mit Rangliste darunter nicht den ganzen Schirm - sonst sieht man sie nicht
+    if (el("karte").querySelector(".karten-rang")) neu = Math.min(neu, 320);
     if (Math.abs(neu - div.offsetHeight) < 2) return false;
     div.style.height = neu + "px";
     return true;
   }
   // "meine": die Hallen, in denen man schon gepfiffen hat (Fassung 322).
   // Die Zahl je Halle kommt aus der eigenen Statistik (hallen_alle).
+  // Fassung 343: Hallen nach Pucks - Farbe nach dem Mittel aus Kabine,
+  // Parken und Eis aller Bewertungen, darunter die Rangliste.
+  function puckFarbe(g) { return g >= 4 ? "#1d8a4a" : g >= 3 ? "#d99a00" : "#c0392b"; }
+  function puckRangliste(wertung) {
+    var box = document.createElement("div"); box.className = "karte karten-rang";
+    var h4 = document.createElement("h4"); h4.textContent = "Rangliste der Hallen"; box.appendChild(h4);
+    var chips = document.createElement("div"); chips.className = "rang-chips";
+    var liste = document.createElement("ol"); liste.className = "rang-liste";
+    var wahl = "gesamt";
+    [["gesamt", "Gesamt"], ["kabine", "Kabine"], ["parken", "Parken"], ["eis", "Eis"]].forEach(function (x) {
+      var c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = x[1]; c._w = x[0];
+      c.addEventListener("click", function () { wahl = x[0]; zeichnen(); });
+      chips.appendChild(c);
+    });
+    function zeichnen() {
+      Array.prototype.forEach.call(chips.children, function (c) {
+        var an = c._w === wahl; c.classList.toggle("aktiv", an); c.setAttribute("aria-pressed", an ? "true" : "false");
+      });
+      liste.innerHTML = "";
+      var namen = Object.keys(wertung).filter(function (n) { return wertung[n][wahl] != null; }).sort(function (a, b) {
+        return wertung[b][wahl] - wertung[a][wahl] || wertung[b].n - wertung[a].n || a.localeCompare(b, "de");
+      });
+      if (!namen.length) {
+        var leer = document.createElement("li"); leer.className = "meta";
+        leer.textContent = "Noch keine Halle bewertet. Bewerten geht nach einem eigenen Spiel auf der Spielseite.";
+        liste.appendChild(leer); return;
+      }
+      namen.forEach(function (n) {
+        var w = wertung[n];
+        var li = document.createElement("li"), a = document.createElement("a");
+        a.className = "rang-zeile"; a.href = "#halle/" + hallenSlug(n);
+        var nm = document.createElement("span"); nm.className = "rang-name"; nm.textContent = n;
+        var sm = document.createElement("small"); sm.textContent = w.n + (w.n === 1 ? " Bewertung" : " Bewertungen"); nm.appendChild(sm);
+        var wert = document.createElement("b"); wert.className = "rang-wert";
+        if (window.Mitglieder && window.Mitglieder.bewPuck) wert.appendChild(window.Mitglieder.bewPuck());
+        wert.appendChild(document.createTextNode(w[wahl].toFixed(1).replace(".", ",")));
+        a.appendChild(nm); a.appendChild(wert); li.appendChild(a); liste.appendChild(li);
+      });
+    }
+    box.appendChild(chips); box.appendChild(liste); zeichnen();
+    var nach = el("karte").querySelector(".karten-legende") || el("karte-div");
+    nach.parentNode.insertBefore(box, nach.nextSibling);
+  }
   function zeigeKarte(modus) {
     ansicht("karte"); aktuell = null; window.scrollTo(0, 0);
+    var altRang = el("karte").querySelector(".karten-rang"); if (altRang) altRang.remove();
+    var wertungHolen = modus === "pucks" && sitzungVorhanden() && funktion("hallen")
+      ? ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+          .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.hallenWertungen ? window.Mitglieder.hallenWertungen() : null; })
+          .catch(function () { return null; })
+      : Promise.resolve(null);
+    if (modus === "pucks" && !sitzungVorhanden()) toast("Die Bewertungen der Kollegen gibt es nach der Anmeldung.", "");
     var ich = profil && personMit(profil.slug), st = ich && ich.statistik;
     var besucht = null;
     if (modus === "meine") {
@@ -8438,7 +8532,9 @@
     }
     el("karte-unter").textContent = besucht ? "deine Hallen aus dem Archiv" : "alle Hallen aus den Einteilungen";
     var div = el("karte-div");
-    ladeLeaflet().then(function (L) {
+    Promise.all([ladeLeaflet(), wertungHolen]).then(function (lw) {
+      var L = lw[0], wertung = lw[1];
+      if (wertung) el("karte-unter").textContent = "Hallen nach Pucks, bewertet von Kollegen";
       if (karteObjekt) { karteObjekt.remove(); karteObjekt = null; }
       div.innerHTML = "";
       // Oben links erreicht ein Daumen auf einem langen Telefon nicht.
@@ -8461,6 +8557,22 @@
       }
       hallenNamen.forEach(function (name) {
         var k = daten.hallen[name]; if (!k) return;
+        if (wertung) {
+          var w = wertung[name];
+          var pc = L.circleMarker([k[0], k[1]], { radius: w ? 9 : 4, color: "#ffffff", fillColor: w ? puckFarbe(w.gesamt) : LEER,
+            fillOpacity: w ? .95 : .6, weight: 2 }).addTo(m);
+          var pi = document.createElement("div");
+          var pb = document.createElement("b"); pb.textContent = name; pi.appendChild(pb);
+          var pt = document.createElement("div");
+          pt.textContent = w ? ["kabine", "parken", "eis"].filter(function (x) { return w[x] != null; }).map(function (x) {
+            return { kabine: "Kabine", parken: "Parken", eis: "Eis" }[x] + " " + w[x].toFixed(1).replace(".", ",");
+          }).join(" · ") + " (" + w.n + ")" : "noch nicht bewertet";
+          pi.appendChild(pt);
+          var pa = document.createElement("a"); pa.href = "#halle/" + hallenSlug(name); pa.textContent = "Hallen-Seite ›"; pi.appendChild(pa);
+          pc.bindPopup(pi);
+          punkte.push([k[0], k[1]]);
+          return;
+        }
         if (besucht) {
           var n = besucht[name] || 0;
           var bc = L.circleMarker([k[0], k[1]], { radius: n ? Math.min(15, 6 + Math.round(Math.sqrt(n) * 2)) : 4, color: "#ffffff",
@@ -8486,8 +8598,16 @@
         c.bindPopup(inhalt);
         punkte.push([k[0], k[1]]);
       });
-      if (besucht) kartenLegende(null, null, null, [[GEPFIFFEN, "schon gepfiffen (größer = öfter)"], [LEER, "noch nicht"], ["#d97706", "zu Hause"]], "alle");
+      if (wertung) {
+        kartenLegende(null, null, null, [["#1d8a4a", "gut (ab 4)"], ["#d99a00", "mittel (3 bis 4)"], ["#c0392b", "schwach (unter 3)"],
+          [LEER, "nicht bewertet"], ["#d97706", "zu Hause"]], "alle");
+        puckRangliste(wertung);
+      } else if (besucht) kartenLegende(null, null, null, [[GEPFIFFEN, "schon gepfiffen (größer = öfter)"], [LEER, "noch nicht"], ["#d97706", "zu Hause"]], "alle");
       else kartenLegende(MEIN, ANDERE, LEER, null, st && (st.hallen_alle || st.hallen) ? "meine" : null);
+      if (!wertung && sitzungVorhanden() && funktion("hallen")) {
+        var lg = el("karte").querySelector(".karten-legende");
+        if (lg) { var pw = document.createElement("a"); pw.className = "karten-wechsel"; pw.href = "#karte/pucks"; pw.textContent = "Nach Pucks ›"; lg.appendChild(pw); }
+      }
       function fertig(heim) {
         if (heim) {
           var hm = L.circleMarker([heim.lat, heim.lon], { radius: 8, color: "#fff", fillColor: "#d97706", fillOpacity: 1, weight: 3 }).addTo(m).bindPopup("Zuhause");
@@ -8497,7 +8617,7 @@
           // zu Hause". Die Unterzeile sagte dann nicht mehr, was die Seite
           // zeigt, sondern was einmal dazukam - und zurueckgesetzt hat sie
           // niemand. Die Ringe sind ein Zusatz, kein Thema der Seite.
-          el("karte-unter").textContent = (besucht ? el("karte-unter").textContent : "alle Hallen") + " · Ringe 25 und 50 km von zu Hause";
+          el("karte-unter").textContent = (besucht || wertung ? el("karte-unter").textContent : "alle Hallen") + " · Ringe 25 und 50 km von zu Hause";
         }
         // Nah ranzoomen: mit Heimat die Hallen im Umkreis von 120 km, sonst der
         // Kern der Hallen. Ohne das zieht ein einzelnes Auswaertsspiel (Berlin)
@@ -8782,7 +8902,24 @@
   }
   window.addEventListener("resize", kalenderSpalte);
 
+  // Fassung 343: "App neu laden" unter Mehr. Wer etwas Altes sieht, musste
+  // bisher die App schliessen oder den Browser-Speicher leeren. Hier: Service
+  // Worker abmelden, Zwischenspeicher leeren, Seite frisch holen. Anmeldung
+  // und Einstellungen liegen im localStorage und bleiben.
+  function appNeuLaden() {
+    try { history.replaceState(null, "", "#mehr"); } catch (e) {}
+    if (!navigator.onLine) { toast("Ohne Netz geht das nicht - sonst stünde die App offline leer da.", "warn"); ausHash(); return; }
+    toast("Lade die neueste Fassung …", "");
+    var sw = navigator.serviceWorker && navigator.serviceWorker.getRegistrations
+      ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })
+      : Promise.resolve();
+    var ca = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+    Promise.all([sw, ca]).catch(function () {})
+      .then(function () { return fetch("./", { cache: "reload" }).catch(function () {}); })
+      .then(function () { location.reload(); });
+  }
   function ausHash() {
+    if (location.hash === "#neu-laden") { appNeuLaden(); return; }
     // Ohne geladene Daten gibt es nur den Anmeldeschirm. Steht er schon da,
     // bleibt er stehen - sonst ginge beim Tippen die Eingabe verloren.
     if (!daten) { if (el("mitglieder").classList.contains("versteckt")) anmeldeschirm(); return; }
@@ -8795,7 +8932,7 @@
       location.replace(naechstes ? "#spiel/" + encodeURIComponent(kennungVon(naechstes)) : "#start");
       return;
     }
-    var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "karte/meine": "hallen", "statistik": "statistik" };
+    var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "karte/meine": "hallen", "karte/pucks": "hallen", "statistik": "statistik" };
     var schl = gesperrt[slug] || (slug.indexOf("statistik/") === 0 ? "statistik" : null) || (slug.indexOf("mitglieder/notizen/") === 0 ? "notizen" : null);
     if (schl && !funktion(schl)) { toast("Zurzeit abgeschaltet: " + FUNKTIONEN.filter(function (f) { return f[0] === schl; })[0][1] + ".", "warn"); location.hash = slug.indexOf("mitglieder") === 0 ? "mitglieder" : "mehr"; return; }
     if (gesperrtFuerMich(slug)) { zeigeSperre(slug); return; }
@@ -8832,12 +8969,21 @@
         .then(function () { return window.Mitglieder.rechnungSprung(rk); }).catch(function () {});
       location.hash = "mitglieder/abrechnung"; return;
     }
+    // Fassung 343: #mitglieder/admin/<bereich> - der Pflege-Push oeffnet
+    // gleich den Bereich, um den es geht, statt der Admin-Startseite
+    if (slug.indexOf("mitglieder/admin/") === 0) {
+      var ab = slug.slice(17);
+      ladeMitglieder().then(function (M) { if (M.adminSprung) M.adminSprung(ab); }).catch(function () {});
+      location.replace("#mitglieder/admin");
+      return;
+    }
     if (slug.indexOf("abrechnen/") === 0) { var kz = decodeURIComponent(slug.slice(10)); ladeMitglieder().then(function (M) { M.abrechnungSprung(kz); }).catch(function () {}); location.hash = "mitglieder/abrechnung"; return; }
     if (slug === "mitfahren") { if (!funktion("mitfahren")) { location.hash = "mehr"; return; } zeigeMitfahren(); return; }
     if (slug === "anleitung") { location.hash = "mehr"; tourOeffnen("alles"); return; }
     if (slug === "suche") { zeigeAuswahl("suche"); return; }
     if (slug === "karte") { zeigeKarte(); return; }
     if (slug === "karte/meine") { zeigeKarte("meine"); return; }
+    if (slug === "karte/pucks") { zeigeKarte("pucks"); return; }
     if (slug === "regeln") { if (!funktion("regeln")) { location.hash = "mehr"; return; } zeigeRegeln(); return; }
     if (slug === "rechner") { if (!funktion("rechner")) { location.hash = "mehr"; return; } zeigeRechner(); return; }
     if (slug.indexOf("spiel/") === 0) { zeigeSpiel(decodeURIComponent(slug.slice(6))); return; }

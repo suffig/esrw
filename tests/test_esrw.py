@@ -97,6 +97,11 @@ def test_hallen():
          "Eishalle Brehmstraße", "'in Ort' mit Tippfehler"),
         ("U17 FS: Herner EV - Krefelder EV in Düsseldorf Brehmstr",
          "Eishalle Brehmstraße", "'in Ort Zusatz'"),
+        # Fassung 343: echter Name aus dem Pflege-Push vom 04.12.
+        ("U13 LL: SpG Kristall Lippstadt / Soester EG - GSC Moers",
+         "Der Eisschuppen Lippstadt", "SpG: Ort des ersten Vereins"),
+        ("U15 LL: SpG Soester EG / Kristall Lippstadt - GSC Moers",
+         "Eissportzentrum Möhnesee", "SpG: erster Verein ist Gastgeber"),
     ]
     for begegnung, halle_soll, warum in erwartet:
         halle, heim, gast, erkannt = E.finde_halle(begegnung, venues)
@@ -291,6 +296,27 @@ def test_pflege_hinweis():
            str(P.pflege_empfaenger(adm)))
     pruefe(P.pflege_empfaenger([{"id": "b", "einstellungen": {"pushpflege": "0"}}]) == [], "Betreiber kann abschalten")
     pruefe(P.pflege_empfaenger([]) == [], "ohne Admins niemand")
+    # Fassung 343: die echten Namen aus dem Push vom 04.12. - die
+    # Pflegeseite zeigte sie mit Anschrift, Python kannte SpG, "/", "1c"
+    # und die Aliase nicht
+    vorschlag = {"vereine": [{"verein": "Düsseldorfer EG"}, {"verein": "ESV Grizzlys Bergkamen"},
+                             {"verein": "EHC Gelsenkirchen"}, {"verein": "GSC Moers"}],
+                 "aliase": {"ESV Bergkamen": "ESV Grizzlys Bergkamen", "Moerser SC": "GSC Moers"}}
+    echt = {"spiele": [spiel(2, "Düsseldorfer EG 1c – Neuer EC"), spiel(2, "ESV Grizzlys Bergkamen 1c – X"),
+                       spiel(3, "SpG EHC Gelsenkirchen / Herner EV 1b – X"), spiel(4, "SpG GSC Moers 1b – X"),
+                       spiel(4, "ESV Bergkamen U15 – X"), spiel(5, "Dusseldorfer EG – X"), spiel(5, "Finale – X")]}
+    adr = ["Düsseldorfer EG", "ESV Grizzlys Bergkamen", "EHC Gelsenkirchen", "GSC Moers"]
+    pruefe(P.pflege_hinweis(echt, adr, vorschlag, 0, jetzt) is None, "Teamnamen, SpG, Alias, Tippfehler: alles bekannt",
+           str(P.pflege_hinweis(echt, adr, vorschlag, 0, jetzt)))
+    o = P.pflege_hinweis(echt, adr[1:], vorschlag, 0, jetzt)
+    pruefe(o and "1 Heimverein(e) ohne Anschrift: Düsseldorfer EG" in o[1]["text"],
+           "fehlt eine: einmal, unter dem Vereinsnamen", o and o[1]["text"])
+    pruefe(P._verein_haupt("SpG EHC Gelsenkirchen / Herner EV 1b") == "EHC Gelsenkirchen", "SpG: erster Verein")
+    pruefe(o and o[1]["url"] == "./#mitglieder/admin/adressen", "Tipp oeffnet die Anschriften", o and o[1]["url"])
+    pruefe(P.pflege_hinweis(echt, adr[1:], dict(vorschlag, keine_vereine=["Düsseldorfer EG"]), 0, jetzt) is None,
+           "ignorierter Verein (v76) faellt auch mit Teamzusatz und Tippfehler heraus")
+    pruefe(P.pflege_hinweis(daten, ["EV Bekannt"], {}, 1, jetzt)[1]["url"] == "./#mitglieder/admin/hallen",
+           "Halle fehlt: Tipp oeffnet Hallen und Zuordnung")
 
 
 def test_archivschluessel():

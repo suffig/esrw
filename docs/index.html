@@ -4580,11 +4580,13 @@
   .bewertung-mittel { display:flex; gap:8px; flex-wrap:wrap; }
   .bewertung-wert { flex:1 1 80px; padding:8px 10px; border-radius:12px; background:var(--karte); display:flex; flex-direction:column; }
   .bewertung-wert small { color:var(--dim); font-size:var(--s-xs); }
-  .bewertung-wert b { font-size:var(--s-xl); color:#d99a00; }
+  .bewertung-wert b { font-size:var(--s-xl); color:var(--text); display:flex; align-items:center; gap:6px; }
+  .bewertung-wert .bew-puck { width:24px; height:16px; flex:none; }
   .bewertung-reihe { display:flex; align-items:center; gap:2px; }
   .bewertung-reihe > span { flex:0 0 64px; font-weight:600; font-size:var(--s-s); }
-  .bewertung-reihe .stern { width:44px; height:44px; border:0; background:none; font-size:1.5rem; color:var(--linie); cursor:pointer; padding:0; }
-  .bewertung-reihe .stern.an { color:#f5b301; }
+  .bewertung-reihe .bew-knopf { width:44px; height:44px; border:0; background:none; color:var(--linie); cursor:pointer; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+  .bewertung-reihe .bew-puck { width:30px; height:20px; transition:transform .12s; }
+  .bewertung-reihe .bew-knopf:active .bew-puck { transform:scale(.88); }
   /* Fassung 322: Meilenstein-Karte und Kartenwechsel */
   .meilenstein { padding:16px; background:linear-gradient(135deg, var(--akzent), #7b3fd0); color:#fff; border:0; }
   .meilenstein b { display:block; font-size:var(--s-3xl); font-weight:800; }
@@ -4685,10 +4687,17 @@
      dunklen Thema hell - helle Schrift auf Weiss, Kontrast 1,3 */
   .meilenstein .zweit button.haupt { background:#fff; color:#3b1f6e; }
 
-  /* Leere Sterne der Hallenbewertung standen in var(--linie) auf der
-     Karte - im hellen Thema fast unsichtbar */
-  .bewertung-reihe .stern { color:color-mix(in srgb, var(--text) 26%, transparent); }
-  .bewertung-reihe .stern.an { color:#f5b301; }
+  /* Leere Pucks der Hallenbewertung (bis 343 Sterne) standen in
+     var(--linie) auf der Karte - im hellen Thema fast unsichtbar.
+     Ein voller Puck ist schwarz. */
+  .bewertung-reihe .bew-knopf { color:color-mix(in srgb, var(--text) 26%, transparent); }
+  /* leer: nur der Umriss - gefuellt-grau stand im dunklen Thema heller da als der volle schwarze */
+  .bewertung-reihe .bew-knopf:not(.an) .bew-puck path,
+  .bewertung-reihe .bew-knopf:not(.an) .bew-puck ellipse { fill:none; stroke:currentColor; stroke-width:1.2; }
+  .bewertung-reihe .bew-knopf.an, .bewertung-wert .bew-puck { color:#15171c; }
+  /* Ein Puck ist schwarz - im dunklen Thema traegt ihn ein heller Rand
+     (var(--text) ist dort hell, im hellen Thema verschwindet er im Schwarz) */
+  .bewertung-reihe .bew-knopf.an .bew-puck, .bewertung-wert .bew-puck { stroke:color-mix(in srgb, var(--text) 85%, transparent); stroke-width:1; }
 
   /* Ein Kartenabstand: 12 px wie auf Start, Profil und in der Pflege.
      Statistik und Spielseite hatten 8 px, die Kennzahlen 10 px. */
@@ -5211,6 +5220,22 @@
      liess die Pille rechts aus der Karte ragen, abgeschnitten ohne Zeichen.
      Jetzt schrumpft sie nur, wenn es eng wird, und endet dann auf "...". */
   .kopfzeile > .liga { flex-shrink:1; min-width:3.5em; text-overflow:ellipsis; }
+  /* Fassung 343: Rangliste der Hallen nach Pucks (#karte/pucks) */
+  .karten-rang { margin-top:12px; padding:12px 14px; }
+  .karten-rang h4 { margin:0 0 8px; }
+  .rang-chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 6px; }
+  .rang-chips .chip.aktiv { background:var(--akzent); color:var(--akzent-text); border-color:var(--akzent); }
+  .rang-liste { list-style:none; margin:0; padding:0; counter-reset:rang; }
+  .rang-liste li { counter-increment:rang; border-top:1px solid var(--linie); }
+  .rang-liste li:first-child { border-top:0; }
+  .rang-liste li.meta { counter-increment:none; padding:8px 0; }
+  .rang-zeile { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 0; color:inherit; text-decoration:none; }
+  .rang-zeile::before { content:counter(rang); flex:0 0 1.6em; text-align:right; font-weight:700; color:var(--dim); }
+  .rang-name { flex:1; min-width:0; font-weight:600; overflow-wrap:anywhere; }
+  .rang-name small { display:block; color:var(--dim); font-size:var(--s-xs); font-weight:500; }
+  .rang-wert { display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:1.05rem; }
+  .rang-wert .bew-puck { width:22px; height:15px; color:#15171c; stroke:color-mix(in srgb, var(--text) 85%, transparent); stroke-width:1; }
+  .bew-rang-link { display:inline-flex; align-items:center; min-height:44px; font-weight:700; }
 </style>
 </head>
 <body>
@@ -5683,6 +5708,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=342"></script>
+<script src="app.js?v=343"></script>
 </body>
 </html>

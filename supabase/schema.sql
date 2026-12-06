@@ -3719,3 +3719,27 @@ do $$ begin
     alter table public.spielzeiten add constraint spielzeiten_pkey primary key (saison, liga);
   end if;
 end $$;
+
+
+-- ======================================================================
+-- v76: Vereine ohne Rechnung (Fassung 343)
+-- ======================================================================
+--
+-- Turnier- und Auswahlteams bekommen keine Rechnung. Bis jetzt standen
+-- sie nur in docs/vereine-vorschlag.json (keine_vereine) - was dort
+-- fehlte, meldeten Pflegeseite und Pflege-Push fuer immer als Verein ohne
+-- Anschrift. Jetzt laesst sich ein Verein in der App ignorieren
+-- (Admin -> Vereinsanschriften). Lesen alle Freigeschalteten (die
+-- Rechnungsvorschlaege brauchen es), pflegen wer Stammdaten darf.
+create table if not exists public.vereine_ignoriert (
+  verein       text primary key,
+  angelegt     timestamptz not null default now(),
+  angelegt_von uuid references auth.users(id) on delete set null
+);
+alter table public.vereine_ignoriert enable row level security;
+drop policy if exists "Ignorierte lesen"   on public.vereine_ignoriert;
+drop policy if exists "Ignorierte pflegen" on public.vereine_ignoriert;
+create policy "Ignorierte lesen"   on public.vereine_ignoriert for select to authenticated
+  using (public.ist_freigeschaltet());
+create policy "Ignorierte pflegen" on public.vereine_ignoriert for all to authenticated
+  using (public.obmann_darf('stammdaten')) with check (public.obmann_darf('stammdaten'));

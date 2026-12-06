@@ -427,6 +427,9 @@ def finde_halle(begegnung, venues):
             return None, heim, gast, False
 
     # 2) Heimverein, notfalls ohne Mannschafts-Zusatz, zuletzt mit Tippfehler
+    spg = _spg_halle(heim, vereine, orte, hallen)
+    if spg:
+        return spg, heim, gast, True
     nah = _heim_halle_nah(heim, vereine, hallen)
     if nah and not _heim_halle(heim, vereine, hallen):
         return nah, heim, gast, True
@@ -462,6 +465,29 @@ def _heim_halle_nah(heim, vereine, hallen):
     if _kuerzel(" ".join(worte)) and _kuerzel(nah[0]) and _kuerzel(" ".join(worte)) != _kuerzel(nah[0]):
         return None
     return hallen.get(vereine[nah[0]])
+
+
+def _spg_halle(heim, vereine, orte, hallen):
+    """Fassung 343: "SpG Kristall Lippstadt / Soester EG" blieb ohne Halle -
+    das Wortkuerzen von hinten trifft weder "Kristall Lippstadt" (steht nur
+    als Ort) noch "Soester EG" (steht hinter dem "/"). Gastgeber ist der
+    erste Verein: zuerst er als Verein, dann sein Ort (letztes Wort), erst
+    danach die anderen der Spielgemeinschaft. Nur mit "SpG" davor - "NEV/BW"
+    ist eine Auswahl ohne eigene Halle."""
+    spg = re.match(r"(SpG|Spielgemeinschaft)\.?\s+", heim, re.I)
+    if not spg:
+        return None
+    teile = [t.strip() for t in re.split(r"\s*/\s*", heim[spg.end():]) if t.strip()]
+    for t in teile:
+        halle = _heim_halle(t, vereine, hallen)
+        if halle:
+            return halle
+        worte = _ohne_suffixe(t.split())
+        if len(worte) > 1:
+            schluessel = orte.get(nkey(worte[-1]))
+            if schluessel and schluessel in hallen:
+                return hallen[schluessel]
+    return None
 
 
 def _heim_halle(heim, vereine, hallen):

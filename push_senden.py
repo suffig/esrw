@@ -406,17 +406,85 @@ def erinnerungen(person, profil, jetzt, schon):
     return heraus
 
 
+# Fassung 343: Die Vereinsfrage rechnet jetzt wie die Pflegeseite
+# (vereinHaupt, vereinSchluessel, vereinNaechster, vereinKanon in
+# mitglieder.js). Bis dahin kannte Python weder "SpG", noch "/", noch
+# "1c", noch Aliase auf Teamnamen - die Seite sagte "alles ok", der Push
+# meldete "Duesseldorfer EG 1c" und "SpG GSC Moers 1b" ohne Anschrift.
+def _verein_haupt(name):
+    n = re.sub(r"\s*!+\s*$", "", re.sub(r"\s+", " ", name or "")).strip()
+    n = re.sub(r"\s+[-–]$", "", n).strip()
+    # Spielgemeinschaft: die Rechnung geht an den ersten, gastgebenden
+    # Verein. Nur "SpG" - "SG" steht oft fest im Vereinsnamen.
+    n = re.sub(r"^(SpG|Spielgemeinschaft)\.?\s+", "", n, flags=re.I)
+    if n.find("/") > 0:
+        n = re.split(r"\s*/\s*", n)[0]
+    while True:
+        neu = re.sub(r"\s+(1[a-e]|U\s?\d{1,2}|II|III|IV|Damen|Frauen)$", "", n, flags=re.I).strip()
+        if neu == n:
+            return n
+        n = neu
+
+
 def _verein_schluessel(name):
-    """Grob wie vereinKanon() in mitglieder.js: Mannschaftszusatz weg,
-    klein, nur Buchstaben und Ziffern. Fuer die Frage "steht der Verein in
-    der Anschriftenliste?" - nicht fuer die Zuordnung selbst."""
-    t = re.sub(r"\s+[-–]\s*$", "", name or "").strip()
-    for _ in range(3):
-        t = re.sub(r"\s+(1b|2b|[IV]{1,3}|\d|U\s?\d{2}|Damen|Frauen|Senioren|Junioren|Jugend)$", "", t, flags=re.I)
-    t = t.lower()
+    t = (name or "").lower()
     for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
         t = t.replace(a, b)
-    return re.sub(r"[^a-z0-9]+", "", t)
+    t = re.sub(r"e\.\s?v\.?$", "", t)
+    return re.sub(r"[^a-z0-9]", "", t)
+
+
+def _abstand(a, b):
+    vor = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        jetzt = [i]
+        for j in range(1, len(b) + 1):
+            jetzt.append(min(vor[j] + 1, jetzt[j - 1] + 1, vor[j - 1] + (a[i - 1] != b[j - 1])))
+        vor = jetzt
+    return vor[len(b)]
+
+
+def _verein_kuerzel(name):
+    return " ".join(re.findall(r"\b(E[A-Z]{0,3}|SC|SG|SPG|TUS|TSV)\b", (name or "").upper()))
+
+
+def verein_kanon_rechner(vorschlag):
+    """Gibt kanon(name) zurueck: der Name, unter dem die Anschrift steht.
+    Alias, sonst ein offensichtlicher Tippfehler eines bekannten Vereins
+    (ein Zeichen, ab zwoelf Zeichen zwei, eindeutig, gleiches Kuerzel)."""
+    vorschlag = vorschlag or {}
+    aliase = vorschlag.get("aliase") or {}
+    bekannt = {}
+    for n in [v.get("verein") for v in vorschlag.get("vereine") or []] + list(aliase.values()):
+        h = _verein_haupt(n)
+        k = _verein_schluessel(h)
+        if k and k not in bekannt:
+            bekannt[k] = h
+    alias = {_verein_schluessel(_verein_haupt(a)): b for a, b in aliase.items()}
+
+    def naechster(name):
+        k = _verein_schluessel(name)
+        if k in bekannt:
+            return bekannt[k]
+        if len(k) < 6:
+            return None
+        grenze = 2 if len(k) >= 12 else 1
+        nah = sorted((_abstand(k, b), b) for b in bekannt if abs(len(b) - len(k)) <= grenze)
+        if not nah or nah[0][0] > grenze or (len(nah) > 1 and nah[1][0] == nah[0][0]):
+            return None
+        a, b2 = _verein_kuerzel(name), _verein_kuerzel(bekannt[nah[0][1]])
+        if a and b2 and a != b2:
+            return None
+        return bekannt[nah[0][1]]
+
+    def kanon(name):
+        h = _verein_haupt(name)
+        a = alias.get(_verein_schluessel(h))
+        if a:
+            return a
+        nah = naechster(h)
+        return (alias.get(_verein_schluessel(nah)) or nah) if nah else h
+    return kanon
 
 
 def pflege_empfaenger(admins):
@@ -446,11 +514,10 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, sais
     sagt. Gibt (schluessel, nutzlast) oder None."""
     bis = jetzt + timedelta(days=14)
     hallen, vereine = set(), set()
-    bekannt = {_verein_schluessel(v) for v in adressen}
-    aliase = (vorschlag or {}).get("aliase") or {}
-    for alt, neu in aliase.items():
-        if _verein_schluessel(neu) in bekannt:
-            bekannt.add(_verein_schluessel(alt))
+    kanon = verein_kanon_rechner(vorschlag)
+    bekannt = set()
+    for v in adressen:
+        bekannt |= {_verein_schluessel(v), _verein_schluessel(_verein_haupt(v)), _verein_schluessel(kanon(v))}
     keine = {_verein_schluessel(v) for v in (vorschlag or {}).get("keine_vereine") or []}
     for s in daten.get("spiele", []):
         try:
@@ -465,9 +532,15 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, sais
         if re.search(r"\bDA\b|AUSWAHL", liga):
             continue
         heim = re.split(r"\s+[-–]\s+", s.get("paarung") or "")[0].strip()
-        k = _verein_schluessel(heim)
-        if k and len(k) > 2 and k not in bekannt and k not in keine:
-            vereine.add(heim)
+        # Wie keinVerein() in mitglieder.js: Turnierspiele haben keinen Verein
+        if re.match(r"(Finale|Halbfinale|Spiel um|Platz \d)", heim, re.I):
+            continue
+        v = kanon(heim)
+        if {_verein_schluessel(heim), _verein_schluessel(_verein_haupt(heim)), _verein_schluessel(v)} & keine:
+            continue
+        k = _verein_schluessel(v)
+        if len(v) > 2 and k not in bekannt and _verein_schluessel(_verein_haupt(v)) not in bekannt:
+            vereine.add(v)
     teile = []
     if hallen:
         teile.append("%d Spiel(e) ohne erkannte Halle: %s" % (len(hallen), ", ".join(sorted(hallen)[:3])))
@@ -484,11 +557,15 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, sais
         teile.append("Neue Saison %s erkannt - Admin, Saisonwechsel" % saison_neu)
     if not teile:
         return None
+    # Fassung 343: der Tipp oeffnet den Bereich des ersten Punkts, nicht
+    # die Admin-Startseite (#mitglieder/admin/<bereich>, app.js)
+    ziel = ("hallen" if hallen else "adressen" if vereine else "freischaltung" if wartend
+            else "probleme" if meldungen else "saison")
     abdruck = hashlib.sha1(json.dumps([sorted(hallen), sorted(vereine), wartend] + ([meldungen] if meldungen else [])
                                       + ([saison_neu] if saison_neu else []))
                            .encode("utf-8")).hexdigest()[:12]
     return ("pflege|" + abdruck, {"titel": "Pflege: %d Punkt%s offen" % (len(teile), "" if len(teile) == 1 else "e"),
-                                  "text": "\n".join(teile)[:900], "url": "./#mitglieder/admin", "tag": "pflege"})
+                                  "text": "\n".join(teile)[:900], "url": "./#mitglieder/admin/" + ziel, "tag": "pflege"})
 
 
 def saison_offen(api, url, service):
@@ -724,14 +801,24 @@ def main():
                 api(url, service, "profile?select=id,einstellungen&admin=eq.true&order=angelegt.asc") or [])
                 if uid in profil_von]
             if admins:
-                adressen = [z.get("verein") for z in (api(url, service, "vereine_adressen?select=verein") or []) if z.get("verein")]
+                # Fassung 343: wie die Pflegeseite zaehlt nur eine Anschrift
+                # mit Strasse - ohne die laesst sich keine Rechnung schreiben
+                adressen = [z.get("verein") for z in (api(url, service, "vereine_adressen?select=verein,strasse") or [])
+                            if z.get("verein") and str(z.get("strasse") or "").strip()]
                 wartend = len(api(url, service, "profile?select=id&freigeschaltet=eq.false&admin=eq.false") or [])
                 try:
                     offen = len(api(url, service, "rueckmeldungen?select=id&erledigt=is.null") or [])
                 except Exception:
                     offen = 0          # v71 fehlt - dann eben ohne
-                n = pflege_hinweis(daten, adressen, lade_json(os.path.join("docs", "vereine-vorschlag.json"), {}), wartend, jetzt, offen,
-                                   saison_offen(api, url, service))
+                # Fassung 343 (v76): in der App ignorierte Vereine zaehlen
+                # wie keine_vereine der Vorschlagsdatei
+                vorschlag = lade_json(os.path.join("docs", "vereine-vorschlag.json"), {}) or {}
+                try:
+                    ign = [z.get("verein") for z in (api(url, service, "vereine_ignoriert?select=verein") or []) if z.get("verein")]
+                except Exception:
+                    ign = []
+                vorschlag["keine_vereine"] = list(vorschlag.get("keine_vereine") or []) + ign
+                n = pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, offen, saison_offen(api, url, service))
                 if n:
                     frueher = {g["user_id"] for g in (api(url, service, "push_gesendet?select=user_id&schluessel=eq."
                                                            + urllib.parse.quote(n[0])) or [])}

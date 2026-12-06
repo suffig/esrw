@@ -3121,7 +3121,13 @@ window.Mitglieder = (function () {
     // Bestaetigungen - die Anschriften selbst muessen trotzdem kommen.
     var stimmen = Promise.resolve(sb.from("vereine_bestaetigungen").select("*"))
       .then(function (r) { return (r && r.data) || []; }, function () { return []; });
-    return Promise.all([sb.from("vereine_adressen").select("*"), aliase, stimmen]).then(function (r) {
+    // Fassung 343 (v76): Vereine, an die keine Rechnung geht - in der App
+    // gepflegt, nicht nur in der Vorschlagsdatei. Fehlt die Tabelle: keine.
+    var ignoriert = Promise.resolve(sb.from("vereine_ignoriert").select("verein"))
+      .then(function (r) { return r && !r.error ? (r.data || []) : []; }, function () { return []; });
+    return Promise.all([sb.from("vereine_adressen").select("*"), aliase, stimmen, ignoriert]).then(function (r) {
+      vereineIgnoriert = (r[3] || []).map(function (z) { return z.verein; }).filter(Boolean);
+      vereineIgnoriert.forEach(function (k) { keineVereine[vereinSchluessel(k)] = 1; });
       vereinAdressen = {};
       vereinStimmen = {};
       (r[2] || []).forEach(function (b) { (vereinStimmen[b.verein] = vereinStimmen[b.verein] || []).push(b); });
@@ -11376,6 +11382,13 @@ window.Mitglieder = (function () {
   // Jetzt: "Was ansteht" oben, darunter die Bereiche in vier Gruppen.
   // Hinein mit einem Tipp, zurueck mit einem Knopf.
   var adminBereich = null;   // null = Startseite
+  // Fassung 343: Sprung aus dem Pflege-Push (#mitglieder/admin/<bereich>);
+  // bei den Anschriften gleich nur die, die fehlen
+  var adressenNurOhneVorwahl = false;
+  function adminSprung(kennung) {
+    adminBereich = String(kennung || "") || null;
+    adressenNurOhneVorwahl = kennung === "adressen";
+  }
 
   // [Kennung, Titel, Ikone, Zeichner, Recht (null = nur Betreiber), Unterzeile]
   function adminAbschnitte() {
@@ -12267,7 +12280,7 @@ window.Mitglieder = (function () {
   }
   // Was sich nicht ableiten laesst, steht als Alias in der Vorschlagsliste:
   // { "EHC Essen": "EHC Essen Ruhr", ... } - Schluessel normalisiert.
-  var vereinAliase = {}, keineVereine = {}, vereinBekannt = {};
+  var vereinAliase = {}, keineVereine = {}, vereinBekannt = {}, vereineIgnoriert = [];
   function vereinBekanntDazu(namen) {
     (namen || []).forEach(function (n) {
       var h0 = vereinHaupt(n), k = vereinSchluessel(h0);
@@ -12330,7 +12343,8 @@ window.Mitglieder = (function () {
     if (/\bDA\b|AUSWAHL/i.test(liga || "")) return true;
     var n = String(name || "").trim();
     if (/^(Finale|Halbfinale|Spiel um|Platz \d)/i.test(n)) return true;
-    return !!keineVereine[vereinSchluessel(n)] || !!keineVereine[vereinSchluessel(vereinHaupt(n))];
+    return !!keineVereine[vereinSchluessel(n)] || !!keineVereine[vereinSchluessel(vereinHaupt(n))]
+      || !!keineVereine[vereinSchluessel(vereinKanon(n))];
   }
   // Die Anschrift zu einem Team- oder Vereinsnamen: genau, dann der
   // Verein dahinter, dann ueber den Alias, zuletzt ueber die Schreibweise.
@@ -12459,7 +12473,8 @@ window.Mitglieder = (function () {
     var suche = h("input", { type: "search", class: "mg-suche", placeholder: "Verein suchen …" });
     box.appendChild(suche);
     var zaehlZeile = h("p", { class: "meta", style: "margin:8px 0 6px", text: "" });
-    var nurOffenAn = false, nurOhneAn = false;
+    var nurOffenAn = false, nurOhneAn = adressenNurOhneVorwahl;
+    adressenNurOhneVorwahl = false;
     box.appendChild(zaehlZeile);
     var innen = h("div", { class: "verein-liste" }, [skelett(1)]);
     box.appendChild(innen);
@@ -12487,8 +12502,9 @@ window.Mitglieder = (function () {
       if (offen) zaehlZeile.parentNode.insertBefore(nurOffen, zaehlZeile.nextSibling);
       // Was fehlt, ist die Arbeit - es stand bisher verstreut zwischen
       // allen Vereinen mit Anschrift.
+      nurOhneAn = nurOhneAn && ohne > 0;
       var nurOhne = h("label", { class: "schalter", style: "margin:0 0 8px" }, [
-        (function () { var c = h("input", { type: "checkbox" }); c.addEventListener("change", function () { nurOhneAn = c.checked; zeichne(); }); return c; })(),
+        (function () { var c = h("input", { type: "checkbox" }); c.checked = nurOhneAn; c.addEventListener("change", function () { nurOhneAn = c.checked; zeichne(); }); return c; })(),
         " nur Vereine ohne Anschrift (" + ohne + ")"]);
       if (ohne) zaehlZeile.parentNode.insertBefore(nurOhne, zaehlZeile.nextSibling);
 
@@ -12539,7 +12555,17 @@ window.Mitglieder = (function () {
               vereinSpeichern(v, { name: fName.value.trim() || v, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim(),
                                    verifiziert: !a.verifiziert })
                 .then(function (ok) { if (ok) { kurzMeldung(a.verifiziert ? "Wieder änderbar." : "Geprüft ✓ Kollegen können sie jetzt nicht mehr ändern.", "gut"); neu(); } });
-            } }) : h("p", { class: "meta", style: "margin:8px 0 0", text: "Erst eine Anschrift eintragen, dann lässt sie sich bestätigen." })
+            } }) : h("p", { class: "meta", style: "margin:8px 0 0", text: "Erst eine Anschrift eintragen, dann lässt sie sich bestätigen." }),
+          // Fassung 343: ein Turnier- oder Auswahlteam bekommt keine
+          // Rechnung - bis dahin stand es fuer immer als Luecke da
+          imPlan[v] && !a.strasse ? h("button", { type: "button", class: "mg-neben", style: "margin-top:8px;width:100%",
+            text: "Bekommt keine Rechnung: ignorieren", onclick: function weiter() {
+              if (!gefragt(weiter, this, arguments)(v + " ignorieren? Er fehlt dann nicht mehr in der Pflege und im Pflege-Push. Zurück geht es unten unter „Ignoriert“.")) return;
+              speichern(sb.from("vereine_ignoriert").upsert({ verein: v, angelegt_von: session.user.id }, { onConflict: "verein" })).then(function (r) {
+                if (r && r.error) { meldung(/vereine_ignoriert/.test(r.error.message || "") ? "Ignorieren geht nach schema.sql (v76)." : fehlerText(r.error), "warn"); return; }
+                kurzMeldung("Ignoriert ✓", "gut"); neu();
+              });
+            } }) : null
         ]));
         return det;
       }
@@ -12558,6 +12584,21 @@ window.Mitglieder = (function () {
       }
       suche.addEventListener("input", zeichne);
       zeichne();
+      if (vereineIgnoriert.length) {
+        var ign = h("details", { class: "tausch", style: "margin-top:10px" }, [
+          h("summary", { text: "Ignoriert (" + vereineIgnoriert.length + ")" }),
+          h("p", { class: "meta", style: "margin:4px 0 6px", text: "Bekommen keine Rechnung und fehlen nicht in der Pflege." })]);
+        vereineIgnoriert.slice().sort(function (x, y) { return x.localeCompare(y, "de"); }).forEach(function (v) {
+          ign.appendChild(h("div", { class: "mg-zeile" }, [h("span", { text: v }),
+            h("button", { type: "button", class: "textknopf", text: "Wieder aufnehmen", onclick: function () {
+              speichern(sb.from("vereine_ignoriert").delete().eq("verein", v)).then(function (r) {
+                if (r && r.error) { meldung(fehlerText(r.error), "warn"); return; }
+                kurzMeldung("Wieder aufgenommen ✓", "gut"); neu();
+              });
+            } })]));
+        });
+        box.appendChild(ign);
+      }
     });
   }
 
@@ -13285,6 +13326,14 @@ window.Mitglieder = (function () {
     var bild = null, vorschauUrl = null;
     var feld = h("textarea", { rows: "5", maxlength: "2000", "aria-label": "Was ist passiert?",
       placeholder: "Was ist passiert, und was hättest du erwartet?" });
+    // Fassung 343: vom Fehler-Toast her steht die Meldung schon drin
+    try {
+      var vorlage = sessionStorage.getItem("melden-vorlage");
+      if (vorlage) {
+        sessionStorage.removeItem("melden-vorlage"); feld.value = vorlage;
+        setTimeout(function () { if (feld.isConnected) { feld.focus(); feld.setSelectionRange(feld.value.length, feld.value.length); } }, 350);
+      }
+    } catch (e) {}
     var wahl = h("input", { type: "file", accept: "image/*", class: "versteckt" });
     var vorschau = h("div", { class: "melden-bild versteckt" });
     var anhaengen = h("button", { type: "button", class: "mg-neben", text: "Bildschirmfoto anhängen", onclick: function () { wahl.click(); } });
@@ -14542,6 +14591,42 @@ window.Mitglieder = (function () {
   // eigene zum Antippen. Eine Bewertung je Person und Halle; nochmal
   // tippen aendert sie.
   var BEWERTUNG = [["kabine", "Kabine"], ["parken", "Parken"], ["eis", "Eis"]];
+  // Fassung 343: Rangliste und Karte nach Pucks - je Halle das Mittel
+  // jeder Zeile und daraus "gesamt"
+  function hallenWertungen() {
+    if (!sb || !session || !frei()) return Promise.resolve(null);
+    return Promise.resolve(sb.from("hallen_bewertung").select("halle,kabine,parken,eis")).then(function (r) {
+      if (!r || r.error) return null;
+      var roh = {}, aus = {};
+      (r.data || []).forEach(function (z) {
+        var e = roh[z.halle] || (roh[z.halle] = { n: 0, summe: {}, zahl: {} });
+        e.n++;
+        BEWERTUNG.forEach(function (b) { if (z[b[0]]) { e.summe[b[0]] = (e.summe[b[0]] || 0) + z[b[0]]; e.zahl[b[0]] = (e.zahl[b[0]] || 0) + 1; } });
+      });
+      Object.keys(roh).forEach(function (halle) {
+        var e = roh[halle], o = { n: e.n }, werte = [];
+        BEWERTUNG.forEach(function (b) { if (e.zahl[b[0]]) { o[b[0]] = e.summe[b[0]] / e.zahl[b[0]]; werte.push(o[b[0]]); } });
+        if (!werte.length) return;
+        o.gesamt = werte.reduce(function (a, x) { return a + x; }, 0) / werte.length;
+        aus[halle] = o;
+      });
+      return aus;
+    }, function () { return null; });
+  }
+  // Fassung 343: Pucks statt Sternen - wir sind auf dem Eis. Ein Puck von
+  // der Seite: Mantel, Oberseite, ein heller Schimmer obendrauf.
+  function bewPuck() {
+    var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 24 16"); s.setAttribute("class", "bew-puck"); s.setAttribute("aria-hidden", "true");
+    [["path", { d: "M2 5v5.5c0 2.2 4.5 4 10 4s10-1.8 10-4V5z", fill: "currentColor" }],
+     ["ellipse", { cx: "12", cy: "5", rx: "10", ry: "4", fill: "currentColor" }],
+     ["ellipse", { cx: "12", cy: "5", rx: "10", ry: "4", fill: "#fff", "fill-opacity": ".2" }]].forEach(function (t) {
+      var x = document.createElementNS(NS, t[0]);
+      Object.keys(t[1]).forEach(function (k) { x.setAttribute(k, t[1][k]); });
+      s.appendChild(x);
+    });
+    return s;
+  }
   function hallenBewertung(halle, ziel, kennung, eigeneZeigen) {
     leeren(ziel);
     if (!halle || !session || !frei()) return;
@@ -14563,10 +14648,11 @@ window.Mitglieder = (function () {
             if (!w.length) return;
             var m = w.reduce(function (a, x) { return a + x; }, 0) / w.length;
             mittel.appendChild(h("span", { class: "bewertung-wert" }, [h("small", { text: b[1] }),
-              h("b", { text: "★ " + m.toFixed(1).replace(".", ",") })]));
+              h("b", null, [bewPuck(), " " + m.toFixed(1).replace(".", ",")])]));
           });
           box.appendChild(mittel);
           box.appendChild(h("small", { class: "meta", text: anzahl + (anzahl === 1 ? " Bewertung" : " Bewertungen") + " von Kollegen" }));
+          if (!eigeneZeigen) box.appendChild(h("a", { class: "bew-rang-link", href: "#karte/pucks", text: "Alle Hallen im Vergleich ›" }));
         } else if (!eigeneZeigen) {
           box.appendChild(h("small", { class: "meta", text: "Noch keine Bewertung. Die gibt man nach einem Spiel auf der Spielseite ab." }));
         }
@@ -14576,18 +14662,27 @@ window.Mitglieder = (function () {
           BEWERTUNG.forEach(function (b) {
             var reihe = h("div", { class: "bewertung-reihe" }, [h("span", { text: b[1] })]);
             for (var n = 1; n <= 5; n++) (function (n) {
-              var knopf = h("button", { type: "button", class: "stern" + ((meine[b[0]] || 0) >= n ? " an" : ""),
-                "aria-label": b[1] + ": " + n + " von 5", text: "★" });
+              var knopf = h("button", { type: "button", class: "bew-knopf" + ((meine[b[0]] || 0) >= n ? " an" : ""),
+                "aria-label": b[1] + ": " + n + (n === 1 ? " Puck" : " Pucks") + " von 5",
+                "aria-pressed": (meine[b[0]] || 0) >= n ? "true" : "false" }, [bewPuck()]);
               knopf.addEventListener("click", function () {
                 var zeile = { halle: halle, user_id: session.user.id, kennung: kennung || null, zeit: new Date().toISOString() };
                 BEWERTUNG.forEach(function (x) { zeile[x[0]] = meine[x[0]] || null; });
                 zeile[b[0]] = n;
+                // Fassung 343: sofort uebernehmen - wer Kabine und gleich
+                // danach Parken tippte, verlor die Kabine: das zweite
+                // Speichern ging noch vom alten Stand aus
+                var vorher = meine, vorherZeilen = zeilen;
+                meine = zeile;
+                zeilen = zeilen.filter(function (z) { return z.user_id !== session.user.id; }).concat([zeile]);
+                zeichnen();
                 speichern(sb.from("hallen_bewertung").upsert(zeile, { onConflict: "halle,user_id" })).then(function (r2) {
-                  if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
-                  meine = zeile;
-                  zeilen = zeilen.filter(function (z) { return z.user_id !== session.user.id; }).concat([zeile]);
-                  kurzMeldung(b[1] + ": " + n + " Sterne ✓", "gut");
-                  zeichnen();
+                  if (r2 && r2.error) {
+                    meldung(fehlerText(r2.error), "warn");
+                    if (meine === zeile) { meine = vorher; zeilen = vorherZeilen; zeichnen(); }
+                    return;
+                  }
+                  kurzMeldung(b[1] + ": " + n + (n === 1 ? " Puck ✓" : " Pucks ✓"), "gut");
                 });
               });
               reihe.appendChild(knopf);
@@ -15222,7 +15317,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, meineBewertungen: meineBewertungen, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, adminSprung: adminSprung, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
