@@ -108,32 +108,4 @@ DESCRIPTION:In einer Stunde an der Halle - SR · U15 RLB: Düsseldorfer EG
  1b – Herner EV
 END:VALARM
 END:VEVENT
-BEGIN:VEVENT
-UID:8beceb058280da0fd055f02e22d2d4b8e6a4a83a@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T161500Z
-DTEND:20261213T194500Z
-SUMMARY:SR · U15 BZL: Aachener EC – Soester EG
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:15 Uhr\nTreffpunkt:
-  17:15 Uhr (60 Min vor Spielbeginn)\nLiga: U15 BZL\nHalle: 100'5 Arena Aac
- hen\nAdresse: Hubert-Wienen-Straße 8\, 52070 Aachen\nGespann: Heyer\, Chr
- istoph (N)\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/
- einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:100'5 Arena Aachen\, Hubert-Wienen-Straße 8\, 52070 Aachen
-GEO:50.79546;6.100933
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="100'5 Arena Aachen, Hubert
- -Wienen-Straße 8, 52070 Aachen";X-APPLE-RADIUS=100;X-TITLE="100'5 Arena A
- achen":geo:50.79546,6.100933
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 BZL: Aachener EC – S
- oester EG
-END:VALARM
-END:VEVENT
 END:VCALENDAR
