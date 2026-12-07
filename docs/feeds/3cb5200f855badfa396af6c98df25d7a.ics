@@ -129,33 +129,4 @@ DESCRIPTION:In einer Stunde an der Halle - SR · DFEL2 Nord: Düsseldorfer
  EG – EC Hannover Indians
 END:VALARM
 END:VEVENT
-BEGIN:VEVENT
-UID:e8df0e1fc7f7d5dbd633ebfd95e7733a3e7e39d0@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T143000Z
-DTEND:20261213T180000Z
-SUMMARY:SR · U13 RLB: Krefelder EV 1b – Kölner Junghaie 1b YAYLA Krefel
- d
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
-  15:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLB\nHalle: Rheinlandhalle 
- Krefeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Reuter\, R
- ick\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteil
- ungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Rheinlandhalle Krefeld\, Westparkstraße 126\, 47803 Krefeld
-GEO:51.339877;6.540168
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
- stparkstraße 126, 47803 Krefeld";X-APPLE-RADIUS=100;X-TITLE="Rheinlandhal
- le Krefeld":geo:51.339877,6.540168
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 RLB: Krefelder EV 1b 
- – Kölner Junghaie 1b YAYLA Krefeld
-END:VALARM
-END:VEVENT
 END:VCALENDAR
