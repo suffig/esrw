@@ -1906,6 +1906,33 @@ DESCRIPTION:In einer Stunde an der Halle - SR · U15 LL: Herforder EV – S
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:aab719a11d4788e42a5247005bdccf9bc8ffb2aa@esrw.de
+SEQUENCE:0
+DTSTAMP:20261207T160053Z
+LAST-MODIFIED:20261207T160053Z
+DTSTART:20261212T071500Z
+DTEND:20261212T104500Z
+SUMMARY:SR · U9 LL Blau: GSC Moers
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:15 Uhr\nTreffpunkt:
+  08:15 Uhr (60 Min vor Spielbeginn)\nLiga: U9 LL Blau\nHalle: Eissporthall
+ e Moers\nAdresse: Filderstraße 140\, 47447 Moers\nGespann: Pluschkell\, J
+ ulian\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.de/einte
+ ilungen.html
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Moers\, Filderstraße 140\, 47447 Moers
+GEO:51.43973;6.6198
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Moers, Filde
+ rstraße 140, 47447 Moers";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Moers
+ ":geo:51.43973,6.6198
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - SR · U9 LL Blau: GSC Moers
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:6ba4169f8c209a446341a970a9f2430783a5fef9@esrw.de
 SEQUENCE:0
 DTSTAMP:20261124T193041Z
@@ -3419,6 +3446,34 @@ ACTION:DISPLAY
 TRIGGER:-PT1H
 DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Ratinger Ice Alien
  s – TuS Wiehl
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:01992c3bdc53851851e2553bdcfd8a7e5fc39310@esrw.de
+SEQUENCE:0
+DTSTAMP:20261207T160053Z
+LAST-MODIFIED:20261207T160053Z
+DTSTART:20261214T160000Z
+DTEND:20261214T193000Z
+SUMMARY:SR · NRW U13: EHV U13 – KEC U14
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
+  17:00 Uhr (60 Min vor Spielbeginn)\nLiga: NRW U13\nHalle: Kölnarena 2\nA
+ dresse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Hoffmann\, Jan\nVe
+ rgütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilungen.h
+ tml
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Kölnarena 2\, Gummersbacher Straße 4\, 50679 Köln
+GEO:50.937979;6.98935
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Kölnarena 2, Gummersbache
+ r Straße 4, 50679 Köln";X-APPLE-RADIUS=100;X-TITLE="Kölnarena 2":geo:50
+ .937979,6.98935
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - SR · NRW U13: EHV U13 – KEC U
+ 14
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
