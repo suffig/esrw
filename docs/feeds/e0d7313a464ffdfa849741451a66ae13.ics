@@ -30,29 +30,6 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
  rum Westfalen":geo:51.49525,7.458288
 END:VEVENT
 BEGIN:VEVENT
-UID:fb70d0a7b2095e573a32087449e9d7b310bfa497@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261206T180000Z
-DTEND:20261206T213000Z
-SUMMARY:SR · Frauen BZL: TSVE Bielefeld – ESV Bergisch Gladbach 1b · Oe
- tker Eisbahn Bielefeld
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
-  19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen BZL\nHalle: Oetker Eisba
- hn Bielefeld\nAdresse: Duisburger Str. 14\, 33647 Bielefeld\nGespann: Kiss
- ing\, Andreas\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www.esrw.
- de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
-GEO:51.979731;8.496038
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
- Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
- sbahn Bielefeld":geo:51.979731,8.496038
-END:VEVENT
-BEGIN:VEVENT
 UID:5cab434901ad8b260ffa6a0f7ed884359db00f97@esrw.de
 SEQUENCE:0
 DTSTAMP:20261124T193041Z

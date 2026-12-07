@@ -9,17 +9,17 @@ REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
 UID:4ca400c16a51f44f1713d0cacfffb6df3dd2c314@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261205T070000Z
-DTEND:20261205T103000Z
-SUMMARY:SR · U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:00 Uhr\nTreffpunkt:
-  08:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle Be
- rgkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Budzynski\, Mi
- ka (N)\nVergütung lt. Ordnung: 80 € + 20 % Uhrzeit = 96 €\n\nQuelle: 
- https://www.esrw.de/einteilungen.html
+SEQUENCE:1
+DTSTAMP:20261207T150059Z
+LAST-MODIFIED:20261207T150059Z
+DTSTART:20261205T083000Z
+DTEND:20261205T120000Z
+SUMMARY:⚠ SR · U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
+DESCRIPTION:Geändert: Zeit (vorher 08:00 Uhr)\n\nRolle: Schiedsrichter (SR
+ )\nSpielbeginn: 10:30 Uhr\nTreffpunkt: 09:30 Uhr (60 Min vor Spielbeginn)\
+ nLiga: U13 LL\nHalle: Eissporthalle Bergkamen\nAdresse: Häupenweg 29\, 59
+ 192 Bergkamen\nGespann: Budzynski\, Mika (N)\nVergütung lt. Ordnung: 80 
+ €\n\nQuelle: https://www.esrw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
