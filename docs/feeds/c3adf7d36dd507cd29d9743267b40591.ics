@@ -384,18 +384,18 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
  reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
 END:VEVENT
 BEGIN:VEVENT
-UID:a18f3c9147634618e1f7f6fb0610e6dbc027cfb5@esrw.de
+UID:25f3dc643eb6050261512c078ab9e39601507a41@esrw.de
 SEQUENCE:0
-DTSTAMP:20261207T150059Z
-LAST-MODIFIED:20261207T150059Z
+DTSTAMP:20261207T151536Z
+LAST-MODIFIED:20261207T151536Z
 DTSTART:20261205T083000Z
 DTEND:20261205T120000Z
-SUMMARY:⚠ SR · U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
-DESCRIPTION:Geändert: Zeit (vorher 08:00 Uhr)\n\nRolle: Schiedsrichter (SR
- )\nSpielbeginn: 10:30 Uhr\nTreffpunkt: 09:30 Uhr (60 Min vor Spielbeginn)\
- nLiga: U13 LL\nHalle: Eissporthalle Bergkamen\nAdresse: Häupenweg 29\, 59
- 192 Bergkamen\nGespann: Malik\, Orlando\nVergütung lt. Ordnung: 80 €\n\
- nQuelle: https://www.esrw.de/einteilungen.html
+SUMMARY:SR · U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
+  09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle Be
+ rgkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Malik\, Orland
+ o\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilun
+ gen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE

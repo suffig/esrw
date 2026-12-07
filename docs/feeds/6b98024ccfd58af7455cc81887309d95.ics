@@ -8,18 +8,18 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:a6dec0598f57870d62d4137926e1039e0686ea31@esrw.de
-SEQUENCE:1
-DTSTAMP:20261207T150059Z
-LAST-MODIFIED:20261207T150059Z
+UID:962c4a7e93bbb3bc130f53591568972df3885b79@esrw.de
+SEQUENCE:0
+DTSTAMP:20261207T151536Z
+LAST-MODIFIED:20261207T151536Z
 DTSTART:20261205T083000Z
 DTEND:20261205T120000Z
-SUMMARY:⚠ SR · U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
-DESCRIPTION:Geändert: Zeit (vorher 08:00 Uhr)\n\nRolle: Schiedsrichter (SR
- )\nSpielbeginn: 10:30 Uhr\nTreffpunkt: 09:30 Uhr (60 Min vor Spielbeginn)\
- nLiga: U13 LL\nHalle: Eissporthalle Bergkamen\nAdresse: Häupenweg 29\, 59
- 192 Bergkamen\nGespann: Malik\, Orlando\nVergütung lt. Ordnung: 80 €\n\
- nQuelle: https://www.esrw.de/einteilungen.html
+SUMMARY:SR · U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
+DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
+  09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle Be
+ rgkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Malik\, Orland
+ o\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilun
+ gen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
