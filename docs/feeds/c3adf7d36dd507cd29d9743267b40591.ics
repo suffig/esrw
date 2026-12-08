@@ -8,27 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:e33ce9f7e95f1bb49bf5488f189ab08e00da7979@esrw.de
-SEQUENCE:0
-DTSTAMP:20261127T104230Z
-LAST-MODIFIED:20261127T104230Z
-DTSTART:20261201T173000Z
-DTEND:20261201T210000Z
-SUMMARY:SR · U13 EHV NRW – U14 DEG
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
-  18:30 Uhr (60 Min vor Spielbeginn)\nHalle: Eishalle Brehmstraße\nAdresse
- : Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Licau Robert\n\nQuelle: h
- ttps://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
-GEO:51.242557;6.802144
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
- hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
- hmstraße":geo:51.242557,6.802144
-END:VEVENT
-BEGIN:VEVENT
 UID:9c2047f06b91da0e7ebb497fcd388308c24ad5f8@esrw.de
 SEQUENCE:0
 DTSTAMP:20261120T094530Z
