@@ -415,7 +415,7 @@ window.Mitglieder = (function () {
     function melde() { var s = sitzung(); hoerer.forEach(function (f) { f(s ? "SIGNED_IN" : "SIGNED_OUT", s); }); }
 
     function tabelle(name) {
-      var filter = [], sortierung = null, aktion = null, nutz = null, opt = null, limitN = null;
+      var filter = [], sortierung = null, aktion = null, nutz = null, opt = null, limitN = null, vonN = 0;
       function passt(z) {
         return filter.every(function (f) {
           var v = z[f[0]];
@@ -438,7 +438,7 @@ window.Mitglieder = (function () {
         if (!aktion || aktion === "select") {
           var t = zeilen.filter(passt);
           if (sortierung) t.sort(function (a, b) { var x = a[sortierung[0]], y = b[sortierung[0]]; return (x < y ? -1 : x > y ? 1 : 0) * (sortierung[1] ? 1 : -1); });
-          if (limitN) t = t.slice(0, limitN);
+          if (limitN || vonN) t = t.slice(vonN, limitN ? vonN + limitN : undefined);
           return { data: t, error: null };
         }
         if (aktion === "insert" || aktion === "upsert") {
@@ -483,6 +483,7 @@ window.Mitglieder = (function () {
         lt: function (f, w) { filter.push([f, "lt", w]); return api; },
         order: function (f, o) { sortierung = [f, !(o && o.ascending === false)]; return api; },
         limit: function (n) { limitN = n; return api; },
+        range: function (a, b) { vonN = a; limitN = b - a + 1; return api; },
         insert: function (o) { aktion = "insert"; nutz = o; return api; },
         upsert: function (o, op) { aktion = "upsert"; nutz = o; opt = op; return api; },
         update: function (o) { aktion = "update"; nutz = o; return api; },
@@ -2421,8 +2422,16 @@ window.Mitglieder = (function () {
         }, function () { return r; });
       })
       .then(function (r) {
+        var gerettet = hakenAusCache(r.data || [], lokalLesen("mg_einsaetze_cache", []) || []);
         einsaetze = {};
         (r.data || []).forEach(function (z) { einsaetze[z.kennung] = z; });
+        gerettet.forEach(function (g) {
+          if (einsaetze[g.kennung]) einsaetze[g.kennung].bezahlt = g.bezahlt;
+          sb.from("einsaetze").update({ bezahlt: g.bezahlt }).eq("id", g.id).then(function () {}, function () {});
+        });
+        if (gerettet.length) setTimeout(function () {
+          kurzMeldung(gerettet.length + " Haken von diesem Gerät wiederhergestellt ✓", "gut");
+        }, 800);
         // Offline-Aenderungen liegen ueber dem Serverstand, bis sie nachgereicht sind
         var q = warteschlange(); Object.keys(q).forEach(function (k) { einsaetze[k] = Object.assign({}, einsaetze[k] || {}, ohneMerkmale(q[k])); });
         uebernehmeUnterwegs();
@@ -2943,7 +2952,12 @@ window.Mitglieder = (function () {
   // Rechnung". Wer nur die Liste leert, laesst die Leiste mit alten
   // Zahlen stehen - rechnungsstandLaden() kehrt zurueck, solange
   // aufRechnung gesetzt ist.
-  function rechnungenVergessen() { rechnungListe = null; aufRechnung = null; }
+  // rechnungStand zaehlt jedes Vergessen mit: eine Abfrage, die vorher
+  // losging, legt ihr Ergebnis danach nicht mehr ab. Bis Fassung 351 lud
+  // die Abrechnung die Liste, waehrend rechnungErzeugen() noch speicherte -
+  // die neue Rechnung fehlte dann bis zum naechsten Start.
+  var rechnungStand = 0, rechnungLaedt = null, rechnungFehlerGemeldet = false;
+  function rechnungenVergessen() { rechnungListe = null; aufRechnung = null; rechnungLaedt = null; rechnungStand++; }
   // Eine geschriebene Rechnung muss in die Liste - sonst fehlt sie in
   // "Deine Rechnungen", im ZIP und in "Geld". Bis Fassung 305 verschluckte
   // rechnungErzeugen() einen Fehler beim Einfuegen (abgelaufene Anmeldung,
@@ -2956,32 +2970,54 @@ window.Mitglieder = (function () {
         w.push(zeile); lokalSchreiben("mg_rechnungen_warten", w);
         meldung("Rechnung " + zeile.nummer + " ist als PDF fertig, konnte aber nicht gespeichert werden ("
           + fehlerText(r.error) + "). Sie liegt auf diesem Gerät und wird beim nächsten Öffnen nachgetragen.", "warn");
+      } else {
+        rechnungenVergessen();
       }
       return r;
     });
   }
+  // Nur einer zur Zeit: rechnungenLaden() laeuft von mehreren Stellen
+  // fast gleichzeitig los, und jeder Aufruf reichte dieselbe wartende
+  // Rechnung ein - sie stand danach zwei-, dreimal in der Liste.
+  var nachreichenLaeuft = null;
   function rechnungenNachreichen() {
+    if (nachreichenLaeuft) return nachreichenLaeuft;
     var w = lokalLesen("mg_rechnungen_warten", []) || [];
     if (!w.length || !sb || !session) return Promise.resolve(0);
     var n = 0;
-    return w.reduce(function (p, zeile) {
+    function erledigt(zeile) {
+      var rest = (lokalLesen("mg_rechnungen_warten", []) || []).filter(function (x) {
+        return !(x.nummer === zeile.nummer && x.datum === zeile.datum && x.user_id === zeile.user_id);
+      });
+      lokalSchreiben("mg_rechnungen_warten", rest);
+    }
+    nachreichenLaeuft = w.reduce(function (p, zeile) {
       return p.then(function () {
-        return sb.from("rechnungen").insert(zeile).then(function (r) {
-          if (r && r.error) return;
-          n++;
-          var rest = (lokalLesen("mg_rechnungen_warten", []) || []).filter(function (x) {
-            return !(x.nummer === zeile.nummer && x.datum === zeile.datum && x.user_id === zeile.user_id);
+        // Kam das erste Einfuegen doch an und nur die Antwort nicht
+        // zurueck, stuende die Rechnung sonst doppelt da. Erst nachsehen.
+        return sb.from("rechnungen").select("id").eq("user_id", zeile.user_id)
+          .eq("nummer", zeile.nummer).eq("datum", zeile.datum).limit(1)
+          .then(function (q) {
+            if (q && !q.error && q.data && q.data.length) { erledigt(zeile); return; }
+            return sb.from("rechnungen").insert(zeile).then(function (r) {
+              if (r && r.error) return;
+              n++; erledigt(zeile);
+            });
           });
-          lokalSchreiben("mg_rechnungen_warten", rest);
-        });
       });
     }, Promise.resolve()).then(function () {
       if (n) kurzMeldung(n + (n === 1 ? " Rechnung nachgetragen ✓" : " Rechnungen nachgetragen ✓"), "gut");
       return n;
-    }, function () { return n; });
+    }, function () { return n; }).then(function (x) { nachreichenLaeuft = null; return x; });
+    return nachreichenLaeuft;
   }
   function rechnungenLaden() {
-    if (rechnungListe) return Promise.resolve(rechnungListe);
+    // Ein Fehlschlag merkt sich die leere Liste nur kurz. Bis Fassung 351
+    // blieb sie bis zum Neustart leer - ein Funkloch beim Oeffnen, und
+    // "Deine Rechnungen" zeigte den ganzen Tag nichts.
+    if (rechnungListe && !(rechnungListe.fehler && Date.now() - rechnungListe.fehler > 30000)) return Promise.resolve(rechnungListe);
+    if (rechnungLaedt) return rechnungLaedt;
+    var stand = rechnungStand;
     // 500 statt 40: wer eine alte Rechnung noch einmal braucht, soll
     // sie finden, und 40 reichten nicht einmal fuer zwei Saisons. Ganz
     // ohne Grenze nicht - ein Fehler in den Daten soll nicht die ganze
@@ -2991,14 +3027,42 @@ window.Mitglieder = (function () {
     // bis Fassung 284 still: keine einzige Rechnung, und nach dem
     // Einspielen standen alle auf einmal als offen da. Jetzt ohne die
     // Spalte noch einmal.
-    function holen(spalten) {
-      return sb.from("rechnungen").select(spalten).order("datum", { ascending: false }).limit(500)
-        .then(function (r) { if (r && r.error) throw r.error; return (r && r.data) || []; });
+    //
+    // Seitenweise statt limit(500): Supabase gibt hoechstens 1000 Zeilen
+    // je Abfrage, und mit 500 fielen bei langen Listen die aeltesten
+    // Rechnungen still heraus.
+    function holen(spalten, von, bisher) {
+      von = von || 0; bisher = bisher || [];
+      return sb.from("rechnungen").select(spalten).order("datum", { ascending: false }).range(von, von + 999)
+        .then(function (r) {
+          if (r && r.error) throw r.error;
+          var d = (r && r.data) || [];
+          bisher = bisher.concat(d);
+          return d.length === 1000 ? holen(spalten, von + 1000, bisher) : bisher;
+        });
     }
-    return rechnungenNachreichen().then(function () { return holen("id,nummer,datum,verein,betrag,kennungen,felder,gezahlt_am"); })
+    rechnungLaedt = rechnungenNachreichen().then(function () { return holen("id,nummer,datum,verein,betrag,kennungen,felder,gezahlt_am"); })
       .catch(function () { return holen("id,nummer,datum,verein,betrag,kennungen,felder"); })
-      .then(function (l) { rechnungListe = l; zahlungNachtragen(l); return rechnungListe; })
-      .catch(function () { rechnungListe = []; return rechnungListe; });
+      .then(function (l) {
+        if (stand !== rechnungStand) return rechnungenLaden();
+        rechnungListe = l; rechnungLaedt = null;
+        // Das Nachtragen darf die Liste nicht mitreissen: ein Fehler darin
+        // landete sonst im catch darunter, und die Seite zeigte gar keine
+        // Rechnung mehr.
+        try { zahlungNachtragen(l); hakenNachtragen(l); } catch (e) { console.warn("Haken nachtragen:", e); }
+        return rechnungListe;
+      })
+      .catch(function () {
+        if (stand !== rechnungStand) return rechnungenLaden();
+        var leer = []; leer.fehler = Date.now();
+        rechnungListe = leer; rechnungLaedt = null;
+        if (!rechnungFehlerGemeldet) {
+          rechnungFehlerGemeldet = true;
+          meldung("Deine Rechnungen ließen sich gerade nicht laden – die Liste ist unvollständig. Gleich noch einmal versuchen.", "warn");
+        }
+        return rechnungListe;
+      });
+    return rechnungLaedt;
   }
   // Bezahlt ist eine Rechnung, wenn der Eingang vermerkt ist - oder wenn
   // jedes Spiel darauf abgehakt ist. Bis Fassung 277 hakte das Schreiben
@@ -3007,7 +3071,66 @@ window.Mitglieder = (function () {
   function rechnungBezahlt(rg) {
     if (rg.gezahlt_am) return true;
     var k = rg.kennungen || [];
-    return k.length > 0 && k.every(function (kn) { var e = einsaetze[kn]; return !!(e && e.bezahlt); });
+    return k.length > 0 && k.every(function (kn) { var e = einsatzZu(kn); return !!(e && e.bezahlt); });
+  }
+  // Eine Rechnung kann eine Kennung tragen, die der Betreiber inzwischen
+  // mit einer anderen zusammengefuehrt hat (spiel_zusammen).
+  function einsatzZu(kn) { return einsaetze[kn] || einsaetze[echteKennung(kn)]; }
+  // Gegenrichtung zu zahlungNachtragen(): Eingang vermerkt, aber an keinem
+  // einzigen Spiel der Rechnung ein Haken. Das setzt die App selbst nie
+  // so - zahlungSetzen() hakt alle zugleich ab. Es entstand, wenn das
+  // Einspielen von schema.sql die Haken-Spalte geleert hatte (v18, bis
+  // Fassung 351). Ist auch nur eines abgehakt, war das Absicht.
+  function fehlendeHaken(liste, es) {
+    var aus = [];
+    (liste || []).forEach(function (rg) {
+      var k = rg.kennungen || [];
+      if (!rg.gezahlt_am || !k.length) return;
+      if (k.some(function (kn) { var e = es[kn]; return e && e.bezahlt; })) return;
+      var wann = new Date(rg.gezahlt_am).toISOString();
+      k.forEach(function (kn) { aus.push({ kennung: kn, bezahlt: wann }); });
+    });
+    return aus;
+  }
+  // Zwischenspeicher gegen Server: hat dieselbe Zeile (gleiche id, gleiches
+  // "geaendert") auf dem Server keinen Haken mehr, auf dem Geraet aber
+  // einen, hat sie niemand angefasst - jede Aenderung setzt "geaendert"
+  // neu (Trigger v1). Dann hat ein Einspielen die Spalte geleert.
+  function hakenAusCache(server, cache) {
+    if (!server || !server.length || !("bezahlt" in server[0])) return [];
+    var alt = {};
+    (cache || []).forEach(function (z) { if (z && z.id) alt[z.id] = z; });
+    return server.filter(function (z) {
+      var c = alt[z.id];
+      return c && typeof c.bezahlt === "string" && !z.bezahlt && c.geaendert && c.geaendert === z.geaendert;
+    }).map(function (z) { return { id: z.id, kennung: z.kennung, bezahlt: alt[z.id].bezahlt }; });
+  }
+  // Ein Haken an einem Spiel, das gerade nicht in alleSpiele() steht
+  // (alte Saison noch nicht geladen): dann direkt an der Zeile. Bis
+  // Fassung 351 blieb das Spiel in dem Fall einfach offen, waehrend die
+  // Rechnung schon als bezahlt dastand.
+  function bezahltMarken(liste) {
+    var karte = {};
+    alleSpiele().forEach(function (sp) { karte[sp.kennung] = sp; });
+    var n = 0;
+    (liste || []).forEach(function (m) {
+      var sp = karte[m.kennung] || karte[echteKennung(m.kennung)];
+      if (sp) { speichereEinsatz(sp, { bezahlt: m.bezahlt }, true); n++; return; }
+      var e = einsatzZu(m.kennung);
+      if (!e || !e.id) return;
+      e.bezahlt = m.bezahlt; n++;
+      speichern(sb.from("einsaetze").update({ bezahlt: m.bezahlt }).eq("id", e.id));
+    });
+    return n;
+  }
+  function hakenNachtragen(liste) {
+    if (!sb || !session || !Object.keys(einsaetze || {}).length) return;
+    var fehlt = fehlendeHaken(liste, einsaetze);
+    if (!fehlt.length) return;
+    stillSpeichern = true;
+    var n = 0;
+    try { n = bezahltMarken(fehlt); } finally { stillSpeichern = false; }
+    if (n) kurzMeldung(n + (n === 1 ? " Haken" : " Haken") + " aus bezahlten Rechnungen wiederhergestellt ✓", "gut");
   }
   // ... und dann gleich in der Datenbank nachtragen, damit Liste,
   // Startseite und Leiste dasselbe sagen. Datum: das letzte Abhaken.
@@ -3017,7 +3140,7 @@ window.Mitglieder = (function () {
     (liste || []).forEach(function (rg) {
       if (rg.gezahlt_am || !("gezahlt_am" in rg) || !rechnungBezahlt(rg)) return;
       var spaet = "";
-      rg.kennungen.forEach(function (kn) { var b = String(einsaetze[kn].bezahlt || ""); if (b > spaet) spaet = b; });
+      rg.kennungen.forEach(function (kn) { var b = String(einsatzZu(kn).bezahlt || ""); if (b > spaet) spaet = b; });
       var tag = (spaet || new Date().toISOString()).slice(0, 10);
       rg.gezahlt_am = tag;
       speichern(sb.from("rechnungen").update({ gezahlt_am: tag }).eq("id", rg.id));
@@ -4109,10 +4232,7 @@ window.Mitglieder = (function () {
         // Rechnungsliste - genau das war der Fehler, als das Abhaken
         // noch beim Schreiben der Rechnung passierte.
         var wann = datum ? new Date(datum).toISOString() : null;
-        (rg.kennungen || []).forEach(function (k) {
-          var sp = alleSpiele().filter(function (x) { return x.kennung === k; })[0];
-          if (sp) speichereEinsatz(sp, { bezahlt: wann }, true);
-        });
+        bezahltMarken((rg.kennungen || []).map(function (k) { return { kennung: k, bezahlt: wann }; }));
         // Steht die Abrechnung offen, zeigt ihre Leiste sonst bis zum
         // naechsten Laden den alten Stand. Neu laden statt nur
         // nachrechnen: rechnungenVergessen() hat aufRechnung geleert,
@@ -5220,6 +5340,9 @@ window.Mitglieder = (function () {
   }
 
   function aktualisiereZeile(spiel) {
+    // Ohne Seite nichts zu zeichnen: hakenNachtragen() speichert schon,
+    // bevor der Mitgliederbereich steht.
+    if (!wurzel) return;
     var el = wurzel.querySelector('[data-kennung="' + spiel.kennung.replace(/"/g, "") + '"] .mg-betrag');
     if (!el) return;
     var e = einsaetze[spiel.kennung], b = betragFuer(spiel, e);
@@ -6858,7 +6981,7 @@ window.Mitglieder = (function () {
       if (!inhalt || !inhalt.isConnected) return;
       var drin = {};
       (geschrieben || []).forEach(function (rg) {
-        (rg.kennungen || []).forEach(function (k2) { drin[k2] = 1; });
+        (rg.kennungen || []).forEach(function (k2) { drin[k2] = 1; drin[echteKennung(k2)] = 1; });
       });
       aufRechnung = drin;
       rendereAbrechnung();
@@ -15701,6 +15824,8 @@ window.Mitglieder = (function () {
     netto: netto, nettoSpiel: nettoSpiel, uebergreifendZeigen: uebergreifendZeigen,
     doppelteGruppen: doppelteGruppen, gespielt: gespielt, gruppenSchluessel: gruppenSchluessel,
     rechnungBezahlt: rechnungBezahlt, rechnungenOffenSumme: rechnungenOffenSumme,
+    fehlendeHaken: fehlendeHaken, hakenAusCache: hakenAusCache, rechnungenLaden: rechnungenLaden,
+    rechnungenVergessen: rechnungenVergessen,
     vereinHaupt: vereinHaupt, vereinKanon: vereinKanon, vereinAnschrift: vereinAnschrift, hallenVorschlag: hallenVorschlag,
     keinVerein: keinVerein, vereinAliaseSetzen: vereinAliaseSetzen, vereinNaechster: vereinNaechster,
     umwegFuer: umwegFuer, umwegText: umwegText, fahrZeiten: fahrZeiten,

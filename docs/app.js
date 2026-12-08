@@ -2248,6 +2248,16 @@
     if (liste.length) liste.forEach(function (k) { chips.appendChild(chip(k, s.system >= 3, null, true)); });
     else { var o = document.createElement("span"); o.className = "chip offen"; o.textContent = "noch nicht besetzt"; chips.appendChild(o); }
     wer.appendChild(chips);
+    var rl = rollenLegende(liste);
+    if (rl.length) {
+      var lg = document.createElement("p"); lg.className = "rollen-legende";
+      rl.forEach(function (t) {
+        var sp = document.createElement("span");
+        var z = document.createElement("i"); z.className = "rollen-band " + t[0]; z.setAttribute("aria-hidden", "true"); sp.appendChild(z);
+        sp.appendChild(document.createTextNode(t[1])); lg.appendChild(sp);
+      });
+      wer.appendChild(lg);
+    }
 
     if (meins && !s.vergangen && funktion("checkliste")) checkliste(karteAbschnitt("Spieltag-Checkliste"), s);
     if (s.liga && funktion("regeln")) regelnKarte(karteAbschnitt("Regeln für dieses Spiel"), s);
@@ -2921,6 +2931,22 @@
     return t.length > 1 ? t.slice(0, -1).join(" ") + ", " + t[t.length - 1] : t[0];
   }
 
+  function rollenName(rolle) {
+    return (daten && daten.rollen && daten.rollen[rolle]) || { HSR: "Hauptschiedsrichter", LSR: "Linienrichter", SR: "Schiedsrichter" }[rolle] || rolle;
+  }
+  function rollenErklaerung(rolle) {
+    return (rolle === "HSR" ? "Rote Binde: " : "Gestreift: ") + rollenName(rolle) + " (" + rolle + ")";
+  }
+  // Unter dem Gespann: welche Zeichen hier vorkommen, in einem Satz
+  function rollenLegende(liste) {
+    var da = {};
+    (liste || []).forEach(function (p) { if (/^(HSR|LSR|SR)$/.test(p.rolle || "")) da[p.rolle] = 1; });
+    var teile = [];
+    if (da.HSR) teile.push(["HSR", "Rote Binde: " + rollenName("HSR")]);
+    var gestreift = ["SR", "LSR"].filter(function (r) { return da[r]; }).map(rollenName);
+    if (gestreift.length) teile.push([da.LSR ? "LSR" : "SR", "Gestreift: " + gestreift.join(" und ")]);
+    return teile;
+  }
   function chip(person, mitRolle, klasseExtra, mitVitrine) {
     var e = document.createElement(person.slug ? "a" : "span");
     e.className = "chip" + (profil && person.slug === profil.slug ? " ich" : "") + (klasseExtra ? " " + klasseExtra : "");
@@ -2929,20 +2955,21 @@
     av.style.backgroundColor = farbeFuer(person.slug || person.name);
     if (person.slug) { av.setAttribute("data-slug", person.slug); bildAnwenden(av, person.slug); }
     e.appendChild(av);
-    // Fassung 350: die Rolle als Form am Bild - Armbinde fuer den, der
-    // pfeift (HSR, im 2er-System beide SR), zwei Linien fuer den
-    // Linienrichter. So liest man das Gespann auf jeder Karte, auch wo
-    // die Rolle nicht als Text dabeisteht.
+    // Fassung 351: die Rolle als Zeichen am Bild - rote Binde fuer den
+    // Hauptschiedsrichter, schwarz-weiss gestreift fuer Schieds- und
+    // Linienrichter. Das Kuerzel daneben faellt dafuer weg. Ein Tipp auf
+    // das Zeichen sagt, was es heisst (statt zum Profil zu springen).
     if (person.rolle === "HSR" || person.rolle === "LSR" || person.rolle === "SR") {
       var rb = document.createElement("span"); rb.className = "rollen-band " + person.rolle;
-      rb.title = (daten.rollen && daten.rollen[person.rolle]) || person.rolle;
-      rb.setAttribute("aria-hidden", "true");
+      rb.setAttribute("role", "img"); rb.setAttribute("aria-label", rollenName(person.rolle));
+      rb.title = rollenErklaerung(person.rolle);
+      rb.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); toast(rollenErklaerung(person.rolle), ""); });
       e.appendChild(rb);
     }
     // Fehlt der Name (eine Korrektur, die nur den Slug setzt), stand hier
     // wortwoertlich "undefined" auf der Spielseite
     e.appendChild(document.createTextNode(person.name || namenAusSlug(person.slug) || "ohne Namen"));
-    if (mitRolle && person.rolle) {
+    if (mitRolle && person.rolle && !/^(HSR|LSR|SR)$/.test(person.rolle)) {
       var b = document.createElement("b"); b.className = person.rolle; b.textContent = person.rolle;
       b.title = (daten.rollen && daten.rollen[person.rolle]) || person.rolle; e.appendChild(b);
     }
@@ -8999,6 +9026,10 @@
       }
       var oben = folge.slice(0, Math.min(3, folge.length));
       podest.className = "rang-podest anzahl-" + oben.length;
+      // Einmal je Sitzung fallen die Medaillen ein - Bronze, Silber, Gold
+      var erstes = false;
+      try { erstes = !sessionStorage.getItem("rang-einfall"); sessionStorage.setItem("rang-einfall", "1"); } catch (e) {}
+      if (erstes) podest.classList.add("einfallen");
       oben.forEach(function (e, i) { podest.appendChild(podestKarte(e, i)); });
       folge.slice(oben.length).forEach(function (e) {
         var li = document.createElement("li"), a = document.createElement("a");
@@ -9013,6 +9044,34 @@
         li.appendChild(a); liste.appendChild(li);
       });
     }
+    // Fassung 351: Hallen, die man nach einem eigenen Spiel noch bewerten
+    // kann (drei Wochen lang, wie auf der Spielseite) - mit Sprung direkt
+    // zum Bewerten
+    var offenBox = document.createElement("div"); offenBox.className = "rang-offen versteckt";
+    box.appendChild(offenBox);
+    var jetztMs = Date.now(), kandidaten = {};
+    (daten.spiele || []).forEach(function (s) {
+      if (!s.halle || !istMeins(s)) return;
+      var tage = (jetztMs - new Date(s.beginn).getTime()) / 86400000;
+      if (tage <= 0.05 || tage >= 21) return;
+      if (!kandidaten[s.halle] || kandidaten[s.halle].beginn < s.beginn) kandidaten[s.halle] = s;
+    });
+    if (Object.keys(kandidaten).length && window.Mitglieder && window.Mitglieder.meineBewertungen) window.Mitglieder.meineBewertungen().then(function (meine) {
+      if (!meine || !offenBox.isConnected) return;
+      var offen = Object.keys(kandidaten).filter(function (h) { return !meine[h]; });
+      if (!offen.length) return;
+      var t = document.createElement("b"); t.textContent = offen.length === 1 ? "Diese Halle kannst du noch bewerten" : "Diese Hallen kannst du noch bewerten"; offenBox.appendChild(t);
+      offen.forEach(function (h) {
+        var s = kandidaten[h], a = document.createElement("a"); a.className = "rang-offen-link";
+        a.href = "#spiel/" + encodeURIComponent(kennungVon(s));
+        a.appendChild(document.createTextNode(h));
+        var sm = document.createElement("small"); sm.textContent = "dein Spiel am " + datumKurz(new Date(s.beginn)); a.appendChild(sm);
+        var pf = document.createElement("span"); pf.className = "pfeil"; pf.textContent = "›"; a.appendChild(pf);
+        a.addEventListener("click", function () { bewertenSprung = true; });
+        offenBox.appendChild(a);
+      });
+      offenBox.classList.remove("versteckt");
+    }).catch(function () {});
     box.appendChild(chips); box.appendChild(podest); box.appendChild(liste);
     var fuss = document.createElement("p"); fuss.className = "meta rang-fuss";
     fuss.textContent = "Bewerten kannst du nach einem eigenen Spiel auf der Spielseite. Die Karte darunter zeigt dieselben Werte als Farbe.";
@@ -11349,7 +11408,7 @@
       zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
-      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge,
+      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,

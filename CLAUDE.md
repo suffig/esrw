@@ -272,4 +272,18 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
 
 `supabase/schema.sql` ist idempotent und wächst nach unten (v1…vN). Neue
 Änderungen immer als neuer Abschnitt mit Nummer und Begründung anhängen;
-der Betreiber spielt die Datei von Hand im SQL-Editor ein.
+der Betreiber spielt die Datei von Hand im SQL-Editor ein – **immer ganz**.
+
+Jeder Abschnitt läuft deshalb bei jedem Einspielen wieder, auch der von
+vor einem Jahr. v18 hatte `drop column if exists bezahlt` (die alte
+Ja/Nein-Spalte), v41 legte `bezahlt` als Zeitpunkt neu an: bis Fassung
+351 nahm jedes Einspielen alle Haken mit, und niemand sah es am Schema,
+nur an der App („nach jedem neuen Schema ist nichts mehr abgehakt“).
+Ein Datenbefehl (`update`, `delete`, `drop column`) muss beim zweiten
+Lauf ein Nullschritt sein – `where x is null`, eine Typbedingung in
+`do $$ … $$`, oder auskommentiert, sobald er einmal gelaufen ist.
+Vor dem Freigeben:
+
+```bash
+grep -nE "^(update|delete|alter table .* drop column)" supabase/schema.sql
+```

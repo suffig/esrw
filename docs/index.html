@@ -5479,6 +5479,33 @@
   .rang-balken i { display:block; height:100%; border-radius:3px; }
   .rang-liste .rang-wert { flex:0 0 2.2em; flex-direction:row; justify-content:flex-end; font-weight:800; }
   .rang-fuss { margin:10px 0 0; }
+
+  /* ---- Nachtrag Fassung 351: Binden, Legende, offene Bewertungen, Medaillen ---- */
+  .rollen-band { display:inline-block; flex:none; width:15px; height:8px; border-radius:2px; vertical-align:middle; }
+  .rollen-band.HSR { background:#d32f2f; box-shadow:inset 0 -2px 0 rgba(0,0,0,.25); }
+  .rollen-band.LSR, .rollen-band.SR { background:repeating-linear-gradient(90deg, #111 0 2px, #fff 2px 4px); box-shadow:inset 0 0 0 1px #111; }
+  .chip .rollen-band { align-self:flex-end; position:relative; width:15px; height:8px; margin:0 -3px 0 -18px; cursor:help; }
+  .chip .rollen-band.HSR { background:#d32f2f; box-shadow:inset 0 -2px 0 rgba(0,0,0,.25), 0 0 0 2px var(--bg); }
+  .chip .rollen-band.LSR, .chip .rollen-band.SR,
+  :root:not([data-theme="light"]) .chip .rollen-band.LSR { height:8px; background:repeating-linear-gradient(90deg, #111 0 2px, #fff 2px 4px);
+    box-shadow:inset 0 0 0 1px #111, 0 0 0 2px var(--bg); }
+  .chip .rollen-band::after { content:""; position:absolute; inset:-8px -6px; }
+  .rollen-legende { display:flex; flex-wrap:wrap; gap:4px 14px; margin:10px 0 0; color:var(--dim); font-size:var(--s-xs); font-weight:600; }
+  .rollen-legende span { display:inline-flex; align-items:center; gap:6px; }
+  .rang-offen { margin:0 0 12px; padding:10px 12px; border-radius:12px; background:var(--warn-bg); }
+  .rang-offen > b { display:block; color:var(--warn); font-size:var(--s-m); margin-bottom:2px; }
+  .rang-offen-link { display:flex; align-items:center; gap:8px; min-height:44px; color:var(--text); text-decoration:none; font-weight:700;
+    border-top:1px solid rgba(0,0,0,.06); }
+  .rang-offen-link:first-of-type { border-top:0; }
+  .rang-offen-link small { color:var(--dim); font-weight:500; margin-left:auto; }
+  .rang-offen-link .pfeil { color:var(--dim); }
+  @keyframes medaille-fall { 0% { transform:translateY(-40px) scale(.6); opacity:0; } 60% { transform:translateY(4px) scale(1.08); opacity:1; }
+    80% { transform:translateY(-2px) scale(.98); } 100% { transform:none; opacity:1; } }
+  .rang-podest.einfallen .rang-medaille { animation:medaille-fall .6s cubic-bezier(.3,1.4,.5,1) both; }
+  .rang-podest.einfallen .pos-2 .rang-medaille { animation-delay:.1s; }
+  .rang-podest.einfallen .pos-1 .rang-medaille { animation-delay:.35s; }
+  .rang-podest.einfallen .pos-0 .rang-medaille { animation-delay:.6s; }
+  @media (prefers-reduced-motion: reduce) { .rang-podest.einfallen .rang-medaille { animation:none; } }
 </style>
 </head>
 <body>
@@ -5952,6 +5979,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=350"></script>
+<script src="app.js?v=351"></script>
 </body>
 </html>

@@ -1015,6 +1015,35 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
   etwa(o.summe, 85, "offener Betrag");
 })();
 
+// Fassung 351: schema.sql v18 loeschte bei jedem Einspielen die Haken-Spalte.
+(function () {
+  console.log("\nHaken zurueckholen");
+  var es = { a: { bezahlt: null }, b: {}, c: { bezahlt: "2026-11-02T00:00:00.000Z" }, d: {} };
+  var f = P.fehlendeHaken([
+    { gezahlt_am: "2026-11-01", kennungen: ["a", "b"] },   // Eingang, kein Haken: zurueck
+    { gezahlt_am: "2026-11-02", kennungen: ["c", "d"] },   // einer abgehakt: Absicht
+    { gezahlt_am: null, kennungen: ["b"] },                // kein Eingang: nichts
+    { gezahlt_am: "2026-11-03", kennungen: [] }            // ohne Spiele: nichts
+  ], es);
+  gleich(f.length, 2, "nur die Rechnung ohne jeden Haken");
+  gleich(f[0].kennung + "," + f[1].kennung, "a,b", "beide Spiele der Rechnung");
+  gleich(f[0].bezahlt, "2026-11-01T00:00:00.000Z", "Zeitpunkt wie zahlungSetzen()");
+
+  var server = [{ id: 1, kennung: "x", bezahlt: null, geaendert: "2026-11-05T10:00:00Z" },
+                { id: 2, kennung: "y", bezahlt: null, geaendert: "2026-12-01T09:00:00Z" },
+                { id: 3, kennung: "z", bezahlt: "2026-11-09T00:00:00Z", geaendert: "2026-11-09T00:00:00Z" }];
+  var cache = [{ id: 1, kennung: "x", bezahlt: "2026-11-06T00:00:00Z", geaendert: "2026-11-05T10:00:00Z" },
+               { id: 2, kennung: "y", bezahlt: "2026-11-07T00:00:00Z", geaendert: "2026-11-07T00:00:00Z" },
+               { id: 3, kennung: "z", bezahlt: "2026-11-01T00:00:00Z", geaendert: "2026-11-09T00:00:00Z" }];
+  var g = P.hakenAusCache(server, cache);
+  gleich(g.length, 1, "nur die unveraenderte Zeile");
+  gleich(g[0].id + "|" + g[0].bezahlt, "1|2026-11-06T00:00:00Z", "Haken aus dem Zwischenspeicher");
+  gleich(P.hakenAusCache([{ id: 1, kennung: "x", geaendert: "2026-11-05T10:00:00Z" }], cache).length, 0,
+         "ohne Spalte bezahlt nichts zurueckholen");
+  gleich(P.hakenAusCache(server, [{ id: 1, bezahlt: true, geaendert: "2026-11-05T10:00:00Z" }]).length, 0,
+         "alte Ja/Nein-Marke zaehlt nicht");
+})();
+
 
 // ---------------------------------------------------------------------
 // Vereine hinter Teamnamen (Fassung 285)

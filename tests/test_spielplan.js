@@ -1408,6 +1408,12 @@ gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR"] }), "Neu eingeteilt als 
 gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR", "LSR"] }), "Neu eingeteilt", "neu, mehrere Personen");
 gleich(P.aendUeberschrift({ art: "entfallen" }), "Spiel abgesetzt", "abgesetzt");
 var J0 = new Date(2026, 11, 8, 12, 0).getTime();
+// Fassung 351: Rollen-Zeichen erklaert
+gleich(P.rollenErklaerung("HSR").indexOf("Rote Binde: "), 0, "HSR: rote Binde");
+gleich(P.rollenErklaerung("LSR").indexOf("Gestreift: "), 0, "LSR: gestreift");
+gleich(P.rollenLegende([{ rolle: "HSR" }, { rolle: "LSR" }, { rolle: "LSR" }]).length, 2, "Legende: Binde und Streifen");
+gleich(P.rollenLegende([{ rolle: "SR" }, { rolle: "SR" }])[0][0], "SR", "2er-System: nur gestreift");
+gleich(P.rollenLegende([{ rolle: "" }]).length, 0, "ohne Rolle keine Legende");
 // Fassung 350: Blaettern und Bestenliste
 gleich(JSON.stringify(P.nachbarIn(["a", "b", "c"], "b")), JSON.stringify({ vor: "a", nach: "c", nr: 2, von: 3 }), "Nachbarn in der Mitte");
 gleich(P.nachbarIn(["a", "b"], "a").vor, null, "erstes Spiel: kein voriges");

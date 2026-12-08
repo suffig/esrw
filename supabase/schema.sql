@@ -811,7 +811,16 @@ create policy "Ankuendigungen lesen" on public.ankuendigungen for select to auth
 -- ======================================================================
 -- "bezahlt"/"abgerechnet" waren dasselbe und werden nicht mehr geschrieben.
 -- Wer die alten Werte noch braucht, exportiert vorher die Tabelle.
-alter table public.einsaetze drop column if exists bezahlt;
+-- Fassung 351: nur die alte Ja/Nein-Spalte. Seit v41 heisst die
+-- Haken-Spalte wieder "bezahlt" (Zeitpunkt); ohne diese Bedingung nahm
+-- jedes Einspielen alle Haken mit (siehe v79).
+do $$ begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'einsaetze'
+                and column_name = 'bezahlt' and data_type = 'boolean') then
+    alter table public.einsaetze drop column bezahlt;
+  end if;
+end $$;
 alter table public.einsaetze drop column if exists abgerechnet;
 -- Alte Push-Schluessel der Monatsende-Erinnerung (heisst jetzt "steuer|<Jahr>")
 delete from public.push_gesendet where schluessel like 'abrechnung|%';
@@ -1986,9 +1995,12 @@ create policy "Admin legt an"  on public.funktionen for insert to authenticated
 -- In v39 hing "alle Spiele sehen" daran, dass ueberhaupt ein Recht
 -- gesetzt war. Jetzt ist es ein eigenes - wer schon eines hatte, behaelt
 -- den Blick ins Archiv.
-update public.profile
-   set rechte = array_append(rechte, 'archiv')
- where rechte <> '{}' and not ('archiv' = any(rechte));
+-- Fassung 351: ausgeschaltet. Das lief einmal, als v40 neu war; bei
+-- jedem weiteren Einspielen gab es das Recht auch dem wieder, dem der
+-- Betreiber es inzwischen genommen hatte.
+--   update public.profile
+--      set rechte = array_append(rechte, 'archiv')
+--    where rechte <> '{}' and not ('archiv' = any(rechte));
 
 -- Zum Nachsehen: wer darf was?
 --   select coalesce(name, email) as wer, admin, obmann, rechte
@@ -2314,92 +2326,17 @@ $$;
 -- Korrektur des Betreibers verschwindet, ein bereits abgerechnetes Spiel
 -- fragt nochmal nach der Abrechnung, eine Erinnerung kommt zweimal.
 --
--- Betroffen war genau ein Spiel von 144. Dieser Abschnitt zieht die
--- gespeicherten Kennungen nach und ist beliebig oft ausfuehrbar.
+-- Betroffen war genau ein Spiel von 144. Dieser Abschnitt hat die
+-- gespeicherten Kennungen einmal nachgezogen.
 --
 -- Nur der Strich am Ende: am Anfang kam keiner vor, und ein Regex ueber
 -- den Heimverein waere unnoetig riskant.
 
-create or replace function public.kennung_sauber(k text) returns text
-  language sql immutable as $$ select regexp_replace(k, '[[:space:]/–—-]+$', '') $$;
-
--- Je Tabelle zuerst die Zeilen weg, die sonst gegen die Eindeutigkeit
--- stossen wuerden (die saubere Fassung ist dann schon da und gewinnt),
--- danach den Rest umschreiben.
-
-delete from public.einsaetze e
- where e.kennung <> public.kennung_sauber(e.kennung)
-   and exists (select 1 from public.einsaetze x
-                where x.user_id = e.user_id and x.kennung = public.kennung_sauber(e.kennung));
-update public.einsaetze e set kennung = public.kennung_sauber(e.kennung)
- where e.kennung <> public.kennung_sauber(e.kennung);
-
-delete from public.gesuche g
- where g.kennung <> public.kennung_sauber(g.kennung)
-   and exists (select 1 from public.gesuche x
-                where x.user_id = g.user_id and x.kennung = public.kennung_sauber(g.kennung));
-update public.gesuche g set kennung = public.kennung_sauber(g.kennung)
- where g.kennung <> public.kennung_sauber(g.kennung);
-
-delete from public.mitfahrten m
- where m.kennung <> public.kennung_sauber(m.kennung)
-   and exists (select 1 from public.mitfahrten x
-                where x.user_id = m.user_id and x.kennung = public.kennung_sauber(m.kennung));
-update public.mitfahrten m set kennung = public.kennung_sauber(m.kennung)
- where m.kennung <> public.kennung_sauber(m.kennung);
-
-delete from public.spielnotizen n
- where n.kennung <> public.kennung_sauber(n.kennung)
-   and exists (select 1 from public.spielnotizen x
-                where x.user_id = n.user_id and x.kennung = public.kennung_sauber(n.kennung));
-update public.spielnotizen n set kennung = public.kennung_sauber(n.kennung)
- where n.kennung <> public.kennung_sauber(n.kennung);
-
-delete from public.spiel_meldungen s
- where s.kennung <> public.kennung_sauber(s.kennung)
-   and exists (select 1 from public.spiel_meldungen x
-                where x.user_id = s.user_id and x.kennung = public.kennung_sauber(s.kennung));
-update public.spiel_meldungen s set kennung = public.kennung_sauber(s.kennung)
- where s.kennung <> public.kennung_sauber(s.kennung);
-
--- Kommentare haben keine Eindeutigkeit je Spiel - hier reicht Umschreiben.
-update public.spielkommentare k set kennung = public.kennung_sauber(k.kennung)
- where k.kennung <> public.kennung_sauber(k.kennung);
-
--- Kennung ist Primaerschluessel: erst die Dublette weg, dann umbenennen.
-delete from public.spiel_korrekturen k
- where k.kennung <> public.kennung_sauber(k.kennung)
-   and exists (select 1 from public.spiel_korrekturen x
-                where x.kennung = public.kennung_sauber(k.kennung));
-update public.spiel_korrekturen k set kennung = public.kennung_sauber(k.kennung)
- where k.kennung <> public.kennung_sauber(k.kennung);
-
--- Im Archiv hat der stuendliche Lauf die saubere Zeile laengst angelegt;
--- die alte ist eine Leiche, die das Spiel doppelt anzeigen wuerde.
-delete from public.spiele_archiv a
- where a.kennung <> public.kennung_sauber(a.kennung)
-   and exists (select 1 from public.spiele_archiv x
-                where x.kennung = public.kennung_sauber(a.kennung));
-update public.spiele_archiv a set kennung = public.kennung_sauber(a.kennung)
- where a.kennung <> public.kennung_sauber(a.kennung);
-
--- push_gesendet speichert "praefix|kennung" - der Strich steht auch hier
--- am Ende. Ohne das kaeme eine Erinnerung ein zweites Mal.
-delete from public.push_gesendet p
- where p.schluessel <> public.kennung_sauber(p.schluessel)
-   and exists (select 1 from public.push_gesendet x
-                where x.user_id = p.user_id and x.schluessel = public.kennung_sauber(p.schluessel));
-update public.push_gesendet p set schluessel = public.kennung_sauber(p.schluessel)
- where p.schluessel <> public.kennung_sauber(p.schluessel);
-
--- Rechnungen merken sich die abgerechneten Spiele als Feld.
-update public.rechnungen r
-   set kennungen = (select array_agg(public.kennung_sauber(k) order by o)
-                      from unnest(r.kennungen) with ordinality as t(k, o))
- where r.kennungen is not null
-   and exists (select 1 from unnest(r.kennungen) k where k <> public.kennung_sauber(k));
-
-drop function if exists public.kennung_sauber(text);
+-- Fassung 351: Der Umschreibe-Teil ist raus. Er lief bei jedem Einspielen
+-- wieder und loeschte dabei Zeilen, sobald es eine Kennung mit und ohne
+-- Strich gab. Seit der Registratur (v51) ist die Kennung eines Spiels
+-- fest; umgeschrieben wird nur noch ueber spiele_zusammenfuehren(). Der
+-- alte Text steht in der Historie (git log -S kennung_sauber).
 
 
 -- ======================================================================
@@ -3819,3 +3756,151 @@ revoke all on function public.zuordnung_merken() from public, anon, authenticate
 drop trigger if exists zuordnung_merken on public.vereine_extra;
 create trigger zuordnung_merken after insert or update or delete on public.vereine_extra
   for each row execute function public.zuordnung_merken();
+
+
+-- ======================================================================
+-- v79: Wiederholtes Einspielen fasst keine Daten mehr an (Fassung 351)
+-- ======================================================================
+-- Diese Datei wird immer ganz eingespielt. Alles darin laeuft also bei
+-- jedem Einspielen wieder - auch Abschnitte, die nur einmal gedacht
+-- waren. Drei davon haben dabei Daten veraendert:
+--
+--   v18  "drop column if exists bezahlt" sollte die alte Ja/Nein-Spalte
+--        wegraeumen. Seit v41 heisst die Haken-Spalte wieder "bezahlt"
+--        (ein Zeitpunkt) - der Befehl loeschte sie bei jedem Einspielen
+--        samt allen Haken, v41 legte sie gleich danach leer wieder an.
+--        Das war "nach jedem neuen Schema ist nichts mehr abgehakt".
+--        Jetzt nur noch, solange die Spalte Ja/Nein ist.
+--   v40  gab jedem mit irgendeinem Recht das Recht "archiv" - auch dem,
+--        dem der Betreiber es inzwischen bewusst genommen hatte.
+--   v47  schrieb Kennungen mit Reststrich um und loeschte dabei Zeilen.
+--
+-- Regel ab hier: ein Datenbefehl in dieser Datei muss beim zweiten Lauf
+-- ein Nullschritt sein. "update ... where x is null" ja; "drop column"
+-- auf einen Namen, den spaeter wieder etwas anlegt, nie.
+
+-- 1. Haken aus bezahlten Rechnungen zurueckholen. Steht an einer
+--    Rechnung der Zahlungseingang, aber an KEINEM ihrer Spiele ein Haken,
+--    hat v18 sie genommen - die App setzt beim Eingang alle zugleich
+--    (zahlungSetzen). Ist auch nur eines abgehakt, war es Absicht, und
+--    es bleibt, wie es ist. Beim zweiten Lauf ein Nullschritt.
+update public.einsaetze e
+   set bezahlt = (r.gezahlt_am::timestamp at time zone 'UTC')
+  from public.rechnungen r
+ where r.gezahlt_am is not null
+   and r.user_id = e.user_id
+   and e.kennung = any (r.kennungen)
+   and e.bezahlt is null
+   and not exists (select 1 from public.einsaetze x
+                    where x.user_id = r.user_id and x.kennung = any (r.kennungen)
+                      and x.bezahlt is not null);
+
+-- Haken ohne Rechnung (bar auf die Hand, von Hand abgehakt) stehen nur in
+-- einer Sicherung von VOR dem Einspielen. Zurueckholen, wenn sie als
+-- Tabelle sicherung_einsaetze (Spalten id, bezahlt) eingespielt ist:
+--
+--   update public.einsaetze e set bezahlt = s.bezahlt
+--     from sicherung_einsaetze s
+--    where s.id = e.id and e.bezahlt is null and s.bezahlt is not null;
+--
+-- Die App holt ausserdem selbst zurueck, was ein Geraet noch im
+-- Zwischenspeicher hat und seitdem niemand geaendert hat.
+
+-- 2. Spiele zusammenfuehren. Die Fassung aus v56 verschmolz
+--    "abgerechnet" (seit v18 keine Spalte mehr) und behandelte "belege"
+--    als Array (ist jsonb) - jeder Aufruf brach mit "column does not
+--    exist" ab, bevor irgendetwas umgehaengt war. Dazu die Tabellen, die
+--    seit v56 an einer Kennung haengen.
+create or replace function public.spiele_zusammenfuehren(p_alt text, p_neu text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  ergebnis jsonb := '{}'::jsonb;
+  n int;
+begin
+  if not public.ist_admin() then
+    raise exception 'Nur der Betreiber darf Spiele zusammenfuehren.';
+  end if;
+  if p_alt is null or p_neu is null or p_alt = p_neu then
+    raise exception 'Alte und neue Kennung muessen verschieden und gesetzt sein.';
+  end if;
+
+  update public.einsaetze z set
+      km            = coalesce(z.km, a.km),
+      km_satz       = coalesce(z.km_satz, a.km_satz),
+      verguetung    = coalesce(z.verguetung, a.verguetung),
+      auslagen      = coalesce(z.auslagen, a.auslagen),
+      verpflegung   = coalesce(z.verpflegung, a.verpflegung),
+      bezahlt       = coalesce(z.bezahlt, a.bezahlt),
+      ausgefallen   = z.ausgefallen or a.ausgefallen,
+      uebergreifend = z.uebergreifend or a.uebergreifend,
+      notiz         = coalesce(nullif(z.notiz, ''), a.notiz),
+      belege        = case when jsonb_typeof(z.belege) = 'array' and jsonb_array_length(z.belege) > 0
+                           then z.belege else a.belege end
+    from public.einsaetze a
+   where z.kennung = p_neu and a.kennung = p_alt and a.user_id = z.user_id;
+  delete from public.einsaetze a where a.kennung = p_alt
+    and exists (select 1 from public.einsaetze b where b.user_id = a.user_id and b.kennung = p_neu);
+  update public.einsaetze set kennung = p_neu where kennung = p_alt;
+  get diagnostics n = row_count; ergebnis := ergebnis || jsonb_build_object('einsaetze', n);
+
+  update public.spielnotizen z set text = a.text || E'\n\n' || z.text
+    from public.spielnotizen a
+   where z.kennung = p_neu and a.kennung = p_alt and a.user_id = z.user_id
+     and a.text is not null and a.text <> '' and a.text <> z.text;
+  delete from public.spielnotizen a where a.kennung = p_alt
+    and exists (select 1 from public.spielnotizen b where b.user_id = a.user_id and b.kennung = p_neu);
+  update public.spielnotizen set kennung = p_neu where kennung = p_alt;
+  get diagnostics n = row_count; ergebnis := ergebnis || jsonb_build_object('notizen', n);
+
+  delete from public.gesuche a where a.kennung = p_alt
+    and exists (select 1 from public.gesuche b where b.user_id = a.user_id and b.kennung = p_neu);
+  update public.gesuche set kennung = p_neu where kennung = p_alt;
+  get diagnostics n = row_count; ergebnis := ergebnis || jsonb_build_object('gesuche', n);
+
+  delete from public.mitfahrten a where a.kennung = p_alt
+    and exists (select 1 from public.mitfahrten b where b.user_id = a.user_id and b.kennung = p_neu);
+  update public.mitfahrten set kennung = p_neu where kennung = p_alt;
+  get diagnostics n = row_count; ergebnis := ergebnis || jsonb_build_object('mitfahrten', n);
+
+  delete from public.spiel_meldungen a where a.kennung = p_alt
+    and exists (select 1 from public.spiel_meldungen b where b.user_id = a.user_id and b.kennung = p_neu);
+  update public.spiel_meldungen set kennung = p_neu where kennung = p_alt;
+
+  -- Seit v56 dazugekommen: Status "unterwegs/da" (v65) und markierte
+  -- Spiele (v70) je Person eindeutig, Dokumente (v58) und Bewertungen
+  -- (v66) tragen die Kennung nur zum Nachsehen.
+  delete from public.spiel_status a where a.kennung = p_alt
+    and exists (select 1 from public.spiel_status b where b.user_id = a.user_id and b.kennung = p_neu);
+  update public.spiel_status set kennung = p_neu where kennung = p_alt;
+  delete from public.spiel_marken a where a.kennung = p_alt
+    and exists (select 1 from public.spiel_marken b where b.user_id = a.user_id and b.kennung = p_neu);
+  update public.spiel_marken set kennung = p_neu where kennung = p_alt;
+  update public.spiel_dokumente set kennung = p_neu where kennung = p_alt;
+  update public.hallen_bewertung set kennung = p_neu where kennung = p_alt;
+
+  update public.spielkommentare set kennung = p_neu where kennung = p_alt;
+  get diagnostics n = row_count; ergebnis := ergebnis || jsonb_build_object('kommentare', n);
+
+  update public.rechnungen
+     set kennungen = array_replace(kennungen, p_alt, p_neu)
+   where kennungen @> array[p_alt];
+  get diagnostics n = row_count; ergebnis := ergebnis || jsonb_build_object('rechnungen', n);
+
+  update public.push_gesendet set schluessel = replace(schluessel, p_alt, p_neu)
+   where schluessel like '%' || p_alt;
+
+  delete from public.spiel_korrekturen where kennung = p_alt
+    and exists (select 1 from public.spiel_korrekturen b where b.kennung = p_neu);
+  update public.spiel_korrekturen set kennung = p_neu where kennung = p_alt;
+
+  delete from public.spiele_archiv where kennung = p_alt;
+
+  insert into public.spiel_zusammen (alt, neu, von)
+       values (p_alt, p_neu, coalesce((select name from public.profile where id = auth.uid()), 'Betreiber'))
+  on conflict (alt) do update set neu = excluded.neu, geaendert = now();
+  update public.spiel_zusammen set neu = p_neu where neu = p_alt;
+
+  return ergebnis;
+end $$;
+revoke all on function public.spiele_zusammenfuehren(text, text) from public;
+grant execute on function public.spiele_zusammenfuehren(text, text) to authenticated;
