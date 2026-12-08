@@ -794,6 +794,9 @@
     var auf = document.documentElement.classList.toggle("fein-an");
     el("fein-knopf").textContent = auf ? "Feineinstellungen ausblenden" : "Mehr einstellen \u2026";
   });
+  if (el("glocke")) el("glocke").addEventListener("click", function () {
+    if (location.hash === "#mitteilungen") ausHash(); else location.hash = "mitteilungen";
+  });
   el("adminmodus").addEventListener("click", function () {
     var neu = !adminModusAn();
     schreiben("adminaus", neu ? null : "1");
@@ -802,7 +805,7 @@
     zaehlerHolen(); fremdeRechtPruefen().then(ausHash);
   });
   document.addEventListener("mg-sitzung", function () {
-    adminKnopfZeigen(); tabDritterAnwenden();
+    adminKnopfZeigen(); tabDritterAnwenden(); glockeHolen();
     // Neue Sitzung, neue Rechte: der Archivschluessel und das aus der
     // Datenbank gebaute Archiv gehoeren zur alten.
     archivKey = null; archivKeyLauf = null; archivDaten = null;
@@ -1169,7 +1172,15 @@
       netzErreichbar = ev.data.erreichbar;
       netzAnzeigen();
     });
+    // Fassung 347: ein Push kam an, waehrend die App offen ist - die
+    // Glocke zaehlt nach. Der Server schreibt den Verlauf erst nach dem
+    // Versand, daher kurz warten.
+    navigator.serviceWorker.addEventListener("message", function (ev) {
+      if (!ev.data || ev.data.art !== "push") return;
+      glockeHolen(); setTimeout(glockeHolen, 8000);
+    });
   }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) glockeHolen(); });
 
   // Karten-App: Android-Handys haben selten Apple Karten
   function kartenApp() {
@@ -2120,6 +2131,16 @@
       oh2.appendChild(ot2);
       var op2 = document.createElement("span"); op2.className = "pfeil"; op2.textContent = "›"; oh2.appendChild(op2);
       ort.appendChild(oh2);
+      // Fassung 347: wer Hallen pflegen darf, ordnet den Ort gleich hier
+      // zu - ohne Umweg ueber Admin -> Hallen und Zuordnung
+      if (sitzungVorhanden()) {
+        var oz = document.createElement("div"); ort.appendChild(oz);
+        ladeMitglieder().then(function (M) {
+          return M.bereit(mitgliederKontext()).then(function () {
+            if (M.ortZuordnenFeld) M.ortZuordnenFeld(s.ort_hinweis, oz, function () { zeigeSpiel(kennung); });
+          });
+        }).catch(function () {});
+      }
     }
     if (s.halle) {
       // Kein nackter Link mehr: eine Reihe zum Antippen, mit Zeichen und Pfeil
@@ -5776,33 +5797,111 @@
       return supabaseRest("push_verlauf?select=titel,text,url,tag,gesendet&order=gesendet.desc&limit=40");
     }).then(function (r) {
       if (!Array.isArray(r) || !r.length) return null;
-      return r.map(function (z) { return { zeit: new Date(z.gesendet).getTime(), titel: z.titel, text: z.text, url: z.url }; });
+      return r.map(function (z) { return { zeit: new Date(z.gesendet).getTime(), titel: z.titel, text: z.text, url: z.url, tag: z.tag }; });
     }).catch(function () { return null; });
+  }
+  // Fassung 347: Symbol je Art - die Liste las sich wie ein Protokoll,
+  // Pflege, Woche und Abfahrt sahen gleich aus
+  function mitteilungIkone(n) {
+    var t = String((n && n.tag) || ""), u = String((n && n.url) || ""), ti = String((n && n.titel) || "");
+    if (t === "pflege" || u.indexOf("mitglieder/admin") >= 0) return "i-shield";
+    if (t === "sammel") return "i-list";
+    if (t === "woche" || /#plan$/.test(u)) return "i-cal";
+    if (t === "abrechnen" || t === "steuer" || t.indexOf("rechnung") === 0 || /abrechn/.test(u)) return "i-euro";
+    if (t === "mitfahrt" || /losfahren/.test(ti) || /#mitfahren/.test(u)) return "i-route";
+    if (t.indexOf("meldung") === 0 || /mitglieder\/melden/.test(u)) return "i-chat";
+    if (/mitglieder\/tausch/.test(u)) return "i-swap";
+    if (/mitglieder\/info/.test(u)) return "i-info";
+    if (t.indexOf("marke") === 0 || /mitglieder\/notizen/.test(u)) return "i-note";
+    if (/#spiel\//.test(u)) return "i-clock";
+    return "i-bell";
+  }
+  function mitteilungGruppe(zeit, jetzt) {
+    var heute = new Date(jetzt || Date.now()); heute.setHours(0, 0, 0, 0);
+    var gestern = new Date(heute); gestern.setDate(gestern.getDate() - 1);
+    if (zeit >= heute.getTime()) return "Heute";
+    if (zeit >= gestern.getTime()) return "Gestern";
+    return "Älter";
+  }
+  function pushVerlaufHolen() {
+    return pushVerlaufServer().then(function (vomServer) {
+      return vomServer ? { liste: vomServer, server: true } : pushVerlaufLesen().then(function (l) { return { liste: l, server: false }; });
+    });
+  }
+  // Fassung 347: Glocke im Kopf. Gelesen ist, was im Verlauf schon zu
+  // sehen war - der Zeitstempel liegt je Geraet.
+  function mitteilungenGelesen() { return parseInt(lesen("mitteilungen-gelesen") || "0", 10) || 0; }
+  function glockeStand(liste) {
+    var g = el("glocke"); if (!g) return;
+    var da = !!(liste && liste.length && sitzungVorhanden());
+    g.classList.toggle("versteckt", !da);
+    // Fuenf Knoepfe lassen bei 375 px vom Titel nur "App" uebrig; der
+    // Mond weicht (Aussehen steht auch in den Einstellungen)
+    document.documentElement.classList.toggle("glocke-an", da);
+    if (!da) return;
+    var seit = mitteilungenGelesen();
+    var neu = liste.filter(function (n) { return (n.zeit || 0) > seit; }).length;
+    g.classList.remove("versteckt");
+    var z = el("glocke-zahl");
+    z.textContent = neu > 9 ? "9+" : String(neu);
+    z.classList.toggle("versteckt", !neu);
+    g.classList.toggle("neu", !!neu);
+    g.setAttribute("aria-label", neu ? neu + (neu === 1 ? " neue Mitteilung" : " neue Mitteilungen") : "Mitteilungen");
+    g.title = neu ? neu + (neu === 1 ? " neue Mitteilung" : " neue Mitteilungen") : "Mitteilungen";
+  }
+  function glockeHolen() {
+    if (!sitzungVorhanden()) { glockeStand(null); return; }
+    pushVerlaufHolen().then(function (e) { glockeStand(e.liste); }).catch(function () {});
   }
   function pushVerlaufRendern() {
     var box = el("push-verlauf"); if (!box) return;
     box.innerHTML = ""; box.classList.add("versteckt");
-    pushVerlaufServer().then(function (vomServer) {
-      return vomServer ? { liste: vomServer, server: true } : pushVerlaufLesen().then(function (l) { return { liste: l, server: false }; });
-    }).then(function (erg) {
+    pushVerlaufHolen().then(function (erg) {
       var liste = erg.liste;
+      glockeStand(liste);
       if (!liste.length) return;
+      var seit = mitteilungenGelesen();
       var h3 = document.createElement("h3"); h3.className = "abschnitt"; h3.textContent = "Mitteilungen";
       var sm = document.createElement("small"); sm.textContent = erg.server ? "der letzten 14 Tage, auf allen Geräten" : "die letzten Push-Nachrichten auf diesem Gerät"; h3.appendChild(sm);
       box.appendChild(h3);
       var k = document.createElement("div"); k.className = "karte protokoll";
+      var gruppe = null;
       liste.forEach(function (n) {
-        var z = document.createElement(n.url ? "a" : "div"); z.className = "zeile"; if (n.url) z.href = String(n.url).replace(/^\.\//, "");
+        var g = mitteilungGruppe(n.zeit);
+        if (g !== gruppe) {
+          gruppe = g;
+          var gk = document.createElement("div"); gk.className = "mitteilung-gruppe"; gk.textContent = g; k.appendChild(gk);
+        }
+        var z = document.createElement(n.url ? "a" : "div");
+        z.className = "zeile mitteilung-zeile" + ((n.zeit || 0) > seit ? " ungelesen" : "");
+        if (n.url) z.href = String(n.url).replace(/^\.\//, "");
+        var ik = document.createElement("span"); ik.className = "mitteilung-ikone"; ik.appendChild(ikone(mitteilungIkone(n))); z.appendChild(ik);
         var t = document.createElement("span"); t.style.minWidth = "0";
         var b = document.createElement("b"); b.textContent = n.titel || "Mitteilung"; t.appendChild(b);
         // Fassung 346: der ganze Text (vier Zeilen) - nach 120 Zeichen
         // abgeschnitten liess sich ein Pflege-Hinweis nicht nachlesen
         var s2 = document.createElement("small"); s2.className = "mitteilung-text"; s2.textContent = n.text || ""; t.appendChild(s2);
-        var s3 = document.createElement("small"); s3.className = "mitteilung-zeit"; s3.textContent = new Date(n.zeit).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); t.appendChild(s3);
+        var d = new Date(n.zeit);
+        var s3 = document.createElement("small"); s3.className = "mitteilung-zeit";
+        s3.textContent = g === "Älter" ? d.toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+          : d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+        t.appendChild(s3);
         z.appendChild(t); k.appendChild(z);
       });
       box.appendChild(k);
       box.classList.remove("versteckt");
+      // Gelesen erst, wenn die Liste wirklich im Bild war - sie steht
+      // ganz unten in den Einstellungen, und wer dort nur die Schrift
+      // umstellt, hat seine Mitteilungen nicht gesehen.
+      var neueste = liste.reduce(function (m, n) { return Math.max(m, n.zeit || 0); }, 0);
+      if (neueste <= seit) return;
+      function gesehen() { schreiben("mitteilungen-gelesen", String(neueste)); glockeStand(liste); }
+      if (!("IntersectionObserver" in window)) { gesehen(); return; }
+      var io = new IntersectionObserver(function (e) {
+        if (!e[0] || !e[0].isIntersecting) return;
+        io.disconnect(); gesehen();
+      }, { threshold: 0.15 });
+      io.observe(k);
     });
   }
 
@@ -9060,6 +9159,12 @@
     // Fassung 343: #mitglieder/admin/<bereich> - der Pflege-Push oeffnet
     // gleich den Bereich, um den es geht, statt der Admin-Startseite
     if (slug.indexOf("mitglieder/admin/") === 0) {
+      // Fassung 347: wer einen Admin-Push antippt, will den Admin-Bereich
+      // sehen - mit Modus aus stand dort nur die Ansicht der Kollegen
+      if (!adminModusAn()) {
+        schreiben("adminaus", null); adminKnopfStand(); zaehlerHolen();
+        toast("Admin-Modus eingeschaltet.", "gut");
+      }
       var ab = slug.slice(17);
       ladeMitglieder().then(function (M) { if (M.adminSprung) M.adminSprung(ab); }).catch(function () {});
       location.replace("#mitglieder/admin");
@@ -9205,7 +9310,7 @@
   // Sicherung: alles, was nur hier liegt und nach einem verlorenen Konto
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
-    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin"];
+    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -9353,7 +9458,7 @@
   // nur an einer Stelle eintrug, wurde nie gespeichert (so ging es
   // "pushvorlauf", "pushgespann" und den Kalenderwuenschen).
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
-    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege",
+    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
     // gilt fuer alle Geraete desselben Kontos, sonst steht beides nach jedem
@@ -10658,7 +10763,7 @@
       // landet ein Direktlink auf "Tausch" beim ersten Besuch faelschlich auf "abgeschaltet"
       var geroutet = false, routen = function () { if (geroutet) return; geroutet = true; ausHash(); tourWennNeu(); };
       funktionenLaden().then(routen); setTimeout(routen, 1500);
-      betreiberLaden(true).then(function () { korrekturenLaden(true); }); zeigeInstallHinweis(); zeigeNeu(); filterHoehe(); netzAnzeigen(); adminKnopfZeigen(); testBalken();
+      betreiberLaden(true).then(function () { korrekturenLaden(true); }); zeigeInstallHinweis(); zeigeNeu(); filterHoehe(); netzAnzeigen(); adminKnopfZeigen(); testBalken(); glockeHolen();
       setTimeout(zaehlerHolen, 1500);
       setTimeout(bilderLaden, 1200); setTimeout(vitrineLaden, 1500);
       // Gehoert das Konto einem Obmann, fragt die App nicht nach einem Namen
@@ -10780,6 +10885,7 @@
         if (o.rechner !== undefined) rechner = o.rechner;
       },
       zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
+      mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,

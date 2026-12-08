@@ -372,6 +372,38 @@ def buendeln(liste):
     return einzeln + [([k for k, _ in rest], sammel)]
 
 
+def tages_art(n):
+    """Fassung 347: die Art einer Nachricht fuer "pushtage" - oder None,
+    wenn sie an jedem Tag kommt (Spieltag, Abfahrt, Aenderungen, alles
+    mit eigenem Haken wie Mitfahrten: die waeren sonst verloren)."""
+    t = (n or {}).get("tag") or ""
+    if t.startswith("rechnung-") or t == "steuer":
+        return "rechnung"
+    if t.startswith("marke-"):
+        return "marken"
+    if t in ("abrechnen", "pflege"):
+        return t
+    return None
+
+
+def am_tag_erlaubt(n, einstellungen, jetzt):
+    """pushtage = {"abrechnen": "12345", ...} (1 = Montag), als JSON-Text
+    aus den Einstellungen der App oder schon als dict. Fehlt die Art,
+    kommt sie jeden Tag; ein leerer Text heisst: gar nicht."""
+    art = tages_art(n)
+    if not art:
+        return True
+    roh = (einstellungen or {}).get("pushtage")
+    if isinstance(roh, str):
+        try:
+            roh = json.loads(roh) if roh.strip() else {}
+        except ValueError:
+            roh = {}
+    if not isinstance(roh, dict) or roh.get(art) is None:
+        return True
+    return str(jetzt.isoweekday()) in str(roh[art])
+
+
 def kennung_von(s):
     """Wie kennungVon() in app.js: die Registraturkennung, sonst Anstoss|Paarung."""
     return s.get("id") or "%s|%s" % (s.get("beginn", ""), s.get("paarung", ""))
@@ -1253,6 +1285,15 @@ def main():
                 print("Push: Haken nicht gesetzt (%s): %s" % (pfad[:48], str(e)[:90]),
                       file=sys.stderr)
         del nachtragen[:]
+
+    # Fassung 347: Arten, die jemand nur an bestimmten Tagen will. Was
+    # heute nicht darf, wird nicht gemerkt und kommt - solange es noch
+    # ansteht - am naechsten erlaubten Tag.
+    for uid in list(nachrichten):
+        einst = (profil_von.get(uid) or {}).get("einstellungen") or {}
+        nachrichten[uid] = [(k, n) for k, n in nachrichten[uid] if am_tag_erlaubt(n, einst, jetzt)]
+        if not nachrichten[uid]:
+            del nachrichten[uid]
 
     if not nachrichten:
         # Auch ohne Empfaenger die Haken setzen - sonst meldet sich dieselbe

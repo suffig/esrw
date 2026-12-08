@@ -8842,6 +8842,88 @@ window.Mitglieder = (function () {
       reihe]);
   }
 
+  // Fassung 347: je Art die Wochentage, an denen sie kommen darf
+  // ("pushtage", JSON {art: "12345"}, 1 = Montag). Spieltag, Abfahrt und
+  // Aenderungen stehen nicht zur Wahl - die braucht man immer.
+  var PUSH_TAGE_ARTEN = [["abrechnen", "Spiel abrechnen?", "abrechnung"], ["rechnung", "Offene Rechnungen", "abrechnung"],
+    ["marken", "Markierte Spiele", "notizen"], ["pflege", "Pflege-Hinweise", null]];
+  var WOCHENTAGE = [["1", "Mo"], ["2", "Di"], ["3", "Mi"], ["4", "Do"], ["5", "Fr"], ["6", "Sa"], ["7", "So"]];
+  function pushTageLesen() {
+    try { var t = JSON.parse((ctx && ctx.lesen && ctx.lesen("pushtage")) || "{}"); return t && typeof t === "object" ? t : {}; }
+    catch (e) { return {}; }
+  }
+  function pushTageText(wahl) {
+    if (!wahl) return "gar nicht";
+    if (wahl === "1234567") return "jeden Tag";
+    if (wahl === "12345") return "werktags";
+    if (wahl === "67") return "am Wochenende";
+    return WOCHENTAGE.filter(function (t) { return wahl.indexOf(t[0]) >= 0; }).map(function (t) { return t[1]; }).join(", ");
+  }
+  function pushTageBlock() {
+    var tage = pushTageLesen();
+    var arten = PUSH_TAGE_ARTEN.filter(function (a) {
+      return a[0] === "pflege" ? !!(profil && profil.admin) : fn(a[2]);
+    });
+    var eingeschraenkt = arten.filter(function (a) { return tage[a[0]] != null; }).length;
+    var det = h("details", { class: "mg-woche push-tage", style: "margin-top:10px" }, [
+      h("summary", { text: "An welchen Tagen" + (eingeschraenkt ? " (" + eingeschraenkt + " eingeschränkt)" : "") })]);
+    det.appendChild(h("small", { class: "meta", style: "display:block;margin:4px 0 8px",
+      text: "Spieltag, Abfahrt und Änderungen kommen immer. Diese hier nur an den markierten Tagen; offene Rechnungen und Pflege-Hinweise kommen dann am nächsten markierten Tag." }));
+    arten.forEach(function (a) {
+      var wahl = tage[a[0]] == null ? "1234567" : String(tage[a[0]]);
+      var reihe = h("span", { class: "stufen push-tage-reihe" });
+      WOCHENTAGE.forEach(function (t) {
+        var an = wahl.indexOf(t[0]) >= 0;
+        reihe.appendChild(h("button", { type: "button", class: an ? "aktiv" : "", "data-tag": t[0], "aria-pressed": an ? "true" : "false", text: t[1], onclick: function (ev) {
+          var b = ev.currentTarget; var jetztAn = b.classList.toggle("aktiv");
+          b.setAttribute("aria-pressed", jetztAn ? "true" : "false");
+          var neu = Array.prototype.filter.call(reihe.querySelectorAll("button"), function (x) { return x.classList.contains("aktiv"); })
+            .map(function (x) { return x.getAttribute("data-tag"); }).join("");
+          var st = pushTageLesen();
+          if (neu === "1234567") delete st[a[0]]; else st[a[0]] = neu;
+          if (ctx && ctx.schreiben) ctx.schreiben("pushtage", Object.keys(st).length ? JSON.stringify(st) : null);
+          if (ctx && ctx.einstellungenSync) ctx.einstellungenSync();
+          kurzMeldung(a[1] + ": " + pushTageText(neu) + ".", "");
+        } }));
+      });
+      det.appendChild(h("div", { class: "push-tage-art" }, [h("b", { text: a[1] }), reihe]));
+    });
+    return det;
+  }
+
+  // Fassung 347: einen Ort von der Spielseite aus zuordnen - ein Tipp
+  // statt Admin -> Hallen und Zuordnung. Nur mit Recht "stammdaten"
+  // (die RLS-Regel von vereine_extra sagt dasselbe).
+  function ortZuordnenFeld(ort, platz, fertig) {
+    var schl = String(ort || "").trim();
+    if (!schl || !platz || !sb) return Promise.resolve();
+    return ladeProfil().then(function () {
+      if (!session || !darf("stammdaten")) return;
+      var adressen = (ctx && ctx.daten && ctx.daten.adressen) || {};
+      var namen = Object.keys(adressen).sort(function (a, b) { return a.localeCompare(b, "de"); });
+      if (!namen.length) return;
+      var wahl = h("select", { class: "mg-select", "aria-label": "Halle für " + schl }, [h("option", { value: "", text: "Halle wählen" })]
+        .concat(namen.map(function (n) { return h("option", { value: n, text: n }); })));
+      var vor = hallenVorschlag(schl, (ctx.daten && ctx.daten.spiele) || [], namen, adressen, luekenSchluessel);
+      if (vor) wahl.value = vor.halle;
+      var knopf = h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
+        if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
+        var halle = wahl.value; knopf.disabled = true;
+        Promise.resolve(sb.from("vereine_extra").upsert({ verein: schl, halle: halle, von: profil.name || profil.slug }, { onConflict: "verein" })).then(function (r) {
+          if (r && r.error) { knopf.disabled = false; meldung(fehlerText(r.error), "warn"); return; }
+          return betreiberNeu().then(function () {
+            kurzMeldung(schl + " → " + halle + " ✓ Gilt für jedes Spiel in " + schl + ".", "gut");
+            if (fertig) fertig();
+          });
+        }).catch(function (e) { knopf.disabled = false; meldung("Zuordnung nicht gespeichert: " + fehlerText(e), "warn"); });
+      } });
+      leeren(platz);
+      platz.className = "ort-zuordnen";
+      platz.appendChild(h("small", { class: "meta", text: "Admin: „" + schl + "“ einer Halle zuordnen" + (vor ? " · Vorschlag: " + vor.grund : "") }));
+      platz.appendChild(h("span", { class: "ort-zuordnen-zeile" }, [wahl, knopf]));
+    }).catch(function () {});
+  }
+
   function pushRendern(box) {
     var status = box.querySelector(".status"), text = box.querySelector("p");
     function setze(lage, txt, knopfText, aktion) {
@@ -8917,6 +8999,8 @@ window.Mitglieder = (function () {
           h("span", {}, [h("b", { text: "Erinnerung ans Spiel" }),
             h("small", { style: "display:block", text: "Uhrzeit, Treffpunkt, Halle und Abfahrt. Wann sie kommt, stellst du ein." })]),
           stufen]));
+
+        box.appendChild(pushTageBlock());
 
         // Der Verlauf unten zeigt nur, was auf diesem Geraet angekommen ist.
         // Ob der Server ueberhaupt etwas geschickt hat, weiss push_gesendet.
@@ -12046,6 +12130,40 @@ window.Mitglieder = (function () {
       var det = h("details", { class: "tausch", style: "margin-top:8px" }, [h("summary", { text: "Eingetragen: " + hl.length + " Hallen, " + v.length + " Zuordnungen" })]);
       hl.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.name }), h("small", { class: "meta", style: "display:block", text: x.adresse || "" })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { sb.from("hallen_extra").delete().eq("name", x.name).then(function () { document.dispatchEvent(new CustomEvent("mg-betreiber")); neu(); }); } })])); });
       v.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.verein }), h("small", { class: "meta", style: "display:block", text: "→ " + x.halle })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { sb.from("vereine_extra").delete().eq("verein", x.verein).then(function () { return betreiberNeu(); }).then(function () { neu(); }); } })])); });
+      box.appendChild(det);
+    }).catch(function () {});
+    zuordnungVerlauf(box, neu);
+  }
+
+  // Fassung 347 (v78): wer hat wann was zugeordnet. Geschrieben wird der
+  // Verlauf vom Trigger an vereine_extra - so zaehlen alle drei Stellen,
+  // die zuordnen (Liste, freies Feld, Spielseite), und auch das Loeschen.
+  // Rueckgaengig gibt es nur fuer den juengsten Eintrag je Verein; ein
+  // aelterer wuerde einen spaeteren Stand stillschweigend ueberschreiben.
+  function zuordnungVerlauf(box, neu) {
+    Promise.resolve(sb.from("zuordnung_verlauf").select("id,verein,halle_alt,halle_neu,von,am").order("am", { ascending: false }).limit(25)).then(function (r) {
+      if (!r || r.error || !r.data || !r.data.length || !box.isConnected) return;
+      var det = h("details", { class: "tausch zuordnung-verlauf", style: "margin-top:8px" }, [h("summary", { text: "Verlauf der Zuordnungen (" + r.data.length + ")" })]);
+      var juengst = {};
+      r.data.forEach(function (x) {
+        var erster = !juengst[x.verein]; juengst[x.verein] = 1;
+        var d = new Date(x.am);
+        var was = x.halle_neu ? (x.halle_alt ? x.halle_alt + " → " + x.halle_neu : "→ " + x.halle_neu) : "entfernt (war " + (x.halle_alt || "?") + ")";
+        det.appendChild(h("div", { class: "sperre" }, [
+          h("span", {}, [h("b", { text: x.verein }), h("small", { class: "meta", style: "display:block", text: was }),
+            h("small", { class: "meta", style: "display:block", text: (x.von || "unbekannt") + " · " + datum(d) + " " + uhr(d) })]),
+          erster && (x.halle_alt || x.halle_neu) ? h("button", { type: "button", class: "textknopf", text: "Rückgängig", onclick: function weiter() {
+            if (!gefragt(weiter, this, arguments)(x.halle_alt ? "„" + x.verein + "“ wieder " + x.halle_alt + " zuordnen?" : "Zuordnung von „" + x.verein + "“ entfernen?")) return;
+            var q = x.halle_alt
+              ? sb.from("vereine_extra").upsert({ verein: x.verein, halle: x.halle_alt, von: profil.name || profil.slug }, { onConflict: "verein" })
+              : sb.from("vereine_extra").delete().eq("verein", x.verein);
+            Promise.resolve(q).then(function (r2) {
+              if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
+              return betreiberNeu().then(function () { kurzMeldung("Rückgängig gemacht ✓", "gut"); neu(); });
+            }).catch(function (e) { meldung("Nicht rückgängig gemacht: " + fehlerText(e), "warn"); });
+          } }) : null
+        ].filter(Boolean)));
+      });
       box.appendChild(det);
     }).catch(function () {});
   }
@@ -15504,7 +15622,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist

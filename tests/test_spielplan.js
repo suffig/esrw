@@ -1373,6 +1373,20 @@ gleich(P.zuordnungFuer("EV Probestadt - SC Gast in Essen !!!", ZUO), "Eishalle E
 // Fassung 345: der Ort steht nicht mehr in der Paarung, sondern daneben
 gleich(P.zuordnungFuer("EV Probestadt - SC Gast", ZUO, "Essen"), "Eishalle Essen", "ort_hinweis vor Heimverein");
 gleich(P.zuordnungFuer("EV Probestadt - SC Gast", ZUO, "Nirgendwo"), null, "unbekannter Ort: nicht die Halle des Heimvereins");
+// Fassung 347: Symbol und Tagesgruppe im Mitteilungsverlauf
+gleich(P.mitteilungIkone({ tag: "pflege", url: "./#mitglieder/admin/hallen" }), "i-shield", "Pflege-Push: Schild");
+gleich(P.mitteilungIkone({ url: "./#mitglieder/admin/adressen" }), "i-shield", "Admin-Ziel ohne Tag: Schild");
+gleich(P.mitteilungIkone({ tag: "sammel", url: "./#mitteilungen" }), "i-list", "Sammelnachricht");
+gleich(P.mitteilungIkone({ tag: "woche", url: "./#plan" }), "i-cal", "Wochenvorschau");
+gleich(P.mitteilungIkone({ tag: "rechnung-12" }), "i-euro", "offene Rechnung");
+gleich(P.mitteilungIkone({ titel: "In ~25 Min. losfahren", url: "./#spiel/x" }), "i-route", "Abfahrt vor Spieltag");
+gleich(P.mitteilungIkone({ titel: "Heute 19:30", url: "./#spiel/x" }), "i-clock", "Spieltag");
+gleich(P.mitteilungIkone({ tag: "marke-abc" }), "i-note", "markiertes Spiel");
+gleich(P.mitteilungIkone({}), "i-bell", "unbekannt: Glocke");
+var JETZT = new Date(2026, 11, 8, 12, 0).getTime();
+gleich(P.mitteilungGruppe(new Date(2026, 11, 8, 0, 5).getTime(), JETZT), "Heute", "kurz nach Mitternacht ist heute");
+gleich(P.mitteilungGruppe(new Date(2026, 11, 7, 23, 59).getTime(), JETZT), "Gestern", "kurz vor Mitternacht ist gestern");
+gleich(P.mitteilungGruppe(new Date(2026, 11, 6, 23, 59).getTime(), JETZT), "Älter", "vorgestern ist älter");
 gleich(P.zuordnungFuer("SC Unbekannt - EV Probestadt", ZUO), null, "Gastverein zaehlt nicht");
 gleich(P.zuordnungFuer("EV - X", ZUO), null, "zu kurze Reste treffen nichts");
 

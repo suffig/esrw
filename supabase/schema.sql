@@ -3771,3 +3771,51 @@ create policy "eigene Mitteilungen lesen"   on public.push_verlauf for select to
   using (auth.uid() = user_id);
 create policy "eigene Mitteilungen loeschen" on public.push_verlauf for delete to authenticated
   using (auth.uid() = user_id);
+
+
+-- ======================================================================
+-- v78: Verlauf der Hallen-Zuordnungen (Fassung 347)
+-- ======================================================================
+--
+-- vereine_extra kennt nur den letzten Stand. Wer "Soest" falsch
+-- zugeordnet hatte, sah nicht, was vorher galt, und auch nicht, wer es
+-- war. Den Verlauf schreibt ein Trigger - so zaehlt jede Stelle, die
+-- zuordnet (Admin-Liste, freies Feld, Spielseite), und auch das
+-- Loeschen. "von" ist der Name aus dem Profil des Angemeldeten, nicht
+-- das Feld, das die App mitschickt. Lesen darf, wer Stammdaten pflegt;
+-- schreiben nur der Trigger.
+create table if not exists public.zuordnung_verlauf (
+  id         bigint generated always as identity primary key,
+  verein     text not null,
+  halle_alt  text,
+  halle_neu  text,
+  von        text,
+  am         timestamptz not null default now()
+);
+create index if not exists zuordnung_verlauf_am on public.zuordnung_verlauf (am desc);
+alter table public.zuordnung_verlauf enable row level security;
+drop policy if exists "Zuordnungsverlauf lesen" on public.zuordnung_verlauf;
+create policy "Zuordnungsverlauf lesen" on public.zuordnung_verlauf for select to authenticated
+  using (public.obmann_darf('stammdaten'));
+
+create or replace function public.zuordnung_merken() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  wer text := (select coalesce(nullif(p.name, ''), p.slug) from public.profile p where p.id = auth.uid());
+begin
+  if tg_op = 'DELETE' then
+    insert into public.zuordnung_verlauf (verein, halle_alt, halle_neu, von)
+      values (old.verein, old.halle, null, coalesce(wer, old.von));
+    return old;
+  end if;
+  if tg_op = 'UPDATE' and old.halle is not distinct from new.halle then
+    return new;
+  end if;
+  insert into public.zuordnung_verlauf (verein, halle_alt, halle_neu, von)
+    values (new.verein, case when tg_op = 'UPDATE' then old.halle end, new.halle, coalesce(wer, new.von));
+  return new;
+end $$;
+revoke all on function public.zuordnung_merken() from public, anon, authenticated;
+drop trigger if exists zuordnung_merken on public.vereine_extra;
+create trigger zuordnung_merken after insert or update or delete on public.vereine_extra
+  for each row execute function public.zuordnung_merken();

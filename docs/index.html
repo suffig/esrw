@@ -5334,6 +5334,33 @@
   #push-verlauf .mitteilung-text { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden;
     white-space:pre-line; line-height:1.35; margin-top:2px; }
   #push-verlauf .mitteilung-zeit { display:block; margin-top:3px; color:var(--dim); font-size:var(--s-xs); }
+
+  /* ---- Nachtrag Fassung 347: Glocke, Mitteilungsliste, Tage je Art, Ort zuordnen ---- */
+  #glocke { position:relative; }
+  #glocke .glocke-zahl { position:absolute; top:-3px; right:-3px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box;
+    border-radius:var(--radius-pille); background:var(--rot); color:#fff; font-size:10px; font-weight:700; line-height:17px;
+    text-align:center; pointer-events:none; box-shadow:0 0 0 2px var(--bg); }
+  #glocke .glocke-zahl.versteckt { display:none; }
+  @media (max-width: 420px) { :root.glocke-an .kopf-knoepfe #thema { display:none; } }
+  #push-verlauf .mitteilung-gruppe { padding:10px 14px 4px; font-size:var(--s-xs); font-weight:700; letter-spacing:.04em;
+    text-transform:uppercase; color:var(--dim); }
+  #push-verlauf .mitteilung-gruppe:not(:first-child) { border-top:1px solid var(--linie); margin-top:4px; }
+  #push-verlauf .mitteilung-zeile { display:flex; gap:10px; align-items:flex-start; }
+  #push-verlauf .mitteilung-zeile > span:last-child { flex:1; }
+  #push-verlauf .mitteilung-ikone { flex:none; width:32px; height:32px; border-radius:50%; display:inline-flex;
+    align-items:center; justify-content:center; background:var(--akzent-hell); color:var(--akzent); }
+  #push-verlauf .mitteilung-ikone .i { width:17px; height:17px; }
+  #push-verlauf .mitteilung-zeile.ungelesen b::after { content:""; display:inline-block; width:8px; height:8px; margin-left:6px;
+    border-radius:50%; background:var(--akzent); vertical-align:middle; }
+  .push-tage summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; }
+  .push-tage-art { margin:6px 0 10px; }
+  .push-tage-art > b { display:block; font-size:var(--s-s); margin-bottom:4px; }
+  .push-tage-reihe { display:flex; flex-wrap:nowrap; gap:4px; width:100%; }
+  .push-tage-reihe button { flex:1 1 0; min-width:0; min-height:44px; padding:0; }
+  .ort-zuordnen { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+  .ort-zuordnen-zeile { display:flex; gap:6px; align-items:center; }
+  .ort-zuordnen-zeile select { flex:1; min-width:0; min-height:44px; }
+  .ort-zuordnen-zeile button { flex:none; min-height:44px; }
 </style>
 </head>
 <body>
@@ -5388,6 +5415,7 @@
   </div>
   <span class="kopf-knoepfe">
     <button type="button" class="rund versteckt" id="adminmodus" title="Admin-Modus" aria-label="Admin-Modus umschalten" aria-pressed="true"><svg class="i"><use href="#i-shield"/></svg></button>
+    <button type="button" class="rund versteckt" id="glocke" title="Mitteilungen" aria-label="Mitteilungen"><svg class="i"><use href="#i-bell"/></svg><span class="glocke-zahl versteckt" id="glocke-zahl" aria-hidden="true"></span></button>
     <button type="button" class="rund" id="thema" title="Hell / Dunkel" aria-label="Hell oder Dunkel"><svg class="i"><use href="#i-moon"/></svg></button>
     <button type="button" class="rund" id="suche-knopf" title="Spielplan durchsuchen" aria-label="Suchen"><svg class="i"><use href="#i-suche"/></svg></button>
     <button type="button" class="avatar-knopf leer" id="avatar" title="Profil und mehr" aria-label="Profil und mehr">?</button>
@@ -5806,6 +5834,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=346"></script>
+<script src="app.js?v=347"></script>
 </body>
 </html>

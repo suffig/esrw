@@ -5,7 +5,7 @@
  * Parkhaus, Zug - kommt die zuletzt gespeicherte Fassung zum Zug.
  */
 
-const VERSION = "v337";
+const VERSION = "v338";
 const CACHE = "einteilungen-" + VERSION;
 
 // Wird beim ersten Besuch gespeichert, damit die App auch dann startet,
@@ -82,7 +82,7 @@ function verlaufMerken(daten, versatz) {
       const db = a.result;
       try {
         const laden = db.transaction("nachrichten", "readwrite").objectStore("nachrichten");
-        laden.put({ zeit: Date.now() - (versatz || 0), titel: daten.titel, text: daten.text, url: daten.url });
+        laden.put({ zeit: Date.now() - (versatz || 0), titel: daten.titel, text: daten.text, url: daten.url, tag: daten.tag || null });
         const alle = laden.getAllKeys();
         alle.onsuccess = () => {
           const keys = (alle.result || []).sort((x, y) => y - x).slice(10);
@@ -103,7 +103,10 @@ self.addEventListener("push", (e) => {
   }
   // Mit Adresse gibt es einen Route-Knopf (Android zeigt ihn, iOS nicht)
   const aktionen = daten.ort ? [{ action: "route", title: "Route" }, { action: "oeffnen", title: "Öffnen" }] : [];
-  e.waitUntil(verlaufMerkenAlle(daten).then(() => self.registration.showNotification(daten.titel, {
+  // Fassung 347: offene Fenster zaehlen ihre Glocke nach
+  const melden = () => self.clients.matchAll({ type: "window" })
+    .then((cs) => cs.forEach((c) => c.postMessage({ art: "push" }))).catch(() => {});
+  e.waitUntil(verlaufMerkenAlle(daten).then(melden).then(() => self.registration.showNotification(daten.titel, {
     body: daten.text, icon: "icon-192.png", badge: "icon-192.png",
     tag: daten.tag || "einteilung", renotify: true, actions: aktionen,
     data: { url: daten.url, ort: daten.ort || null }

@@ -283,6 +283,25 @@ def test_buendeln():
     pruefe(len(eins) == 1 and eins[0][1]["titel"] == "W", "eine allein bleibt, wie sie ist")
 
 
+def test_push_tage():
+    """Fassung 347: Push-Arten nur an bestimmten Wochentagen."""
+    print("\nPush-Arten je Wochentag")
+    import push_senden as P
+    from datetime import datetime
+    mo = datetime(2026, 12, 7, 18, 0)      # Montag
+    so = datetime(2026, 12, 13, 18, 0)     # Sonntag
+    ab = {"tag": "abrechnen"}
+    pruefe(P.am_tag_erlaubt(ab, {}, mo), "ohne Wahl jeden Tag")
+    pruefe(P.am_tag_erlaubt(ab, {"pushtage": '{"abrechnen": "12345"}'}, mo), "werktags: Montag ja")
+    pruefe(not P.am_tag_erlaubt(ab, {"pushtage": '{"abrechnen": "12345"}'}, so), "werktags: Sonntag nein")
+    pruefe(not P.am_tag_erlaubt(ab, {"pushtage": '{"abrechnen": ""}'}, mo), "leer = gar nicht")
+    pruefe(P.am_tag_erlaubt({"tag": "rechnung-7"}, {"pushtage": {"rechnung": "1"}}, mo), "Rechnung als dict, Montag")
+    pruefe(not P.am_tag_erlaubt({"tag": "steuer"}, {"pushtage": {"rechnung": "1"}}, so), "Steuer zaehlt zu Rechnung")
+    pruefe(P.am_tag_erlaubt({"titel": "Abfahrt"}, {"pushtage": '{"abrechnen": ""}'}, so), "Abfahrt immer")
+    pruefe(P.am_tag_erlaubt({"tag": "mitfahrt"}, {"pushtage": '{"mitfahrt": ""}'}, so), "Mitfahrt immer (eigener Haken)")
+    pruefe(P.am_tag_erlaubt(ab, {"pushtage": "kaputt"}, so), "kaputtes JSON: jeden Tag")
+
+
 def test_ort_hinweis():
     """Fassung 345: der Ort von esrw.de geht mit in daten.json."""
     print("\nOrtshinweis aus der Begegnung")
@@ -2420,7 +2439,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
+                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
         test()
     print("\n" + "-" * 58)
     if FEHLER:
