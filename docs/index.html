@@ -5430,6 +5430,55 @@
   @media (prefers-reduced-motion: reduce) { .ort-erledigt span { animation:none; } }
   :root.test-an::after { content:""; position:fixed; left:0; right:0; top:env(safe-area-inset-top, 0px); height:3px;
     background:var(--warn); z-index:900; pointer-events:none; }
+
+  /* ---- Nachtrag Fassung 350: Rollen-Zeichen, Blaettern, Bestenliste, Kartenreiter ---- */
+  .chip .rollen-band { flex:none; align-self:flex-end; position:relative; width:13px; height:6px; margin:0 -3px 1px -17px;
+    border-radius:2px; background:#f26b1d; box-shadow:0 0 0 2px var(--bg); }
+  .chip .rollen-band.LSR { height:7px; background:linear-gradient(#0b7f7f 0 2px, #fff 2px 5px, #0b7f7f 5px 7px); }
+  :root:not([data-theme="light"]) .chip .rollen-band.LSR { background:linear-gradient(#5fd0d0 0 2px, #10302f 2px 5px, #5fd0d0 5px 7px); }
+  .wochenansicht .chip .rollen-band { display:none; }
+  .spiel-blaettern { display:flex; align-items:center; gap:10px; margin:10px 0 2px; }
+  .spiel-blaettern > span { flex:1; text-align:center; font-weight:700; font-size:var(--s-m); }
+  .spiel-blaettern > span small { display:block; color:var(--dim); font-weight:500; font-size:var(--s-xs); }
+  .spiel-blaettern .rund { width:44px; height:44px; font-size:22px; font-weight:700; }
+  .spiel-blaettern .rund:disabled { opacity:.35; }
+  @keyframes rein-rechts { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:none; } }
+  @keyframes rein-links { from { opacity:0; transform:translateX(-28px); } to { opacity:1; transform:none; } }
+  #spiel[data-rein="rechts"] #spiel-kopf, #spiel[data-rein="rechts"] #spiel-inhalt { animation:rein-rechts .28s ease-out; }
+  #spiel[data-rein="links"] #spiel-kopf, #spiel[data-rein="links"] #spiel-inhalt { animation:rein-links .28s ease-out; }
+  @media (prefers-reduced-motion: reduce) { #spiel[data-rein] #spiel-kopf, #spiel[data-rein] #spiel-inhalt { animation:none; } }
+  .karten-reiter { display:flex; gap:4px; padding:4px; margin:0 0 12px; border-radius:var(--radius-pille); background:var(--akzent-hell); }
+  .karten-reiter a { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; border-radius:var(--radius-pille);
+    font-weight:700; font-size:var(--s-m); color:var(--text); text-decoration:none; white-space:nowrap; }
+  .karten-reiter a.aktiv { background:var(--akzent); color:var(--akzent-text); box-shadow:var(--schatten); }
+  .reiter-puck { width:14px; height:9px; border-radius:50%; background:currentColor; box-shadow:0 2px 0 -0.5px currentColor; opacity:.85; }
+  #karte .karten-rang { margin:0 0 12px; }
+  .rang-unter { margin:-4px 0 10px; }
+  .rang-chips .chip.rang-nur { margin-left:auto; }
+  .rang-podest { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; align-items:stretch; margin:12px 0 8px; }
+  .rang-podest.anzahl-3 .pos-1, .rang-podest.anzahl-3 .pos-2 { margin-top:18px; }
+  .rang-podest .pos-0 { box-shadow:inset 0 0 0 2px #d4a017; }
+  .rang-podest.anzahl-1 { grid-template-columns:1fr; }
+  .rang-podest.anzahl-2 { grid-template-columns:1fr 1fr; }
+  .rang-platz { display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px; min-width:0; padding:12px 6px 10px;
+    border-radius:14px; background:var(--akzent-hell); color:var(--text); text-decoration:none; }
+  .rang-podest.anzahl-3 .pos-0 { order:2; padding-top:20px; padding-bottom:18px; }
+  .rang-podest.anzahl-3 .pos-1 { order:1; }
+  .rang-podest.anzahl-3 .pos-2 { order:3; }
+  .rang-medaille { width:32px; height:32px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+    font-weight:800; color:#fff; background:#8a94a0; box-shadow:inset 0 -3px 0 rgba(0,0,0,.18); }
+  .rang-1 .rang-medaille { background:#d4a017; width:38px; height:38px; font-size:1.1rem; }
+  .rang-2 .rang-medaille { background:#9aa3ad; }
+  .rang-3 .rang-medaille { background:#b87333; }
+  .rang-platz-name { font-size:var(--s-m); line-height:1.25; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .rang-platz-wert { font-size:1.35rem; font-weight:800; line-height:1.1; }
+  .rang-platz small { color:var(--dim); font-size:var(--s-xs); line-height:1.3; }
+  .rang-liste .rang-zeile::before { content:none; }
+  .rang-nr { flex:0 0 1.8em; text-align:right; font-weight:800; color:var(--dim); }
+  .rang-balken { flex:0 0 56px; height:6px; border-radius:3px; background:var(--linie); overflow:hidden; }
+  .rang-balken i { display:block; height:100%; border-radius:3px; }
+  .rang-liste .rang-wert { flex:0 0 2.2em; flex-direction:row; justify-content:flex-end; font-weight:800; }
+  .rang-fuss { margin:10px 0 0; }
 </style>
 </head>
 <body>
@@ -5903,6 +5952,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=349"></script>
+<script src="app.js?v=350"></script>
 </body>
 </html>

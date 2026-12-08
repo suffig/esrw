@@ -1408,6 +1408,14 @@ gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR"] }), "Neu eingeteilt als 
 gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR", "LSR"] }), "Neu eingeteilt", "neu, mehrere Personen");
 gleich(P.aendUeberschrift({ art: "entfallen" }), "Spiel abgesetzt", "abgesetzt");
 var J0 = new Date(2026, 11, 8, 12, 0).getTime();
+// Fassung 350: Blaettern und Bestenliste
+gleich(JSON.stringify(P.nachbarIn(["a", "b", "c"], "b")), JSON.stringify({ vor: "a", nach: "c", nr: 2, von: 3 }), "Nachbarn in der Mitte");
+gleich(P.nachbarIn(["a", "b"], "a").vor, null, "erstes Spiel: kein voriges");
+gleich(P.nachbarIn(["a", "b"], "x"), null, "fremdes Spiel: kein Blaettern");
+var RW = { A: { gesamt: 4.62, n: 3 }, B: { gesamt: 4.58, n: 5 }, C: { gesamt: 3.1, n: 1 }, D: { gesamt: 4.9, n: 2, kabine: 5 } };
+gleich(P.rangFolge(RW, "gesamt").map(function (e) { return e.name + e.rang; }).join(","), "D1,B2,A2,C4", "gleicher Wert = gleicher Platz, mehr Stimmen vorn");
+gleich(P.rangFolge(RW, "kabine").length, 1, "Teilwertung nur, wo bewertet");
+gleich(P.rangFolge(RW, "gesamt", { C: 1 }).map(function (e) { return e.name + e.rang; }).join(","), "C1", "nur meine Hallen");
 // Fassung 349: Abstand-Pille im Spielplan
 gleich(P.abstandText(new Date(2026, 11, 12, 17, 0).getTime(), J0).text, "in 4 Tagen", "Pille: in 4 Tagen");
 gleich(P.abstandText(new Date(2026, 11, 9, 17, 0).getTime(), J0).text, "morgen", "Pille: morgen");

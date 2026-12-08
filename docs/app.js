@@ -2003,6 +2003,44 @@
     });
   }
 
+  // Fassung 350: zwischen den eigenen Spielen blaettern - wischen, Pfeile
+  // unter dem Kopf oder Pfeiltasten. Vorher ging es nur zurueck in den
+  // Plan und von dort ins naechste Spiel.
+  function nachbarIn(kennungen, kennung) {
+    var i = kennungen.indexOf(kennung);
+    if (i < 0) return null;
+    return { vor: i > 0 ? kennungen[i - 1] : null, nach: i < kennungen.length - 1 ? kennungen[i + 1] : null, nr: i + 1, von: kennungen.length };
+  }
+  function eigeneNachbarn(kennung) {
+    var k = (daten.spiele || []).filter(istMeins).sort(function (a, b) { return new Date(a.beginn) - new Date(b.beginn); }).map(kennungVon);
+    return nachbarIn(k, kennung);
+  }
+  function spielBlaettern(r) {
+    var sp = el("spiel"), k = sp._kennung, nb = k && eigeneNachbarn(k), ziel = nb && (r > 0 ? nb.nach : nb.vor);
+    if (!nb) return;
+    if (!ziel) { toast(r > 0 ? "Das ist dein letztes Spiel im Plan." : "Das ist dein erstes Spiel im Plan.", ""); return; }
+    sp.setAttribute("data-rein", r > 0 ? "rechts" : "links");
+    clearTimeout(sp._reinZeit); sp._reinZeit = setTimeout(function () { sp.removeAttribute("data-rein"); }, 450);
+    window.scrollTo(0, 0);
+    // replace: "Zurueck" fuehrt weiter dorthin, woher man kam, nicht
+    // durch jedes durchgeblaetterte Spiel
+    location.replace("#spiel/" + encodeURIComponent(ziel));
+  }
+  function blaetterLeiste(nb) {
+    var l = document.createElement("div"); l.className = "spiel-blaettern";
+    [["‹", -1, "Voriges eigenes Spiel", nb.vor], [null], ["›", 1, "Nächstes eigenes Spiel", nb.nach]].forEach(function (x) {
+      if (!x[0]) {
+        var t = document.createElement("span"); t.textContent = "Dein Spiel " + nb.nr + " von " + nb.von;
+        var sm = document.createElement("small"); sm.textContent = "zum Blättern wischen"; t.appendChild(sm);
+        l.appendChild(t); return;
+      }
+      var b = document.createElement("button"); b.type = "button"; b.className = "rund"; b.textContent = x[0];
+      b.setAttribute("aria-label", x[2]); b.disabled = !x[3];
+      b.addEventListener("click", function () { spielBlaettern(x[1]); });
+      l.appendChild(b);
+    });
+    return l;
+  }
   function zeigeSpiel(kennung) {
     // Auch die Spiel-ID fuehrt hin - wer sie weitergibt, schickt den Link
     if (istSpielNr(kennung)) {
@@ -2072,6 +2110,7 @@
     el("spiel-unter").textContent = meins ? "Dein Einsatz" : "Einteilung";
 
     var kopf = el("spiel-kopf"); kopf.innerHTML = "";
+    el("spiel")._kennung = kennung;
     var h = document.createElement("div"); h.className = "spiel-kopf";
     // Frueher trug die groesste Flaeche der Seite die Ligafarbe - ein
     // zufaelliger Farbton aus dem Ligakuerzel, der die gewaehlte
@@ -2100,6 +2139,8 @@
     h.appendChild(ak);
     var kontaktZeile = document.createElement("div"); kontaktZeile.className = "kontakt-knoepfe versteckt"; h.appendChild(kontaktZeile);
     kopf.appendChild(h);
+    var nb = meins ? eigeneNachbarn(kennung) : null;
+    if (nb && nb.von > 1) kopf.appendChild(blaetterLeiste(nb));
 
     var inhalt = el("spiel-inhalt"); inhalt.innerHTML = "";
     var symbole = { "Regeln für dieses Spiel": "i-buch", "Anfahrt": "i-route", "Halle": "i-pin", "Gespann": "i-users", "Besetzung": "i-users", "Tauschoptionen": "i-swap", "Weiteres": "i-list", "Spieltag-Checkliste": "i-check", "Änderungsverlauf": "i-clock", "Dokumente": "i-note" };
@@ -2888,6 +2929,16 @@
     av.style.backgroundColor = farbeFuer(person.slug || person.name);
     if (person.slug) { av.setAttribute("data-slug", person.slug); bildAnwenden(av, person.slug); }
     e.appendChild(av);
+    // Fassung 350: die Rolle als Form am Bild - Armbinde fuer den, der
+    // pfeift (HSR, im 2er-System beide SR), zwei Linien fuer den
+    // Linienrichter. So liest man das Gespann auf jeder Karte, auch wo
+    // die Rolle nicht als Text dabeisteht.
+    if (person.rolle === "HSR" || person.rolle === "LSR" || person.rolle === "SR") {
+      var rb = document.createElement("span"); rb.className = "rollen-band " + person.rolle;
+      rb.title = (daten.rollen && daten.rollen[person.rolle]) || person.rolle;
+      rb.setAttribute("aria-hidden", "true");
+      e.appendChild(rb);
+    }
     // Fehlt der Name (eine Korrektur, die nur den Slug setzt), stand hier
     // wortwoertlich "undefined" auf der Spielseite
     e.appendChild(document.createTextNode(person.name || namenAusSlug(person.slug) || "ohne Namen"));
@@ -7745,7 +7796,7 @@
       funktion("info") ? ["#mitglieder/info", "i-info", "Info", "Ank\u00fcndigungen und Termine", "info"] : null,
       funktion("frei") ? ["#mitglieder/frei", "i-cal", "Verf\u00fcgbarkeit", "Wann du nicht kannst oder gern pfeifst"] : null,
       [FREISCHALTUNG_URL, "i-cal", "Freischaltung bei esrw.de", "Zeiten im ESRW-Portal eintragen, mit deinem esrw.de-Login"],
-      funktion("hallen") ? ["#karte", "i-pin", "Hallenkarte", "Alle Hallen auf der Karte"] : null,
+      funktion("hallen") ? ["#karte", "i-pin", "Hallenkarte", sitzungVorhanden() ? "Karte und Bestenliste der Hallen" : "Alle Hallen auf der Karte"] : null,
       ["Konto und App"],
       ["#einstellungen", "i-key", "Einstellungen", "Konto, Push, Startseite, Schrift, Farbe"],
       ["#mitglieder/admin", "i-shield", "Admin", "Freischaltung, Ank\u00fcndigungen", "adminzahl", true],
@@ -8874,48 +8925,130 @@
   // Fassung 343: Hallen nach Pucks - Farbe nach dem Mittel aus Kabine,
   // Parken und Eis aller Bewertungen, darunter die Rangliste.
   function puckFarbe(g) { return g >= 4 ? "#1d8a4a" : g >= 3 ? "#d99a00" : "#c0392b"; }
+  // Fassung 350: Reihenfolge der Bestenliste. Gleicher angezeigter Wert
+  // (eine Nachkommastelle) = gleicher Platz, der naechste zaehlt weiter
+  // (1, 2, 2, 4). Bei Gleichstand steht vorn, wer mehr Bewertungen hat.
+  function rangFolge(wertung, wahl, nur) {
+    function gerundet(n) { return Math.round(wertung[n][wahl] * 10) / 10; }
+    var namen = Object.keys(wertung || {}).filter(function (n) { return wertung[n][wahl] != null && (!nur || nur[n]); }).sort(function (a, b) {
+      return gerundet(b) - gerundet(a) || wertung[b].n - wertung[a].n || a.localeCompare(b, "de");
+    });
+    var aus = [], rang = 0, vorher = null;
+    namen.forEach(function (n, i) {
+      var w = gerundet(n);
+      if (w !== vorher) { rang = i + 1; vorher = w; }
+      aus.push({ name: n, wert: wertung[n][wahl], n: wertung[n].n, rang: rang });
+    });
+    return aus;
+  }
+  // Fassung 350: die Bestenliste steht jetzt vor der Karte - oben ein
+  // Treppchen mit den ersten drei, darunter alle weiteren mit Balken. Mit
+  // "Nur meine Hallen" die, in denen man selbst schon gepfiffen hat.
   function puckRangliste(wertung) {
+    var ich = profil && personMit(profil.slug), st = ich && ich.statistik, war = {};
+    ((st && (st.hallen_alle || st.hallen)) || []).forEach(function (x) { war[x[0]] = x[1]; });
+    var hatWar = Object.keys(war).length > 0;
     var box = document.createElement("div"); box.className = "karte karten-rang";
-    var h4 = document.createElement("h4"); h4.textContent = "Rangliste der Hallen"; box.appendChild(h4);
+    var h4 = document.createElement("h4"); h4.textContent = "Bestenliste der Hallen"; box.appendChild(h4);
+    var unter = document.createElement("p"); unter.className = "meta rang-unter";
+    var bewertetZahl = Object.keys(wertung).length;
+    unter.textContent = "Mittel aller Bewertungen von Kollegen · " + bewertetZahl + (bewertetZahl === 1 ? " Halle" : " Hallen") + " bewertet";
+    box.appendChild(unter);
     var chips = document.createElement("div"); chips.className = "rang-chips";
+    var podest = document.createElement("div"); podest.className = "rang-podest";
     var liste = document.createElement("ol"); liste.className = "rang-liste";
-    var wahl = "gesamt";
+    var wahl = lesen("rang-wahl") || "gesamt", nur = false;
+    if (!/^(gesamt|kabine|parken|eis)$/.test(wahl)) wahl = "gesamt";
     [["gesamt", "Gesamt"], ["kabine", "Kabine"], ["parken", "Parken"], ["eis", "Eis"]].forEach(function (x) {
       var c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = x[1]; c._w = x[0];
-      c.addEventListener("click", function () { wahl = x[0]; zeichnen(); });
+      c.addEventListener("click", function () { wahl = x[0]; schreiben("rang-wahl", wahl); zeichnen(); });
       chips.appendChild(c);
     });
+    var nurChip = null;
+    if (hatWar) {
+      nurChip = document.createElement("button"); nurChip.type = "button"; nurChip.className = "chip rang-nur"; nurChip.textContent = "Nur meine Hallen";
+      nurChip.addEventListener("click", function () { nur = !nur; zeichnen(); });
+      chips.appendChild(nurChip);
+    }
+    function wertText(w) { return w.toFixed(1).replace(".", ","); }
+    function unterzeile(e) {
+      return [e.n + (e.n === 1 ? " Bewertung" : " Bewertungen"), e.n < 2 ? "wenig Stimmen" : "", war[e.name] ? "du: " + war[e.name] + "×" : ""].filter(Boolean).join(" · ");
+    }
+    function podestKarte(e, pos) {
+      var a = document.createElement("a"); a.className = "rang-platz pos-" + pos + " rang-" + Math.min(e.rang, 4); a.href = "#halle/" + hallenSlug(e.name);
+      var md = document.createElement("span"); md.className = "rang-medaille"; md.textContent = e.rang; a.appendChild(md);
+      var nm = document.createElement("b"); nm.className = "rang-platz-name"; nm.textContent = e.name; a.appendChild(nm);
+      // Die kleine Puck-Leiste ging auf der hellen Flaeche unter - die
+      // Zahl in der Ampelfarbe der Karte sagt dasselbe auf einen Blick
+      var wt = document.createElement("span"); wt.className = "rang-platz-wert"; wt.textContent = wertText(e.wert);
+      wt.style.color = puckFarbe(e.wert); a.appendChild(wt);
+      var sm = document.createElement("small"); sm.textContent = unterzeile(e); a.appendChild(sm);
+      return a;
+    }
     function zeichnen() {
       Array.prototype.forEach.call(chips.children, function (c) {
-        var an = c._w === wahl; c.classList.toggle("aktiv", an); c.setAttribute("aria-pressed", an ? "true" : "false");
+        var an = c === nurChip ? nur : c._w === wahl; c.classList.toggle("aktiv", an); c.setAttribute("aria-pressed", an ? "true" : "false");
       });
-      liste.innerHTML = "";
-      var namen = Object.keys(wertung).filter(function (n) { return wertung[n][wahl] != null; }).sort(function (a, b) {
-        return wertung[b][wahl] - wertung[a][wahl] || wertung[b].n - wertung[a].n || a.localeCompare(b, "de");
-      });
-      if (!namen.length) {
+      podest.innerHTML = ""; liste.innerHTML = "";
+      var folge = rangFolge(wertung, wahl, nur ? war : null);
+      if (!folge.length) {
+        podest.className = "rang-podest versteckt";
         var leer = document.createElement("li"); leer.className = "meta";
-        leer.textContent = "Noch keine Halle bewertet. Bewerten geht nach einem eigenen Spiel auf der Spielseite.";
+        leer.textContent = nur ? "Von deinen Hallen ist noch keine bewertet." : "Noch keine Halle bewertet. Bewerten geht nach einem eigenen Spiel auf der Spielseite.";
         liste.appendChild(leer); return;
       }
-      namen.forEach(function (n) {
-        var w = wertung[n];
+      var oben = folge.slice(0, Math.min(3, folge.length));
+      podest.className = "rang-podest anzahl-" + oben.length;
+      oben.forEach(function (e, i) { podest.appendChild(podestKarte(e, i)); });
+      folge.slice(oben.length).forEach(function (e) {
         var li = document.createElement("li"), a = document.createElement("a");
-        a.className = "rang-zeile"; a.href = "#halle/" + hallenSlug(n);
-        var nm = document.createElement("span"); nm.className = "rang-name"; nm.textContent = n;
-        var sm = document.createElement("small"); sm.textContent = w.n + (w.n === 1 ? " Bewertung" : " Bewertungen"); nm.appendChild(sm);
-        var wert = document.createElement("b"); wert.className = "rang-wert";
-        wert.appendChild(document.createTextNode(w[wahl].toFixed(1).replace(".", ",")));
-        if (window.Mitglieder && window.Mitglieder.puckLeiste) wert.appendChild(window.Mitglieder.puckLeiste(w[wahl], true));
-        a.appendChild(nm); a.appendChild(wert); li.appendChild(a); liste.appendChild(li);
+        a.className = "rang-zeile"; a.href = "#halle/" + hallenSlug(e.name);
+        var nr = document.createElement("span"); nr.className = "rang-nr"; nr.textContent = e.rang; a.appendChild(nr);
+        var nm = document.createElement("span"); nm.className = "rang-name"; nm.textContent = e.name;
+        var sm = document.createElement("small"); sm.textContent = unterzeile(e); nm.appendChild(sm); a.appendChild(nm);
+        var bl = document.createElement("span"); bl.className = "rang-balken";
+        var fl = document.createElement("i"); fl.style.width = Math.round(e.wert / 5 * 100) + "%"; fl.style.background = puckFarbe(e.wert); bl.appendChild(fl);
+        a.appendChild(bl);
+        var wt = document.createElement("b"); wt.className = "rang-wert"; wt.textContent = wertText(e.wert); a.appendChild(wt);
+        li.appendChild(a); liste.appendChild(li);
       });
     }
-    box.appendChild(chips); box.appendChild(liste); zeichnen();
-    var nach = el("karte").querySelector(".karten-legende") || el("karte-div");
-    nach.parentNode.insertBefore(box, nach.nextSibling);
+    box.appendChild(chips); box.appendChild(podest); box.appendChild(liste);
+    var fuss = document.createElement("p"); fuss.className = "meta rang-fuss";
+    fuss.textContent = "Bewerten kannst du nach einem eigenen Spiel auf der Spielseite. Die Karte darunter zeigt dieselben Werte als Farbe.";
+    box.appendChild(fuss);
+    zeichnen();
+    var kd = el("karte-div");
+    kd.parentNode.insertBefore(box, kd);
+  }
+  // Fassung 350: Alle / Meine / Bestenliste als Reiter oben auf der
+  // Hallenkarte. Vorher standen "Meine Hallen zeigen" und "Nach Pucks"
+  // klein unter der Legende, unter der Karte - kaum einer fand sie.
+  function kartenReiter(modus) {
+    var alt = el("karte").querySelector(".karten-reiter"); if (alt) alt.remove();
+    var ich = profil && personMit(profil.slug), st = ich && ich.statistik;
+    var reiter = [["#karte", "Alle Hallen", !modus]];
+    if (st && (st.hallen_alle || st.hallen)) reiter.push(["#karte/meine", "Meine", modus === "meine"]);
+    if (sitzungVorhanden() && funktion("hallen")) reiter.push(["#karte/pucks", "Bestenliste", modus === "pucks"]);
+    if (reiter.length < 2) return;
+    var nav = document.createElement("div"); nav.className = "karten-reiter"; nav.setAttribute("role", "tablist");
+    reiter.forEach(function (r) {
+      var a = document.createElement("a"); a.href = r[0]; a.setAttribute("role", "tab");
+      a.setAttribute("aria-selected", r[2] ? "true" : "false");
+      if (r[2]) a.className = "aktiv";
+      if (r[0] === "#karte/pucks") { var pk = document.createElement("span"); pk.className = "reiter-puck"; pk.setAttribute("aria-hidden", "true"); a.appendChild(pk); }
+      a.appendChild(document.createTextNode(r[1]));
+      // replace: zwischen den Reitern wechseln soll die Zurueck-Kette
+      // nicht verlaengern
+      a.addEventListener("click", function (ev) { ev.preventDefault(); location.replace(r[0]); });
+      nav.appendChild(a);
+    });
+    var kopf = el("karte").querySelector(".profilzeile");
+    kopf.parentNode.insertBefore(nav, kopf.nextSibling);
   }
   function zeigeKarte(modus) {
     ansicht("karte"); aktuell = null; window.scrollTo(0, 0);
+    kartenReiter(modus);
     var altRang = el("karte").querySelector(".karten-rang"); if (altRang) altRang.remove();
     var wertungHolen = modus === "pucks" && sitzungVorhanden() && funktion("hallen")
       ? ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
@@ -8934,6 +9067,7 @@
     var div = el("karte-div");
     Promise.all([ladeLeaflet(), wertungHolen]).then(function (lw) {
       var L = lw[0], wertung = lw[1];
+      kartenReiter(modus);
       if (wertung) el("karte-unter").textContent = "Hallen nach Pucks, bewertet von Kollegen";
       if (karteObjekt) { karteObjekt.remove(); karteObjekt = null; }
       div.innerHTML = "";
@@ -9006,10 +9140,10 @@
       });
       if (wertung) {
         kartenLegende(null, null, null, [["#1d8a4a", "gut (ab 4)"], ["#d99a00", "mittel (3 bis 4)"], ["#c0392b", "schwach (unter 3)"],
-          [LEER, "nicht bewertet"], ["#d97706", "zu Hause"]], "alle");
+          [LEER, "nicht bewertet"], ["#d97706", "zu Hause"]], null);
         puckRangliste(wertung);
-      } else if (besucht) kartenLegende(null, null, null, [[GEPFIFFEN, "schon gepfiffen (größer = öfter)"], [LEER, "noch nicht"], ["#d97706", "zu Hause"]], "alle");
-      else kartenLegende(MEIN, ANDERE, LEER, null, st && (st.hallen_alle || st.hallen) ? "meine" : null);
+      } else if (besucht) kartenLegende(null, null, null, [[GEPFIFFEN, "schon gepfiffen (größer = öfter)"], [LEER, "noch nicht"], ["#d97706", "zu Hause"]], null);
+      else kartenLegende(MEIN, ANDERE, LEER, null, null);
       if (Object.keys(orte).length) {
         var lgo = el("karte").querySelector(".karten-legende");
         if (lgo) {
@@ -9041,10 +9175,6 @@
             }
           });
         });
-      }
-      if (!wertung && sitzungVorhanden() && funktion("hallen")) {
-        var lg = el("karte").querySelector(".karten-legende");
-        if (lg) { var pw = document.createElement("a"); pw.className = "karten-wechsel"; pw.href = "#karte/pucks"; pw.textContent = "Nach Pucks ›"; lg.appendChild(pw); }
       }
       function fertig(heim) {
         if (heim) {
@@ -11167,7 +11297,30 @@
       var ziel = reiter[i + (dx < 0 ? 1 : -1)];
       if (ziel) ziel.click();
     }, { passive: true });
+    // Fassung 350: auf der Spielseite blaettert Wischen durch die eigenen
+    // Spiele (dort ruht das Reiter-Wischen ohnehin)
+    var sx = null, sy = 0, st = 0;
+    document.addEventListener("touchstart", function (e) {
+      sx = null;
+      if (e.touches.length !== 1 || el("spiel").classList.contains("versteckt") || !el("tour").classList.contains("versteckt")) return;
+      var x = e.touches[0].clientX;
+      if (x < 24 || x > window.innerWidth - 24 || eigeneBewegung(e.target)) return;
+      sx = x; sy = e.touches[0].clientY; st = Date.now();
+    }, { passive: true });
+    document.addEventListener("touchend", function (e) {
+      if (sx === null) return;
+      var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      sx = null;
+      if (Date.now() - st > 600 || Math.abs(dx) < 80 || Math.abs(dy) > 45) return;
+      spielBlaettern(dx < 0 ? 1 : -1);
+    }, { passive: true });
   })();
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    if (el("spiel").classList.contains("versteckt") || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;
+    spielBlaettern(e.key === "ArrowRight" ? 1 : -1);
+  });
 
   // Luke fuer die Tests - dieselbe wie window.Mitglieder.pruefstand in
   // mitglieder.js. Die Datei ist eine geschlossene IIFE; ohne das hier
@@ -11196,7 +11349,7 @@
       zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
-      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText,
+      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
