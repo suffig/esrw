@@ -8914,7 +8914,7 @@ window.Mitglieder = (function () {
           if (r && r.error) { knopf.disabled = false; meldung(fehlerText(r.error), "warn"); return; }
           return betreiberNeu().then(function () {
             kurzMeldung(schl + " → " + halle + " ✓ Gilt für jedes Spiel in " + schl + ".", "gut");
-            if (fertig) fertig();
+            if (fertig) fertig(halle);
           });
         }).catch(function (e) { knopf.disabled = false; meldung("Zuordnung nicht gespeichert: " + fehlerText(e), "warn"); });
       } });
@@ -11678,6 +11678,24 @@ window.Mitglieder = (function () {
     if (!gut.length || (gut.length > 1 && punkte[gut[0]] === punkte[gut[1]])) return null;
     return { halle: gut[0], grund: "Name passt" };
   }
+  // Fassung 349: welche bekannte Halle meint ein Hallenhinweis ("das ist
+  // der Eisschuppen in Lippstadt")? Gezaehlt werden die Namenswoerter der
+  // Halle, die im Text stehen; nur ein eindeutiger Bester zaehlt, sonst
+  // waehlt die Pflege selbst.
+  function hallAusHinweis(text, namen) {
+    var tw = nameWoerter(text);
+    if (!tw.length) return null;
+    var punkte = {};
+    (namen || []).forEach(function (n) {
+      var p = nameWoerter(n).filter(function (w) {
+        return w.length >= 4 && tw.some(function (t) { return t === w || (t.length >= 5 && w.indexOf(t) === 0) || (w.length >= 5 && t.indexOf(w) === 0); });
+      }).length;
+      if (p) punkte[n] = p;
+    });
+    var gut = Object.keys(punkte).sort(function (a, b) { return punkte[b] - punkte[a]; });
+    if (!gut.length || (gut.length > 1 && punkte[gut[0]] === punkte[gut[1]])) return null;
+    return gut[0];
+  }
   function hallenLuecken() {
     var offen = {};
     ((ctx && ctx.daten && ctx.daten.spiele) || []).forEach(function (s) {
@@ -12084,6 +12102,19 @@ window.Mitglieder = (function () {
     // vergangene Spiele fielen also aus der Liste. Genau bei denen fehlen
     // aber Adresse und Kilometer schon in einer Abrechnung; sie gehoeren
     // zuerst hierher, nicht gar nicht.
+    // Fassung 349: Hallenhinweise der Kollegen stehen an der Luecke, zu der
+    // sie gehoeren; "Uebernehmen" ordnet zu und hakt den Hinweis mit einer
+    // Antwort ab - der Kollege bekommt beim naechsten Lauf seinen Dank.
+    var zeilen = {}, hinweise = {};
+    function hinweiseErledigen(heim, halle) {
+      var ids = hinweise[heim];
+      if (!ids || !ids.length) return Promise.resolve();
+      var jetzt = new Date().toISOString();
+      var antwort = "Danke! „" + heim + "“ ist jetzt " + halle + " zugeordnet.";
+      return Promise.resolve(sb.from("rueckmeldungen").update({ erledigt: jetzt, antwort: antwort, antwort_am: jetzt }).in("id", ids))
+        .then(function (r) { if (r && r.error) return sb.from("rueckmeldungen").update({ erledigt: jetzt }).in("id", ids); })
+        .catch(function () {});
+    }
     var offen = hallenLuecken();
     var offenListe = Object.keys(offen).sort(function (a, b) {
       return (offen[b].vergangen - offen[a].vergangen) || (offen[b].spiele - offen[a].spiele);
@@ -12097,7 +12128,7 @@ window.Mitglieder = (function () {
           + (z.vergangen ? " \u00b7 " + z.vergangen + " schon vorbei, dort fehlen km" : "");
         var vor = hallenVorschlag(heim, (ctx.daten && ctx.daten.spiele) || [], hallenNamen, ctx.daten.adressen || {}, luekenSchluessel);
         if (vor) wahl.value = vor.halle;
-        box.appendChild(h("div", { class: "sperre" + (z.vergangen ? " dringend" : "") }, [
+        var zeile = h("div", { class: "sperre" + (z.vergangen ? " dringend" : "") }, [
           h("span", {}, [h("b", { text: heim }), h("small", { class: "meta", style: "display:block", text: sagt }),
             vor ? h("small", { class: "hallen-vorschlag", text: "Vorschlag: " + vor.halle + " (" + vor.grund + ")" }) : null].filter(Boolean)),
           h("span", { style: "display:flex;gap:6px;align-items:center" }, [wahl, h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
@@ -12107,14 +12138,50 @@ window.Mitglieder = (function () {
               if (r && r.error) { knopf.disabled = false; meldung(fehlerText(r.error) + (/vereine_extra/.test(r.error.message || "") ? ", schema.sql (v13) ausführen." : ""), "warn"); return; }
               // Erst neu zeichnen, wenn die App die Zuordnung angewendet hat -
               // sonst stand der Verein gleich wieder in der Liste.
-              return betreiberNeu().then(function () {
+              return hinweiseErledigen(heim, halle).then(betreiberNeu).then(function () {
                 kurzMeldung(heim + " → " + halle + " ✓ In der App sofort, im Kalender beim nächsten Lauf.", "gut"); neu();
               });
             }).catch(function (e) { knopf.disabled = false; meldung("Zuordnung nicht gespeichert: " + fehlerText(e), "warn"); });
           } })])
-        ]));
+        ]);
+        box.appendChild(zeile);
+        zeilen[heim] = { zeile: zeile, wahl: wahl };
       });
     } else box.appendChild(h("p", { class: "meta", text: "Alle Hallen im Spielplan erkannt ✓" }));
+    // Hinweise lesen darf nur der Betreiber (RLS v71), abhaken auch
+    if (istAdminAn()) Promise.resolve(sb.from("rueckmeldungen").select("id,zeit,slug,text").eq("geraet", "Hallenhinweis").is("erledigt", null)
+      .order("zeit", { ascending: false }).limit(50)).then(function (r) {
+      if (!box.isConnected || !r || r.error || !(r.data || []).length) return;
+      var rest = [];
+      r.data.forEach(function (m) {
+        var mm = String(m.text || "").match(/^Halle für „(.+?)“: ([\s\S]*)$/);
+        var ort = mm ? mm[1] : "", was = mm ? mm[2] : String(m.text || "");
+        var zl = ort && zeilen[ort];
+        if (!zl) { rest.push({ m: m, ort: ort, was: was }); return; }
+        (hinweise[ort] = hinweise[ort] || []).push(m.id);
+        var treffer = hallAusHinweis(was, hallenNamen);
+        zl.zeile.querySelector("span").appendChild(h("small", { class: "pflege-hinweis",
+          text: (m.slug || "Jemand") + " weiß: „" + was + "“" + (treffer ? " · erkannt: " + treffer : "") }));
+        zl.zeile.classList.add("mit-pflege-hinweis");
+        var kn = zl.zeile.querySelector("button.anfrage");
+        if (treffer) { zl.wahl.value = treffer; if (kn) kn.textContent = "Übernehmen"; }
+      });
+      if (!rest.length) return;
+      var det = h("details", { class: "tausch", open: true, style: "margin-top:8px" }, [h("summary", { text: "Hallenhinweise ohne offene Lücke (" + rest.length + ")" })]);
+      rest.forEach(function (x) {
+        det.appendChild(h("div", { class: "sperre" }, [
+          h("span", {}, [h("b", { text: x.ort || "Hinweis" }), h("small", { class: "pflege-hinweis", text: (x.m.slug || "Jemand") + ": „" + x.was + "“" })]),
+          h("button", { type: "button", class: "mg-neben", text: "Erledigt", onclick: function () {
+            var kn = this; kn.disabled = true;
+            Promise.resolve(sb.from("rueckmeldungen").update({ erledigt: new Date().toISOString() }).eq("id", x.m.id)).then(function (r2) {
+              if (r2 && r2.error) { kn.disabled = false; meldung(fehlerText(r2.error), "warn"); return; }
+              kn.closest(".sperre").remove(); kurzMeldung("Erledigt ✓", "gut");
+            });
+          } })
+        ]));
+      });
+      box.insertBefore(det, box.querySelector("details.tausch"));
+    }).catch(function () {});
     // Verein/Ort frei zuordnen
     var verein = h("input", { type: "text", placeholder: "Verein oder Ort, wie auf esrw.de", maxlength: "80" });
     var vwahl = hallenWahl();
@@ -15621,7 +15688,7 @@ window.Mitglieder = (function () {
     rechnungSummeAus: rechnungSummeAus, rechnungDateiname: rechnungDateiname,
     nummerVorschlag: nummerVorschlag, laufNummern: laufNummern,
     heimVereinVon: heimVereinVon,
-    hallenVorschlag: hallenVorschlag, nameWoerter: nameWoerter,
+    hallenVorschlag: hallenVorschlag, nameWoerter: nameWoerter, hallAusHinweis: hallAusHinweis,
     scanRahmen: scanRahmen, scanTon: scanTon, laengsterLauf: laengsterLauf,
     crc32: crc32, zipNamen: zipNamen, mappeEintraege: mappeEintraege, mappePasst: mappePasst, mappeZahlen: mappeZahlen,
     // Die vier Stufen der Ablaufleiste. Sie muessen sich ausschliessen -

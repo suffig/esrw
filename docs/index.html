@@ -5398,6 +5398,38 @@
   @media (prefers-reduced-motion: reduce) { #glocke.schwingt > svg { animation:none; } }
   :root.admin-an::after { content:""; position:fixed; left:0; right:0; top:env(safe-area-inset-top, 0px); height:3px;
     background:var(--akzent); z-index:900; pointer-events:none; }
+
+  /* ---- Nachtrag Fassung 349: Banner, Abstand, Hinweise, Haken, Testlinie ---- */
+  #held .aend-banner { display:flex; align-items:center; gap:12px; padding:12px 8px 12px 14px; margin:0 0 12px; color:var(--text);
+    text-decoration:none; box-shadow:inset 4px 0 0 var(--akzent), var(--schatten); }
+  #held .aend-banner.art-neu { box-shadow:inset 4px 0 0 var(--gut), var(--schatten); }
+  #held .aend-banner.art-entfallen { box-shadow:inset 4px 0 0 var(--rot), var(--schatten); }
+  #held .aend-banner .aend-ikone { flex:none; width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center;
+    justify-content:center; background:var(--warn-bg); color:var(--warn); }
+  #held .aend-banner.art-neu .aend-ikone { background:var(--gut-bg); color:var(--gut); }
+  #held .aend-banner.art-entfallen .aend-ikone { background:var(--rot-hell); color:var(--rot); }
+  #held .aend-banner .aend-ikone .i { width:18px; height:18px; }
+  #held .aend-banner-text { flex:1 1 auto; min-width:0; }
+  #held .aend-banner-text b { display:block; }
+  #held .aend-banner-text small { display:block; color:var(--dim); margin-top:2px; }
+  #held .aend-banner-zu { flex:none; width:44px; height:44px; border:0; background:none; color:var(--dim); font-size:22px; cursor:pointer; }
+  .abstand-pille { display:inline-block; padding:1px 8px; border-radius:var(--radius-pille); background:var(--akzent-hell);
+    color:var(--akzent); font-size:var(--s-xs); font-weight:700; white-space:nowrap; line-height:1.5; vertical-align:middle; }
+  .abstand-pille.bald { background:var(--warn-bg); color:var(--warn); }
+  .spiel .kopfzeile .abstand-pille { margin-left:2px; }
+  .pflege-hinweis { display:block; margin-top:4px; padding:4px 8px; border-radius:8px; background:var(--akzent-hell); color:var(--text); font-weight:600; }
+  .sperre.mit-pflege-hinweis { box-shadow:inset 3px 0 0 var(--akzent); }
+  .karte-ort-zuordnen:not(:empty) { margin-top:8px; }
+  .karte-ort-zuordnen .ort-zuordnen-zeile { display:flex; flex-direction:column; gap:6px; }
+  .karte-ort-zuordnen .mg-select { max-width:220px; }
+  .ort-erledigt { background:none; border:0; }
+  .ort-erledigt span { display:flex; width:30px; height:30px; border-radius:50%; align-items:center; justify-content:center;
+    background:#1d8a4a; color:#fff; font-weight:800; font-size:17px; animation:ort-haken 1.6s ease forwards; }
+  @keyframes ort-haken { 0% { transform:scale(.2); opacity:0; } 20% { transform:scale(1.15); opacity:1; } 35% { transform:scale(1); }
+    80% { opacity:1; } 100% { transform:scale(.6); opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { .ort-erledigt span { animation:none; } }
+  :root.test-an::after { content:""; position:fixed; left:0; right:0; top:env(safe-area-inset-top, 0px); height:3px;
+    background:var(--warn); z-index:900; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -5871,6 +5903,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=348"></script>
+<script src="app.js?v=349"></script>
 </body>
 </html>

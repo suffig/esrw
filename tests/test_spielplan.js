@@ -1408,6 +1408,12 @@ gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR"] }), "Neu eingeteilt als 
 gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR", "LSR"] }), "Neu eingeteilt", "neu, mehrere Personen");
 gleich(P.aendUeberschrift({ art: "entfallen" }), "Spiel abgesetzt", "abgesetzt");
 var J0 = new Date(2026, 11, 8, 12, 0).getTime();
+// Fassung 349: Abstand-Pille im Spielplan
+gleich(P.abstandText(new Date(2026, 11, 12, 17, 0).getTime(), J0).text, "in 4 Tagen", "Pille: in 4 Tagen");
+gleich(P.abstandText(new Date(2026, 11, 9, 17, 0).getTime(), J0).text, "morgen", "Pille: morgen");
+gleich(P.abstandText(new Date(2026, 11, 21, 17, 0).getTime(), J0).text, "in 13 Tagen", "Pille: 13 Tage noch");
+gleich(P.abstandText(new Date(2026, 11, 22, 17, 0).getTime(), J0), null, "Pille: ab 14 Tagen keine");
+gleich(P.abstandText(new Date(2026, 11, 7, 17, 0).getTime(), J0), null, "Pille: gestern keine");
 gleich(P.aendAbstand(new Date(2026, 11, 8, 19, 0).getTime(), J0).text, "heute", "heute");
 gleich(P.aendAbstand(new Date(2026, 11, 9, 19, 0).getTime(), J0).text, "morgen", "morgen");
 gleich(P.aendAbstand(new Date(2026, 11, 12, 17, 0).getTime(), J0).text, "in 4 Tagen", "in 4 Tagen");

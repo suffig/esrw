@@ -829,6 +829,11 @@ abschnitt("Vereine mit Tippfehler");
   gleich(v && v.grund, "Heimhalle von Soester EG", "mit Begruendung");
   gleich(P.hallenVorschlag("Lippstadt", sp, nm, {}, function (s) { return String(s.paarung).split(" – ")[0]; }).halle,
          "Der Eisschuppen Lippstadt", "Spielgemeinschaft: der Gastgeber zaehlt");
+  // Fassung 349: Halle aus dem freien Text eines Hallenhinweises
+  gleich(P.hallAusHinweis("Das ist das Eissportzentrum am Möhnesee", nm), "Eissportzentrum Möhnesee", "Hinweis: Möhnesee");
+  gleich(P.hallAusHinweis("der eisschuppen in lippstadt", nm), "Der Eisschuppen Lippstadt", "Hinweis: Lippstadt klein geschrieben");
+  gleich(P.hallAusHinweis("Eishalle am Bahnhof", nm), null, "Hinweis ohne bekannte Halle");
+  gleich(P.hallAusHinweis("Möhnesee oder Lippstadt, weiß nicht", nm), null, "zwei gleich gute: keine Wahl");
 })();
 
 // ---------------------------------------------------------------------

@@ -2991,6 +2991,7 @@
     var ziel = el("held");
     ziel.innerHTML = "";
     if (istEigen(p.slug)) saisonMotivZeigen(ziel);
+    if (istEigen(p.slug)) aendBanner(ziel);
     var heute = new Date(); heute.setHours(0, 0, 0, 0);
     var kommend = p.spiele.filter(function (s) {
       if (s.vergangen) return false;
@@ -4265,6 +4266,9 @@
     if (s.liga) kopf.appendChild(ligaPille(s.liga));
     d.appendChild(kopf);
     var paarung = document.createElement("div"); paarung.className = "paarung"; paarung.textContent = s.paarung; d.appendChild(paarung);
+    // In der Kopfzeile schob die Pille bei 375 px die Liga ueber den Rand;
+    // hinter der Paarung darf sie umbrechen
+    var ap = abstandPille(s, beginn, mitDatum); if (ap) { paarung.appendChild(document.createTextNode(" ")); paarung.appendChild(ap); }
     var wo = document.createElement("span"); wo.appendChild(hallenLink(s.halle));
     wo.appendChild(document.createTextNode(" · Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr" + (s.system >= 3 ? " · " + s.system + "er-System" : "")));
     d.appendChild(mitIkone("i-pin", wo));
@@ -4296,6 +4300,7 @@
     // nur mit Uhrzeit. Ausser bei Heute und Morgen gehoert das Datum dazu.
     var zr = zeitraum(beginn)[0];
     if (zr !== "heute" && zr !== "morgen") klein.appendChild(document.createTextNode(datumKurz(beginn) + " · "));
+    var ap = abstandPille(s, beginn, true); if (ap) { klein.appendChild(ap); klein.appendChild(document.createTextNode(" · ")); }
     klein.appendChild(hallenLink(s.halle));
     mitte.appendChild(titel); mitte.appendChild(klein);
     var wer = document.createElement("span"); wer.className = "zeile-wer"; besetzungOder(s, wer);
@@ -7364,6 +7369,62 @@
     txt.appendChild(sm); z.appendChild(txt);
     return z;
   }
+  // Fassung 349: eine Aenderung am eigenen Spiel steht oben auf der
+  // Startseite, bis man die Aenderungsseite gesehen oder das Banner
+  // weggetippt hat. Bisher stand sie nur als Zahl am Knopf im Spielplan -
+  // wer den Push verpasste, sah eine Verlegung erst am Spieltag.
+  function aendBanner(ziel) {
+    if (!sitzungVorhanden() || !profil || !profil.slug || gesperrtFuerMich("#aenderungen")) return;
+    var platz = document.createElement("div"); ziel.insertBefore(platz, ziel.firstChild);
+    holeProtokoll().then(function (pl) {
+      var gesehen = parseInt(lesen("aenderungen-gesehen") || "0", 10) || 0;
+      var jetzt = Date.now(), grenze = Math.max(gesehen, jetzt - 7 * 86400000);
+      var meine = (pl || []).filter(function (e) {
+        if (e.slug !== profil.slug || !e.stand || new Date(e.stand).getTime() <= grenze) return false;
+        var t = spielZeitAus(e.kennung);
+        return !t || t > jetzt - 3 * 3600000;
+      });
+      if (!meine.length || !platz.isConnected) return;
+      var e = meine[0], eins = meine.length === 1;
+      var a = document.createElement("a"); a.className = "aend-banner karte art-" + (eins ? e.art : "geaendert"); a.href = "#aenderungen";
+      var ik = document.createElement("span"); ik.className = "aend-ikone"; ik.appendChild(ikone(eins ? (AEND_IKONE[e.art] || "i-swap") : "i-swap")); a.appendChild(ik);
+      var t = document.createElement("span"); t.className = "aend-banner-text";
+      var b = document.createElement("b");
+      b.textContent = eins ? aendUeberschrift({ art: e.art, felder: e.felder, rollen: [aendRolle(e.text)] }) : meine.length + " Änderungen an deinen Spielen";
+      t.appendChild(b);
+      var sm = document.createElement("small");
+      sm.textContent = eins
+        ? [aendOhneRolle(e.text)].concat((e.felder || []).map(function (f) { var x = aendFeldText(f); return x.feld + " " + (x.vorher ? x.vorher + " → " : "") + x.nachher; })).join(" · ")
+        : aendZusammenfassung(meine);
+      t.appendChild(sm); a.appendChild(t);
+      var zu = document.createElement("button"); zu.type = "button"; zu.className = "aend-banner-zu";
+      zu.setAttribute("aria-label", "Gesehen, ausblenden"); zu.textContent = "×";
+      zu.addEventListener("click", function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        schreiben("aenderungen-gesehen", String(Date.now()));
+        if (a.parentNode) a.parentNode.removeChild(a);
+      });
+      a.appendChild(zu);
+      platz.appendChild(a);
+    }).catch(function () {});
+  }
+  // Fassung 349: Abstand eines kommenden Spiels als kurze Pille - bis
+  // zwei Wochen voraus, danach sagt das Datum genug
+  function abstandText(ms, jetzt) {
+    if (!ms) return null;
+    var h0 = new Date(jetzt || Date.now()); h0.setHours(0, 0, 0, 0);
+    var t = new Date(ms); t.setHours(0, 0, 0, 0);
+    var d = Math.round((t - h0) / 86400000);
+    if (d < 0 || d > 13) return null;
+    return { tage: d, text: d === 0 ? "heute" : d === 1 ? "morgen" : "in " + d + " Tagen" };
+  }
+  function abstandPille(s, beginn, ohneBald) {
+    if (s.vergangen) return null;
+    var a = abstandText(beginn.getTime());
+    if (!a || (ohneBald && a.tage < 2)) return null;
+    var p = document.createElement("span"); p.className = "abstand-pille" + (a.tage < 2 ? " bald" : ""); p.textContent = a.text;
+    return p;
+  }
   function skelettKarte(hoehe) { var d = document.createElement("div"); d.className = "skelett-karte"; d.style.height = hoehe + "px"; return d; }
 
   // ---------------------------------------------------------- Anleitung
@@ -8964,6 +9025,20 @@
             var ot = document.createElement("div"); ot.textContent = orte[ort].length + (orte[ort].length === 1 ? " Spiel" : " Spiele") + ", esrw.de nennt nur den Ort"; oi.appendChild(ot);
             var oa = document.createElement("a"); oa.href = "#spiel/" + encodeURIComponent(kennungVon(orte[ort][0])); oa.textContent = "Zum Spiel ›"; oi.appendChild(oa);
             om.bindPopup(oi);
+            // Fassung 349: gleich hier zuordnen (Pflege) oder den Hinweis
+            // schicken (Kollegen) - geladen erst, wenn das Popup aufgeht
+            if (sitzungVorhanden()) {
+              var oz = document.createElement("div"); oz.className = "karte-ort-zuordnen"; oi.appendChild(oz);
+              var geladen = false;
+              om.on("popupopen", function () {
+                if (geladen) return; geladen = true;
+                ladeMitglieder().then(function (M) {
+                  return M.bereit(mitgliederKontext()).then(function () {
+                    if (M.ortZuordnenFeld) return M.ortZuordnenFeld(ort, oz, function () { ortErledigt(m, om, ko); }, kennungVon(orte[ort][0]));
+                  });
+                }).then(function () { if (om.getPopup()) om.getPopup().update(); }).catch(function () {});
+              });
+            }
           });
         });
       }
@@ -9012,6 +9087,14 @@
     }).catch(function (e) { div.textContent = "Karte konnte nicht geladen werden: " + e.message; });
   }
 
+  // Fassung 349: zugeordnet - die graue Marke wird gruen, ein Haken springt
+  // auf, dann ist sie weg. Die Halle selbst steht ja schon auf der Karte.
+  function ortErledigt(m, om, ko) {
+    m.closePopup();
+    om.setStyle({ color: "#1d8a4a", dashArray: null, fillColor: "#1d8a4a", fillOpacity: 1 });
+    var hk = L.marker(ko, { interactive: false, icon: L.divIcon({ className: "ort-erledigt", html: "<span>✓</span>", iconSize: [30, 30] }) }).addTo(m);
+    setTimeout(function () { if (m.hasLayer(om)) m.removeLayer(om); if (m.hasLayer(hk)) m.removeLayer(hk); }, 1600);
+  }
   // Fassung 348: Lage eines Orts fuer die Karte, einmal je Ort und Geraet
   // bei OpenStreetMap gefragt (wie "Adresse suchen" in der Pflege)
   function ortKoordinaten(ort) {
@@ -11113,7 +11196,7 @@
       zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
-      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung,
+      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
