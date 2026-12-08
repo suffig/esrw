@@ -117,39 +117,92 @@ def uhr(iso):
     return datetime.fromisoformat(iso).astimezone(BERLIN).strftime("%H:%M")
 
 
-def aenderungs_nachricht(slug, a, mit_gespann=True):
-    details = (a.get("details") or {}).get("geaendert") or []
-    geaendert = []
-    if details and len(details) == len(a.get("geaendert", [])):
-        for d in details:
-            felder = d.get("felder") or []
-            if felder:
-                was = ", ".join("%s %s → %s" % (f.get("feld", ""), f.get("vorher", ""), f.get("nachher", "")) for f in felder)
-            else:
-                was = d.get("was", "")
-            geaendert.append("Geändert: %s\n   %s%s" % (d.get("text", ""), ("Betreiber: " if d.get("korrektur") else ""), was))
-    else:
-        geaendert = ["Geändert: " + z for z in a.get("geaendert", [])]
-    # Wechselt im Gespann jemand, stand das bisher nur im Protokoll der App.
-    # Es ist aber das eigene Spiel - und wer mit wem pfeift, will man wissen.
-    gespann = []
-    if mit_gespann:
-        for d in (a.get("details") or {}).get("gespann") or []:
-            was = d.get("was") or ""
-            gespann.append("Gespann: %s%s" % (d.get("text", ""), ("\n   " + was) if was else ""))
+# Fassung 348: dieselben Saetze wie die Aenderungsseite (aendUeberschrift
+# in app.js) - "Spiel verlegt" statt "Einteilung: 1 geaendert"
+FELD_TITEL = {"Halle": "Andere Halle", "Treffpunkt": "Neuer Treffpunkt", "Rolle": "Andere Rolle",
+              "Gespann": "Gespann geändert", "Ansetzung": "Paarung geändert"}
 
-    zeilen = (["Neu: " + z for z in a.get("neu", [])]
-              + geaendert
-              + ["Abgesetzt: " + z for z in a.get("entfallen", [])]
-              + gespann)
-    if not zeilen:
+
+def feld_kurz(f):
+    """{"feld": "Anstoß", "vorher": "17:00 Uhr", "nachher": "18:30 Uhr"}
+    -> "Anstoß 17:00 → 18:30 Uhr"."""
+    feld, v, n = f.get("feld", ""), str(f.get("vorher") or ""), str(f.get("nachher") or "")
+    if v.endswith(" Uhr") and n.endswith(" Uhr"):
+        v = v[:-4]
+    return ("%s %s → %s" % (feld, v, n) if v else "%s %s" % (feld, n)).strip()
+
+
+def aenderungs_titel(felder, korrektur=False):
+    namen = [f.get("feld") for f in felder or []]
+    if "Datum" in namen or "Anstoß" in namen:
+        t = "Spiel verlegt"
+    elif namen:
+        t = FELD_TITEL.get(namen[0], "%s geändert" % namen[0])
+    else:
+        t = "Spiel geändert"
+    return t + (" (Betreiber)" if korrektur else "")
+
+
+def aenderungs_nachricht(slug, a, mit_gespann=True):
+    """Eine Aenderung: Titel sagt, was passiert ist, Tipp oeffnet das
+    Spiel. Mehrere: Titel zaehlt, Tipp oeffnet die Aenderungsseite - die
+    Person zu oeffnen (bis Fassung 347) zeigte die Spiele, aber nicht, was
+    sich an ihnen geaendert hatte."""
+    det = a.get("details") or {}
+
+    def liste(art):
+        roh = a.get(art) or []
+        d = det.get(art) or []
+        if d and len(d) == len(roh):
+            return d
+        return [{"text": t} for t in roh]
+
+    neu, geaendert, entfallen = liste("neu"), liste("geaendert"), liste("entfallen")
+    gespann = (det.get("gespann") or []) if mit_gespann else []
+    gesamt = len(neu) + len(geaendert) + len(entfallen) + len(gespann)
+    if not gesamt:
         return None
-    titel = "Einteilung: %s" % ", ".join(
-        t for t, n in (("%d neu" % len(a.get("neu", [])), a.get("neu")),
-                       ("%d geändert" % len(a.get("geaendert", [])), a.get("geaendert")),
-                       ("%d abgesetzt" % len(a.get("entfallen", [])), a.get("entfallen")),
-                       ("%d im Gespann" % len(gespann), gespann)) if n)
-    return {"titel": titel, "text": "\n".join(zeilen)[:900], "url": "./#" + slug}
+
+    def spiel_url(d):
+        k = d.get("kennung")
+        return ("./#spiel/" + urllib.parse.quote(k, safe="")) if k else "./#" + slug
+
+    def gespann_was(d):
+        was = d.get("was") or ""
+        return was if not was or was.startswith("Gespann") else "Gespann: " + was
+
+    if gesamt == 1:
+        if neu:
+            d = neu[0]
+            return {"titel": "Neues Spiel für dich",
+                    "text": (d.get("text", "") + ("\nHalle: " + d["halle"] if d.get("halle") else ""))[:900], "url": spiel_url(d)}
+        if entfallen:
+            d = entfallen[0]
+            return {"titel": "Spiel abgesetzt", "text": (d.get("text", "") + "\nDu bist dort nicht mehr eingeteilt.")[:900],
+                    "url": "./#aenderungen"}
+        if geaendert:
+            d = geaendert[0]
+            felder = d.get("felder") or []
+            zeilen = [feld_kurz(f) for f in felder] or ([d["was"]] if d.get("was") else [])
+            return {"titel": aenderungs_titel(felder, d.get("korrektur")),
+                    "text": "\n".join([d.get("text", "")] + zeilen)[:900], "url": spiel_url(d)}
+        d = gespann[0]
+        return {"titel": "Gespann geändert", "text": "\n".join(x for x in (d.get("text", ""), gespann_was(d)) if x)[:900],
+                "url": spiel_url(d)}
+
+    def geaendert_zeile(d):
+        was = ", ".join(feld_kurz(f) for f in d.get("felder") or []) or d.get("was", "")
+        if not was:
+            return "Geändert: " + d.get("text", "")
+        return "Geändert: %s\n   %s%s" % (d.get("text", ""), "Betreiber: " if d.get("korrektur") else "", was)
+
+    zeilen = (["Neu: " + d.get("text", "") for d in neu]
+              + [geaendert_zeile(d) for d in geaendert]
+              + ["Abgesetzt: " + d.get("text", "") for d in entfallen]
+              + ["Gespann: %s%s" % (d.get("text", ""), ("\n   " + d["was"]) if d.get("was") else "") for d in gespann])
+    teile = [t for t, n in (("%d neu" % len(neu), neu), ("%d geändert" % len(geaendert), geaendert),
+                            ("%d abgesetzt" % len(entfallen), entfallen), ("%d im Gespann" % len(gespann), gespann)) if n]
+    return {"titel": "%d Änderungen: %s" % (gesamt, ", ".join(teile)), "text": "\n".join(zeilen)[:900], "url": "./#aenderungen"}
 
 
 WETTER_CODES = {0: "klar", 1: "meist klar", 2: "wolkig", 3: "bedeckt", 45: "Nebel", 48: "Nebel (Reif)",

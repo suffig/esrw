@@ -1387,6 +1387,33 @@ var JETZT = new Date(2026, 11, 8, 12, 0).getTime();
 gleich(P.mitteilungGruppe(new Date(2026, 11, 8, 0, 5).getTime(), JETZT), "Heute", "kurz nach Mitternacht ist heute");
 gleich(P.mitteilungGruppe(new Date(2026, 11, 7, 23, 59).getTime(), JETZT), "Gestern", "kurz vor Mitternacht ist gestern");
 gleich(P.mitteilungGruppe(new Date(2026, 11, 6, 23, 59).getTime(), JETZT), "Älter", "vorgestern ist älter");
+// Fassung 348: Verlauf nach Art, Aenderungen in Klartext
+gleich(P.mitteilungGruppeArt({ tag: "pflege" }), "admin", "Pflege gehört zu Admin");
+gleich(P.mitteilungGruppeArt({ tag: "rechnung-3" }), "geld", "Rechnung gehört zu Abrechnung");
+gleich(P.mitteilungGruppeArt({ titel: "Spiel verlegt", url: "./#spiel/x" }), "spiele", "Verlegung gehört zu Spiele");
+gleich(P.mitteilungIkone({ titel: "Neues Spiel für dich", url: "./#spiel/x" }), "i-plus", "neues Spiel: Plus");
+gleich(P.mitteilungIkone({ titel: "3 Änderungen: 2 neu, 1 abgesetzt", url: "./#aenderungen" }), "i-swap", "mehrere Änderungen");
+gleich(P.aendRolle("Sa 12.12. 17:00 Uhr – HSR · LL · A – B"), "HSR", "Rolle aus dem Protokolltext");
+gleich(P.aendOhneRolle("Sa 12.12. 17:00 Uhr – HSR · LL · A – B"), "Sa 12.12. 17:00 Uhr – LL · A – B", "Rolle weg");
+gleich(P.aendOhneRolle("Sa 12.12. 17:00 Uhr – LL · A – B"), "Sa 12.12. 17:00 Uhr – LL · A – B", "Liga bleibt stehen");
+gleich(P.aendName("Mustermann, Max"), "Max Mustermann", "Vorname zuerst");
+var FT = P.aendFeldText({ feld: "Anstoß", vorher: "17:00 Uhr", nachher: "18:30 Uhr" });
+gleich(FT.vorher + "|" + FT.nachher + "|" + FT.plus, "17:00|18:30 Uhr|1 Std. 30 Min. später", "Anstoß mit Abstand");
+gleich(P.aendFeldText({ feld: "Treffpunkt", vorher: "16:15 Uhr", nachher: "16:00 Uhr" }).plus, "15 Min. früher", "früher");
+gleich(P.aendFeldText({ feld: "Datum", vorher: "05.12.2026", nachher: "12.12.2026" }).plus, "7 Tage später", "Datum eine Woche später");
+gleich(P.aendFeldText({ feld: "Halle", vorher: "Alt", nachher: "Neu" }).plus, "", "Halle ohne Abstand");
+gleich(P.aendUeberschrift({ art: "geaendert", felder: [{ feld: "Treffpunkt" }, { feld: "Anstoß" }] }), "Spiel verlegt", "Anstoß macht verlegt");
+gleich(P.aendUeberschrift({ art: "geaendert", felder: [{ feld: "Halle" }] }), "Andere Halle", "Halle");
+gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR"] }), "Neu eingeteilt als HSR", "neu mit Rolle");
+gleich(P.aendUeberschrift({ art: "neu", rollen: ["HSR", "LSR"] }), "Neu eingeteilt", "neu, mehrere Personen");
+gleich(P.aendUeberschrift({ art: "entfallen" }), "Spiel abgesetzt", "abgesetzt");
+var J0 = new Date(2026, 11, 8, 12, 0).getTime();
+gleich(P.aendAbstand(new Date(2026, 11, 8, 19, 0).getTime(), J0).text, "heute", "heute");
+gleich(P.aendAbstand(new Date(2026, 11, 9, 19, 0).getTime(), J0).text, "morgen", "morgen");
+gleich(P.aendAbstand(new Date(2026, 11, 12, 17, 0).getTime(), J0).text, "in 4 Tagen", "in 4 Tagen");
+gleich(P.aendAbstand(new Date(2026, 11, 8, 8, 0).getTime(), J0).text, "vorbei", "heute früh ist vorbei");
+gleich(P.aendZusammenfassung([{ art: "neu" }, { art: "neu" }, { art: "geaendert", felder: [{ feld: "Anstoß" }] }, { art: "entfallen" }]),
+  "2 neu eingeteilt · 1 verlegt · 1 abgesetzt", "Zusammenfassung");
 gleich(P.zuordnungFuer("SC Unbekannt - EV Probestadt", ZUO), null, "Gastverein zaehlt nicht");
 gleich(P.zuordnungFuer("EV - X", ZUO), null, "zu kurze Reste treffen nichts");
 

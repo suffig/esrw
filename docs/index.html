@@ -5361,6 +5361,43 @@
   .ort-zuordnen-zeile { display:flex; gap:6px; align-items:center; }
   .ort-zuordnen-zeile select { flex:1; min-width:0; min-height:44px; }
   .ort-zuordnen-zeile button { flex:none; min-height:44px; }
+
+  /* ---- Nachtrag Fassung 348: Aenderungen in Klartext, Glocke, Admin-Linie ---- */
+  #aenderungen .aend-zeile { flex-wrap:nowrap; gap:12px; align-items:flex-start; }
+  #aenderungen .aend-zeile > .aend-text { flex:1 1 auto; min-width:0; display:block; }
+  #aenderungen .aend-ikone { flex:none; width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center;
+    justify-content:center; background:var(--akzent-hell); color:var(--akzent); margin-top:1px; }
+  #aenderungen .aend-ikone .i { width:18px; height:18px; }
+  #aenderungen .art-neu .aend-ikone, #aenderungen .art-angelegt .aend-ikone { background:var(--gut-bg); color:var(--gut); }
+  #aenderungen .art-entfallen .aend-ikone, #aenderungen .art-abgesagt .aend-ikone { background:var(--rot-hell); color:var(--rot); }
+  #aenderungen .art-geaendert .aend-ikone { background:var(--warn-bg); color:var(--warn); }
+  #aenderungen .art-entfallen .aend-was, #aenderungen .art-abgesagt .aend-was { color:var(--rot); }
+  #aenderungen .aend-was { display:block; font-size:var(--s-l); line-height:1.3; }
+  #aenderungen .aend-feld { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px; margin-top:4px; font-size:var(--s-m); font-weight:500; }
+  #aenderungen .aend-feld-name { color:var(--dim); font-weight:600; }
+  #aenderungen .aend-feld s { color:var(--dim); }
+  #aenderungen .aend-feld b { font-weight:800; }
+  #aenderungen .aend-plus { color:var(--warn); font-weight:700; font-size:var(--s-xs); display:inline; }
+  #aenderungen .aend-wo { display:block; margin-top:6px; color:var(--dim); font-size:var(--s-m); font-weight:500; }
+  #aenderungen .aend-status { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:var(--radius-pille);
+    background:var(--akzent-hell); color:var(--akzent); font-size:var(--s-xs); font-weight:700; white-space:nowrap; }
+  #aenderungen .aend-status.bald { background:var(--warn-bg); color:var(--warn); }
+  #aenderungen .aend-status.vorbei { background:transparent; color:var(--dim); box-shadow:inset 0 0 0 1px var(--linie); }
+  #aenderungen .aend-zeile.vorbei { opacity:.62; }
+  #aenderungen .aend-meta { margin-top:4px; }
+  #aenderungen .aend-neu-hinweis { display:block; padding:12px 14px; margin:4px 0 10px; color:var(--text); box-shadow:inset 4px 0 0 var(--akzent), var(--schatten); }
+  #aenderungen .aend-neu-hinweis b { display:block; color:var(--akzent); font-size:var(--s-m); }
+  #aenderungen .aend-neu-hinweis span { display:block; font-weight:700; margin-top:2px; }
+  #aenderungen .aend-ueberblick { margin:4px 0 8px; color:var(--dim); font-size:var(--s-m); font-weight:600; }
+  #push-verlauf .verlauf-filter { margin:0 0 8px; }
+  .ort-zuordnen .hallen-hinweis-knopf { width:100%; min-height:44px; }
+  .karten-legende i.ort-offen { background:#fff; box-shadow:inset 0 0 0 2px #6b7280; }
+  @keyframes glocke-schwingen { 0%, 100% { transform:rotate(0); } 15% { transform:rotate(16deg); } 35% { transform:rotate(-13deg); }
+    55% { transform:rotate(9deg); } 75% { transform:rotate(-5deg); } }
+  #glocke.schwingt > svg { animation:glocke-schwingen .9s ease-in-out 2; transform-origin:50% 15%; }
+  @media (prefers-reduced-motion: reduce) { #glocke.schwingt > svg { animation:none; } }
+  :root.admin-an::after { content:""; position:fixed; left:0; right:0; top:env(safe-area-inset-top, 0px); height:3px;
+    background:var(--akzent); z-index:900; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -5402,7 +5439,7 @@
   <symbol id="i-suche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol>
-  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M15 7l2.5 2.5M12.5 9.5 15 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M15 7l2.5 2.5M12.5 9.5 15 12"/></symbol>
 </svg>
 
 <header class="kopf">
@@ -5739,7 +5776,7 @@
   <!-- Aenderungsprotokoll -->
   <section id="aenderungen" class="versteckt">
     <div class="profilzeile karte">
-      <span><span class="kopf-i"><svg class="i"><use href="#i-bell"/></svg></span><span><b>Änderungen</b><small>Was sich getan hat, mit Vorher und Nachher</small></span></span>
+      <span><span class="kopf-i"><svg class="i"><use href="#i-bell"/></svg></span><span><b>Änderungen</b><small>Neue, verlegte und abgesetzte Spiele</small></span></span>
       <button class="textknopf zurueck" id="aenderungen-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
     </div>
     <div id="aenderungen-kopf"></div>
@@ -5834,6 +5871,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=347"></script>
+<script src="app.js?v=348"></script>
 </body>
 </html>

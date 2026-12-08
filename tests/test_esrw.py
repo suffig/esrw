@@ -1597,9 +1597,22 @@ def test_push_nachrichten():
     nur_neu = P.aenderungs_nachricht("ich", {"neu": ["Sa. 25.10. 17:00 A - B"]})
     pruefe(nur_neu is not None, "ein neues Spiel ergibt eine Nachricht")
     if nur_neu:
-        pruefe("1 neu" in nur_neu["titel"], "der Titel zaehlt die neuen", nur_neu["titel"])
-        pruefe(nur_neu["text"].startswith("Neu: "), "der Text nennt es", nur_neu["text"][:40])
-        pruefe(nur_neu["url"] == "./#ich", "die Adresse fuehrt zur Person", nur_neu["url"])
+        pruefe(nur_neu["titel"] == "Neues Spiel für dich", "eine Aenderung: der Titel sagt, was los ist", nur_neu["titel"])
+        pruefe(nur_neu["text"].startswith("Sa. 25.10."), "der Text nennt das Spiel", nur_neu["text"][:40])
+        pruefe(nur_neu["url"] == "./#ich", "ohne Kennung fuehrt die Adresse zur Person", nur_neu["url"])
+
+    # Fassung 348: eine Verlegung sagt "Spiel verlegt" und oeffnet das Spiel
+    verlegt = P.aenderungs_nachricht("ich", {"geaendert": ["x"], "details": {"geaendert": [
+        {"kennung": "2026-12-12T17:00|A – B", "text": "Sa 12.12. 18:30 Uhr – HSR · LL · A – B",
+         "felder": [{"feld": "Anstoß", "vorher": "17:00 Uhr", "nachher": "18:30 Uhr"}]}]}})
+    pruefe(verlegt["titel"] == "Spiel verlegt", "Anstoss geaendert: verlegt", verlegt["titel"])
+    pruefe("Anstoß 17:00 → 18:30 Uhr" in verlegt["text"], "Vorher und Nachher im Text", verlegt["text"])
+    pruefe(verlegt["url"].startswith("./#spiel/2026-12-12T17%3A00"), "Tipp oeffnet das Spiel", verlegt["url"])
+    halle = P.aenderungs_nachricht("ich", {"geaendert": ["x"], "details": {"geaendert": [
+        {"text": "t", "korrektur": True, "felder": [{"feld": "Halle", "vorher": "Alt", "nachher": "Neu"}]}]}})
+    pruefe(halle["titel"] == "Andere Halle (Betreiber)", "Halle vom Betreiber", halle["titel"])
+    weg = P.aenderungs_nachricht("ich", {"entfallen": ["Sa 12.12. A – B"]})
+    pruefe(weg["titel"] == "Spiel abgesetzt" and weg["url"] == "./#aenderungen", "Absetzung fuehrt zur Aenderungsseite", weg)
 
     gemischt = P.aenderungs_nachricht("ich", {
         "neu": ["eins", "zwei"],
@@ -1611,6 +1624,8 @@ def test_push_nachrichten():
            "der Titel zaehlt jede Art einzeln", gemischt["titel"])
     for stueck in ("Neu: eins", "Neu: zwei", "Geändert: drei", "Abgesetzt: vier"):
         pruefe(stueck in gemischt["text"], "der Text enthaelt " + stueck)
+    pruefe(gemischt["url"] == "./#aenderungen", "mehrere: Tipp oeffnet die Aenderungsseite", gemischt["url"])
+    pruefe(gemischt["titel"].startswith("4 Änderungen"), "mehrere: der Titel zaehlt alle", gemischt["titel"])
 
     # Wechselt jemand im Gespann, ist das eine eigene Zeile - und laesst
     # sich abschalten, weil nicht jeder es wissen will.

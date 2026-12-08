@@ -8894,11 +8894,12 @@ window.Mitglieder = (function () {
   // Fassung 347: einen Ort von der Spielseite aus zuordnen - ein Tipp
   // statt Admin -> Hallen und Zuordnung. Nur mit Recht "stammdaten"
   // (die RLS-Regel von vereine_extra sagt dasselbe).
-  function ortZuordnenFeld(ort, platz, fertig) {
+  function ortZuordnenFeld(ort, platz, fertig, kennung) {
     var schl = String(ort || "").trim();
     if (!schl || !platz || !sb) return Promise.resolve();
     return ladeProfil().then(function () {
-      if (!session || !darf("stammdaten")) return;
+      if (!session) return;
+      if (!darf("stammdaten")) { if (frei()) hallenHinweisKnopf(schl, platz, kennung); return; }
       var adressen = (ctx && ctx.daten && ctx.daten.adressen) || {};
       var namen = Object.keys(adressen).sort(function (a, b) { return a.localeCompare(b, "de"); });
       if (!namen.length) return;
@@ -8922,6 +8923,32 @@ window.Mitglieder = (function () {
       platz.appendChild(h("small", { class: "meta", text: "Admin: „" + schl + "“ einer Halle zuordnen" + (vor ? " · Vorschlag: " + vor.grund : "") }));
       platz.appendChild(h("span", { class: "ort-zuordnen-zeile" }, [wahl, knopf]));
     }).catch(function () {});
+  }
+
+  // Fassung 348: wer die Halle kennt, aber nicht zuordnen darf, schickt
+  // einen Hinweis an die Pflege - als Meldung wie "Problem melden", die
+  // der Pflege-Push mitzaehlt
+  function hallenHinweisKnopf(schl, platz, kennung) {
+    leeren(platz);
+    platz.className = "ort-zuordnen";
+    var knopf = h("button", { type: "button", class: "mg-neben hallen-hinweis-knopf", text: "Ich weiß die Halle", onclick: function () {
+      eingabeBlatt({ titel: "Welche Halle ist es?",
+        text: "esrw.de nennt nur „" + schl + "“. Dein Hinweis geht an die Pflege; dort wird der Ort einmal zugeordnet, dann stimmt er für alle.",
+        eingabe: { wert: "", mehrzeilig: true, zeilen: 3, max: 300 }, ja: "Senden", nein: "Abbrechen" }, "Welche Halle ist es?")
+        .then(function (text) {
+          text = String(text || "").trim();
+          if (!text) return;
+          knopf.disabled = true;
+          return Promise.resolve(sb.from("rueckmeldungen").insert({ user_id: session.user.id, slug: (profil && profil.slug) || null,
+            fassung: String((window.ESRW && window.ESRW.fassung) || "").slice(0, 20), seite: ("#spiel/" + (kennung || "")).slice(0, 120),
+            geraet: "Hallenhinweis", text: ("Halle für „" + schl + "“: " + text).slice(0, 2000) })).then(function (r) {
+            if (r && r.error) throw r.error;
+            leeren(platz);
+            platz.appendChild(h("small", { class: "meta", text: "Danke! Dein Hinweis ist bei der Pflege. Sobald der Ort zugeordnet ist, steht die Halle hier für alle." }));
+          });
+        }).catch(function (e) { knopf.disabled = false; meldung("Hinweis nicht gesendet: " + fehlerText(e), "warn"); });
+    } });
+    platz.appendChild(knopf);
   }
 
   function pushRendern(box) {

@@ -746,6 +746,9 @@
     k.title = an ? "Admin-Modus an, antippen schaltet ihn aus" : "Admin-Modus aus, antippen schaltet ihn ein";
     k.setAttribute("aria-pressed", an ? "true" : "false");
     document.documentElement.classList.toggle("admin-aus", !an);
+    // Fassung 348: duenne Linie oben, solange der Admin-Modus an ist - man
+    // vergass sonst, dass man gerade mehr sieht als die Kollegen
+    document.documentElement.classList.toggle("admin-an", an && !k.classList.contains("versteckt"));
   }
   // Testmodus: solange der Betreiber die App als jemand anderes ansieht,
   // steht das oben. Sonst vergisst man es und wundert sich, warum die
@@ -1178,6 +1181,9 @@
     navigator.serviceWorker.addEventListener("message", function (ev) {
       if (!ev.data || ev.data.art !== "push") return;
       glockeHolen(); setTimeout(glockeHolen, 8000);
+      // Fassung 348: kurz schwingen, damit man es merkt
+      var gl = el("glocke");
+      if (gl) { gl.classList.remove("schwingt"); void gl.offsetWidth; gl.classList.add("schwingt"); setTimeout(function () { gl.classList.remove("schwingt"); }, 2000); }
     });
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) glockeHolen(); });
@@ -2137,7 +2143,7 @@
         var oz = document.createElement("div"); ort.appendChild(oz);
         ladeMitglieder().then(function (M) {
           return M.bereit(mitgliederKontext()).then(function () {
-            if (M.ortZuordnenFeld) M.ortZuordnenFeld(s.ort_hinweis, oz, function () { zeigeSpiel(kennung); });
+            if (M.ortZuordnenFeld) M.ortZuordnenFeld(s.ort_hinweis, oz, function () { zeigeSpiel(kennung); }, kennungVon(s));
           });
         }).catch(function () {});
       }
@@ -5813,9 +5819,21 @@
     if (/mitglieder\/tausch/.test(u)) return "i-swap";
     if (/mitglieder\/info/.test(u)) return "i-info";
     if (t.indexOf("marke") === 0 || /mitglieder\/notizen/.test(u)) return "i-note";
+    if (/^Neues Spiel/.test(ti)) return "i-plus";
+    if (/#aenderungen/.test(u) || /verlegt|abgesetzt|Andere Halle|Neuer Treffpunkt|Andere Rolle|Gespann|Paarung geändert|Spiel geändert|Änderungen/.test(ti)) return "i-swap";
     if (/#spiel\//.test(u)) return "i-clock";
     return "i-bell";
   }
+  // Fassung 348: grob nach Art, fuer die Chips ueber dem Verlauf
+  function mitteilungGruppeArt(n) {
+    var i = mitteilungIkone(n);
+    if (i === "i-shield" || i === "i-chat") return "admin";
+    if (i === "i-euro") return "geld";
+    if (i === "i-clock" || i === "i-route" || i === "i-cal" || i === "i-swap" || i === "i-plus") return "spiele";
+    return "sonst";
+  }
+  var VERLAUF_ARTEN = [["alle", "Alle"], ["spiele", "Spiele"], ["geld", "Abrechnung"], ["admin", "Admin"], ["sonst", "Sonstiges"]];
+  var verlaufFilter = "alle";
   function mitteilungGruppe(zeit, jetzt) {
     var heute = new Date(jetzt || Date.now()); heute.setHours(0, 0, 0, 0);
     var gestern = new Date(heute); gestern.setDate(gestern.getDate() - 1);
@@ -5864,9 +5882,31 @@
       var h3 = document.createElement("h3"); h3.className = "abschnitt"; h3.textContent = "Mitteilungen";
       var sm = document.createElement("small"); sm.textContent = erg.server ? "der letzten 14 Tage, auf allen Geräten" : "die letzten Push-Nachrichten auf diesem Gerät"; h3.appendChild(sm);
       box.appendChild(h3);
+      var zahl = {};
+      liste.forEach(function (n) { var a = mitteilungGruppeArt(n); zahl[a] = (zahl[a] || 0) + 1; });
+      if (!zahl[verlaufFilter]) verlaufFilter = "alle";
       var k = document.createElement("div"); k.className = "karte protokoll";
+      if (Object.keys(zahl).length > 1) {
+        var chips = document.createElement("div"); chips.className = "filterchips verlauf-filter";
+        VERLAUF_ARTEN.forEach(function (a) {
+          if (a[0] !== "alle" && !zahl[a[0]]) return;
+          var fb = document.createElement("button"); fb.type = "button";
+          fb.className = "filterknopf" + (verlaufFilter === a[0] ? " aktiv" : "");
+          fb.appendChild(document.createTextNode(a[1]));
+          var fz = document.createElement("i"); fz.textContent = a[0] === "alle" ? liste.length : zahl[a[0]]; fb.appendChild(fz);
+          fb.addEventListener("click", function () {
+            verlaufFilter = a[0];
+            Array.prototype.forEach.call(chips.querySelectorAll("button"), function (x) { x.classList.toggle("aktiv", x === fb); });
+            zeichne();
+          });
+          chips.appendChild(fb);
+        });
+        box.appendChild(chips);
+      }
+      function zeichne() {
+      k.innerHTML = "";
       var gruppe = null;
-      liste.forEach(function (n) {
+      liste.filter(function (n) { return verlaufFilter === "alle" || mitteilungGruppeArt(n) === verlaufFilter; }).forEach(function (n) {
         var g = mitteilungGruppe(n.zeit);
         if (g !== gruppe) {
           gruppe = g;
@@ -5888,6 +5928,8 @@
         t.appendChild(s3);
         z.appendChild(t); k.appendChild(z);
       });
+      }
+      zeichne();
       box.appendChild(k);
       box.classList.remove("versteckt");
       // Gelesen erst, wenn die Liste wirklich im Bild war - sie steht
@@ -6911,16 +6953,29 @@
       .then(function (r) {
         var eintraege = [];
         function spielZu(kennung) { return kennung ? (daten.spiele || []).filter(function (x) { return kennungVon(x) === kennung; })[0] : null; }
+        // Fassung 348: dieselbe Aenderung steht im Protokoll einmal je
+        // eingeteilter Person. Unter "Alle Kollegen" kam ein verlegtes
+        // Spiel so dreimal untereinander - jetzt einmal, mit allen Namen.
+        var gleich = {};
         (r[0] || []).forEach(function (e) {
+          var rolle = aendRolle(e.text), name = aendName(e.name);
+          var schl = [e.stand, e.kennung || aendOhneRolle(e.text), e.art, e.was || "", JSON.stringify(e.felder || [])].join("|");
+          var da = gleich[schl];
+          if (da) {
+            if (da.slugs.indexOf(e.slug) < 0) { da.slugs.push(e.slug); da.namen.push(name); da.rollen.push(rolle); da.wer = da.namen.join(", "); }
+            return;
+          }
           var s = spielZu(e.kennung);
           var zerlegt = aendZerlegen(e);
           // "was" wandert nach oben und steht deshalb nicht noch einmal
           // klein darunter; die Felder mit Vorher/Nachher bleiben.
-          eintraege.push({ zeit: e.stand, art: e.art, titel: e.text, wer: e.name, quelle: e.quelle || "",
+          var neu = { zeit: e.stand, art: e.art, titel: e.text, wer: name, quelle: e.quelle || "",
             aenderung: zerlegt.aenderung, spielText: zerlegt.spielText,
             halle: e.art === "neu" ? (e.halle || "") : "", felder: e.felder || null, was: null,
             href: s ? "#spiel/" + encodeURIComponent(kennungVon(s)) : "#" + e.slug, slug: e.slug,
-            spiel: s ? new Date(s.beginn).getTime() : spielZeitAus(e.kennung) });
+            slugs: [e.slug], namen: [name], rollen: [rolle],
+            spiel: s ? new Date(s.beginn).getTime() : spielZeitAus(e.kennung) };
+          gleich[schl] = neu; eintraege.push(neu);
         });
         (r[1] || []).forEach(function (k) {
           var s = spielZu(k.kennung);
@@ -6961,6 +7016,7 @@
 
   function aendMeins(e) {
     if (!(profil && profil.slug)) return true;
+    if (e.slugs) return e.slugs.indexOf(profil.slug) >= 0;
     if (e.slug) return e.slug === profil.slug;
     var kz = e.href && e.href.indexOf("#spiel/") === 0 ? decodeURIComponent(e.href.slice(7)) : null;
     var sp = kz && (daten.spiele || []).filter(function (x) { return kennungVon(x) === kz; })[0];
@@ -6972,7 +7028,7 @@
     return (aendDaten || []).filter(function (e) {
       if (new Date(e.zeit).getTime() < grenze) return false;
       if (f.wer === "meine" && !aendMeins(e)) return false;
-      if (f.wer === "alle" && f.person && e.slug !== f.person) return false;
+      if (f.wer === "alle" && f.person && (e.slugs ? e.slugs.indexOf(f.person) < 0 : e.slug !== f.person)) return false;
       if (!ohneArt && f.art !== "alle" && aendArt(e) !== f.art) return false;
       if (suche) {
         var heu = (e.titel + " " + (e.wer || "") + " " + (e.was || "") + " " +
@@ -7056,7 +7112,10 @@
     // Bei "Alle Kollegen": auf eine Person eingrenzen
     if (f.wer === "alle") {
       var namen = {};
-      (aendDaten || []).forEach(function (e) { if (e.slug && e.wer) namen[e.slug] = e.wer; });
+      (aendDaten || []).forEach(function (e) {
+        if (e.slugs) e.slugs.forEach(function (sl, i) { if (sl && e.namen[i]) namen[sl] = e.namen[i]; });
+        else if (e.slug && e.wer) namen[e.slug] = e.wer;
+      });
       var slugs = Object.keys(namen).sort(function (a, b) { return namen[a].localeCompare(namen[b], "de"); });
       if (slugs.length > 1) {
         var wz = document.createElement("div"); wz.className = "filterzeile";
@@ -7126,11 +7185,18 @@
       return bv - av || (a.zeit < b.zeit ? 1 : -1);
     });
     else liste.sort(function (a, b) { return f.sort === "alt" ? (a.zeit < b.zeit ? -1 : 1) : (a.zeit < b.zeit ? 1 : -1); });
-    var neue = liste.filter(function (e) { return aendGesehen && new Date(e.zeit).getTime() > aendGesehen; }).length;
-    if (neue) {
-      var hin = document.createElement("div"); hin.className = "aend-neu-hinweis";
-      hin.textContent = neue === 1 ? "1 Eintrag ist neu seit deinem letzten Besuch" : neue + " Einträge sind neu seit deinem letzten Besuch";
+    // Fassung 348: oben in einem Satz, was los war - "2 neu eingeteilt ·
+    // 1 verlegt" statt "3 Einträge sind neu"
+    var neue = liste.filter(function (e) { return aendGesehen && new Date(e.zeit).getTime() > aendGesehen; });
+    if (neue.length) {
+      var hin = document.createElement("div"); hin.className = "aend-neu-hinweis karte";
+      var hb = document.createElement("b"); hb.textContent = "Neu seit deinem letzten Besuch"; hin.appendChild(hb);
+      var hs = document.createElement("span"); hs.textContent = aendZusammenfassung(neue); hin.appendChild(hs);
       ziel.appendChild(hin);
+    } else {
+      var ub = document.createElement("div"); ub.className = "aend-ueberblick";
+      ub.textContent = (f.tage === 1 ? "In 24 Stunden: " : "In " + f.tage + " Tagen: ") + aendZusammenfassung(liste);
+      ziel.appendChild(ub);
     }
     var gruppe = null, box = null, imTag = {}, huellen = [];
     liste.forEach(function (e, nr) {
@@ -7168,38 +7234,133 @@
     });
   }
 
+  // Fassung 348: die Aenderungen in Klartext. Oben, was passiert ist
+  // ("Spiel verlegt"), darunter jede Aenderung mit Vorher und Nachher und
+  // dem Abstand ("1 Std. 30 Min. spaeter"), dann das Spiel mit seinem
+  // Abstand zu heute ("morgen", "vorbei") und fuer wen. Vorher stand eine
+  // Marke "GEAENDERT" und der Satz aus der Pipeline - was genau anders
+  // ist, musste man sich aus den Feldern zusammensuchen.
+  var AEND_IKONE = { neu: "i-plus", angelegt: "i-plus", geaendert: "i-swap", gespann: "i-users", entfallen: "i-x", abgesagt: "i-x", korrektur: "i-shield" };
+  var AEND_FELD_TITEL = { "Anstoß": "Spiel verlegt", "Datum": "Spiel verlegt", "Halle": "Andere Halle", "Treffpunkt": "Neuer Treffpunkt",
+    "Rolle": "Andere Rolle", "Gespann": "Gespann geändert", "Ansetzung": "Paarung geändert" };
+  // "Sa 12.12. 17:00 Uhr – HSR · LL · A – B": die Rolle steht vorn und
+  // gilt nur fuer die eine Person, deren Eintrag es ist
+  function aendRolle(text) { var m = String(text || "").match(/ \u2013 (HSR|LSR|SR) \u00b7 /); return m ? m[1] : ""; }
+  function aendOhneRolle(text) { return String(text || "").replace(/ \u2013 (HSR|LSR|SR) \u00b7 /, " \u2013 "); }
+  // "Mustermann, Max" -> "Max Mustermann"
+  function aendName(n) {
+    n = String(n || "");
+    var i = n.indexOf(",");
+    return i > 0 ? (n.slice(i + 1).trim() + " " + n.slice(0, i).trim()).trim() : n;
+  }
+  function dauerKurz(min) {
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + " Std." + (m ? " " + m + " Min." : "") : m + " Min.";
+  }
+  function aendFeldText(f) {
+    var v = String((f && f.vorher) || ""), n = String((f && f.nachher) || ""), plus = "";
+    var uv = v.match(/^(\d{1,2}):(\d{2}) Uhr$/), un = n.match(/^(\d{1,2}):(\d{2}) Uhr$/);
+    if (uv && un) {
+      var d = (+un[1] * 60 + +un[2]) - (+uv[1] * 60 + +uv[2]);
+      if (d) plus = dauerKurz(Math.abs(d)) + (d > 0 ? " später" : " früher");
+      v = v.replace(/ Uhr$/, "");
+    }
+    var dv = v.match(/^(\d{2})\.(\d{2})\.(\d{4})$/), dn = n.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+    if (dv && dn) {
+      var t = Math.round((Date.UTC(+dn[3], dn[2] - 1, +dn[1]) - Date.UTC(+dv[3], dv[2] - 1, +dv[1])) / 86400000);
+      if (t) plus = (Math.abs(t) === 1 ? "1 Tag" : Math.abs(t) + " Tage") + (t > 0 ? " später" : " früher");
+    }
+    return { feld: (f && f.feld) || "", vorher: v, nachher: n, plus: plus };
+  }
+  function aendUeberschrift(e) {
+    if (e.art === "neu") return "Neu eingeteilt" + (e.rollen && e.rollen.length === 1 && e.rollen[0] ? " als " + e.rollen[0] : "");
+    if (e.art === "entfallen") return "Spiel abgesetzt";
+    if (e.art === "abgesagt") return "Spiel abgesagt";
+    if (e.art === "angelegt") return "Spiel nachgetragen";
+    if (e.art === "gespann") return "Gespann geändert";
+    var f = e.felder || [];
+    var namen = f.map(function (x) { return x.feld; });
+    if (namen.indexOf("Datum") >= 0 || namen.indexOf("Anstoß") >= 0) return "Spiel verlegt";
+    if (f.length) return AEND_FELD_TITEL[f[0].feld] || f[0].feld + " geändert";
+    if (e.art === "korrektur") return "Vom Betreiber korrigiert";
+    var a = String(e.aenderung || "");
+    return a ? a.charAt(0).toUpperCase() + a.slice(1) : "Geändert";
+  }
+  // Abstand des Spiels zu heute. Drei Stunden nach Anstoss ist es vorbei.
+  function aendAbstand(ms, jetzt) {
+    if (!ms) return null;
+    jetzt = jetzt || Date.now();
+    if (ms < jetzt - 3 * 3600000) return { text: "vorbei", art: "vorbei" };
+    var h = new Date(jetzt); h.setHours(0, 0, 0, 0);
+    var t = new Date(ms); t.setHours(0, 0, 0, 0);
+    var d = Math.round((t - h) / 86400000);
+    if (d <= 0) return { text: "heute", art: "bald" };
+    if (d === 1) return { text: "morgen", art: "bald" };
+    return { text: "in " + d + " Tagen", art: "" };
+  }
+  function aendKategorie(e) {
+    if (e.art === "neu" || e.art === "angelegt") return "neu";
+    if (e.art === "entfallen" || e.art === "abgesagt") return "weg";
+    if ((e.felder || []).some(function (f) { return f.feld === "Anstoß" || f.feld === "Datum"; })) return "verlegt";
+    return "anders";
+  }
+  function aendZusammenfassung(liste) {
+    var z = {};
+    (liste || []).forEach(function (e) { var k = aendKategorie(e); z[k] = (z[k] || 0) + 1; });
+    var teile = [["neu", "neu eingeteilt"], ["verlegt", "verlegt"], ["weg", "abgesetzt"], ["anders", "geändert"]]
+      .filter(function (p) { return z[p[0]]; }).map(function (p) { return z[p[0]] + " " + p[1]; });
+    return teile.length ? teile.join(" · ") : "nichts";
+  }
+  function aendFuer(e) {
+    if (!e.slugs) return e.wer || "";
+    var mein = profil && profil.slug, ich = false, andere = [];
+    e.slugs.forEach(function (sl, i) {
+      if (sl && sl === mein) { ich = true; return; }
+      andere.push(e.namen[i] + (e.rollen[i] ? " (" + e.rollen[i] + ")" : ""));
+    });
+    var kurz = andere.slice(0, 3).join(", ") + (andere.length > 3 ? " und " + (andere.length - 3) + " weitere" : "");
+    if (ich) return andere.length ? "für dich und " + kurz : "für dich";
+    return kurz ? "für " + kurz : "";
+  }
+  function aendZeitText(d) {
+    var min = Math.round((Date.now() - d.getTime()) / 60000);
+    if (min >= 0 && min < 60) return min < 2 ? "gerade eben" : "vor " + min + " Min.";
+    if (min >= 60 && min < 360) return "vor " + Math.round(min / 60) + " Std.";
+    return uhr(d) + " Uhr";
+  }
   function aendZeile(e, d) {
-    var z = document.createElement(e.href ? "a" : "div"); z.className = "zeile";
+    var z = document.createElement(e.href ? "a" : "div"); z.className = "zeile aend-zeile art-" + e.art;
     if (e.href) z.href = e.href;
     if (aendGesehen && d.getTime() > aendGesehen) z.classList.add("frisch");
-    var art = document.createElement("span"); art.className = "art " + e.art; art.textContent = AEND_NAMEN[e.art] || e.art; z.appendChild(art);
-    var txt = document.createElement("span"); txt.style.minWidth = "0";
-    // Im neuen Design steht oben, WAS sich geaendert hat, darunter, an
-    // welchem Spiel. Vorher lief beides in einem Satz, und die Aenderung
-    // stand am Ende - nach Datum, Liga und Paarung, in derselben Schrift.
-    // Wer wissen will, was los ist, liest sonst jedes Mal erst an der
-    // Spielkennung vorbei.
-    if (e.aenderung && e.spielText) {
-      var kopf = document.createElement("b"); kopf.className = "aend-was";
-      kopf.textContent = e.aenderung.charAt(0).toUpperCase() + e.aenderung.slice(1);
-      txt.appendChild(kopf);
-      var wo = document.createElement("span"); wo.className = "aend-wo"; wo.textContent = e.spielText;
+    var ab = aendAbstand(e.spiel);
+    if (ab && ab.art === "vorbei") z.classList.add("vorbei");
+    var ik = document.createElement("span"); ik.className = "aend-ikone"; ik.appendChild(ikone(AEND_IKONE[e.art] || "i-swap")); z.appendChild(ik);
+    var txt = document.createElement("span"); txt.className = "aend-text";
+    var kopf = document.createElement("b"); kopf.className = "aend-was"; kopf.textContent = aendUeberschrift(e); txt.appendChild(kopf);
+    var felder = (e.felder || []).map(aendFeldText);
+    felder.forEach(function (f) {
+      var zl = document.createElement("span"); zl.className = "aend-feld";
+      var nm = document.createElement("span"); nm.className = "aend-feld-name"; nm.textContent = f.feld; zl.appendChild(nm);
+      if (f.vorher) {
+        var s1 = document.createElement("s"); s1.textContent = f.vorher; zl.appendChild(s1);
+        zl.appendChild(document.createTextNode("→"));
+      }
+      var b1 = document.createElement("b"); b1.textContent = f.nachher; zl.appendChild(b1);
+      if (f.plus) { var pl = document.createElement("small"); pl.className = "aend-plus"; pl.textContent = f.plus; zl.appendChild(pl); }
+      txt.appendChild(zl);
+    });
+    if (!felder.length) {
+      var zusatz = e.was || (e.art === "korrektur" || e.art === "abgesagt" ? String(e.aenderung || "").replace(/^abgesagt(, )?/, "") : "");
+      if (zusatz) { var w = document.createElement("span"); w.className = "aend-feld"; w.textContent = zusatz; txt.appendChild(w); }
+    }
+    if (e.spielText) {
+      var wo = document.createElement("span"); wo.className = "aend-wo";
+      wo.appendChild(document.createTextNode(aendOhneRolle(e.spielText)));
+      if (ab) { var st = document.createElement("span"); st.className = "aend-status " + ab.art; st.textContent = ab.text; wo.appendChild(st); }
       txt.appendChild(wo);
-    } else txt.appendChild(document.createTextNode(e.titel));
-    if (e.felder && e.felder.length) {
-      var fl = document.createElement("span"); fl.className = "felder";
-      e.felder.forEach(function (f) {
-        var sp = document.createElement("span");
-        var s1 = document.createElement("s"); s1.textContent = f.vorher;
-        var b1 = document.createElement("b"); b1.textContent = f.nachher;
-        sp.appendChild(document.createTextNode(f.feld + ": "));
-        sp.appendChild(s1); sp.appendChild(document.createTextNode(" → ")); sp.appendChild(b1);
-        fl.appendChild(sp);
-      });
-      txt.appendChild(fl);
-    } else if (e.was) { var w1 = document.createElement("span"); w1.className = "felder"; var w2 = document.createElement("span"); w2.textContent = e.was; w1.appendChild(w2); txt.appendChild(w1); }
-    var sm = document.createElement("small");
-    sm.textContent = [e.wer, e.quelle, e.halle, uhr(d) + " Uhr"].filter(Boolean).join(" · ");
+    }
+    var sm = document.createElement("small"); sm.className = "aend-meta";
+    sm.textContent = [aendFuer(e), e.quelle ? "vom " + e.quelle : "", e.halle, aendZeitText(d)].filter(Boolean).join(" · ");
     txt.appendChild(sm); z.appendChild(txt);
     return z;
   }
@@ -7491,7 +7652,7 @@
   var FREISCHALTUNG_URL = "https://www.esrw.de/portal/index.php?path=content&ccid=12";
   var MEHR_FARBEN = { "#archiv": "blau", "#statistik": "lila", "#aenderungen": "orange", "#mitglieder/notizen": "gelb",
     "#rechnung": "gruen", "#regeln": "tuerkis", "#rechner": "lila", "#mitfahren": "tuerkis", "#mitglieder/kollegen": "blau",
-    "#mitglieder/info": "orange", "#mitglieder/frei": "pink", "#karte": "rot", "#einstellungen": "grau",
+    "#mitglieder/info": "orange", "#mitglieder/tausch": "gruen", "#mitglieder/frei": "pink", "#karte": "rot", "#einstellungen": "grau",
     "#mitglieder/admin": "grau", "#mitglieder/melden": "rot", "#neu-laden": "grau", "#anleitung": "gelb", "tutorial/": "gelb", "#status": "grau", "#mitglieder": "blau" };
   MEHR_FARBEN[FREISCHALTUNG_URL] = "orange";
   // Leer seit Fassung 308 (Nutzer): "Selten gebraucht" klappte Statistik,
@@ -7516,6 +7677,9 @@
       funktion("rechner") ? ["#rechner", "i-rechner", "Strafrechner", "Wer sitzt, wer spielt: die Stärke auf dem Eis"] : null,
       ["Gemeinsam"],
       funktion("mitfahren") ? ["#mitfahren", "i-route", "Zusammen fahren", "Wer fährt wohin: auf dem Weg, bieten, suchen"] : null,
+      // Fassung 348: steht der Tausch nicht in der Leiste, steht er hier -
+      // sonst zeigte die Zahl an "Mehr" auf etwas, das es dort nicht gab
+      funktion("tausch") && sitzungVorhanden() && !platzMit("mitglieder/tausch") ? ["#mitglieder/tausch", "i-swap", "Tauschbörse", "Spiele abgeben und übernehmen", "gesuche"] : null,
       funktion("telefon") ? ["#mitglieder/kollegen", "i-users", "Kollegen", "Telefonliste: anrufen, WhatsApp, kopieren"] : null,
       funktion("info") ? ["#mitglieder/info", "i-info", "Info", "Ank\u00fcndigungen und Termine", "info"] : null,
       funktion("frei") ? ["#mitglieder/frei", "i-cal", "Verf\u00fcgbarkeit", "Wann du nicht kannst oder gern pfeifst"] : null,
@@ -7523,7 +7687,7 @@
       funktion("hallen") ? ["#karte", "i-pin", "Hallenkarte", "Alle Hallen auf der Karte"] : null,
       ["Konto und App"],
       ["#einstellungen", "i-key", "Einstellungen", "Konto, Push, Startseite, Schrift, Farbe"],
-      ["#mitglieder/admin", "i-shield", "Admin", "Freischaltung, Ank\u00fcndigungen", "wartend", true],
+      ["#mitglieder/admin", "i-shield", "Admin", "Freischaltung, Ank\u00fcndigungen", "adminzahl", true],
       ["#anleitung", "i-mehr", "Anleitung", "Kurzer Rundgang durch die App, gleich hier"],
       // Eine eigene Seite, keine Ansicht der App: zum Nachlesen und zum
       // Weiterschicken an jemanden, der die App noch nicht hat.
@@ -7593,6 +7757,7 @@
           sp.firstChild.nodeValue = "Obmann";
           var sm = sp.querySelector("small"); if (sm) sm.textContent = "Was der Betreiber für dich freigegeben hat";
         });
+        z.adminzahl = (z.wartend || 0) + (z.probleme || 0);
         Object.keys(links).forEach(function (k) { if (z[k]) { links[k].textContent = z[k]; links[k].classList.remove("versteckt"); } });
         mehrBreit(liste);
       }).catch(function () {});
@@ -8725,6 +8890,12 @@
       // Hell: Halle ohne kommende Spiele. Orange: zu Hause.
       var MEIN = "#1d5a99", ANDERE = "#6b7280", LEER = "#c3c8d2", GEPFIFFEN = "#1d8a4a";
       var hallenNamen = Object.keys(daten.hallen || {});
+      // Fassung 348: Orte ohne Halle ("in Soest") - grau gestrichelt, damit
+      // die Luecke auffaellt, nicht nur in der Pflege
+      var orte = {};
+      if (!wertung && !besucht) (daten.spiele || []).forEach(function (s) {
+        if (!s.vergangen && !s.halle && s.ort_hinweis) (orte[s.ort_hinweis] = orte[s.ort_hinweis] || []).push(s);
+      });
       if (besucht) {
         var dabei = hallenNamen.filter(function (n) { return besucht[n]; }).length;
         el("karte-unter").textContent = "du warst in " + dabei + " von " + hallenNamen.length + " Hallen";
@@ -8778,6 +8949,24 @@
         puckRangliste(wertung);
       } else if (besucht) kartenLegende(null, null, null, [[GEPFIFFEN, "schon gepfiffen (größer = öfter)"], [LEER, "noch nicht"], ["#d97706", "zu Hause"]], "alle");
       else kartenLegende(MEIN, ANDERE, LEER, null, st && (st.hallen_alle || st.hallen) ? "meine" : null);
+      if (Object.keys(orte).length) {
+        var lgo = el("karte").querySelector(".karten-legende");
+        if (lgo) {
+          var so = document.createElement("span"); var io = document.createElement("i"); io.className = "ort-offen";
+          so.appendChild(io); so.appendChild(document.createTextNode("Ort ohne Halle")); lgo.insertBefore(so, lgo.querySelector(".karten-wechsel"));
+        }
+        Object.keys(orte).forEach(function (ort) {
+          ortKoordinaten(ort).then(function (ko) {
+            if (!ko || karteObjekt !== m) return;
+            var om = L.circleMarker(ko, { radius: 9, color: "#6b7280", weight: 2, dashArray: "3 3", fillColor: "#ffffff", fillOpacity: .9 }).addTo(m);
+            var oi = document.createElement("div");
+            var ob = document.createElement("b"); ob.textContent = ort + ": Halle offen"; oi.appendChild(ob);
+            var ot = document.createElement("div"); ot.textContent = orte[ort].length + (orte[ort].length === 1 ? " Spiel" : " Spiele") + ", esrw.de nennt nur den Ort"; oi.appendChild(ot);
+            var oa = document.createElement("a"); oa.href = "#spiel/" + encodeURIComponent(kennungVon(orte[ort][0])); oa.textContent = "Zum Spiel ›"; oi.appendChild(oa);
+            om.bindPopup(oi);
+          });
+        });
+      }
       if (!wertung && sitzungVorhanden() && funktion("hallen")) {
         var lg = el("karte").querySelector(".karten-legende");
         if (lg) { var pw = document.createElement("a"); pw.className = "karten-wechsel"; pw.href = "#karte/pucks"; pw.textContent = "Nach Pucks ›"; lg.appendChild(pw); }
@@ -8821,6 +9010,21 @@
         .then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.heimat() : null; }).then(fertig).catch(function () { fertig(null); });
       else fertig(null);
     }).catch(function (e) { div.textContent = "Karte konnte nicht geladen werden: " + e.message; });
+  }
+
+  // Fassung 348: Lage eines Orts fuer die Karte, einmal je Ort und Geraet
+  // bei OpenStreetMap gefragt (wie "Adresse suchen" in der Pflege)
+  function ortKoordinaten(ort) {
+    var schl = "ortkoord:" + ort;
+    try { var g = JSON.parse(lesen(schl) || "null"); if (g && g.length === 2) return Promise.resolve(g); } catch (e) {}
+    return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=de,nl,be&q=" + encodeURIComponent(ort))
+      .then(function (r) { return r.json(); })
+      .then(function (t) {
+        if (!t || !t.length) return null;
+        var k = [parseFloat(t[0].lat), parseFloat(t[0].lon)];
+        schreiben(schl, JSON.stringify(k));
+        return k;
+      }).catch(function () { return null; });
   }
 
   // ------------------------------------------- Kalenderdatei mit Abfahrtsalarm
@@ -9744,18 +9948,40 @@
                                 : wartetOffen + " Änderungen sind noch nicht gespeichert";
     ziel.appendChild(m);
   }
+  // Fassung 348: der Platz der Leiste, auf dem ein Ziel liegt - oder null
+  function platzMit(ziel) {
+    var b = null;
+    PLAETZE.forEach(function (p) { var t = tabFuerPlatz(p); if (t && t[0] === ziel) b = el(p.knopf); });
+    return b;
+  }
+  // Fassung 348: an "Mehr" stand immer ein Punkt, sobald man angemeldet
+  // war - gemeint als "angemeldet", gruen. Eine spaetere Schicht faerbt
+  // jeden Leistenpunkt rot, und so sah er aus wie eine Nachricht, zu der
+  // es nichts gab. Dazu zaehlte er offene Tauschgesuche und gemeldete
+  // Probleme mit, die "Mehr" gar nicht zeigt. Jetzt: eine Zahl nur, wo
+  // das Gezaehlte auch steht - Gesuche am Tausch-Platz (oder an "Mehr",
+  // wenn dort die Tauschboerse steht), Admin-Sachen an "Mehr".
   function leisteZaehler(z) {
+    [].forEach.call(document.querySelectorAll(".leiste .punkt.zaehl-punkt"), function (x) { x.remove(); });
     var b = el("tab-mitglieder"), alt = b.querySelector(".punkt:not(.wartet)");
     if (alt) alt.remove();
     if (z.offen !== undefined) { wartetOffen = z.offen; warteMarke(); }
     if (!z.angemeldet) return;
-    var n = (z.gesuche || 0) + (z.wartend || 0) + (z.probleme || 0);
-    try { if (navigator.setAppBadge) { if ((z.info || 0) + n > 0) navigator.setAppBadge((z.info || 0) + n); else if (navigator.clearAppBadge) navigator.clearAppBadge(); } } catch (e) {}
-    var p = document.createElement("span"); p.className = "punkt" + (n ? " zahl" : "");
-    if (n) p.textContent = n > 9 ? "9+" : String(n);
-    p.title = n ? (z.gesuche || 0) + " offene Gesuche" + (z.wartend ? ", " + z.wartend + " warten auf Freischaltung" : "")
-      + (z.probleme ? ", " + z.probleme + " gemeldete Probleme offen" : "") : "angemeldet";
-    b.appendChild(p);
+    var tausch = platzMit("mitglieder/tausch");
+    var admin = (z.wartend || 0) + (z.probleme || 0), gesuche = z.gesuche || 0;
+    try { if (navigator.setAppBadge) { if ((z.info || 0) + admin + gesuche > 0) navigator.setAppBadge((z.info || 0) + admin + gesuche); else if (navigator.clearAppBadge) navigator.clearAppBadge(); } } catch (e) {}
+    function marke(knopf, n, titel) {
+      if (!knopf || !n) return;
+      var p = document.createElement("span"); p.className = "punkt zahl zaehl-punkt";
+      p.textContent = n > 9 ? "9+" : String(n); p.title = titel;
+      knopf.appendChild(p);
+    }
+    var teile = [];
+    if (!tausch && gesuche) teile.push(gesuche + (gesuche === 1 ? " offenes Gesuch" : " offene Gesuche"));
+    if (z.wartend) teile.push(z.wartend + " warten auf Freischaltung");
+    if (z.probleme) teile.push(z.probleme + (z.probleme === 1 ? " gemeldetes Problem offen" : " gemeldete Probleme offen"));
+    marke(b, admin + (tausch ? 0 : gesuche), teile.join(", "));
+    marke(tausch, gesuche, gesuche + (gesuche === 1 ? " offenes Gesuch" : " offene Gesuche"));
   }
   // Ohne Konto sind nur die Namensauswahl, die Startseite einer Person, der
   // Spielplan und die Detailseiten dazu (Spiel, Halle) zu sehen. Alles
@@ -10885,7 +11111,9 @@
         if (o.rechner !== undefined) rechner = o.rechner;
       },
       zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
-      mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe,
+      mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
+      aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
+      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
