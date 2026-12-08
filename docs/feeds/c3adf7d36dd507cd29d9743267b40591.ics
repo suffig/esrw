@@ -1573,34 +1573,6 @@ DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Lippe Hockey Hamm
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:bed48e598d4f72378f445d1dd40a43b6d7f0e742@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261211T171500Z
-DTEND:20261211T204500Z
-SUMMARY:SR · U15 LL: Eisadler Dortmund – EHC Essen Ruhr
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:15 Uhr\nTreffpunkt:
-  18:15 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: Eissportzentrum 
- Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Kaminski-Ba
- lsam\, Marcel\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.
- de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
-GEO:51.49525;7.458288
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
-  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
- rum Westfalen":geo:51.49525,7.458288
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 LL: Eisadler Dortmund 
- – EHC Essen Ruhr
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
 UID:1572eca56419afa59c3a4f53fdaaf36fc6717cdd@esrw.de
 SEQUENCE:0
 DTSTAMP:20261124T193041Z
