@@ -336,6 +336,31 @@ def puffer_text(prozent, reserve):
     return "inkl. " + " + ".join(teile) + " Puffer"
 
 
+def kennung_von(s):
+    """Wie kennungVon() in app.js: die Registraturkennung, sonst Anstoss|Paarung."""
+    return s.get("id") or "%s|%s" % (s.get("beginn", ""), s.get("paarung", ""))
+
+
+def abgesagt(s):
+    return bool((s.get("korrektur") or {}).get("abgesagt"))
+
+
+def ohne_ausgeblendete(daten, raus):
+    """Fassung 345: Spiele, die der Betreiber in der App ausgeblendet hat
+    (spiel_korrekturen.geloescht), fallen hier heraus - wie in
+    korrekturenAnwenden() der App. Die Pipeline liest das Feld nicht; in
+    daten.json stehen sie also weiter. Bis 344 meldete der Pflege-Push
+    deshalb Heimvereine und Hallen ausgeblendeter Spiele, die auf der
+    Pflegeseite nicht vorkamen, und Spieltag, Abfahrt und Woche kamen
+    auch fuer ein Spiel, das es in der App nicht mehr gab."""
+    if not raus:
+        return daten
+    daten["spiele"] = [s for s in daten.get("spiele", []) if kennung_von(s) not in raus]
+    for p in daten.get("personen", []):
+        p["spiele"] = [s for s in p.get("spiele", []) if kennung_von(s) not in raus]
+    return daten
+
+
 def erinnerungen(person, profil, jetzt, schon):
     """Spieltag- und Abfahrt-Erinnerungen fuer eine Person. Liefert
     (schluessel, nutzlast)-Paare, die noch nicht verschickt wurden."""
@@ -349,7 +374,9 @@ def erinnerungen(person, profil, jetzt, schon):
             treff = datetime.fromisoformat(s["treffpunkt"]).astimezone(BERLIN)
         except (KeyError, ValueError):
             continue
-        if beginn < jetzt:
+        # Fassung 345: abgesagt heisst nicht hinfahren - kein Spieltag,
+        # keine Abfahrt (die Aenderungsnachricht sagt die Absage selbst)
+        if beginn < jetzt or abgesagt(s):
             continue
         ab_wann = vorlauf_zeit(profil, treff)
         # Mehr als der Vorlauf im Voraus interessiert niemanden - und die
@@ -402,7 +429,10 @@ def erinnerungen(person, profil, jetzt, schon):
                                        s.get("paarung", ""), treff.strftime("%H:%M"),
                                        strecke.get("km", "?"), s.get("halle") or "zur Halle",
                                        (" %d Min. früher wegen %s." % (extra, grund)) if extra else ""),
-                                   "url": "./#" + person["slug"], "ort": s.get("ort") or None, "tag": "abfahrt"}))
+                                   # Fassung 345: aufs Spiel wie die Spieltag-Nachricht -
+                                   # unterwegs braucht man Halle und Route, nicht die Liste
+                                   "url": ("./#spiel/" + urllib.parse.quote(s["id"], safe="")) if s.get("id") else "./#" + person["slug"],
+                                   "ort": s.get("ort") or None, "tag": "abfahrt"}))
     return heraus
 
 
@@ -527,7 +557,9 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, sais
         if not (jetzt <= b <= bis):
             continue
         if s.get("halle_erkannt") is False:
-            hallen.add(s.get("paarung", "?"))
+            # Fassung 345: mit dem Ort, der esrw.de angibt - zuordnen
+            # muss man den, nicht den Heimverein
+            hallen.add(s.get("paarung", "?") + (" (in %s)" % s["ort_hinweis"] if s.get("ort_hinweis") else ""))
         liga = (s.get("liga") or "").upper()
         if re.search(r"\bDA\b|AUSWAHL", liga):
             continue
@@ -710,6 +742,13 @@ def main():
 
     aenderungen = lade_json("aenderungen.json", {}).get("personen", {})
     daten = lade_json(os.path.join("docs", "daten.json"), {})
+    try:
+        raus = {z.get("kennung") for z in (api(url, service, "spiel_korrekturen?select=kennung&geloescht=eq.true") or [])
+                if z.get("kennung")}
+    except Exception as e:
+        raus = set()
+        print("Push: ausgeblendete Spiele nicht lesbar: %s" % str(e)[:120], file=sys.stderr)
+    ohne_ausgeblendete(daten, raus)
     personen = {p["slug"]: p for p in daten.get("personen", [])}
     jetzt = datetime.now(BERLIN)
 
@@ -782,11 +821,13 @@ def main():
                     b = datetime.fromisoformat(s["beginn"]).astimezone(BERLIN)
                 except (KeyError, ValueError):
                     continue
-                if jetzt < b <= bis:
-                    zeilen.append("%s %s %s%s · %s" % (WOCHENTAGE[b.weekday()], b.strftime("%H:%M"),
-                                  (s.get("liga") + " ") if s.get("liga") else "", s.get("paarung", ""), s.get("halle") or "?"))
+                if jetzt < b <= bis and not abgesagt(s):
+                    zeilen.append((b, "%s %s %s%s · %s" % (WOCHENTAGE[b.weekday()], b.strftime("%H:%M"),
+                                  (s.get("liga") + " ") if s.get("liga") else "", s.get("paarung", ""), s.get("halle") or "?")))
             if not zeilen:
                 continue
+            # Nach Anstoss: eine verlegte Partie steht in der Liste noch am alten Platz
+            zeilen = [z for _, z in sorted(zeilen, key=lambda x: x[0])]
             nachrichten.setdefault(uid, []).append((k, {
                 "titel": "Deine Woche: %d %s" % (len(zeilen), "Spiel" if len(zeilen) == 1 else "Spiele"),
                 "text": "\n".join(zeilen)[:900], "url": "./#plan", "tag": "woche"}))
@@ -803,7 +844,8 @@ def main():
             if admins:
                 # Fassung 343: wie die Pflegeseite zaehlt nur eine Anschrift
                 # mit Strasse - ohne die laesst sich keine Rechnung schreiben
-                adressen = [z.get("verein") for z in (api(url, service, "vereine_adressen?select=verein,strasse") or [])
+                anschriften = api(url, service, "vereine_adressen?select=verein,strasse") or []
+                adressen = [z.get("verein") for z in anschriften
                             if z.get("verein") and str(z.get("strasse") or "").strip()]
                 wartend = len(api(url, service, "profile?select=id&freigeschaltet=eq.false&admin=eq.false") or [])
                 try:
@@ -818,6 +860,12 @@ def main():
                 except Exception:
                     ign = []
                 vorschlag["keine_vereine"] = list(vorschlag.get("keine_vereine") or []) + ign
+                # Fassung 345: wie vereinAdressenLaden() kennt die
+                # Tippfehler-Suche auch jeden Namen aus der Tabelle, nicht
+                # nur die der Vorschlagsdatei - "Neuser EV" fand die Seite
+                # bei "Neusser EV", der Push nicht
+                vorschlag["vereine"] = list(vorschlag.get("vereine") or []) + [
+                    {"verein": z["verein"]} for z in anschriften if z.get("verein")]
                 n = pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, offen, saison_offen(api, url, service))
                 if n:
                     frueher = {g["user_id"] for g in (api(url, service, "push_gesendet?select=user_id&schluessel=eq."

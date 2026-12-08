@@ -373,7 +373,12 @@
   // esrw_ical.finde_halle: erst die Ortsangabe "in X", dann der
   // Heimverein, notfalls ohne die letzten Worte ("EV Probe 1b" -> "EV Probe").
   function vereinSchluessel(t) { return ausgeschrieben(t).replace(/\s+/g, ""); }
-  function zuordnungFuer(paarung, zuo) {
+  // Fassung 345: ortHinweis ist das "in Soest" von esrw.de, das die
+  // Pipeline aus der Paarung nimmt (ort_hinweis in daten.json). Steht ein
+  // Ort da, spielt man dort - der Heimverein gilt dann nicht, sonst landet
+  // das Spiel in dessen Halle (Lippstadt statt Soest).
+  function zuordnungFuer(paarung, zuo, ortHinweis) {
+    if (ortHinweis) return zuo[vereinSchluessel(ortHinweis)] || null;
     var p = String(paarung || "");
     var m = p.match(/\bin\s+((?:(?!\s[-\u2013]\s).)+?)\s*!*\s*$/);
     if (m && zuo[vereinSchluessel(m[1])]) return zuo[vereinSchluessel(m[1])];
@@ -400,13 +405,13 @@
     var ersetzt = {};
     (daten.spiele || []).forEach(function (s) {
       if (s.halle_erkannt) return;
-      var halle = zuordnungFuer(s.paarung, zuo); if (!halle) return;
+      var halle = zuordnungFuer(s.paarung, zuo, s.ort_hinweis); if (!halle) return;
       halleSetzen(s, halle); ersetzt[s.id || kennungVon(s)] = halle; n++;
     });
     (daten.personen || []).forEach(function (p) {
       (p.spiele || []).forEach(function (s) {
         if (s.halle_erkannt) return;
-        var halle = ersetzt[s.id || kennungVon(s)] || zuordnungFuer(s.paarung, zuo);
+        var halle = ersetzt[s.id || kennungVon(s)] || zuordnungFuer(s.paarung, zuo, s.ort_hinweis);
         if (halle) halleSetzen(s, halle);
       });
     });

@@ -264,6 +264,16 @@ def test_wetter_puffer():
     pruefe(P.wetter_puffer(None, t) == (0, None), "ohne Halle: nichts")
 
 
+def test_ort_hinweis():
+    """Fassung 345: der Ort von esrw.de geht mit in daten.json."""
+    print("\nOrtshinweis aus der Begegnung")
+    import esrw_ical as E
+    pruefe(E.ort_hinweis_von("U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG - GSC Moers in Soest !!!") == "Soest",
+           "in Soest !!!")
+    pruefe(E.ort_hinweis_von("LL: A - B") == "", "ohne Ort leer")
+    pruefe(E.ort_hinweis_von("LL: A - B in Duesseldorf-Benrath") == "Duesseldorf-Benrath", "Bindestrich im Ort")
+
+
 def test_pflege_hinweis():
     print("\nPush: Pflege-Hinweis an den Betreiber")
     try:
@@ -317,6 +327,28 @@ def test_pflege_hinweis():
            "ignorierter Verein (v76) faellt auch mit Teamzusatz und Tippfehler heraus")
     pruefe(P.pflege_hinweis(daten, ["EV Bekannt"], {}, 1, jetzt)[1]["url"] == "./#mitglieder/admin/hallen",
            "Halle fehlt: Tipp oeffnet Hallen und Zuordnung")
+    # Fassung 345: in der App ausgeblendete Spiele zaehlen nicht mit
+    aus = spiel(3, "Neuer EC - EV Bekannt", erkannt=False)
+    aus["id"] = "k-aus"
+    d2 = {"spiele": [spiel(2, "EV Bekannt - X"), aus],
+          "personen": [{"slug": "a", "spiele": [dict(aus), spiel(2, "EV Bekannt - X")]}]}
+    P.ohne_ausgeblendete(d2, {"k-aus"})
+    pruefe(P.pflege_hinweis(d2, ["EV Bekannt"], {}, 0, jetzt) is None, "ausgeblendetes Spiel: weder Halle noch Verein gemeldet")
+    pruefe(len(d2["personen"][0]["spiele"]) == 1, "ausgeblendet auch aus den Spielen der Person")
+    ohne_id = spiel(2, "Y - Z")
+    pruefe(P.kennung_von(ohne_id) == ohne_id["beginn"] + "|Y - Z", "Kennung ohne id wie in der App")
+    # Tippfehler gegen einen Namen, der nur in der Tabelle steht
+    pruefe(P.pflege_hinweis({"spiele": [spiel(2, "Neuser EV - X")]}, ["Neusser EV"],
+                            {"vereine": [{"verein": "Neusser EV"}]}, 0, jetzt) is None,
+           "Tippfehler eines Vereins aus der Anschriftentabelle")
+    # Abgesagt: kein Spieltag, keine Abfahrt
+    sp = {"beginn": (jetzt + timedelta(hours=5)).isoformat(), "treffpunkt": (jetzt + timedelta(hours=4)).isoformat(),
+          "paarung": "A - B", "halle": "H", "korrektur": {"abgesagt": True}}
+    pruefe(P.erinnerungen({"slug": "a", "spiele": [sp]}, {"strecken": {"H": {"minuten": 60, "km": 50}}}, jetzt, set()) == [],
+           "abgesagtes Spiel: keine Erinnerung")
+    sp2 = dict(sp, korrektur=None)
+    pruefe(len(P.erinnerungen({"slug": "a", "spiele": [sp2]}, {"strecken": {"H": {"minuten": 60, "km": 50}}}, jetzt, set())) >= 1,
+           "dasselbe Spiel nicht abgesagt: Erinnerung kommt")
 
 
 def test_archivschluessel():
@@ -2369,7 +2401,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
+                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

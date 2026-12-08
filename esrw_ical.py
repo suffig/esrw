@@ -369,6 +369,20 @@ def _ort_ausdruecklich(hinweis, orte, hallen):
     return None
 
 
+def ort_hinweis_von(begegnung):
+    """Fassung 345: das "in Soest" am Ende der Begegnung, sonst "".
+
+    paarung_aus() laesst es weg - die App sah von "SpG Kristall Lippstadt /
+    Soester EG - GSC Moers in Soest !!!" nur den Heimverein, ordnete das
+    Spiel dem Eisschuppen Lippstadt zu, und die Pflegeseite meldete
+    "alle Hallen erkannt", waehrend der Push (zu Recht) eine Halle
+    vermisste. Steht der Ort mit in daten.json, ordnen App und Pflegeseite
+    nach ihm zu, wie finde_halle()."""
+    rest = begegnung.split(":", 1)[1] if ":" in begegnung else begegnung
+    m = re.search(r"\bin\s+((?:(?!\s[-\u2013]\s).)+?)\s*!*\s*$", rest.strip())
+    return m.group(1).strip() if m else ""
+
+
 def finde_halle(begegnung, venues):
     """Ermittelt Halle und Adresse. Reihenfolge: ausdrueckliches 'in <Ort>',
     dann Ortshinweis hinter dem Gastnamen, sonst der Heimverein."""
@@ -2366,6 +2380,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
             except ValueError:
                 pass
         hinweise_halle = hallen_hinweise.get(halle["name"], []) if halle else []
+        ort_hinweis = None if sicher else (ort_hinweis_von(spiel["begegnung"]) or None)
 
         uebersicht.append({
             "kennung": kennung,
@@ -2379,6 +2394,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
             "halle_name": halle["name"] if halle else "",
             "ort": "%s, %s" % (halle["name"], halle["adresse"]) if halle else "",
             "halle_erkannt": sicher,
+            "ort_hinweis": ort_hinweis,
             "system": len(besetzung),
             "besetzung": [{"name": n, "rolle": r, "schluessel": personen_schluessel(n)}
                           for n, r in besetzung],
@@ -2465,6 +2481,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
                 "liga": liga,
                 "paarung": paarung,
                 "halle_erkannt": sicher,
+                "ort_hinweis": ort_hinweis,
                 "gespann_roh": kollegen,
                 "vergangen": anstoss < jetzt,
             })
@@ -3176,6 +3193,7 @@ def main():
                 "koordinaten": t["koordinaten"],
                 "gespann": t["gespann"],
                 "halle_erkannt": t["halle_erkannt"],
+                "ort_hinweis": t.get("ort_hinweis"),
                 "vergangen": t["vergangen"],
                 "aenderung": t.get("aenderung"),
                 "hinweis": t.get("hinweis"),
@@ -3193,6 +3211,7 @@ def main():
             "halle": s["halle_name"],
             "ort": s["ort"],
             "halle_erkannt": s["halle_erkannt"],
+            "ort_hinweis": s.get("ort_hinweis"),
             "system": s["system"],
             "besetzung": s["besetzung"],
             "vergangen": s["vergangen"],

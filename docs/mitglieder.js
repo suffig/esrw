@@ -11468,6 +11468,9 @@ window.Mitglieder = (function () {
   // Steht "in X" am Ende der Paarung, sucht der Lauf zuerst nach dem Ort X -
   // dann muss X zugeordnet werden, nicht der Heimverein (Fassung 333).
   function luekenSchluessel(s) {
+    // Fassung 345: der Ort von esrw.de ("in Soest"), den die Pipeline
+    // aus der Paarung nimmt - zuordnen muss man ihn, nicht den Heimverein
+    if (s.ort_hinweis) return String(s.ort_hinweis).trim();
     var m = String(s.paarung || "").match(/\bin\s+((?:(?!\s[-\u2013]\s).)+?)\s*!*\s*$/);
     return m ? m[1].trim() : heimVereinVon(s).replace(/\s+in\s+.*$/, "").trim();
   }

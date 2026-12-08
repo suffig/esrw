@@ -1370,6 +1370,9 @@ gleich(P.zuordnungFuer("EV Probestadt U17 - SC Gast", ZUO), "Halle Probe", "Heim
 gleich(P.zuordnungFuer("Duesseldorfer EG - X", ZUO), "Halle D", "Umlaut ausgeschrieben findet die Zuordnung");
 gleich(P.zuordnungFuer("SC Fremd - EV Probestadt in Essen", ZUO), "Eishalle Essen", "Ortsangabe vor Heimverein");
 gleich(P.zuordnungFuer("EV Probestadt - SC Gast in Essen !!!", ZUO), "Eishalle Essen", "Ortsangabe mit Ausrufezeichen");
+// Fassung 345: der Ort steht nicht mehr in der Paarung, sondern daneben
+gleich(P.zuordnungFuer("EV Probestadt - SC Gast", ZUO, "Essen"), "Eishalle Essen", "ort_hinweis vor Heimverein");
+gleich(P.zuordnungFuer("EV Probestadt - SC Gast", ZUO, "Nirgendwo"), null, "unbekannter Ort: nicht die Halle des Heimvereins");
 gleich(P.zuordnungFuer("SC Unbekannt - EV Probestadt", ZUO), null, "Gastverein zaehlt nicht");
 gleich(P.zuordnungFuer("EV - X", ZUO), null, "zu kurze Reste treffen nichts");
 
