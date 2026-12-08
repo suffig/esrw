@@ -53,26 +53,31 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Der Eisschuppen Lippstadt,
 END:VEVENT
 BEGIN:VEVENT
 UID:bb0d950ad92de85f741f27239d79f701a9856416@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
+SEQUENCE:1
+DTSTAMP:20261208T181530Z
+LAST-MODIFIED:20261208T181530Z
 DTSTART:20261212T091500Z
 DTEND:20261212T124500Z
-SUMMARY:SR · U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC Moe
- rs
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 11:15 Uhr\nTreffpunkt:
-  10:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\n!! Halle nicht au
- tomatisch erkannt - bitte selbst pruefen !!\nGespann: Galeske\, Jonas\nVer
- gütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.de/einteilungen.ht
- ml
+SUMMARY:⚠ SR · U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC
+  Moers
+DESCRIPTION:Geändert: Angaben angepasst\n\nRolle: Schiedsrichter (SR)\nSpi
+ elbeginn: 11:15 Uhr\nTreffpunkt: 10:15 Uhr (60 Min vor Spielbeginn)\nLiga:
+  U13 BZL Gr.A\nHalle: Eissportzentrum Möhnesee\nAdresse: Teigelhof 4\, 59
+ 519 Möhnesee\nGespann: Galeske\, Jonas\nVergütung lt. Ordnung: 80 €\n\
+ nQuelle: https://www.esrw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
+LOCATION:Eissportzentrum Möhnesee\, Teigelhof 4\, 59519 Möhnesee
+GEO:51.515208;8.159069
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
+  Teigelhof 4, 59519 Möhnesee";X-APPLE-RADIUS=100;X-TITLE="Eissportzentrum
+  Möhnesee":geo:51.515208,8.159069
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.A: SpG Kristall
-  Lippstadt / Soester EG – GSC Moers
+DESCRIPTION:In einer Stunde an der Halle - ⚠ SR · U13 BZL Gr.A: SpG Kris
+ tall Lippstadt / Soester EG – GSC Moers
 END:VALARM
 END:VEVENT
 END:VCALENDAR
