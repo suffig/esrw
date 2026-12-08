@@ -1804,7 +1804,7 @@
     wo.appendChild(hallenLink(s.halle));
     if (s.system >= 3) wo.appendChild(document.createTextNode(" · " + s.system + "er-System"));
     d.appendChild(mitIkone("i-pin", wo));
-    if (!s.ort) { var w = document.createElement("div"); w.className = "achtung"; w.textContent = "Halle nicht automatisch erkannt, bitte selbst prüfen."; d.appendChild(w); }
+    if (!s.ort) { var w = document.createElement("div"); w.className = "achtung"; w.textContent = "Halle nicht automatisch erkannt, bitte selbst prüfen." + (s.ort_hinweis ? " Laut esrw.de in " + s.ort_hinweis + "." : ""); d.appendChild(w); }
 
     if (s.gespann && s.gespann.length) {
       var g = document.createElement("div"); g.className = "chips" + (fuer ? "" : " klein");
@@ -2108,6 +2108,19 @@
       var oh = document.createElement("div"); oh.className = "hinweis offiziell"; oh.style.marginTop = "8px"; oh.appendChild(ikone("i-pin"));
       var os = document.createElement("span"); var ob = document.createElement("span"); ob.className = "offiziell-badge"; ob.textContent = "Offiziell"; os.appendChild(ob); os.appendChild(document.createTextNode(t)); oh.appendChild(os); ort.appendChild(oh);
     });
+    // Fassung 346: Halle unbekannt, aber esrw.de nennt den Ort ("in
+    // Soest") - dann wenigstens die Route in den Ort, statt gar keiner
+    if (!s.halle && s.ort_hinweis) {
+      var oh2 = document.createElement("a"); oh2.className = "reihe-knopf"; oh2.href = kartenLink(s.ort_hinweis);
+      oh2.target = "_blank"; oh2.rel = "noopener";
+      oh2.appendChild(ikone("i-route"));
+      var ot2 = document.createElement("span");
+      var ob2 = document.createElement("b"); ob2.textContent = "Route nach " + s.ort_hinweis; ot2.appendChild(ob2);
+      var os2 = document.createElement("small"); os2.textContent = "Die Halle ist noch nicht zugeordnet, esrw.de nennt nur den Ort."; ot2.appendChild(os2);
+      oh2.appendChild(ot2);
+      var op2 = document.createElement("span"); op2.className = "pfeil"; op2.textContent = "›"; oh2.appendChild(op2);
+      ort.appendChild(oh2);
+    }
     if (s.halle) {
       // Kein nackter Link mehr: eine Reihe zum Antippen, mit Zeichen und Pfeil
       var hz = document.createElement("a"); hz.className = "reihe-knopf"; hz.href = "#halle/" + hallenSlug(s.halle);
@@ -5754,20 +5767,38 @@
       };
     });
   }
+  // Fassung 346 (v77): angemeldet kommt der Verlauf vom Server - alle
+  // Geraete, 14 Tage, voller Text. Fehlt die Tabelle oder die Sitzung,
+  // bleibt es beim Geraet.
+  function pushVerlaufServer() {
+    if (!sitzungVorhanden()) return Promise.resolve(null);
+    return ladeMitglieder().then(function () {
+      return supabaseRest("push_verlauf?select=titel,text,url,tag,gesendet&order=gesendet.desc&limit=40");
+    }).then(function (r) {
+      if (!Array.isArray(r) || !r.length) return null;
+      return r.map(function (z) { return { zeit: new Date(z.gesendet).getTime(), titel: z.titel, text: z.text, url: z.url }; });
+    }).catch(function () { return null; });
+  }
   function pushVerlaufRendern() {
     var box = el("push-verlauf"); if (!box) return;
     box.innerHTML = ""; box.classList.add("versteckt");
-    pushVerlaufLesen().then(function (liste) {
+    pushVerlaufServer().then(function (vomServer) {
+      return vomServer ? { liste: vomServer, server: true } : pushVerlaufLesen().then(function (l) { return { liste: l, server: false }; });
+    }).then(function (erg) {
+      var liste = erg.liste;
       if (!liste.length) return;
-      var h3 = document.createElement("h3"); h3.className = "abschnitt"; h3.textContent = "Zuletzt gemeldet";
-      var sm = document.createElement("small"); sm.textContent = "die letzten Push-Nachrichten auf diesem Gerät"; h3.appendChild(sm);
+      var h3 = document.createElement("h3"); h3.className = "abschnitt"; h3.textContent = "Mitteilungen";
+      var sm = document.createElement("small"); sm.textContent = erg.server ? "der letzten 14 Tage, auf allen Geräten" : "die letzten Push-Nachrichten auf diesem Gerät"; h3.appendChild(sm);
       box.appendChild(h3);
       var k = document.createElement("div"); k.className = "karte protokoll";
       liste.forEach(function (n) {
         var z = document.createElement(n.url ? "a" : "div"); z.className = "zeile"; if (n.url) z.href = String(n.url).replace(/^\.\//, "");
         var t = document.createElement("span"); t.style.minWidth = "0";
         var b = document.createElement("b"); b.textContent = n.titel || "Mitteilung"; t.appendChild(b);
-        var s2 = document.createElement("small"); s2.textContent = (n.text || "").slice(0, 120) + " · " + new Date(n.zeit).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); t.appendChild(s2);
+        // Fassung 346: der ganze Text (vier Zeilen) - nach 120 Zeichen
+        // abgeschnitten liess sich ein Pflege-Hinweis nicht nachlesen
+        var s2 = document.createElement("small"); s2.className = "mitteilung-text"; s2.textContent = n.text || ""; t.appendChild(s2);
+        var s3 = document.createElement("small"); s3.className = "mitteilung-zeit"; s3.textContent = new Date(n.zeit).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); t.appendChild(s3);
         z.appendChild(t); k.appendChild(z);
       });
       box.appendChild(k);
@@ -8983,6 +9014,19 @@
     if (slug === "status") { zeigeStatus(); return; }
     if (slug.indexOf("statistik") === 0) { zeigeStatSeite(slug.split("/")[1] || (profil && profil.slug) || ""); return; }
     if (slug === "mehr") { zeigeMehr(); return; }
+    // Fassung 346: Ziel der Sammelnachricht - die Einstellungen, unten
+    // beim Verlauf. Der kommt vom Server, also mehrmals nachsehen.
+    if (slug === "mitteilungen") {
+      zeigeEinstellungen(null);
+      var verlaufDa = false;
+      [600, 1400, 2600].forEach(function (ms) { setTimeout(function () {
+        var v = el("push-verlauf");
+        if (verlaufDa || !v || v.classList.contains("versteckt")) return;
+        verlaufDa = true;
+        window.scrollTo(0, Math.max(0, v.getBoundingClientRect().top + window.scrollY - 70));
+      }, ms); });
+      return;
+    }
     if (slug === "einstellungen" || slug.indexOf("einstellungen/") === 0) { zeigeEinstellungen(slug.split("/")[1] || null); return; }
     if (slug === "mitglieder/konto") { location.hash = "einstellungen"; return; }
     if (slug === "aenderungen") { if (!funktion("aenderungen")) { location.hash = "mehr"; return; } zeigeAenderungen(); return; }

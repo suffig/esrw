@@ -5329,6 +5329,11 @@
   @media (prefers-reduced-motion: reduce) {
     .lade-punkt::after, .saison-puck, .saison-eis::before { animation:none; }
   }
+
+  /* ---- Nachtrag Fassung 346: Mitteilungsverlauf mit ganzem Text */
+  #push-verlauf .mitteilung-text { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden;
+    white-space:pre-line; line-height:1.35; margin-top:2px; }
+  #push-verlauf .mitteilung-zeit { display:block; margin-top:3px; color:var(--dim); font-size:var(--s-xs); }
 </style>
 </head>
 <body>
@@ -5801,6 +5806,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=345"></script>
+<script src="app.js?v=346"></script>
 </body>
 </html>

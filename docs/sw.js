@@ -5,7 +5,7 @@
  * Parkhaus, Zug - kommt die zuletzt gespeicherte Fassung zum Zug.
  */
 
-const VERSION = "v336";
+const VERSION = "v337";
 const CACHE = "einteilungen-" + VERSION;
 
 // Wird beim ersten Besuch gespeichert, damit die App auch dann startet,
@@ -65,7 +65,14 @@ self.addEventListener("activate", (e) => {
 // titel, text, url. Ohne Nutzlast (Test aus den Browser-Werkzeugen) kommt
 // eine allgemeine Meldung.
 // Die letzten zehn Meldungen merken, damit man sie in der App nachlesen kann
-function verlaufMerken(daten) {
+// Fassung 346: eine Sammelnachricht bringt ihre Teile mit - in den
+// Verlauf kommen die einzelnen Nachrichten, nicht "3 Mitteilungen"
+function verlaufMerkenAlle(daten) {
+  const teile = Array.isArray(daten.teile) && daten.teile.length ? daten.teile : [daten];
+  return teile.reduce((kette, t, i) => kette.then(() => verlaufMerken(t, i)), Promise.resolve());
+}
+
+function verlaufMerken(daten, versatz) {
   return new Promise((ok) => {
     if (!self.indexedDB) return ok();
     const a = indexedDB.open("esrw-push", 1);
@@ -75,7 +82,7 @@ function verlaufMerken(daten) {
       const db = a.result;
       try {
         const laden = db.transaction("nachrichten", "readwrite").objectStore("nachrichten");
-        laden.put({ zeit: Date.now(), titel: daten.titel, text: daten.text, url: daten.url });
+        laden.put({ zeit: Date.now() - (versatz || 0), titel: daten.titel, text: daten.text, url: daten.url });
         const alle = laden.getAllKeys();
         alle.onsuccess = () => {
           const keys = (alle.result || []).sort((x, y) => y - x).slice(10);
@@ -96,7 +103,7 @@ self.addEventListener("push", (e) => {
   }
   // Mit Adresse gibt es einen Route-Knopf (Android zeigt ihn, iOS nicht)
   const aktionen = daten.ort ? [{ action: "route", title: "Route" }, { action: "oeffnen", title: "Öffnen" }] : [];
-  e.waitUntil(verlaufMerken(daten).then(() => self.registration.showNotification(daten.titel, {
+  e.waitUntil(verlaufMerkenAlle(daten).then(() => self.registration.showNotification(daten.titel, {
     body: daten.text, icon: "icon-192.png", badge: "icon-192.png",
     tag: daten.tag || "einteilung", renotify: true, actions: aktionen,
     data: { url: daten.url, ort: daten.ort || null }

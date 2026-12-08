@@ -8806,6 +8806,42 @@ window.Mitglieder = (function () {
     }));
   }
 
+  // Fassung 346: Wie sieht die Erinnerung aus, bevor die erste echte
+  // kommt? Ein Beispiel je Art, gleich auf diesem Geraet - mit dem eigenen
+  // naechsten Spiel, wenn es eins gibt. Kein Server, kein Warten.
+  function pushBeispielSpiel() {
+    var p = ((ctx && ctx.daten && ctx.daten.personen) || []).filter(function (x) { return profil && x.slug === profil.slug; })[0];
+    var jetzt = Date.now();
+    var s = ((p && p.spiele) || []).filter(function (x) { return new Date(x.beginn).getTime() > jetzt; })[0];
+    return s || { beginn: new Date(jetzt + 86400000).toISOString().slice(0, 11) + "18:30:00", paarung: "EV Beispielstadt – EC Muster",
+                  liga: "LL", halle: "Eishalle Beispielstadt", rolle: "SR" };
+  }
+  function pushBeispiele() {
+    var s = pushBeispielSpiel(), b = new Date(s.beginn), tr = new Date(b.getTime() - 3600000);
+    function hm(d) { return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+    var halle = s.halle || "Halle unbekannt", liga = s.liga ? s.liga + ": " : "";
+    var arten = [
+      ["Spieltag", "Morgen: " + s.paarung + " als " + (s.rolle || "SR"), hm(b) + " Uhr " + liga + s.paarung + "\nTreffpunkt " + hm(tr) + " Uhr · " + halle + "\nAbfahrt ca. " + hm(new Date(tr.getTime() - 45 * 60000)) + " Uhr (Beispiel)"],
+      ["Abfahrt", "In ~15 Min. losfahren", s.paarung + ", Treffpunkt " + hm(tr) + " Uhr. Route zu " + halle + "."],
+      ["Einteilung", "Einteilung: 1 geändert", "Geändert: " + s.paarung + "\n   Anstoß " + hm(new Date(b.getTime() - 1800000)) + " → " + hm(b)],
+      ["Woche", "Deine Woche: 1 Spiel", ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][b.getDay()] + " " + hm(b) + " " + liga + s.paarung + " · " + halle],
+      ["Sammel", "3 Mitteilungen", "• Deine Woche: 1 Spiel\n• Spiel abrechnen?\n• Max bietet Mitfahrt · " + halle]
+    ];
+    var reihe = h("span", { class: "stufen" }, arten.map(function (a) {
+      return h("button", { type: "button", text: a[0], onclick: function () {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.ready.then(function (reg) {
+          return reg.showNotification(a[1], { body: a[2], icon: "icon-192.png", badge: "icon-192.png", tag: "beispiel", renotify: true, data: { url: "./#mehr" } });
+        }).then(function () { kurzMeldung("Beispiel „" + a[0] + "“ gezeigt, oben oder in der Mitteilungszentrale.", "gut"); })
+          .catch(function (e) { meldung("Konnte nicht anzeigen: " + (e.message || e), "warn"); });
+      } });
+    }));
+    return h("label", { class: "mg-woche mg-vorlauf", style: "display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin-top:12px" }, [
+      h("span", {}, [h("b", { text: "So sieht es aus" }),
+        h("small", { style: "display:block", text: "Ein Beispiel je Art, sofort auf diesem Gerät. Mit deinem nächsten Spiel, wenn es eins gibt." })]),
+      reihe]);
+  }
+
   function pushRendern(box) {
     var status = box.querySelector(".status"), text = box.querySelector("p");
     function setze(lage, txt, knopfText, aktion) {
@@ -8911,6 +8947,7 @@ window.Mitglieder = (function () {
             if (quittung.isConnected) quittung.textContent = "Letzte Erinnerung: nicht abrufbar (" + fehlerText(eq) + ")";
           });
       }
+      if (lage === "an") box.appendChild(pushBeispiele());
       if (lage === "an") box.appendChild(h("button", { type: "button", class: "mg-neben", style: "margin-top:8px;width:100%", text: "Testnachricht auf diesem Gerät", onclick: function () {
         navigator.serviceWorker.ready.then(function (reg) {
           return reg.showNotification("Einteilungen: Test", { body: "Wenn du das siehst, kommen Mitteilungen an. Echte Push-Nachrichten schickt der Server bei Änderungen.", icon: "icon-192.png", badge: "icon-192.png", tag: "test" });
@@ -11499,6 +11536,25 @@ window.Mitglieder = (function () {
     }
     var woerter = nameWoerter(schluessel);
     if (!woerter.length) return null;
+    // Fassung 346: ein Ort ("Soest") - die Halle, in der ein Verein mit
+    // dem Ort im Namen ("Soester EG") seine Heimspiele hat. Bei einer
+    // Spielgemeinschaft zaehlt nur der Gastgeber: "SpG Kristall Lippstadt
+    // / Soester EG" spielt in Lippstadt und sagt ueber Soest nichts.
+    if (woerter.length === 1 && woerter[0].length >= 4) {
+      var ortZ = {}, beispiel = {};
+      (spiele || []).forEach(function (s) {
+        if (!s.halle_erkannt || !s.halle || namen.indexOf(s.halle) < 0) return;
+        var hv = vereinHaupt(heimVereinVon(s));
+        if (nameWoerter(hv).some(function (x) { return x.indexOf(woerter[0]) === 0; })) {
+          ortZ[s.halle] = (ortZ[s.halle] || 0) + 1;
+          if (!beispiel[s.halle]) beispiel[s.halle] = hv;
+        }
+      });
+      var ortOft = Object.keys(ortZ).sort(function (a, b) { return ortZ[b] - ortZ[a]; });
+      if (ortOft.length && (ortOft.length === 1 || ortZ[ortOft[0]] > ortZ[ortOft[1]])) {
+        return { halle: ortOft[0], grund: "Heimhalle von " + beispiel[ortOft[0]] };
+      }
+    }
     var punkte = {};
     namen.forEach(function (n) {
       var hw = nameWoerter(n + " " + ((adressen || {})[n] || "")), p = 0;
@@ -15433,7 +15489,7 @@ window.Mitglieder = (function () {
     netto: netto, nettoSpiel: nettoSpiel, uebergreifendZeigen: uebergreifendZeigen,
     doppelteGruppen: doppelteGruppen, gespielt: gespielt, gruppenSchluessel: gruppenSchluessel,
     rechnungBezahlt: rechnungBezahlt, rechnungenOffenSumme: rechnungenOffenSumme,
-    vereinHaupt: vereinHaupt, vereinKanon: vereinKanon, vereinAnschrift: vereinAnschrift,
+    vereinHaupt: vereinHaupt, vereinKanon: vereinKanon, vereinAnschrift: vereinAnschrift, hallenVorschlag: hallenVorschlag,
     keinVerein: keinVerein, vereinAliaseSetzen: vereinAliaseSetzen, vereinNaechster: vereinNaechster,
     umwegFuer: umwegFuer, umwegText: umwegText, fahrZeiten: fahrZeiten,
     luckenSatz: luckenSatz,

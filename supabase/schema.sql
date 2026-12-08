@@ -3743,3 +3743,31 @@ create policy "Ignorierte lesen"   on public.vereine_ignoriert for select to aut
   using (public.ist_freigeschaltet());
 create policy "Ignorierte pflegen" on public.vereine_ignoriert for all to authenticated
   using (public.obmann_darf('stammdaten')) with check (public.obmann_darf('stammdaten'));
+
+-- ======================================================================
+-- v77: Mitteilungsverlauf (Fassung 346)
+-- ======================================================================
+--
+-- Was der Workflow jemandem geschickt hat, mit Titel und Text, 14 Tage
+-- lang. Bisher wusste nur das Geraet selbst davon (IndexedDB im Service
+-- Worker, die letzten zehn) - auf dem zweiten Handy stand nichts, und
+-- push_gesendet kennt nur Schluessel, keinen Text: einen falschen
+-- Pflege-Push konnte niemand mehr nachlesen. Schreiben tut nur der
+-- Workflow (Service-Schluessel), lesen und loeschen nur man selbst.
+create table if not exists public.push_verlauf (
+  id        bigint generated always as identity primary key,
+  user_id   uuid not null references auth.users (id) on delete cascade,
+  titel     text not null,
+  text      text,
+  url       text,
+  tag       text,
+  gesendet  timestamptz not null default now()
+);
+create index if not exists push_verlauf_wer on public.push_verlauf (user_id, gesendet desc);
+alter table public.push_verlauf enable row level security;
+drop policy if exists "eigene Mitteilungen lesen"   on public.push_verlauf;
+drop policy if exists "eigene Mitteilungen loeschen" on public.push_verlauf;
+create policy "eigene Mitteilungen lesen"   on public.push_verlauf for select to authenticated
+  using (auth.uid() = user_id);
+create policy "eigene Mitteilungen loeschen" on public.push_verlauf for delete to authenticated
+  using (auth.uid() = user_id);

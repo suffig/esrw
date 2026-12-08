@@ -264,6 +264,25 @@ def test_wetter_puffer():
     pruefe(P.wetter_puffer(None, t) == (0, None), "ohne Halle: nichts")
 
 
+def test_buendeln():
+    """Fassung 346: Sammelnachricht."""
+    print("\nPush: Buendeln")
+    import push_senden as P
+    l = [("abfahrt|x", {"titel": "In ~10 Min. losfahren", "tag": "abfahrt"}),
+         (None, {"titel": "Einteilung: 1 neu", "text": "Neu: A"}),
+         ("woche|1", {"titel": "Deine Woche: 2 Spiele", "text": "x", "tag": "woche"}),
+         ("pflege|a", {"titel": "Pflege: 1 Punkt offen", "text": "y" * 2000, "tag": "pflege"}),
+         (None, {"titel": "Max bietet Mitfahrt", "text": "z", "tag": "mitfahrt"})]
+    b = P.buendeln(l)
+    pruefe(len(b) == 3, "Abfahrt und Einteilung einzeln, drei Buendelbare als eine", str([x[1].get("titel") for x in b]))
+    s = [x for x in b if x[1].get("tag") == "sammel"]
+    pruefe(s and s[0][1]["titel"] == "3 Mitteilungen" and s[0][0] == ["woche|1", "pflege|a", None], "Sammelnachricht traegt alle Schluessel")
+    pruefe(s and len(__import__("json").dumps(s[0][1], ensure_ascii=False).encode("utf-8")) <= 3000, "passt in einen Web-Push")
+    pruefe(s and s[0][1]["url"] == "./#mitteilungen", "Tipp oeffnet den Verlauf")
+    eins = P.buendeln([("woche|1", {"titel": "W", "tag": "woche"})])
+    pruefe(len(eins) == 1 and eins[0][1]["titel"] == "W", "eine allein bleibt, wie sie ist")
+
+
 def test_ort_hinweis():
     """Fassung 345: der Ort von esrw.de geht mit in daten.json."""
     print("\nOrtshinweis aus der Begegnung")
@@ -2401,7 +2420,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
+                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

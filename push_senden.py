@@ -336,6 +336,42 @@ def puffer_text(prozent, reserve):
     return "inkl. " + " + ".join(teile) + " Puffer"
 
 
+# Fassung 346: Was nicht eilt, kommt in einem Lauf gebuendelt. Spieltag,
+# Abfahrt und Einteilungsaenderungen (ohne tag) bleiben einzeln - die
+# braucht man sofort und mit eigenem Sprung bzw. Route-Knopf.
+BUENDELBAR = ("woche", "abrechnen", "freischaltung", "mitfahrt", "pflege", "status", "steuer")
+
+
+def buendelbar(n):
+    t = (n or {}).get("tag") or ""
+    return t in BUENDELBAR or t.startswith("marke-")
+
+
+def buendeln(liste):
+    """[(schluessel, nutzlast)] -> [([schluessel...], nutzlast)].
+
+    Zwei oder mehr buendelbare Nachrichten werden eine: "3 Mitteilungen",
+    je Zeile ein Titel, Tipp oeffnet den Verlauf. Unter "teile" stehen die
+    einzelnen Nachrichten - der Service Worker legt sie einzeln in den
+    Verlauf des Geraets. Web Push traegt rund 4 kB; die Teile werden
+    gekuerzt, bis es passt."""
+    einzeln = [([k], n) for k, n in liste if not buendelbar(n)]
+    rest = [(k, n) for k, n in liste if buendelbar(n)]
+    if len(rest) < 2:
+        return einzeln + [([k], n) for k, n in rest]
+    teile = [{"titel": n.get("titel") or "Mitteilung", "text": (n.get("text") or "")[:400], "url": n.get("url")}
+             for _, n in rest]
+    sammel = {"titel": "%d Mitteilungen" % len(rest),
+              "text": "\n".join("• " + t["titel"] for t in teile)[:900],
+              "url": "./#mitteilungen", "tag": "sammel", "teile": teile}
+    laenge = 400
+    while len(json.dumps(sammel, ensure_ascii=False).encode("utf-8")) > 3000 and laenge > 0:
+        laenge -= 100
+        for t in teile:
+            t["text"] = t["text"][:laenge]
+    return einzeln + [([k for k, _ in rest], sammel)]
+
+
 def kennung_von(s):
     """Wie kennungVon() in app.js: die Registraturkennung, sonst Anstoss|Paarung."""
     return s.get("id") or "%s|%s" % (s.get("beginn", ""), s.get("paarung", ""))
@@ -1226,8 +1262,11 @@ def main():
         return 0
 
     gesendet_n, tot, fehler_n, neu_gemerkt = 0, 0, 0, []
+    versand = {uid: buendeln(liste) for uid, liste in nachrichten.items()}
+    erreicht = set()
     for abo in abos:
-        for schluessel, nutzlast in nachrichten.get(abo["user_id"], []):
+        for schluessel_liste, nutzlast in versand.get(abo["user_id"], []):
+            schluessel = next((k for k in schluessel_liste if k), None)
             try:
                 webpush(
                     subscription_info={"endpoint": abo["endpoint"],
@@ -1238,8 +1277,10 @@ def main():
                     # ganzen Lauf, und die naechsten Stunden stauen sich.
                     timeout=15)
                 gesendet_n += 1
-                if schluessel:
-                    neu_gemerkt.append({"user_id": abo["user_id"], "schluessel": schluessel})
+                erreicht.add(abo["user_id"])
+                for k in schluessel_liste:
+                    if k:
+                        neu_gemerkt.append({"user_id": abo["user_id"], "schluessel": k})
             except WebPushException as e:
                 status = getattr(e.response, "status_code", None)
                 if status in (404, 410):
@@ -1294,6 +1335,19 @@ def main():
         api(url, service, "push_gesendet?gesendet=lt." + urllib.parse.quote(alt) + "&schluessel=not.like.steuer*", "DELETE")
     except Exception:
         pass
+    # Fassung 346 (v77): jede Nachricht einzeln in den Verlauf - auch die
+    # gebuendelten. Nur fuer wen mindestens ein Geraet sie bekommen hat.
+    zeilen = [{"user_id": uid, "titel": (n.get("titel") or "Mitteilung")[:200], "text": (n.get("text") or "")[:900],
+               "url": n.get("url"), "tag": n.get("tag")}
+              for uid in sorted(erreicht) for _, n in nachrichten.get(uid, [])]
+    if zeilen:
+        try:
+            api(url, service, "push_verlauf", "POST", zeilen, prefer="return=minimal")
+            weg14 = (jetzt - timedelta(days=14)).astimezone(timezone.utc).isoformat()
+            api(url, service, "push_verlauf?gesendet=lt." + urllib.parse.quote(weg14), "DELETE")
+        except Exception as e:
+            print("Push: Verlauf nicht gespeichert (v77?): %s" % str(e)[:120], file=sys.stderr)
+
     # Eine Zeile je Lauf, damit der Betreiber in der App sieht, ob etwas
     # ankommt. Nur Zahlen, keine Namen. Aeltere Zeilen raeumt der Lauf weg.
     try:

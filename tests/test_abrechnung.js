@@ -819,6 +819,16 @@ abschnitt("Vereine mit Tippfehler");
   gleich(P.vereinKanon("Hamburger SV"), "Hamburger SV", "Unbekanntes bleibt, wie es ist");
   gleich(P.vereinAnschrift({ "Krefelder EV": { strasse: "X" } }, "Krefelderr EV").strasse, "X", "Anschrift trotz Tippfehler");
   P.vereinAliaseSetzen({});
+  // Fassung 346: Vorschlag fuer einen Ort aus "in Soest"
+  var sp = [{ paarung: "Soester EG – X", halle: "Eissportzentrum Möhnesee", halle_erkannt: true },
+            { paarung: "SpG Soester EG / TSVE Bielefeld – Y", halle: "Eissportzentrum Möhnesee", halle_erkannt: true },
+            { paarung: "SpG Kristall Lippstadt / Soester EG – Z", halle: "Der Eisschuppen Lippstadt", halle_erkannt: true }];
+  var nm = ["Eissportzentrum Möhnesee", "Der Eisschuppen Lippstadt"];
+  var v = P.hallenVorschlag("Soest", sp, nm, {}, function (s) { return String(s.paarung).split(" – ")[0]; });
+  gleich(v && v.halle, "Eissportzentrum Möhnesee", "Ort -> Heimhalle des Vereins mit dem Ort im Namen");
+  gleich(v && v.grund, "Heimhalle von Soester EG", "mit Begruendung");
+  gleich(P.hallenVorschlag("Lippstadt", sp, nm, {}, function (s) { return String(s.paarung).split(" – ")[0]; }).halle,
+         "Der Eisschuppen Lippstadt", "Spielgemeinschaft: der Gastgeber zaehlt");
 })();
 
 // ---------------------------------------------------------------------
