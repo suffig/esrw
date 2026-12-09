@@ -1438,35 +1438,6 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ U15 RLB: EV Duisburg – Ise
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:32fa35605530dd659095b12e8d702960e1022e99@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261210T181500Z
-DTEND:20261210T214500Z
-SUMMARY:▦ Senioren RLW: ESV Bergisch Gladbach – TuS Wiehl
-DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:15 Uhr\nTreffpunkt:
-  19:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
- lle Bergisch Gladbach\nAdresse: Saaler Mühle 100\, 51429 Bergisch Gladbac
- h\nGespann: Priebsch\, Jan Philipp (HSR) / Kudal\, Lars (LSR)\nVergütung 
- lt. Ordnung: 110 €\n\nQuelle: https://www.esrw.de/einteilungen.html
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Bergisch Gladbach\, Saaler Mühle 100\, 51429 Bergis
- ch Gladbach
-GEO:50.967548;7.135355
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
- dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
- TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: ESV Bergisch G
- ladbach – TuS Wiehl
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
 UID:d13075080f9d0fd269d2fad5c914178b2a5ed838@esrw.de
 SEQUENCE:0
 DTSTAMP:20261124T193041Z
