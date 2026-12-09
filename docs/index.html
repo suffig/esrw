@@ -5524,6 +5524,85 @@
     100% { transform:rotate(-7deg) scale(1); opacity:.85; } }
   .rg-stempel.frisch { animation:stempel-auf .35s cubic-bezier(.3,1.4,.5,1) both; }
   @media (prefers-reduced-motion: reduce) { .rg-stempel.frisch { animation:none; } }
+
+  /* ---- Nachtrag Fassung 353: Band zum Antippen, Rechnungen nach Monat, Kalenderblatt, Datenbank ---- */
+  /* Band: jedes Stueck ein Knopf, 24 px hoch, der Streifen 8 px in der
+     Mitte; ::after macht die Tippflaeche 44 px - nach oben in den Abstand
+     zu den Schritten, nach unten ueber die (nicht tippbare) Textzeile. */
+  .mg-wegband-leiste { height:24px; gap:0; overflow:visible; background:none; border-radius:0; align-items:stretch; }
+  .mg-wegband .mg-wegband-leiste > button { position:relative; flex:0 1 0; min-width:0; min-height:0; height:auto; margin:0 1px; padding:0;
+    border:0; border-radius:0; background:none; box-shadow:none; cursor:pointer; -webkit-tap-highlight-color:transparent;
+    transition:flex-grow .8s cubic-bezier(.2,.8,.2,1); }
+  .mg-wegband .mg-wegband-leiste > button::before { content:""; position:absolute; left:0; right:0; top:8px; height:8px;
+    border-radius:4px; background:currentColor; transition:top .15s ease, height .15s ease; }
+  .mg-wegband .mg-wegband-leiste > button::after { content:""; position:absolute; left:0; right:0; top:-10px; bottom:-10px; }
+  .mg-wegband .mg-wegband-leiste > button.leer { margin:0; pointer-events:none; }
+  .mg-wegband .mg-wegband-leiste > button.aktiv::before { top:5px; height:14px; }
+  .mg-wegband .mg-wegband-leiste > button:focus-visible { outline:none; }
+  .mg-wegband .mg-wegband-leiste > button:focus-visible::before { box-shadow:0 0 0 2px var(--karte), 0 0 0 4px var(--akzent); }
+  .mg-wegband .wb-pruefen { color:var(--warn); }
+  .mg-wegband .wb-abrechnen { color:var(--blau); }
+  .mg-wegband .wb-geld { color:#d4a017; }
+  .mg-wegband .wb-erledigt { color:var(--gut); }
+  .mg-wegband-text { margin-top:0; }
+  @media (prefers-reduced-motion: reduce) {
+    .mg-wegband .mg-wegband-leiste > button, .mg-wegband .mg-wegband-leiste > button::before { transition:none; } }
+
+  /* Rechnungen: Monatskopf bleibt beim Scrollen stehen */
+  .rg-monatkopf { position:sticky; top:0; z-index:3; background:var(--karte); }
+  html.kopf-klein .rg-monatkopf { top:var(--mini-h); }
+  .rg-zeile.rg-hervor { margin:0 -14px; padding-left:14px; padding-right:14px; animation:rg-hervor 4s ease-out .3s both; }
+  @keyframes rg-hervor { 0%, 55% { background:color-mix(in srgb, var(--akzent) 22%, transparent); } 100% { background:transparent; } }
+  @media (prefers-reduced-motion: reduce) {
+    .rg-zeile.rg-hervor { animation:none; background:color-mix(in srgb, var(--akzent) 12%, transparent); } }
+  /* Rechnungsnummer an der Spielkarte */
+  .mg-summe .mg-rgchip { background:var(--blau-hell); color:var(--blau); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .mg-summe .mg-rgchip.bezahlt { background:var(--gut-bg); color:var(--gut); }
+  /* 28 px hoch; das geerbte ::after (-6 px) gab 40 px Tippflaeche */
+  :root[data-design="neu"] .mg-summe button.mg-status.mg-rgchip::after { inset:-9px -2px; }
+
+  /* Kalenderblatt in den Kalendereinstellungen */
+  .kal-blatt { margin:0 0 10px; border:1px solid var(--linie); border-radius:var(--radius-s); background:var(--bg); overflow:hidden; }
+  .kal-blatt-kopf { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--linie); }
+  .kal-blatt-kopf > span:last-child { color:var(--dim); font-size:var(--s-s); line-height:1.3; }
+  /* Wochentag rot wie im Kalender; --akzent-text ist die Schrift AUF dem Akzent und war im dunklen Thema unsichtbar */
+  .kal-blatt-tag { flex:none; display:flex; flex-direction:column; align-items:center; line-height:1; color:var(--text); }
+  .kal-blatt-tag small { font-size:var(--s-xs); font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--rot); }
+  .kal-blatt-tag b { font-size:1.35rem; font-weight:800; }
+  .kal-blatt-raster { position:relative; margin:10px 12px 10px 50px; }
+  .kal-stunde { position:absolute; left:0; right:0; border-top:1px solid color-mix(in srgb, var(--linie) 70%, transparent); }
+  .kal-stunde span { position:absolute; left:-44px; top:-.65em; width:38px; text-align:right; font-size:var(--s-xs);
+    line-height:1.3; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .kal-termin { position:absolute; left:0; right:0; padding:3px 8px; border-radius:6px; overflow:hidden;
+    background:color-mix(in srgb, var(--blau) 20%, var(--karte)); border-left:3px solid var(--blau); }
+  .kal-termin b { display:block; font-size:var(--s-s); line-height:1.25; overflow-wrap:anywhere; }
+  .kal-termin small { display:block; color:var(--dim); font-size:var(--s-xs); line-height:1.3; }
+  .kal-wecker { position:absolute; left:0; right:0; border-top:1.5px dashed var(--warn); }
+  .kal-wecker svg { position:absolute; right:0; top:-15px; width:13px; height:13px; color:var(--warn); }
+  .kal-blatt-fuss { display:flex; flex-wrap:wrap; gap:6px; padding:0 12px 10px; }
+  .kal-blatt-fuss span { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px;
+    background:var(--warn-bg); color:var(--warn); font-size:var(--s-xs); font-weight:700; font-variant-numeric:tabular-nums; }
+  .kal-blatt-fuss span svg { width:12px; height:12px; }
+  .kal-blatt-fuss span.ohne { background:var(--akzent-hell); color:var(--dim); }
+
+  /* Admin -> Datenbank */
+  .db-vergleich { display:flex; align-items:center; justify-content:center; gap:16px; padding:12px; border-radius:var(--radius-s); background:var(--gut-bg); }
+  .db-vergleich.offen { background:var(--warn-bg); }
+  .db-wert { display:flex; flex-direction:column; align-items:center; min-width:84px; }
+  .db-wert b { font-size:1.6rem; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; color:var(--gut); }
+  .db-vergleich.offen .db-wert:first-child b { color:var(--warn); }
+  .db-vergleich.offen .db-wert:last-child b { color:var(--text); }
+  .db-wert small { color:var(--dim); font-size:var(--s-xs); font-weight:600; }
+  .db-pfeil { font-size:1.4rem; font-weight:800; color:var(--dim); }
+  .db-luecken, .probe-befunde { margin:4px 0 0; padding-left:18px; font-size:var(--s-s); overflow-wrap:anywhere; }
+  .probe-befunde { color:var(--warn); margin-bottom:6px; }
+  .probe-liste { margin-top:8px; }
+  .probe-zeile { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-top:1px solid var(--linie); }
+  .probe-zeile:first-child { border-top:0; }
+  .probe-zeile b { display:block; font-size:var(--s-s); }
+  .probe-zeile small { display:block; color:var(--dim); font-size:var(--s-xs); overflow-wrap:anywhere; }
+  .probe-punkt { flex:none; width:10px; height:10px; margin-top:4px; border-radius:50%; background:var(--gut); }
+  .probe-zeile.rot .probe-punkt { background:var(--rot); }
 </style>
 </head>
 <body>
@@ -5997,6 +6076,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=352"></script>
+<script src="app.js?v=353"></script>
 </body>
 </html>

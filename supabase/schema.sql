@@ -3928,3 +3928,59 @@ grant execute on function public.spiele_zusammenfuehren(text, text) to authentic
 -- Ein Fall fuer ihn waere v50 gewesen: "on conflict do update set aktiv
 -- = true, geaendert = now()" schaltete das Design bei jedem Einspielen
 -- wieder an (seit Fassung 352 "do nothing").
+
+
+-- ======================================================================
+-- v81: Schema-Stand und Probe der Sicherung im Adminbereich (Fassung 353)
+-- ======================================================================
+-- Welcher Abschnitt dieser Datei zuletzt eingespielt wurde, wusste bisher
+-- nur, wer es getan hat. Die App erwartet einen Stand (SCHEMA_SOLL in
+-- docs/mitglieder.js); lag die Datenbank dahinter, blieben einzelne Teile
+-- still leer - rechnungen.gezahlt_am vor v54 zum Beispiel. Jetzt steht der
+-- Stand hier, und der Adminbereich sagt "Datenbank auf vN, App erwartet vM".
+--
+-- JEDER KUENFTIGE ABSCHNITT ENDET MIT  select public.schema_stand_setzen(N);
+-- und SCHEMA_SOLL zaehlt mit (test_esrw.py prueft beides). Die Funktion
+-- setzt nur hoeher, nie zurueck: ein zweites Einspielen aendert nichts
+-- (Schema-Waechter, v80).
+create table if not exists public.schema_stand (
+  id           int primary key default 1 check (id = 1),
+  fassung      int not null,
+  eingespielt  timestamptz not null default now()
+);
+alter table public.schema_stand enable row level security;
+-- Nur eine Zahl und ein Datum. Lesen duerfen alle Angemeldeten: auch ein
+-- Kollege soll erfahren, dass eine Funktion auf die Datenbank wartet.
+drop policy if exists "Schema-Stand lesen" on public.schema_stand;
+create policy "Schema-Stand lesen" on public.schema_stand for select
+  to authenticated using (true);
+
+create or replace function public.schema_stand_setzen(n int) returns void
+language sql security definer set search_path = public as $$
+  insert into public.schema_stand (id, fassung) values (1, n)
+  on conflict (id) do update set fassung = excluded.fassung, eingespielt = now()
+    where public.schema_stand.fassung < excluded.fassung;
+$$;
+-- Nur der SQL-Editor (Eigentuemer) setzt den Stand, niemand aus der App.
+revoke all on function public.schema_stand_setzen(int) from public, anon, authenticated;
+
+-- Ergebnis der woechentlichen Probe (sicherung_probe.py): gruen oder rot
+-- und was gescheitert ist. Bisher stand das nur in GitHub Actions und,
+-- wenn rot, in einem Issue - das niemand schloss, wenn es wieder gruen
+-- war. Schreiben tut nur der Workflow (service_role, umgeht RLS); lesen
+-- nur der Betreiber, denn in den Befunden stehen Tabellen und Anweisungen.
+create table if not exists public.probe_lauf (
+  id          bigserial primary key,
+  zeitpunkt   timestamptz not null default now(),
+  ok          boolean not null,
+  sicherung   text,                          -- Datei der geprueften Sicherung
+  tabellen    int not null default 0,
+  zeilen      bigint not null default 0,
+  befunde     jsonb not null default '[]'::jsonb
+);
+alter table public.probe_lauf enable row level security;
+drop policy if exists "Probelauf lesen" on public.probe_lauf;
+create policy "Probelauf lesen" on public.probe_lauf for select
+  using (public.ist_admin());
+
+select public.schema_stand_setzen(81);

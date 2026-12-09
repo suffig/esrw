@@ -3043,7 +3043,10 @@ window.Mitglieder = (function () {
         });
     }
     rechnungLaedt = rechnungenNachreichen().then(function () { return holen("id,nummer,datum,verein,betrag,kennungen,felder,gezahlt_am"); })
-      .catch(function () { return holen("id,nummer,datum,verein,betrag,kennungen,felder"); })
+      .catch(function (e) {
+        if (/gezahlt_am/i.test(String((e && e.message) || ""))) spalteFehlt("rechnungen.gezahlt_am", 54, "Bezahlt-Datum an Rechnungen");
+        return holen("id,nummer,datum,verein,betrag,kennungen,felder");
+      })
       .then(function (l) {
         if (stand !== rechnungStand) return rechnungenLaden();
         rechnungListe = l; rechnungLaedt = null;
@@ -3177,12 +3180,12 @@ window.Mitglieder = (function () {
     }, new Date());
     if (!faellig.length) return;
     nachSpielLaeuft = true;
-    var n = 0;
+    var n = 0, ids = [];
     faellig.reduce(function (p, f) {
       return p.then(function () {
         return speichern(sb.from("rechnungen").update({ gezahlt_am: f.datum }).eq("id", f.rg.id)).then(function (r) {
           if (r && r.error) return;
-          f.rg.gezahlt_am = f.datum; n++;
+          f.rg.gezahlt_am = f.datum; n++; ids.push(f.rg.id);
           var wann = new Date(f.datum).toISOString();
           stillSpeichern = true;
           try {
@@ -3195,8 +3198,12 @@ window.Mitglieder = (function () {
     }, Promise.resolve()).then(function () {
       nachSpielLaeuft = false;
       if (!n) return;
-      kurzMeldung(n === 1 ? "Rechnung nach dem Spiel als bezahlt vermerkt ✓"
-        : n + " Rechnungen nach dem Spiel als bezahlt vermerkt ✓", "gut");
+      var text = n === 1 ? "Rechnung nach dem Spiel als bezahlt vermerkt ✓"
+        : n + " Rechnungen nach dem Spiel als bezahlt vermerkt ✓";
+      // Fassung 353: "Ansehen" fuehrt zu genau diesen Rechnungen - vorher
+      // stand nur die Zahl da, und welche es waren, musste man suchen.
+      if (window.zeigeToast) window.zeigeToast(text, "gut", { label: "Ansehen", dauer: 8000, fn: function () { rechnungZeigen(ids); } });
+      else kurzMeldung(text, "gut");
       if (inhalt && inhalt.isConnected) rendereAbrechnung();
     }, function () { nachSpielLaeuft = false; });
   }
@@ -3958,6 +3965,53 @@ window.Mitglieder = (function () {
   // als PDF laden, alle oder eine Auswahl als ZIP. Filter und Auswahl
   // ueberleben das Neuzeichnen (Bezahlt antippen zeichnet die Seite neu).
   var rgFilter = { status: "alle", jahr: "alle", wort: "" }, rgWahl = null;
+  // Fassung 353: aus der Meldung "nach dem Spiel bezahlt" und vom
+  // Nummern-Chip an der Spielkarte direkt in "Deine Rechnungen". Kein
+  // Filter darf die Zeile verstecken; sie leuchtet kurz auf. Die Frist
+  // deckt das Laden der Saison ab, wenn man von einer anderen Seite kommt.
+  var rgHervor = null;
+  function rechnungZeigen(ids) {
+    rgHervor = { ids: (ids || []).slice(), bis: Date.now() + 15000 };
+    rgFilter.status = "alle"; rgFilter.jahr = "alle"; rgFilter.wort = ""; rgWahl = null;
+    abrechnungPanel = "rechnungen"; panelUnten = false;
+    if (reiter === "abrechnung" && inhalt && inhalt.isConnected) { rendereAbrechnung(); return; }
+    if (location.hash !== "#mitglieder/abrechnung") location.hash = "#mitglieder/abrechnung";
+    else zeigeReiter("abrechnung");
+  }
+  // Die Rechnung zu einem Spiel - auch wenn sie noch die Kennung von vor
+  // einer Zusammenfuehrung traegt.
+  function rechnungFuerSpiel(sp) {
+    var rg = rechnungZu(sp.kennung);
+    if (rg) return rg;
+    (rechnungListe || []).forEach(function (x) {
+      if (!rg && (x.kennungen || []).some(function (k) { return echteKennung(k) === sp.kennung; })) rg = x;
+    });
+    return rg;
+  }
+  // Fassung 353: nach Monat statt nach Jahr. Im Jahr standen bis zu
+  // vierzig Rechnungen untereinander, und welche im November kamen,
+  // musste man am Datum jeder Zeile ablesen. Innen offen vor bezahlt,
+  // dann neueste zuerst - wie vorher im Jahr.
+  function rechnungMonate(liste) {
+    var gruppen = {}, reihe = [];
+    (liste || []).slice().sort(function (x, y) {
+      var mx = String(x.datum || "").slice(0, 7), my = String(y.datum || "").slice(0, 7);
+      if (mx !== my) return mx < my ? 1 : -1;
+      var bx = rechnungBezahlt(x), by = rechnungBezahlt(y);
+      if (bx !== by) return bx ? 1 : -1;
+      return (x.datum || "") < (y.datum || "") ? 1 : (x.datum || "") > (y.datum || "") ? -1 : 0;
+    }).forEach(function (rg) {
+      var m = String(rg.datum || "").slice(0, 7);
+      if (!gruppen[m]) {
+        gruppen[m] = { monat: m, zeilen: [], summe: 0,
+          titel: /^\d{4}-\d{2}$/.test(m) ? MONATE[Number(m.slice(5)) - 1] + " " + m.slice(0, 4) : "ohne Datum" };
+        reihe.push(gruppen[m]);
+      }
+      gruppen[m].zeilen.push(rg);
+      gruppen[m].summe += Number(rg.betrag) || 0;
+    });
+    return reihe;
+  }
   function rechnungArchivRendern(box) {
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-euro"), " Deine Rechnungen"]));
@@ -4033,26 +4087,26 @@ window.Mitglieder = (function () {
       }
       var wahl = rgWahl ? { an: function (rg) { return !!rgWahl[rg.id]; },
                             setzen: function (rg, an) { if (an) rgWahl[rg.id] = true; else delete rgWahl[rg.id]; zeichnen(); } } : null;
-      // Nach Jahr gruppiert, innerhalb offen vor bezahlt, dann neueste zuerst
-      var jahr = null, karte = null;
-      t.slice().sort(function (x, y) {
-        var jx = String(x.datum || "").slice(0, 4), jy = String(y.datum || "").slice(0, 4);
-        if (jx !== jy) return jx < jy ? 1 : -1;
-        var bx = rechnungBezahlt(x), by = rechnungBezahlt(y);
-        if (bx !== by) return bx ? 1 : -1;
-        return (x.datum || "") < (y.datum || "") ? 1 : -1;
-      }).forEach(function (rg) {
-        var j = String(rg.datum || "").slice(0, 4) || "ohne Datum";
-        if (j !== jahr) {
-          jahr = j;
-          var jl = t.filter(function (x) { return String(x.datum || "").slice(0, 4) === j; });
-          var js = jl.reduce(function (n, x) { return n + (Number(x.betrag) || 0); }, 0);
-          liste.appendChild(h("div", { class: "tag rg-jahrkopf" }, [h("span", { text: j }),
-            h("small", { text: jl.length + (jl.length === 1 ? " Rechnung · " : " Rechnungen · ") + euro(js) })]));
-          karte = h("div", { class: "karte rg-karte" }); liste.appendChild(karte);
-        }
-        karte.appendChild(rechnungVerlaufZeile(rg, wahl));
+      // Je Monat ein Kopf, der beim Scrollen oben stehen bleibt und die
+      // Summe nennt (rechnungMonate).
+      var hervor = rgHervor && Date.now() < rgHervor.bis ? rgHervor.ids : null, erste = null;
+      rechnungMonate(t).forEach(function (m) {
+        liste.appendChild(h("div", { class: "tag rg-jahrkopf rg-monatkopf" }, [h("span", { text: m.titel }),
+          h("small", { text: m.zeilen.length + (m.zeilen.length === 1 ? " Rechnung · " : " Rechnungen · ") + euro(m.summe) })]));
+        var karte = h("div", { class: "karte rg-karte" });
+        liste.appendChild(karte);
+        m.zeilen.forEach(function (rg) {
+          var z = rechnungVerlaufZeile(rg, wahl);
+          if (hervor && hervor.indexOf(rg.id) >= 0) { z.classList.add("rg-hervor"); if (!erste) erste = z; }
+          karte.appendChild(z);
+        });
       });
+      if (erste) {
+        rgHervor = null;
+        setTimeout(function () {
+          if (erste.isConnected && erste.scrollIntoView) erste.scrollIntoView({ block: "center", behavior: bewegungAus() ? "auto" : "smooth" });
+        }, 120);
+      }
     }
     // Eine Rechnung, die die App nicht kennt (bis Fassung 305 ging eine
     // fehlgeschlagene Speicherung still verloren), laesst sich nachtragen.
@@ -4065,6 +4119,13 @@ window.Mitglieder = (function () {
     rechnungenLaden().then(function (l) {
       if (!box.isConnected) return;
       alle = l.slice();
+      // Fassung 353: fehlt die Spalte, sagt die Liste es - sonst stehen
+      // alle Rechnungen still als offen da.
+      if (spaltenLuecken["rechnungen.gezahlt_am"] && !box.querySelector(".rg-spalte")) {
+        info.parentNode.insertBefore(h("p", { class: "hinweis warn rg-spalte", text:
+          "Das Bezahlt-Datum an Rechnungen fehlt noch in der Datenbank (v54). Bis der Betreiber supabase/schema.sql "
+          + "einspielt, merkt sich die App „bezahlt“ nur an den Spielen." }), info.nextSibling);
+      }
       var jahre = {};
       alle.forEach(function (rg) { var j = String(rg.datum || "").slice(0, 4); if (j) jahre[j] = 1; });
       leeren(jahrWahl);
@@ -7094,22 +7155,50 @@ window.Mitglieder = (function () {
     });
     return z;
   }
+  // Fassung 353: jedes Stueck des Bandes ist ein Knopf in seine Stufe,
+  // und das Band waechst beim Oeffnen vom zuletzt gesehenen Stand zum
+  // neuen - so sieht man, was seitdem weitergegangen ist. Den Stand merkt
+  // sich das Geraet je Saison; nach einer Eingabe (stufenZahlenNachfuehren)
+  // zeichnet dasselbe Element neu und geht von seinem eigenen Stand aus.
+  // Welche Stufe ein Stueck oeffnet, legt rendereAbrechnung() an das
+  // Element (_waehlen), denn nur dort stehen die Umschaltfunktionen.
+  var BAND_TEILE = [["pruefen", "Prüfen"], ["abrechnen", "Abrechnen"], ["geld", "Geld"], ["erledigt", "Erledigt"]];
   function bandZeichnen(el, spiele) {
     if (!el) return;
-    leeren(el);
     var z = wegBand(spiele);
     // Ohne Rechnungsliste stuende jedes Spiel unter "Abrechnen" - lieber
     // kurz nichts als eine falsche Linie.
     el.hidden = !z.gesamt || !aufRechnung;
-    if (el.hidden) return;
-    var leiste = h("div", { class: "mg-wegband-leiste", "aria-hidden": "true" });
-    [["pruefen", z.pruefen], ["abrechnen", z.abrechnen], ["geld", z.geld], ["erledigt", z.erledigt]].forEach(function (t) {
-      if (!t[1]) return;
-      var teil = h("i", { class: "teil-" + t[0] });
-      teil.style.flexGrow = String(t[1]);
-      leiste.appendChild(teil);
+    if (el.hidden) { leeren(el); return; }
+    var merk = "mg_wegband_" + (gewaehlteSaison || "");
+    var vorher = el._zuletzt || lokalLesen(merk, null) || {};
+    var ruhig = bewegungAus();
+    leeren(el);
+    var leiste = h("div", { class: "mg-wegband-leiste", role: "group", "aria-label": "Stufen der gespielten Spiele" });
+    var teile = BAND_TEILE.map(function (t) {
+      var n = z[t[0]], wort = t[1] + ": " + n + (n === 1 ? " Spiel" : " Spiele");
+      var k = h("button", { type: "button", class: "wb-" + t[0] + (n ? "" : " leer") + (el._aktiv === t[0] ? " aktiv" : ""),
+        title: wort, "aria-label": wort + " zeigen" });
+      if (!n) { k.disabled = true; k.setAttribute("aria-hidden", "true"); }
+      if (el._aktiv === t[0]) k.setAttribute("aria-current", "true");
+      k.addEventListener("click", function () {
+        var f = el._waehlen && el._waehlen[t[0]];
+        if (!f) return;
+        anfangGesetzt = true; f(); rendereAbrechnung();
+      });
+      k.style.flexGrow = String(ruhig ? n : (Number(vorher[t[0]]) || 0));
+      leiste.appendChild(k);
+      return k;
     });
     el.appendChild(leiste);
+    var jetztStand = { pruefen: z.pruefen, abrechnen: z.abrechnen, geld: z.geld, erledigt: z.erledigt };
+    el._zuletzt = jetztStand;
+    lokalSchreiben(merk, jetztStand);
+    // Zwei Frames: erst muss der alte Stand gezeichnet sein, sonst gibt
+    // es keine Breite, von der aus es wachsen koennte.
+    if (!ruhig) requestAnimationFrame(function () { requestAnimationFrame(function () {
+      teile.forEach(function (k, i) { k.style.flexGrow = String(jetztStand[BAND_TEILE[i][0]]); });
+    }); });
     var anteil = Math.round(z.erledigt * 100 / z.gesamt);
     el.appendChild(h("small", { class: "mg-wegband-text", text: z.erledigt === z.gesamt
       ? (z.gesamt === 1 ? "Das gespielte Spiel ist erledigt ✓" : "Alle " + z.gesamt + " gespielten Spiele erledigt ✓")
@@ -7326,6 +7415,8 @@ window.Mitglieder = (function () {
         function (e) { meldung("Aktualisieren fehlgeschlagen: " + fehlerText(e), "warn"); rendereAbrechnung(); });
     });
     var band = h("div", { class: "mg-wegband" });
+    band._waehlen = { pruefen: stufen[1][4], abrechnen: stufen[2][4], geld: geldStufe[4], erledigt: stufen[5][4] };
+    band._aktiv = stufen[1][0] ? "pruefen" : stufen[2][0] ? "abrechnen" : geldStufe[0] ? "geld" : stufen[5][0] ? "erledigt" : null;
     bandZeichnen(band, spiele);
     inhalt.appendChild(h("div", { class: "mg-abrechnung-kopf" }, [
       h("div", { class: "mg-kopfzeile" }, [saisonWahl, neuLaden, zahnrad]), chips, band]));
@@ -8267,6 +8358,16 @@ window.Mitglieder = (function () {
       onchange: function (ev) { speichereEinsatz(sp, { verpflegung: zahlAbNull(ev.target.value) }); } });
 
     var b = betragFuer(sp, e);
+    // Fassung 353: steht das Spiel auf einer Rechnung, traegt die Karte
+    // deren Nummer, und ein Tipp fuehrt dorthin. Bezahlt ist der Chip
+    // gruen und ersetzt die Marke "bezahlt" - zwei Pillen passten bei
+    // 375 px nicht neben Betrag und Kamera.
+    var rgDa = aufRechnung ? rechnungFuerSpiel(sp) : null;
+    var rgChip = rgDa && rgDa.nummer ? h("button", { type: "button", class: "mg-status mg-rgchip" + (e.bezahlt ? " bezahlt" : ""),
+      title: "Rechnung " + rgDa.nummer + (e.bezahlt ? ", abgehakt am " + new Date(e.bezahlt).toLocaleDateString("de-DE") : ", noch offen") + ": zeigen",
+      "aria-label": "Rechnung " + rgDa.nummer + (e.bezahlt ? ", bezahlt" : ", offen") + " zeigen",
+      text: (e.bezahlt ? "✓ " : "") + "Nr. " + rgDa.nummer,
+      onclick: function () { rechnungZeigen([rgDa.id]); } }) : null;
     // Beleg-Foto direkt aus der Zeile: Kamera oeffnet sich, Bild wird verkleinert hochgeladen
     // Seit Fassung 335 der Scanner: Ecken erkannt, gerade gezogen, mehrere
     // Seiten in einem Rutsch. Ohne Kamera faellt er selbst auf die
@@ -8296,7 +8397,7 @@ window.Mitglieder = (function () {
             // "Vorschlag" sagte, was es ist, nicht was der Tipp tut
             title: gerechnetText(e), text: "Bestätigen",
             onclick: function () { speichereEinsatz(sp, { herkunft: null }); kurzMeldung("Als geprüft vermerkt ✓", "gut"); ausPruefenGleiten(sp); } }) : null,
-          e.bezahlt ? h("span", { class: "mg-status bezahlt", title: "Abgehakt am " + new Date(e.bezahlt).toLocaleDateString("de-DE"), text: "bezahlt" }) : null,
+          rgChip || (e.bezahlt ? h("span", { class: "mg-status bezahlt", title: "Abgehakt am " + new Date(e.bezahlt).toLocaleDateString("de-DE"), text: "bezahlt" }) : null),
           vergangen ? fotoKnopf : null,
           // "Details" klang nach Nachschlagen. Dahinter liegen die
           // Felder fuer Kilometer, Verguetung und Auslagen.
@@ -11397,7 +11498,10 @@ window.Mitglieder = (function () {
       return sb.from("gebuehren_saetze").select("pfad,wert,von,geaendert" + (mitSaison ? ",saison" : ""));
     }
     var erst = gebuehrenSaisonSpalte === false ? holen(false) : holen(true).then(function (r) {
-      if (r && r.error && /saison/i.test(r.error.message || "")) { gebuehrenSaisonSpalte = false; return holen(false); }
+      if (r && r.error && /saison/i.test(r.error.message || "")) {
+        gebuehrenSaisonSpalte = false; spalteFehlt("gebuehren_saetze.saison", 74, "Gebührensätze je Saison");
+        return holen(false);
+      }
       if (r && !r.error) gebuehrenSaisonSpalte = true;
       return r;
     });
@@ -11838,6 +11942,143 @@ window.Mitglieder = (function () {
   }
 
   // [Kennung, Titel, Ikone, Zeichner, Recht (null = nur Betreiber), Unterzeile]
+  // ---- Datenbank (Fassung 353) ------------------------------------
+  // Welcher Abschnitt von supabase/schema.sql eingespielt ist, steht seit
+  // v81 in schema_stand. Die App kennt ihren Soll-Stand; liegt die
+  // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
+  // einzelne Teile still leer, und niemand wusste, warum.
+  // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
+  var SCHEMA_SOLL = 81;
+  var REPO_URL = "https://github.com/suffig/esrw";
+  // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
+  // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
+  // mehr still: der Adminbereich listet ihn.
+  var spaltenLuecken = {};
+  function spalteFehlt(schluessel, v, was) { spaltenLuecken[schluessel] = { v: v, was: was }; }
+  function tabelleFehlt(e) {
+    return /PGRST205|42P01|does not exist|could not find the table|schema cache/i
+      .test(((e && e.code) || "") + " " + ((e && e.message) || ""));
+  }
+  var schemaStandVersprechen = null;
+  function schemaStandLaden(neu) {
+    if (schemaStandVersprechen && !neu) return schemaStandVersprechen;
+    schemaStandVersprechen = Promise.resolve(sb.from("schema_stand").select("fassung,eingespielt").eq("id", 1))
+      .then(function (r) {
+        if (r && r.error) return tabelleFehlt(r.error) ? { fehlt: true } : { fehler: r.error };
+        var z = ((r && r.data) || [])[0];
+        return z ? { fassung: Number(z.fassung), eingespielt: z.eingespielt } : { fassung: null };
+      }, function (e) { return { fehler: e }; });
+    return schemaStandVersprechen;
+  }
+  function probeLaeufeLaden(n) {
+    return Promise.resolve(sb.from("probe_lauf").select("zeitpunkt,ok,sicherung,tabellen,zeilen,befunde")
+      .order("zeitpunkt", { ascending: false }).limit(n || 5))
+      .then(function (r) {
+        if (r && r.error) return tabelleFehlt(r.error) ? { fehlt: true, zeilen: [] } : { fehler: r.error, zeilen: [] };
+        return { zeilen: (r && r.data) || [] };
+      }, function (e) { return { fehler: e, zeilen: [] }; });
+  }
+  function zweistellig(n) { return (n < 10 ? "0" : "") + n; }
+  function datumVoll(x) { var d = new Date(x); return zweistellig(d.getDate()) + "." + zweistellig(d.getMonth() + 1) + "." + d.getFullYear(); }
+  function tagUndZeit(x) { var d = new Date(x); return datumVoll(d) + ", " + zweistellig(d.getHours()) + ":" + zweistellig(d.getMinutes()); }
+  function tausender(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  // Ohne DOM, damit der Abrechnungstest es rechnen kann. null heisst:
+  // nichts zu sagen (nicht geladen, Netzfehler) - dann keine Zeile.
+  function datenbankBefund(stand, soll, luecken) {
+    if (!stand || (stand.fehler && !stand.fehlt)) return null;
+    var f = stand.fehlt ? null : stand.fassung;
+    var extra = luecken ? " · " + (luecken === 1 ? "eine Funktion wartet" : luecken + " Funktionen warten") + " auf ihre Spalte" : "";
+    if (f == null || isNaN(f)) return { offen: true, stand: null, text: "Stand unbekannt, älter als v" + soll + ": schema.sql einspielen" + extra };
+    if (f < soll) return { offen: true, stand: f, text: "auf v" + f + ", die App erwartet v" + soll + ": schema.sql einspielen" + extra };
+    if (luecken) return { offen: true, stand: f, text: "auf v" + f + extra };
+    return { offen: false, stand: f, text: f > soll ? "auf v" + f + ", neuer als diese App (v" + soll + ")" : "auf v" + f + ", wie die App erwartet" };
+  }
+  // Die Laeufe kommen neueste zuerst. "Rot seit" nennt den ersten roten
+  // Lauf in Folge - ab wann es kaputt ist, nicht nur dass.
+  function probeBefund(laeufe, jetzt) {
+    if (!laeufe) return null;
+    if (!laeufe.length) return { offen: false, auskunft: true, text: "noch kein Lauf gemeldet" };
+    var l = laeufe[0];
+    if (!l.ok) {
+      var seit = l;
+      for (var i = 1; i < laeufe.length && !laeufe[i].ok; i++) seit = laeufe[i];
+      var grund = (l.befunde || [])[0] || "";
+      if (grund.length > 60) grund = grund.slice(0, 59) + "…";
+      return { offen: true, text: "rot seit " + datumVoll(seit.zeitpunkt) + (grund ? ": " + grund : "") };
+    }
+    var tage = Math.floor((jetzt - new Date(l.zeitpunkt)) / 864e5);
+    // Sonntags laeuft sie; nach neun Tagen ohne Lauf ist einer ausgefallen.
+    if (tage > 9) return { offen: true, text: "zuletzt grün am " + datumVoll(l.zeitpunkt) + ", seitdem kein Lauf" };
+    return { offen: false, text: "grün am " + datumVoll(l.zeitpunkt)
+      + (l.tabellen ? " · " + l.tabellen + " Tabellen, " + tausender(l.zeilen) + " Zeilen" : "") };
+  }
+  function datenbankRendern(box) {
+    leeren(box);
+    box.appendChild(h("h4", {}, [ikone("i-shield"), " Datenbank"]));
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
+      "Die App erwartet supabase/schema.sql bis v" + SCHEMA_SOLL + ". Eingespielt wird von Hand im SQL-Editor "
+      + "von Supabase, immer die ganze Datei. Ein zweites Einspielen ändert nichts." }));
+    var innen = h("div", {}, [skelett(1)]);
+    box.appendChild(innen);
+    Promise.all([schemaStandLaden(true), probeLaeufeLaden(6)]).then(function (r) {
+      if (!innen.isConnected) return;
+      leeren(innen);
+      var st = r[0] || {}, bf = datenbankBefund(st, SCHEMA_SOLL, Object.keys(spaltenLuecken).length);
+      var offen = !bf || bf.offen;
+      innen.appendChild(h("div", { class: "db-vergleich" + (offen ? " offen" : "") }, [
+        h("span", { class: "db-wert" }, [h("b", { text: bf && bf.stand != null ? "v" + bf.stand : "?" }), h("small", { text: "Datenbank" })]),
+        h("span", { class: "db-pfeil", "aria-hidden": "true", text: bf && bf.stand === SCHEMA_SOLL ? "=" : "→" }),
+        h("span", { class: "db-wert" }, [h("b", { text: "v" + SCHEMA_SOLL }), h("small", { text: "App erwartet" })])]));
+      innen.appendChild(h("p", { class: "meta", style: "margin:6px 0 0", text: !bf
+        ? "Stand nicht abrufbar: " + fehlerText(st.fehler)
+        : "Datenbank " + bf.text + "." + (st.eingespielt ? " Zuletzt eingespielt am " + tagUndZeit(st.eingespielt) + "." : "") }));
+      if (bf && bf.offen) {
+        var ref = String((cfg && cfg.url) || "").match(/^https:\/\/([a-z0-9]+)\.supabase\.co/i);
+        innen.appendChild(h("div", { class: "zweit" }, [
+          ref ? h("button", { type: "button", text: "SQL-Editor öffnen", title: "Supabase: neues SQL-Fenster",
+            onclick: function () { window.open("https://supabase.com/dashboard/project/" + ref[1] + "/sql/new", "_blank", "noopener"); } }) : null,
+          h("button", { type: "button", text: "schema.sql ansehen", title: "Die Datei im Repository",
+            onclick: function () { window.open(REPO_URL + "/blob/main/supabase/schema.sql", "_blank", "noopener"); } })]));
+      }
+      var lk = Object.keys(spaltenLuecken);
+      if (lk.length) {
+        innen.appendChild(h("p", { class: "listen-kopf", style: "margin:14px 0 2px", text: "Wartet auf die Datenbank" }));
+        innen.appendChild(h("ul", { class: "db-luecken" }, lk.map(function (k) {
+          return h("li", { text: spaltenLuecken[k].was + " (Spalte " + k + ", kommt mit v" + spaltenLuecken[k].v + ")" });
+        })));
+      }
+
+      innen.appendChild(h("p", { class: "listen-kopf", style: "margin:16px 0 2px", text: "Probe der Sicherung" }));
+      innen.appendChild(h("p", { class: "meta", style: "margin:0 0 6px", text:
+        "Sonntags früh spielt GitHub die neueste Sicherung in eine leere Datenbank: kommt jede Zeile zurück, "
+        + "und ändert ein zweites Einspielen von schema.sql nichts? Ist sie wieder grün, schließt sie ihr Issue selbst." }));
+      var pr = r[1] || { zeilen: [] };
+      if (pr.fehlt) innen.appendChild(h("p", { class: "achtung", text: "Tabelle probe_lauf fehlt: schema.sql (v81) einspielen." }));
+      else if (pr.fehler) innen.appendChild(h("p", { class: "achtung", text: "Nicht abrufbar: " + fehlerText(pr.fehler) }));
+      else if (!pr.zeilen.length) innen.appendChild(h("p", { class: "meta", text: "Noch kein Lauf gemeldet." }));
+      else {
+        var pb = probeBefund(pr.zeilen, new Date());
+        innen.appendChild(h("p", { class: "hinweis " + (pb.offen ? "warn" : "gut"), style: "margin:0", text: "Probe " + pb.text + "." }));
+        var pl = h("div", { class: "probe-liste" });
+        pr.zeilen.forEach(function (l, i) {
+          var unter = (l.tabellen ? l.tabellen + " Tabellen · " + tausender(l.zeilen) + " Zeilen" : "")
+            + (l.sicherung ? (l.tabellen ? " · " : "") + l.sicherung : "");
+          pl.appendChild(h("div", { class: "probe-zeile" + (l.ok ? "" : " rot") }, [
+            h("span", { class: "probe-punkt", "aria-hidden": "true" }),
+            h("span", {}, [h("b", { text: tagUndZeit(l.zeitpunkt) + (l.ok ? " · bestanden" : " · gescheitert") }),
+              unter ? h("small", { text: unter }) : null])]));
+          if (!l.ok && i === 0 && (l.befunde || []).length) {
+            pl.appendChild(h("ul", { class: "probe-befunde" }, l.befunde.slice(0, 8).map(function (b) { return h("li", { text: b }); })));
+          }
+        });
+        innen.appendChild(pl);
+      }
+      innen.appendChild(h("div", { class: "zweit" }, [h("button", { type: "button", text: "Probe in GitHub starten",
+        title: "Actions → „Sicherung probeweise zurueckspielen“ → Run workflow",
+        onclick: function () { window.open(REPO_URL + "/actions/workflows/sicherung-probe.yml", "_blank", "noopener"); } })]));
+    });
+  }
+
   function adminAbschnitte() {
     return [
       ["freischaltung", "Freischaltung", "i-check", adminRendern, "freischalten",
@@ -11883,6 +12124,8 @@ window.Mitglieder = (function () {
        "Was der Workflow verschickt hat, und wie viele Geräte dranhängen"],
       ["speicher", "Speicher", "i-note", speicherRendern, null,
        "Platz in der Datenbank und die tägliche Sicherung"],
+      ["datenbank", "Datenbank", "i-shield", datenbankRendern, null,
+       "Schema-Stand und die wöchentliche Probe der Sicherung"],
       ["abo", "Abo", "i-euro", aboRendern, null,
        "Kosten und Grenzen des Supabase-Plans"],
       ["fehler", "App-Fehler", "i-bell", fehlerRendern, null,
@@ -11901,7 +12144,7 @@ window.Mitglieder = (function () {
     ["Konten und Rechte", "i-users", ["freischaltung", "funktionen", "ansehen"]],
     ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "einsaetze"]],
     ["Stammdaten", "i-pin", ["saison", "hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
-    ["System", "i-shield", ["betrieb", "push", "speicher", "abo", "probleme", "fehler", "abzeichen"]]
+    ["System", "i-shield", ["betrieb", "push", "speicher", "datenbank", "abo", "probleme", "fehler", "abzeichen"]]
   ];
   var ADMIN_FUSS = "Freigeschaltete sehen Tauschbörse, Verfügbarkeiten, Hallen-Hinweise, Kontakte und Mitfahrten. "
     + "Admins können außerdem freischalten und weitere Admins ernennen. Das eigene Admin-Recht lässt sich hier "
@@ -12140,7 +12383,9 @@ window.Mitglieder = (function () {
       istAdminAn() ? speichern(sb.from("app_fehler").select("meldung").limit(500)) : Promise.resolve(null),
       istAdminAn() ? speichern(sb.from("rueckmeldungen").select("id").is("erledigt", null)) : Promise.resolve(null),
       istAdminAn() ? speichern(sb.from("saisons").select("saison,erstes_spiel,vorbereitet").not("erstes_spiel", "is", null)
-        .order("saison", { ascending: false }).limit(1)) : Promise.resolve(null)
+        .order("saison", { ascending: false }).limit(1)) : Promise.resolve(null),
+      istAdminAn() ? schemaStandLaden(true) : Promise.resolve(null),
+      istAdminAn() ? probeLaeufeLaden(3) : Promise.resolve(null)
     ]).then(function (r) {
       if (!karte.isConnected) return;
       var profile = (r[0] && r[0].data) || null;
@@ -12243,6 +12488,16 @@ window.Mitglieder = (function () {
         saisonZ.vorbereitet ? "vorbereitet" : "hat angefangen, Sätze und Spielzeiten übernehmen", "saison");
       if (probleme) zeile(probleme.length, "Gemeldete Probleme",
         probleme.length ? (probleme.length === 1 ? "eine Meldung" : probleme.length + " Meldungen") + " ohne „erledigt“" : "alles beantwortet", "probleme");
+      // Fassung 353: Schema-Stand und Probe der Sicherung. Fehlt v81, sagt
+      // die erste Zeile "einspielen" - die zweite muss es nicht wiederholen.
+      var dbB = datenbankBefund(r[9], SCHEMA_SOLL, Object.keys(spaltenLuecken).length);
+      if (dbB) zeile(dbB.offen ? 1 : 0, "Datenbank", dbB.text, "datenbank");
+      var pr = r[10];
+      if (pr && pr.fehlt) { if (!(r[9] && r[9].fehlt)) zeile(1, "Probe der Sicherung", "Tabelle probe_lauf fehlt: schema.sql einspielen", "datenbank"); }
+      else if (pr && !pr.fehler) {
+        var prB = probeBefund(pr.zeilen, new Date());
+        if (prB) zeile(prB.offen ? 1 : 0, "Probe der Sicherung", prB.text, "datenbank", prB.auskunft ? "auskunft" : null);
+      }
       if (korrekturen) zeile(korrekturen.length, "Korrekturen",
         korrekturen.length ? "hinterlegt und gültig" : "keine hinterlegt",
         "korrekturen", "auskunft");
@@ -14190,12 +14445,20 @@ window.Mitglieder = (function () {
       // man sie erst, wenn man die Pflegeseite aufmachte
       if (istAdminAn()) laeufe.push(Promise.resolve(sb.from("rueckmeldungen").select("id").is("erledigt", null))
         .then(function (r) { z.probleme = r && !r.error ? (r.data || []).length : 0; }).catch(function () {}));
+      // Fassung 353: steht die Datenbank hinter der App, sagt es schon die
+      // Startseite - nicht erst, wer zufaellig den Adminbereich oeffnet.
+      if (istAdminAn()) laeufe.push(schemaStandLaden().then(function (s) {
+        var b = datenbankBefund(s, SCHEMA_SOLL, 0);
+        z.datenbank = b && b.offen ? 1 : 0;
+        z.datenbankText = !z.datenbank ? "" : b.stand != null ? "Datenbank auf v" + b.stand + ", App erwartet v" + SCHEMA_SOLL
+          : "Datenbank vor v" + SCHEMA_SOLL + ": schema.sql einspielen";
+      }).catch(function () {}));
       return Promise.all(laeufe).then(function () { document.dispatchEvent(new CustomEvent("mg-zaehler", { detail: z })); return z; });
     }).catch(function () { return { angemeldet: true }; });
   }
   function zaehlerAnzeigen(z) {
     if (!wurzel) return;
-    [["tausch", z.gesuche], ["admin", (z.wartend || 0) + (z.probleme || 0)], ["info", z.info]].forEach(function (p) {
+    [["tausch", z.gesuche], ["admin", (z.wartend || 0) + (z.probleme || 0) + (z.datenbank || 0)], ["info", z.info]].forEach(function (p) {
       var b = wurzel.querySelector('.mg-untertabs button[data-reiter="' + p[0] + '"] .zaehler');
       if (!b) return;
       b.textContent = p[1] || ""; b.classList.toggle("versteckt", !p[1]);
@@ -15979,6 +16242,7 @@ window.Mitglieder = (function () {
     gelerntBauen: gelerntBauen, gelerntBetrag: gelerntBetrag, gelerntKm: gelerntKm,
     haeufigster: haeufigster, kmVorschlag: kmVorschlag,
     rechnungSuchtext: rechnungSuchtext,
+    datenbankBefund: datenbankBefund, probeBefund: probeBefund, rechnungMonate: rechnungMonate,
     ligaEinordnen: ligaEinordnen, grundgebuehr: grundgebuehr,
     sollBetrag: sollBetrag, regelBetrag: regelBetrag, regelKm: regelKm,
     zeitzuschlag: zeitzuschlag,

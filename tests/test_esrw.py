@@ -2455,6 +2455,53 @@ def test_abgesetzt():
         if alt[1] is not None: os.environ["SUPABASE_SERVICE_KEY"] = alt[1]
 
 
+def test_schema_stand():
+    """Fassung 353: Datenbank, schema.sql und App muessen denselben Stand
+    nennen - sonst meldet der Adminbereich einen Rueckstand, den es nicht
+    gibt, oder verschweigt einen echten."""
+    print("\nSchema-Stand")
+    import io
+    with io.open(os.path.join(os.path.dirname(HIER), "supabase", "schema.sql"), encoding="utf-8") as f:
+        schema = f.read()
+    with io.open(os.path.join(os.path.dirname(HIER), "docs", "mitglieder.js"), encoding="utf-8") as f:
+        mg = f.read()
+    abschnitte = [int(n) for n in re.findall(r"^-- v(\d+):", schema, re.M)]
+    gesetzt = re.findall(r"^select public\.schema_stand_setzen\((\d+)\);", schema, re.M)
+    soll = re.search(r"var SCHEMA_SOLL = (\d+);", mg)
+    pruefe(bool(abschnitte) and bool(gesetzt) and bool(soll), "Abschnitte, Stand und SCHEMA_SOLL gefunden")
+    if not (abschnitte and gesetzt and soll):
+        return
+    hoechster = max(abschnitte)
+    pruefe(int(gesetzt[-1]) == hoechster, "letzter Abschnitt setzt seinen Stand",
+           "v%d, gesetzt %s" % (hoechster, gesetzt[-1]))
+    pruefe(int(soll.group(1)) == hoechster, "SCHEMA_SOLL = hoechster Abschnitt",
+           "v%d, SCHEMA_SOLL %s" % (hoechster, soll.group(1)))
+    pruefe(schema.rstrip().endswith("select public.schema_stand_setzen(%d);" % hoechster),
+           "die Datei endet mit dem Setzen des Standes")
+    pruefe(sorted(int(g) for g in gesetzt) == [int(g) for g in gesetzt], "Staende steigen nur")
+
+
+def test_probe_zeile():
+    """Fassung 353: was die Probe nach probe_lauf meldet."""
+    print("\nProbe meldet ihr Ergebnis")
+    import sicherung_probe as sp
+    z = sp.probe_zeile(True, "2026-12-06.json.bin", 38, 12345, [])
+    pruefe(z == {"ok": True, "sicherung": "2026-12-06.json.bin", "tabellen": 38, "zeilen": 12345, "befunde": []},
+           "gruene Zeile", str(z))
+    viele = ["x" * 400] + ["b%d" % i for i in range(40)]
+    z = sp.probe_zeile(False, None, 0, 0, viele)
+    pruefe(len(z["befunde"]) == 31 and z["befunde"][-1].startswith("... und 11 weitere"), "Befunde gekappt",
+           str(len(z["befunde"])))
+    pruefe(len(z["befunde"][0]) == 302, "ein Befund hoechstens 300 Zeichen", str(len(z["befunde"][0])))
+    alt = {k: os.environ.pop(k, None) for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY")}
+    try:
+        pruefe(sp.melden(z) is False, "ohne Zugang wird nichts gemeldet")
+    finally:
+        for k, v in alt.items():
+            if v is not None:
+                os.environ[k] = v
+
+
 def main():
     print("Regressionstest esrw_ical")
     for test in (test_parsen, test_hallen, test_namen, test_rollen, test_aliase,
@@ -2468,7 +2515,8 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel):
+                 test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
+                 test_schema_stand, test_probe_zeile):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

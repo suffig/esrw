@@ -25,6 +25,9 @@ wegwirft:
 
 Schlaegt etwas fehl, schreibt das Skript sicherung_alarm.txt; der
 Workflow macht daraus ein Issue (GitHub schickt dafuer eine E-Mail).
+Besteht die Probe, schreibt es probe_bestanden.txt, und der Workflow
+schliesst offene Issues der Probe (Fassung 353). Das Ergebnis geht
+ausserdem in die Tabelle probe_lauf (v81) - der Adminbereich zeigt es.
 
 Nicht geprueft: die Dateien im Storage (Belege, Dokumente) - die sichert
 sicherung.py nicht - und die Konten in auth.users, die Supabase selbst
@@ -44,6 +47,7 @@ import tresor
 ORDNER = "sicherungen"
 SCHEMA = os.path.join("supabase", "schema.sql")
 ALARM = os.environ.get("ALARM_DATEI") or "sicherung_alarm.txt"
+BESTANDEN = os.environ.get("BESTANDEN_DATEI") or "probe_bestanden.txt"
 
 PLATZHALTER = """
 do $$ begin
@@ -251,6 +255,40 @@ def alarm(titel, text):
     print(titel)
 
 
+def probe_zeile(ok, sicherung, tabellen, zeilen, befunde):
+    """Was in probe_lauf steht. Befunde gekuerzt: ein Lauf mit kaputtem
+    Schema kann hunderte liefern, und die Zeile soll im Adminbereich
+    lesbar bleiben - die ganze Liste steht im Protokoll des Laufs."""
+    kurz = [(b if len(b) <= 300 else b[:299] + "...") for b in (befunde or [])[:30]]
+    if befunde and len(befunde) > 30:
+        kurz.append("... und %d weitere (siehe GitHub Actions)" % (len(befunde) - 30))
+    return {"ok": bool(ok), "sicherung": sicherung, "tabellen": int(tabellen or 0),
+            "zeilen": int(zeilen or 0), "befunde": kurz}
+
+
+def melden(zeile):
+    """Eine Zeile in probe_lauf (Schema v81), damit der Adminbereich
+    gruen oder rot zeigt, ohne dass jemand in GitHub nachsieht. Scheitert
+    das, bleibt es beim Issue - nur melden, nicht abbrechen."""
+    url = (os.environ.get("SUPABASE_URL") or "").strip()
+    dienst = (os.environ.get("SUPABASE_SERVICE_KEY") or "").strip()
+    if not url or not dienst:
+        print("Ergebnis nicht gemeldet: SUPABASE_URL oder SUPABASE_SERVICE_KEY fehlt.")
+        return False
+    import urllib.request
+    req = urllib.request.Request(
+        url.rstrip("/") + "/rest/v1/probe_lauf", data=json.dumps(zeile).encode("utf-8"), method="POST",
+        headers={"apikey": dienst, "Authorization": "Bearer " + dienst,
+                 "Content-Type": "application/json", "Prefer": "return=minimal"})
+    try:
+        with urllib.request.urlopen(req, timeout=30):
+            print("Ergebnis in probe_lauf gemeldet.")
+            return True
+    except Exception as e:
+        print("Ergebnis nicht gemeldet (%s) - Tabelle probe_lauf fehlt? schema.sql v81." % str(e)[:120])
+        return False
+
+
 def main():
     dsn = (os.environ.get("PROBE_DB") or "").strip()
     k = tresor.schluessel()
@@ -260,11 +298,13 @@ def main():
     vorhanden = sorted(glob.glob(os.path.join(ORDNER, "*.json.bin")))
     if not vorhanden:
         alarm("Sicherungsprobe: keine Sicherung gefunden", "Im Ordner sicherungen/ liegt keine einzige Sicherung.")
+        melden(probe_zeile(False, None, 0, 0, ["keine Sicherung im Ordner sicherungen/"]))
         return 1
     neueste = vorhanden[-1]
     with open(neueste, "rb") as f:
         inhalt = json.loads(tresor.entschluesseln(f.read(), k).decode("utf-8"))
     tabellen = inhalt.get("tabellen") or {}
+    gesamt = sum(len(z or []) for z in tabellen.values())
     print("Probe mit %s (Stand %s, %d Tabellen)" % (os.path.basename(neueste), inhalt.get("stand"), len(tabellen)))
 
     import psycopg
@@ -290,6 +330,12 @@ def main():
                 print("  %-24s leer" % name)
                 continue
             try:
+                # Was das Schema selbst anlegt (Funktionen, Saisons,
+                # Antrittsstaerken ...), steht schon drin - und die
+                # Sicherung hat dieselben Zeilen. Bis Fassung 353
+                # scheiterte die Probe daran mit "duplicate key" (Issue
+                # #21). Beim echten Zurueckspielen gilt auch die Sicherung.
+                db.execute('delete from public."%s"' % name)
                 db.execute('insert into public."%s" select * from jsonb_populate_recordset(null::public."%s", %%s::jsonb)'
                            % (name, name), (json.dumps(zeilen, ensure_ascii=False),))
                 n = db.execute('select count(*) from public."%s"' % name).fetchone()[0]
@@ -320,8 +366,16 @@ def main():
             else "Schema-Waechter: Einspielen von schema.sql veraendert beim Wiederholen Daten"
         alarm(titel, "Probe mit %s.\n\n%s\n\nSiehe den Lauf \"Sicherung probeweise zurueckspielen\" in GitHub Actions."
               % (os.path.basename(neueste), "\n\n".join(teile)))
+        melden(probe_zeile(False, os.path.basename(neueste), len(tabellen), gesamt,
+                           ["Zurueckspielen: " + p for p in probleme] + ["Schema-Waechter: " + w for w in waechter]))
         return 1
     print("\nProbe bestanden: alle %d Tabellen mit allen Zeilen zurueckgespielt, Schema wiederholbar." % len(tabellen))
+    melden(probe_zeile(True, os.path.basename(neueste), len(tabellen), gesamt, []))
+    try:
+        with io.open(BESTANDEN, "w", encoding="utf-8") as f:
+            f.write(os.path.basename(neueste) + "\n")
+    except Exception:
+        pass
     return 0
 
 

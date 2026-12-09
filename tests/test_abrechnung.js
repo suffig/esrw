@@ -1070,6 +1070,50 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
   pruefe(P.rgBaubar({ felder: { name: "EV", zeilen: [] } }), "mit Feldern baubar");
 })();
 
+// Fassung 353: Datenbank-Stand, Probe der Sicherung, Rechnungen nach Monat
+(function () {
+  console.log("\nDatenbank und Probe");
+  var B = P.datenbankBefund;
+  gleich(B(null, 81, 0), null, "nichts geladen: keine Zeile");
+  gleich(B({ fehler: { message: "Failed to fetch" } }, 81, 0), null, "Netzfehler: keine Zeile");
+  var f = B({ fehlt: true }, 81, 0);
+  pruefe(f.offen && f.text === "Stand unbekannt, älter als v81: schema.sql einspielen", "Tabelle fehlt: vor v81", f.text);
+  f = B({ fassung: 80 }, 81, 0);
+  pruefe(f.offen && f.text === "auf v80, die App erwartet v81: schema.sql einspielen", "Rueckstand", f.text);
+  f = B({ fassung: 81 }, 81, 0);
+  pruefe(!f.offen && f.text === "auf v81, wie die App erwartet", "gleich", f.text);
+  f = B({ fassung: 82 }, 81, 0);
+  pruefe(!f.offen && /neuer als diese App/.test(f.text), "Datenbank voraus", f.text);
+  f = B({ fassung: 81 }, 81, 2);
+  pruefe(f.offen && /2 Funktionen warten auf ihre Spalte/.test(f.text), "Spalte fehlt trotz Stand", f.text);
+  pruefe(B({ fassung: null }, 81, 0).offen, "Tabelle leer: unbekannt");
+
+  var jetzt = new Date("2026-12-09T12:00:00Z"), Pb = P.probeBefund;
+  gleich(Pb(null, jetzt), null, "Probe nicht geladen");
+  pruefe(Pb([], jetzt).auskunft && !Pb([], jetzt).offen, "noch kein Lauf ist eine Auskunft");
+  var g = Pb([{ zeitpunkt: "2026-12-06T05:00:00Z", ok: true, tabellen: 38, zeilen: 12345 }], jetzt);
+  pruefe(!g.offen && g.text === "grün am 06.12.2026 · 38 Tabellen, 12.345 Zeilen", "gruen", g.text);
+  var r = Pb([{ zeitpunkt: "2026-12-06T05:00:00Z", ok: false, befunde: ["Zurueckspielen: funktionen: duplicate key"] },
+              { zeitpunkt: "2026-11-29T05:00:00Z", ok: false }, { zeitpunkt: "2026-11-22T05:00:00Z", ok: true }], jetzt);
+  pruefe(r.offen && r.text === "rot seit 29.11.2026: Zurueckspielen: funktionen: duplicate key", "rot seit dem ersten roten Lauf", r.text);
+  var alt = Pb([{ zeitpunkt: "2026-11-22T05:00:00Z", ok: true }], jetzt);
+  pruefe(alt.offen && alt.text === "zuletzt grün am 22.11.2026, seitdem kein Lauf", "gruen, aber zu alt", alt.text);
+
+  console.log("\nRechnungen nach Monat");
+  var m = P.rechnungMonate([
+    { id: 1, datum: "2026-11-03", betrag: 40, gezahlt_am: "2026-11-05" },
+    { id: 2, datum: "2026-12-01", betrag: 55.5, gezahlt_am: null, kennungen: [] },
+    { id: 3, datum: "2026-11-20", betrag: 30, gezahlt_am: null, kennungen: [] },
+    { id: 4, datum: "2026-12-07", betrag: 20, gezahlt_am: "2026-12-07" },
+    { id: 6, datum: "2026-12-04", betrag: 20, gezahlt_am: null },
+    { id: 5, datum: "", betrag: 10 }]);
+  gleich(m.map(function (x) { return x.titel; }).join("|"), "Dezember 2026|November 2026|ohne Datum", "Monate, neueste zuerst");
+  gleich(m[0].zeilen.map(function (x) { return x.id; }).join(","), "6,2,4", "Dezember: offen vor bezahlt, neueste zuerst");
+  gleich(m[1].zeilen.map(function (x) { return x.id; }).join(","), "3,1", "November: offen zuerst");
+  gleich(m[0].summe.toFixed(2), "95.50", "Monatssumme");
+  gleich(P.rechnungMonate([]).length, 0, "leere Liste");
+})();
+
 
 // ---------------------------------------------------------------------
 // Vereine hinter Teamnamen (Fassung 285)

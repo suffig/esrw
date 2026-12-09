@@ -294,3 +294,14 @@ Zurückspielen der Sicherung läuft `schema.sql` noch zweimal darüber, und
 das zweite Mal muss jede Tabelle unverändert lassen. Sonst entsteht ein
 Issue mit der Anweisung, die es war. `on conflict … do update set …
 = now()` fällt dort genauso auf wie ein `update` ohne Bedingung.
+Ist die Probe wieder grün, schließt sie ihr Issue selbst, und das
+Ergebnis steht im Adminbereich unter **Datenbank** (Tabelle
+`probe_lauf`, v81).
+
+**Jeder neue Abschnitt endet mit `select public.schema_stand_setzen(N);`**
+(seit v81), und `SCHEMA_SOLL` oben im Admin-Teil von
+`docs/mitglieder.js` zählt mit – `test_esrw.py` prüft, dass beide zur
+höchsten Abschnittsnummer passen. Daran sieht der Adminbereich
+„Datenbank auf vN, App erwartet vM“. Fällt die App an einer Stelle auf
+eine fehlende Spalte zurück, meldet sie das mit `spalteFehlt()` – dann
+steht es dort auch, statt dass die Funktion still leer bleibt.

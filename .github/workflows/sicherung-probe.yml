@@ -9,6 +9,10 @@ name: Sicherung probeweise zurueckspielen
 # Seit Fassung 352 steckt hier auch der Schema-Waechter: schema.sql wird
 # danach noch zweimal ueber die Daten gespielt, und das zweite Mal darf
 # nichts mehr aendern (sicherung_probe.py, schema_waechter()).
+#
+# Seit Fassung 353 meldet die Probe ihr Ergebnis in die Tabelle
+# probe_lauf (Adminbereich -> Datenbank), und ein bestandener Lauf
+# schliesst die offenen Issues der Probe selbst.
 on:
   schedule:
     - cron: "41 4 * * 0"     # sonntags frueh, UTC
@@ -47,6 +51,8 @@ jobs:
         env:
           DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
           PROBE_DB: postgresql://postgres:probe@localhost:5432/postgres
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python sicherung_probe.py
 
       - name: Bei misslungener Probe ein Issue anlegen
@@ -56,10 +62,28 @@ jobs:
         run: |
           TITEL=$(head -n 1 sicherung_alarm.txt)
           tail -n +2 sicherung_alarm.txt > rumpf.txt
-          OFFEN=$(gh issue list --label sicherung --state open --limit 1 --json number --jq 'length')
+          # Das Label fehlte im Repository - Issue #21 entstand ohne, und
+          # die Suche nach offenen Issues per Label fand es nie.
+          gh label create sicherung --color B60205 --description "Alarm der Sicherung" 2>/dev/null || true
+          OFFEN=$(gh issue list --state open --limit 100 --json title \
+            --jq '[.[] | select(.title | startswith("Sicherungsprobe") or startswith("Schema-Waechter"))] | length')
           if [ "$OFFEN" = "0" ]; then
             gh issue create --title "$TITEL" --body-file rumpf.txt --label sicherung \
               || gh issue create --title "$TITEL" --body-file rumpf.txt
           else
             echo "Issue ist schon offen."
           fi
+
+      # Wieder gruen: die offenen Issues der Probe schliessen sich selbst.
+      # Nur nach einer echten Probe (probe_bestanden.txt) - ohne Secrets
+      # endet das Skript auch mit 0, hat dann aber nichts geprueft.
+      - name: Bei bestandener Probe offene Probe-Issues schliessen
+        if: success() && hashFiles('probe_bestanden.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue list --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title | startswith("Sicherungsprobe") or startswith("Schema-Waechter")) | .number' |
+          while read -r NR; do
+            gh issue close "$NR" --comment "Die Probe vom $(date -u +%d.%m.%Y) ist bestanden: Sicherung vollständig zurückgespielt, schema.sql wiederholbar."
+          done

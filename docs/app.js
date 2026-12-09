@@ -2914,6 +2914,7 @@
         var adminTeile = [];
         if (z.wartend) adminTeile.push(z.wartend + (z.wartend === 1 ? " Konto wartet" : " Konten warten") + " auf Freischaltung");
         if (z.probleme) adminTeile.push(z.probleme + (z.probleme === 1 ? " gemeldetes Problem offen" : " gemeldete Probleme offen"));
+        if (z.datenbankText) adminTeile.push(z.datenbankText);
         if (adminTeile.length) {
           var hw = document.createElement("a"); hw.href = "#mitglieder/admin"; hw.className = "hinweis warn admin-hinweis"; hw.style.display = "flex";
           hw.appendChild(ikone("i-shield")); var t2 = document.createElement("span");
@@ -9974,6 +9975,41 @@
     if (w.binde && KAL_BINDE[rolle]) return KAL_BINDE[rolle] + " ";
     return rolle + " · ";
   }
+  // Fassung 353: die Vorschau in den Kalendereinstellungen als kleines
+  // Kalenderblatt. Gerechnet an einem Beispielspiel (Samstag, Anpfiff
+  // 17:00); "zuhause" mit 40 Min. Heimweg, weil das Beispiel keine echte
+  // Strecke hat. Ohne DOM, damit der Spielplantest es rechnen kann.
+  var KAL_BEISPIEL_ANPFIFF = 17 * 60, KAL_BEISPIEL_HEIMWEG = 40;
+  function kalAlarmMinuten(a) {
+    var m = /^-P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(a || ""));
+    if (!m || (!m[1] && !m[2] && !m[3])) return null;
+    return Number(m[1] || 0) * 1440 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
+  }
+  function kalUhr(min) {
+    min = ((min % 1440) + 1440) % 1440;
+    return ("0" + Math.floor(min / 60)).slice(-2) + ":" + ("0" + (min % 60)).slice(-2);
+  }
+  function kalBlatt(w, vorlauf, dauer) {
+    var anpfiff = KAL_BEISPIEL_ANPFIFF;
+    var von = w.beginn === "anstoss" ? anpfiff : anpfiff - vorlauf;
+    var bis = anpfiff + dauer + (w.ende === "zuhause" ? KAL_BEISPIEL_HEIMWEG : 0);
+    var teile = [(w.liga ? "U13 RLB: " : "") + "Herforder EV – Krefelder EV"];
+    if (w.halle) teile.push("Eishalle Herford");
+    if (w.gespann) teile.push("mit Menzel, Hofer");
+    var wecker = [], vortag = [];
+    (w.alarme || []).forEach(function (a) {
+      var m = kalAlarmMinuten(a);
+      if (m == null) return;
+      var t = von - m;
+      if (t < 0) vortag.push("Fr " + kalUhr(t)); else wecker.push({ min: t, uhr: kalUhr(t) });
+    });
+    wecker.sort(function (x, y) { return x.min - y.min; });
+    var frueh = wecker.length ? Math.min(von, wecker[0].min) : von;
+    return { von: von, bis: bis, ab: Math.floor(frueh / 60), ende: Math.ceil(bis / 60),
+      titel: kalTitelRolle("HSR", w) + teile.join(" · "), ort: "Eishalle Herford",
+      zeit: kalUhr(von) + "–" + kalUhr(bis) + (w.ende === "zuhause" ? " (ca.)" : ""),
+      wecker: wecker, vortag: vortag };
+  }
   function kalenderEinst() {
     var g = {};
     try { g = JSON.parse(lesen("kalender") || "{}") || {}; } catch (e) {}
@@ -10024,15 +10060,52 @@
     box.innerHTML = "";
     var w = kalenderEinst();
 
-    // Vorschau: so sieht ein Termin dann aus
-    var vorschau = document.createElement("p");
-    vorschau.className = "meta kal-vorschau";
+    // Vorschau als kleines Kalenderblatt (Fassung 353): Beginn, Ende und
+    // Wecker so, wie sie im Kalender stehen. Die Textzeile davor nannte
+    // nur den Titel - was "zum Treffpunkt" oder "Tag vorher" heisst,
+    // musste man sich vorstellen.
+    var vorschau = document.createElement("div");
+    vorschau.className = "kal-blatt";
     function vorschauBauen() {
-      var teile = [];
-      teile.push((w.liga ? "U13 RLB: " : "") + "Herforder EV – Krefelder EV");
-      if (w.halle) teile.push("Eishalle Herford");
-      if (w.gespann) teile.push("mit Menzel, Hofer");
-      vorschau.textContent = kalTitelRolle("HSR", w) + teile.join(" · ");
+      vorschau.innerHTML = "";
+      function neu(tag, klasse, text) {
+        var e = document.createElement(tag);
+        if (klasse) e.className = klasse;
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      var b = kalBlatt(w, (daten && daten.vorlauf_minuten) || 60, (daten && daten.spieldauer_minuten) || 150);
+      var sa = new Date(); sa.setDate(sa.getDate() + ((6 - sa.getDay() + 7) % 7 || 7));
+      var kopf = neu("div", "kal-blatt-kopf"), tag = neu("span", "kal-blatt-tag");
+      tag.appendChild(neu("small", null, "Sa")); tag.appendChild(neu("b", null, String(sa.getDate())));
+      kopf.appendChild(tag);
+      kopf.appendChild(neu("span", null, "So steht ein Spiel in deinem Kalender. Beispiel: Anpfiff 17:00"));
+      vorschau.appendChild(kopf);
+      var STUNDE = 18, raster = neu("div", "kal-blatt-raster");
+      raster.style.height = ((b.ende - b.ab) * STUNDE) + "px";
+      function y(min) { return ((min - b.ab * 60) / 60 * STUNDE) + "px"; }
+      for (var s = b.ab; s <= b.ende; s++) {
+        var linie = neu("div", "kal-stunde"); linie.style.top = ((s - b.ab) * STUNDE) + "px";
+        linie.appendChild(neu("span", null, ("0" + (s % 24)).slice(-2) + ":00"));
+        raster.appendChild(linie);
+      }
+      b.wecker.forEach(function (x) {
+        var wl = neu("div", "kal-wecker"); wl.style.top = y(x.min); wl.appendChild(ikone("i-bell"));
+        raster.appendChild(wl);
+      });
+      var t = neu("div", "kal-termin");
+      t.style.top = y(b.von); t.style.height = ((b.bis - b.von) / 60 * STUNDE - 2) + "px";
+      t.appendChild(neu("b", null, b.titel)); t.appendChild(neu("small", null, b.zeit + " · " + b.ort));
+      raster.appendChild(t);
+      vorschau.appendChild(raster);
+      var fuss = neu("div", "kal-blatt-fuss");
+      var weckerTexte = b.vortag.concat(b.wecker.map(function (x) { return x.uhr; }));
+      if (!weckerTexte.length) fuss.appendChild(neu("span", "ohne", "kein Wecker"));
+      weckerTexte.forEach(function (x) { var c = neu("span"); c.appendChild(ikone("i-bell")); c.appendChild(document.createTextNode(x)); fuss.appendChild(c); });
+      vorschau.appendChild(fuss);
+      vorschau.setAttribute("role", "img");
+      vorschau.setAttribute("aria-label", "Vorschau im Kalender: " + b.titel + ", " + b.zeit
+        + (weckerTexte.length ? ", Wecker " + weckerTexte.join(", ") : ", kein Wecker"));
     }
 
     function schalter(schluessel, titel, erklaerung) {
@@ -10049,9 +10122,11 @@
 
     var kopf = document.createElement("p"); kopf.className = "listen-kopf"; kopf.style.margin = "0 0 2px";
     kopf.textContent = "Was im Titel steht";
-    box.appendChild(kopf);
+    // Das Blatt zeigt mehr als den Titel (Beginn, Ende, Wecker) - es steht
+    // deshalb ueber allen Schaltern, nicht unter "Was im Titel steht".
     vorschauBauen();
     box.appendChild(vorschau);
+    box.appendChild(kopf);
     schalter("rolle", "Deine Rolle", "vorneweg im Titel");
     schalter("binde", "Rolle als Binde", "🟥 Hauptschiedsrichter, ▦ Schiedsrichter und Linienrichter – statt „HSR“ oder „SR“");
     schalter("liga", "Liga", "„U13 RLB:“ vor der Paarung");
@@ -11424,7 +11499,7 @@
       zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
-      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende, kalTitelRolle: kalTitelRolle,
+      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende, kalTitelRolle: kalTitelRolle, kalBlatt: kalBlatt, kalAlarmMinuten: kalAlarmMinuten,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,

@@ -1496,6 +1496,27 @@ gleich(P.kalTitelRolle("LSR", { rolle: true, binde: true }), "▦ ", "Kalender: 
 gleich(P.kalTitelRolle("SR", { rolle: true, binde: false }), "SR · ", "Kalender: Binde aus");
 gleich(P.kalTitelRolle("HSR", { rolle: false, binde: true }), "", "Kalender: Rolle aus");
 
+// Fassung 353: Kalenderblatt in den Einstellungen
+gleich(P.kalAlarmMinuten("-PT30M"), 30, "Wecker 30 Min.");
+gleich(P.kalAlarmMinuten("-PT1H"), 60, "Wecker 1 Std.");
+gleich(P.kalAlarmMinuten("-P1D"), 1440, "Wecker Tag vorher");
+gleich(P.kalAlarmMinuten("-P"), null, "leerer Wecker");
+gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
+(function () {
+  var w = { rolle: true, binde: false, liga: false, halle: true, gespann: false, beginn: "treffpunkt", ende: "spiel",
+            alarme: ["-PT30M", "-P1D", "-PT2H"] };
+  var b = P.kalBlatt(w, 60, 150);
+  gleich(b.zeit, "16:00–19:30", "Blatt: Treffpunkt bis Spielende");
+  gleich(b.wecker.map(function (x) { return x.uhr; }).join(","), "14:00,15:30", "Blatt: Wecker am Tag, fruehester zuerst");
+  gleich(b.vortag.join(","), "Fr 16:00", "Blatt: Wecker am Vortag");
+  gleich(b.ab + "-" + b.ende, "14-20", "Blatt: Raster vom fruehesten Wecker bis zum Ende");
+  gleich(b.titel, "HSR · Herforder EV – Krefelder EV · Eishalle Herford", "Blatt: Titel wie im Kalender");
+  w.beginn = "anstoss"; w.ende = "zuhause"; w.alarme = [];
+  b = P.kalBlatt(w, 60, 150);
+  gleich(b.zeit, "17:00–20:10 (ca.)", "Blatt: Anpfiff bis zuhause, geschaetzt");
+  gleich(b.ab + "-" + b.ende + "-" + b.wecker.length, "17-21-0", "Blatt: ohne Wecker");
+})();
+
 console.log("Alle Pruefungen bestanden.");
 // app.js laesst Zeitgeber laufen (Standzeile, Wetter). Ohne das hier
 // haengt Node, bis sie von selbst aufhoeren - und das tun sie nicht.
