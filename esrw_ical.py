@@ -1606,6 +1606,7 @@ def tabelle_laden(cfg, pfad):
 # Fehlt etwas oder ist die Tabelle nicht lesbar, gilt die Voreinstellung.
 KALENDER_STANDARD = {
     "rolle": True,        # "SR · " vor dem Titel
+    "binde": True,        # die Rolle als Zeichen (BINDE) statt als Text
     "liga": True,         # "U13 RLB: " vor der Paarung
     "halle": False,       # Halle hinten an den Titel
     "gespann": False,     # Namen der Kollegen hinten an den Titel
@@ -1653,11 +1654,21 @@ def kalender_einstellungen(cfg):
     return heraus
 
 
+# Fassung 352: die Rolle als Binde, wie an den Gespann-Chips der App -
+# rot fuer den Hauptschiedsrichter, gestreift fuer alle anderen. Dieselbe
+# Tafel steht als KAL_BINDE in docs/app.js (Kalenderdatei mit Abfahrtsalarm).
+BINDE = {"HSR": "🟥", "SR": "▦", "LSR": "▦", "(L)SR": "▦"}
+
+
 def ics_titel(t, einst):
     """Der Titel eines Termins, so wie dieser Kollege ihn haben will."""
     teile = []
+    zeichen = ""
     if einst.get("rolle") and t.get("rolle"):
-        teile.append(t["rolle"])
+        if einst.get("binde") and t["rolle"] in BINDE:
+            zeichen = BINDE[t["rolle"]] + " "
+        else:
+            teile.append(t["rolle"])
     mitte = t["paarung"]
     if einst.get("liga") and t.get("liga"):
         mitte = "%s: %s" % (t["liga"], mitte)
@@ -1668,7 +1679,7 @@ def ics_titel(t, einst):
         namen = [n.split(",")[0].strip() for n, _r, _s in t["gespann_roh"]]
         if namen:
             teile.append("mit " + ", ".join(namen))
-    titel = " · ".join(x for x in teile if x)
+    titel = zeichen + " · ".join(x for x in teile if x)
     k = t.get("korrektur")
     if k and k.get("abgesagt"):
         titel = "ABGESAGT · " + titel

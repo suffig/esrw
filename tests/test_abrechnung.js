@@ -1044,6 +1044,32 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
          "alte Ja/Nein-Marke zaehlt nicht");
 })();
 
+// Fassung 352: Rechnungen gelten nach dem Spiel als bezahlt.
+(function () {
+  console.log("\nNach dem Spiel bezahlt");
+  var jetzt = new Date("2026-12-09T12:00:00+01:00");
+  var anstoss = { a: new Date("2026-12-06T17:00:00+01:00"), b: new Date("2026-12-09T10:00:00+01:00"),
+                  c: new Date("2026-12-13T17:00:00+01:00"), d: new Date("2026-12-07T19:30:00+01:00") };
+  function von(k) { return anstoss[k] || null; }
+  var f = P.nachDemSpiel([
+    { id: 1, gezahlt_am: null, datum: "2026-12-06", kennungen: ["a"], felder: {} },          // vorbei: bezahlt
+    { id: 2, gezahlt_am: null, datum: "2026-12-09", kennungen: ["b"], felder: {} },          // erst 2 Std. her
+    { id: 3, gezahlt_am: null, datum: "2026-12-13", kennungen: ["c"], felder: {} },          // noch nicht gespielt
+    { id: 4, gezahlt_am: null, datum: "2026-12-06", kennungen: ["a"], felder: { offen_gehalten: true } },
+    { id: 5, gezahlt_am: "2026-12-06", datum: "2026-12-06", kennungen: ["a"], felder: {} },  // schon bezahlt
+    { id: 6, gezahlt_am: null, datum: "2026-12-01", kennungen: ["x"], felder: {} },          // Spiel nicht geladen
+    { id: 7, gezahlt_am: null, datum: "2026-12-09", kennungen: ["y"], felder: {} },          // nicht geladen, heute
+    { id: 8, datum: "2026-12-01", kennungen: ["a"], felder: {} },                            // ohne Spalte (vor v54)
+    { id: 9, gezahlt_am: null, datum: "2026-12-07", kennungen: ["a", "d"], felder: null }    // spaetestes Spiel zaehlt
+  ], von, jetzt);
+  gleich(f.map(function (x) { return x.rg.id; }).join(","), "1,6,9", "nur vorbei, nicht zurueckgestellt, Spalte da");
+  gleich(f[0].datum, "2026-12-06", "Tag des Spiels");
+  gleich(f[1].datum, "2026-12-01", "ohne geladenes Spiel: Rechnungsdatum");
+  gleich(f[2].datum, "2026-12-07", "mehrere Spiele: das letzte");
+  pruefe(!P.rgBaubar({ felder: { offen_gehalten: true } }), "nur die Marke ist keine baubare Rechnung");
+  pruefe(P.rgBaubar({ felder: { name: "EV", zeilen: [] } }), "mit Feldern baubar");
+})();
+
 
 // ---------------------------------------------------------------------
 // Vereine hinter Teamnamen (Fassung 285)

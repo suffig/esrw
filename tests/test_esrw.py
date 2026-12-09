@@ -1133,8 +1133,15 @@ def test_kalenderwuensche():
          "halle_name": "Eishalle Herford", "korrektur": None,
          "gespann_roh": [("Menzel, Tim", "SR", "menzel-tim"), ("Hofer, Lena", "SR", "hofer-lena")]}
 
-    pruefe(E.ics_titel(t, E.KALENDER_STANDARD) == "(L)SR · U13 RLB: Herforder EV – Krefelder EV",
-           "Voreinstellung: Rolle und Liga, kein Gespann", E.ics_titel(t, E.KALENDER_STANDARD))
+    pruefe(E.ics_titel(t, E.KALENDER_STANDARD) == "▦ U13 RLB: Herforder EV – Krefelder EV",
+           "Voreinstellung: Rolle als Binde und Liga, kein Gespann", E.ics_titel(t, E.KALENDER_STANDARD))
+    pruefe(E.ics_titel(dict(t, rolle="HSR"), E.KALENDER_STANDARD).startswith("🟥 U13 RLB: "),
+           "Hauptschiedsrichter: rote Binde")
+    als_text = dict(E.KALENDER_STANDARD, binde=False)
+    pruefe(E.ics_titel(t, als_text) == "(L)SR · U13 RLB: Herforder EV – Krefelder EV",
+           "Binde aus: die Rolle als Text wie bisher", E.ics_titel(t, als_text))
+    pruefe(E.ics_titel(dict(t, rolle="Beobachter"), E.KALENDER_STANDARD).startswith("Beobachter · "),
+           "unbekannte Rolle bleibt Text")
     mit = dict(E.KALENDER_STANDARD, gespann=True)
     pruefe(E.ics_titel(t, mit).endswith("· mit Menzel, Hofer"), "mit Gespann stehen die Nachnamen hinten")
     ohne = dict(E.KALENDER_STANDARD, rolle=False, liga=False, halle=True)
@@ -1667,6 +1674,13 @@ def test_push_rechnungen():
     spaeter = datetime(2026, 12, 5, 12, 0, tzinfo=P.BERLIN)
     pruefe([k for k, _ in P.rechnung_erinnerungen(r, {("u", "k3")}, spaeter, {"u": {"rechnung|1|1"}}).get("u", [])] == ["rechnung|1|2"],
            "nach 60 Tagen die naechste Stufe")
+    # Fassung 352: wer "nach dem Spiel bezahlt" an hat, wird nur an
+    # zurueckgestellte Rechnungen erinnert.
+    pruefe(not P.rechnung_erinnerungen(r, {("u", "k3")}, jetzt, {}, auto={"u"}),
+           "nach dem Spiel bezahlt: keine Mahnung fuer gewoehnliche Rechnungen")
+    gehalten = [dict(r[0], felder={"offen_gehalten": True})]
+    pruefe([k for k, _ in P.rechnung_erinnerungen(gehalten, set(), jetzt, {}, auto={"u"}).get("u", [])] == ["rechnung|1|1"],
+           "zurueckgestellt: die Erinnerung kommt")
 
 
 def test_push_meldungen():

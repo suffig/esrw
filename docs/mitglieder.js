@@ -2612,6 +2612,7 @@ window.Mitglieder = (function () {
     // "Gespeichert ✓" ueber der Liste, ohne dass man etwas getan hatte.
     var leise = stillSpeichern || !!(aenderung && aenderung.herkunft && Object.keys(aenderung.herkunft).some(function (f) { return aenderung.herkunft[f]; }));
     var alt = einsaetze[spiel.kennung] || {};
+    if (aenderung && "bezahlt" in aenderung && !aenderung.bezahlt && alt.bezahlt && !stillSpeichern) rechnungWiederOffen(spiel.kennung);
     var zeile = Object.assign({
       user_id: session.user.id, kennung: spiel.kennung, beginn: spiel.beginn,
       liga: spiel.liga, paarung: spiel.paarung, halle: spiel.halle, rolle: spiel.rolle,
@@ -3049,7 +3050,7 @@ window.Mitglieder = (function () {
         // Das Nachtragen darf die Liste nicht mitreissen: ein Fehler darin
         // landete sonst im catch darunter, und die Seite zeigte gar keine
         // Rechnung mehr.
-        try { zahlungNachtragen(l); hakenNachtragen(l); } catch (e) { console.warn("Haken nachtragen:", e); }
+        try { zahlungNachtragen(l); hakenNachtragen(l); nachSpielBezahlen(l); } catch (e) { console.warn("Haken nachtragen:", e); }
         return rechnungListe;
       })
       .catch(function () {
@@ -3130,8 +3131,91 @@ window.Mitglieder = (function () {
     stillSpeichern = true;
     var n = 0;
     try { n = bezahltMarken(fehlt); } finally { stillSpeichern = false; }
-    if (n) kurzMeldung(n + (n === 1 ? " Haken" : " Haken") + " aus bezahlten Rechnungen wiederhergestellt ✓", "gut");
+    if (n) kurzMeldung(n + " Haken aus bezahlten Rechnungen wiederhergestellt ✓", "gut");
   }
+  // Fassung 352: Eine Rechnung gilt nach dem Spiel als bezahlt - so laeuft
+  // es meistens: der Verein zahlt am Spieltag in der Halle. Wer auf eine
+  // Ueberweisung wartet, stellt sie zurueck; das merkt sich die Rechnung
+  // (felder.offen_gehalten), sonst hakte der naechste Start sie wieder ab.
+  // Abschaltbar je Person (einstellungen.rechnung_auto).
+  function autoBezahltAn() { return ((profil && profil.einstellungen) || {}).rechnung_auto !== false; }
+  // Welche Rechnungen jetzt faellig sind, und mit welchem Tag. "beginnVon"
+  // liefert den Anstoss zu einer Kennung (oder null, wenn das Spiel gerade
+  // nicht geladen ist - dann zaehlt das Rechnungsdatum, und erst am Tag
+  // danach). Drei Stunden nach dem Anstoss ist das Spiel vorbei.
+  function nachDemSpiel(liste, beginnVon, jetzt) {
+    var heute = isoTag(jetzt), aus = [];
+    (liste || []).forEach(function (rg) {
+      if (!rg || rg.gezahlt_am || !("gezahlt_am" in rg) || (rg.felder && rg.felder.offen_gehalten)) return;
+      var spaet = null;
+      (rg.kennungen || []).forEach(function (k) {
+        var b = beginnVon(k);
+        if (b && !isNaN(b) && (!spaet || b > spaet)) spaet = b;
+      });
+      if (spaet) {
+        if (jetzt - spaet >= 3 * 3600000) aus.push({ rg: rg, datum: isoTag(spaet) });
+      } else if (rg.datum && String(rg.datum).slice(0, 10) < heute) {
+        aus.push({ rg: rg, datum: String(rg.datum).slice(0, 10) });
+      }
+    });
+    return aus;
+  }
+  // Nicht ueber zahlungSetzen(): das vergisst nach jeder Rechnung die
+  // Liste und laedt sie neu - und das Neuladen stiesse diesen Schritt
+  // wieder an, waehrend er noch laeuft. Hier wird die geladene Liste
+  // selbst nachgefuehrt und am Ende einmal neu gezeichnet.
+  var nachSpielLaeuft = false;
+  function nachSpielBezahlen(liste) {
+    // Ohne geladenes Profil ist die Einstellung unbekannt - nicht raten,
+    // sonst hakte ein frueher Start ab, was jemand abgeschaltet hat.
+    if (nachSpielLaeuft || !sb || !session || !profil || !autoBezahltAn() || !Object.keys(einsaetze || {}).length) return;
+    var karte = {};
+    alleSpiele().forEach(function (sp) { karte[sp.kennung] = sp; });
+    var faellig = nachDemSpiel(liste, function (k) {
+      var sp = karte[k] || karte[echteKennung(k)];
+      return sp ? new Date(sp.beginn) : null;
+    }, new Date());
+    if (!faellig.length) return;
+    nachSpielLaeuft = true;
+    var n = 0;
+    faellig.reduce(function (p, f) {
+      return p.then(function () {
+        return speichern(sb.from("rechnungen").update({ gezahlt_am: f.datum }).eq("id", f.rg.id)).then(function (r) {
+          if (r && r.error) return;
+          f.rg.gezahlt_am = f.datum; n++;
+          var wann = new Date(f.datum).toISOString();
+          stillSpeichern = true;
+          try {
+            bezahltMarken((f.rg.kennungen || []).filter(function (k) {
+              var e = einsatzZu(k); return !(e && e.bezahlt);
+            }).map(function (k) { return { kennung: k, bezahlt: wann }; }));
+          } finally { stillSpeichern = false; }
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      nachSpielLaeuft = false;
+      if (!n) return;
+      kurzMeldung(n === 1 ? "Rechnung nach dem Spiel als bezahlt vermerkt ✓"
+        : n + " Rechnungen nach dem Spiel als bezahlt vermerkt ✓", "gut");
+      if (inhalt && inhalt.isConnected) rendereAbrechnung();
+    }, function () { nachSpielLaeuft = false; });
+  }
+  // Ein Spiel von Hand wieder offen: haengt es an einer bezahlten
+  // Rechnung, ist die Rechnung es auch. Sonst holte hakenNachtragen() den
+  // Haken beim naechsten Start zurueck (bei einer Rechnung mit einem
+  // einzigen Spiel - dem Normalfall - immer). Die anderen Spiele darauf
+  // bleiben, wie sie sind.
+  function rechnungWiederOffen(k) {
+    var rg = rechnungZu(k) || rechnungZu(echteKennung(k));
+    if (!rg || !rg.gezahlt_am || !rg.id) return;
+    var f = Object.assign({}, rg.felder || {}, { offen_gehalten: true });
+    rg.gezahlt_am = null; rg.felder = f;
+    speichern(sb.from("rechnungen").update({ gezahlt_am: null, felder: f }).eq("id", rg.id));
+  }
+  // Rechnungen aus Fassungen vor den gespeicherten Feldern lassen sich
+  // nicht neu bauen. Seit 352 kann "felder" auch nur die Marke
+  // offen_gehalten tragen - das ist noch keine baubare Rechnung.
+  function rgBaubar(rg) { var f = rg && rg.felder; return !!(f && (f.zeilen || f.name || f.verein)); }
   // ... und dann gleich in der Datenbank nachtragen, damit Liste,
   // Startseite und Leiste dasselbe sagen. Datum: das letzte Abhaken.
   // Nur, wenn die Einsaetze schon da sind - sonst wuesste man es nicht.
@@ -4013,6 +4097,9 @@ window.Mitglieder = (function () {
       var nummer = h("input", { type: "text", class: "mg-feld", placeholder: "Rechnungsnummer wie auf dem PDF" });
       var datum = h("input", { type: "date", class: "mg-feld", value: isoTag(jetzt) });
       var bezahlt = h("input", { type: "checkbox" });
+      // Mit "nach dem Spiel bezahlt" ist das der Normalfall. Abgewaehlt
+      // heisst dann: zurueckgestellt - sonst hakte der naechste Start sie ab.
+      bezahlt.checked = autoBezahltAn();
       var info = h("p", { class: "meta", style: "margin:6px 0 0" });
       wahl.addEventListener("change", function () {
         var sp = spiele[Number(wahl.value)];
@@ -4038,6 +4125,7 @@ window.Mitglieder = (function () {
                     zeilen: f.zeilen, datum: f.datum, ort: f.ort, klasse: f.klasse,
                     pauschale: s.pauschale, zuschlag: s.zuschlag, klein: s.klein, absender: absenderAus(stamm) } };
         if (bezahlt.checked) zeile.gezahlt_am = zeile.datum;
+        else zeile.felder.offen_gehalten = true;
         los.disabled = true; los.textContent = "speichert …";
         speichern(sb.from("rechnungen").insert(zeile)).then(function (r) {
           if (r && r.error) {
@@ -4063,6 +4151,11 @@ window.Mitglieder = (function () {
   // Eine Rechnung als Karte: Verein, Nummer, Datum, Betrag, Stand - und
   // die drei Dinge, die man damit tut. "wahl" (optional) setzt ein
   // Kaestchen davor, fuer die Auswahl zum ZIP.
+  // Nach "Bezahlt" wird die Liste mehrmals neu gezeichnet (neu(), dann das
+  // Nachladen der Rechnungen). Eine Klasse an der alten Zeile ginge mit
+  // ihr verloren - also merken, welche Rechnung den Stempel aufgedrueckt
+  // bekommt, und das beim Zeichnen setzen.
+  var frischGestempelt = null;
   function rechnungVerlaufZeile(rg, wahl) {
     var zeile = h("div", {});
     function neu() {
@@ -4070,9 +4163,10 @@ window.Mitglieder = (function () {
       var bez = rechnungBezahlt(rg);
       zeile.className = "rg-zeile " + (bez ? "bezahlt" : "offen") + (wahl && wahl.an(rg) ? " gewaehlt" : "");
       var alter = Math.floor((new Date() - new Date(rg.datum)) / 86400000);
+      var gehalten = !!(rg.felder && rg.felder.offen_gehalten);
       var stand = rg.gezahlt_am ? "bezahlt " + new Date(rg.gezahlt_am).toLocaleDateString("de-DE")
         : bez ? "bezahlt"
-        : "offen" + (alter > 0 ? " · " + alter + (alter === 1 ? " Tag" : " Tage") : "");
+        : (gehalten ? "zurückgestellt" : "offen") + (alter > 0 ? " · " + alter + (alter === 1 ? " Tag" : " Tage") : "");
       var kopf = [];
       if (wahl) {
         var c = h("input", { type: "checkbox", "aria-label": "Rechnung " + rg.nummer + " auswählen" });
@@ -4082,22 +4176,32 @@ window.Mitglieder = (function () {
       }
       kopf.push(h("span", { class: "rg-text" }, [h("b", { text: rg.verein || (rg.felder && rg.felder.name) || "Verein" }),
         h("small", { text: "Nr. " + rg.nummer + " · " + new Date(rg.datum).toLocaleDateString("de-DE") })]));
+      // Bezahlt: der Stempel ist die Statuszeile. Ueber Betrag und Datum
+      // gelegt, war keins von beiden mehr lesbar (Fassung 352, Pane).
+      var gz = rg.gezahlt_am ? new Date(rg.gezahlt_am) : null;
       kopf.push(h("span", { class: "rg-betrag" }, [h("b", { text: euro(rg.betrag || 0) }),
-        h("small", { class: "rg-stand " + (bez ? "gut" : "warte"), text: stand })]));
+        h("small", { class: "rg-stand " + (bez ? "gut nur-vorlesen" : "warte"), text: stand }),
+        bez ? h("span", { class: "rg-stempel" + (frischGestempelt && frischGestempelt === rg.id ? " frisch" : ""), "aria-hidden": "true",
+          text: "Bezahlt" + (gz ? " " + gz.getDate() + "." + (gz.getMonth() + 1) + "." : "") }) : null].filter(Boolean)));
       zeile.appendChild(h("div", { class: "rg-kopf" }, kopf));
       var pdf = h("button", { type: "button", class: "rg-knopf", title: "Diese Rechnung noch einmal als PDF laden" },
         [ikone("i-laden"), " PDF"]);
       pdf.addEventListener("click", function () { rechnungNochmal(rg); });
       var eingang = h("button", { type: "button", class: "rg-knopf" + (bez ? "" : " rg-haupt"),
-        title: bez ? "Zahlungseingang zurücknehmen" : "Das Geld ist da" },
-        bez ? ["Doch offen"] : [ikone("i-check"), " Bezahlt"]);
+        title: bez ? "Noch kein Geld da: die Rechnung bleibt offen, bis du „Bezahlt“ tippst" : "Das Geld ist da" },
+        bez ? ["Zurückstellen"] : [ikone("i-check"), " Bezahlt"]);
       eingang.addEventListener("click", function () {
         var warOffen = !bez;
         eingang.disabled = true;
         zahlungSetzen(rg, warOffen ? isoTag(new Date()) : null).then(function (ok) {
           eingang.disabled = false;
           if (!ok) return;
-          kurzMeldung(warOffen ? "Rechnung " + rg.nummer + " ist bezahlt ✓" : "Eingang zurückgenommen.", warOffen ? "gut" : "");
+          kurzMeldung(warOffen ? "Rechnung " + rg.nummer + " ist bezahlt ✓"
+            : "Zurückgestellt – bleibt offen, bis du „Bezahlt“ tippst.", warOffen ? "gut" : "");
+          if (warOffen) {
+            frischGestempelt = rg.id;
+            setTimeout(function () { if (frischGestempelt === rg.id) frischGestempelt = null; }, 1500);
+          }
           neu();
         });
       });
@@ -4155,8 +4259,8 @@ window.Mitglieder = (function () {
   // Feldern lassen sich nicht neu bauen - sie stehen nur in der Liste.
   function rechnungenAlsZip(liste, dateiname, knopf) {
     if (!liste || !liste.length) return Promise.resolve();
-    var mit = liste.filter(function (rg) { return !!rg.felder; });
-    var ohne = liste.filter(function (rg) { return !rg.felder; });
+    var mit = liste.filter(rgBaubar);
+    var ohne = liste.filter(function (rg) { return !rgBaubar(rg); });
     var vorher = knopf ? Array.prototype.slice.call(knopf.childNodes) : null;
     if (knopf) knopf.disabled = true;
     var dateien = [], namen = {}, dateiVon = {};
@@ -4216,7 +4320,14 @@ window.Mitglieder = (function () {
              tage: aeltester ? Math.floor((new Date() - aeltester) / 86400000) : 0 };
   }
   function zahlungSetzen(rg, datum) {
-    return speichern(sb.from("rechnungen").update({ gezahlt_am: datum }).eq("id", rg.id))
+    // Von Hand zurueckgestellt heisst: bleibt offen, auch nach dem Spiel
+    // (nachSpielBezahlen). Von Hand bezahlt hebt das wieder auf.
+    var aenderung = { gezahlt_am: datum }, f = Object.assign({}, rg.felder || {});
+    if (!datum !== !!f.offen_gehalten) {
+      if (datum) delete f.offen_gehalten; else f.offen_gehalten = true;
+      aenderung.felder = f;
+    }
+    return speichern(sb.from("rechnungen").update(aenderung).eq("id", rg.id))
       .then(function (r) {
         if (r && r.error) {
           meldung(fehlerText(r.error) + (/gezahlt_am/.test(r.error.message || "")
@@ -4224,6 +4335,7 @@ window.Mitglieder = (function () {
           return false;
         }
         rg.gezahlt_am = datum;
+        if (aenderung.felder) rg.felder = aenderung.felder;
         rechnungenVergessen();     // damit Übersicht und Leiste neu rechnen
         // Die Spiele dieser Rechnung gehen mit: eingegangenes Geld
         // heisst, dass sie durch sind. Nimmt jemand den Eingang
@@ -5301,7 +5413,7 @@ window.Mitglieder = (function () {
   // Aus einer notierten Rechnung dasselbe PDF noch einmal bauen.
   function rechnungNochmal(rg) {
     var f = rg.felder;
-    if (!f) { meldung("Diese Rechnung stammt aus einer alten Fassung, bitte neu ausfüllen.", "warn"); return; }
+    if (!rgBaubar(rg)) { meldung("Diese Rechnung stammt aus einer alten Fassung, bitte neu ausfüllen.", "warn"); return; }
     kurzMeldung("Rechnung " + rg.nummer + " wird gebaut …", "");
     ladeRechnung().then(function (R) {
       return rechnungBlob(rg, R).then(function (blob) {
@@ -6070,6 +6182,21 @@ window.Mitglieder = (function () {
         h("small", { text: "Zuschlag für landesverbandsübergreifende Einsätze in RL und 2. Frauenliga, nur auf Anforderung" })])]);
   }
 
+  function autoBezahltSchalter() {
+    var haken = h("input", { type: "checkbox" });
+    haken.checked = autoBezahltAn();
+    haken.addEventListener("change", function () {
+      einstellungenSpeichern({ rechnung_auto: haken.checked }).then(function (ok) {
+        if (!ok) { haken.checked = !haken.checked; meldung("Konnte nicht gespeichert werden.", "warn"); return; }
+        if (haken.checked && rechnungListe) nachSpielBezahlen(rechnungListe);
+        rendereAbrechnung();
+      });
+    });
+    return h("label", { class: "mg-check mg-einst-check" }, [haken,
+      h("span", {}, [h("b", { text: "Rechnungen nach dem Spiel als bezahlt" }),
+        h("small", { text: "Der Verein zahlt am Spieltag. Wartest du auf eine Überweisung, tippe an der Rechnung „Zurückstellen“." })])]);
+  }
+
   function abrechnungEinstellungen(spiele) {
     var einfach = (profil.km_modell || "einfach") === "einfach";
     var modus = profil.verpflegung_modus || "aus";
@@ -6160,6 +6287,7 @@ window.Mitglieder = (function () {
       h("h4", { class: "mg-einst-titel", text: "Verpflegung" }), vKnoepfe,
       h("h4", { class: "mg-einst-titel", text: "Darstellung der Liste" }), darst,
       h("h4", { class: "mg-einst-titel", text: "Gebühren" }), gebuehrenBlatt(), uebergreifendSchalter(),
+      h("h4", { class: "mg-einst-titel", text: "Rechnungen" }), autoBezahltSchalter(),
       h("p", { class: "meta", text: "In „Prüfen“ bleiben es Karten, der Hinweis zur Gebührenordnung steht nur dort." }),
       h("p", { class: "meta", text: "Kilometersätze ändern: Einstellungen → Profil. Ob das für dich passt, sagt dir dein Steuerberater." })]);
   }
@@ -6948,10 +7076,51 @@ window.Mitglieder = (function () {
     ];
   }
 
+  // Fassung 352: die drei Schritte als ein Band. Jedes gespielte Spiel
+  // steht in genau einem Abschnitt, in der Reihenfolge der Knoepfe
+  // darueber; gruen am Ende ist das Ziel. Die Reihenfolge der Abfrage ist
+  // die Rangfolge: abgehakt schlaegt alles, eine Luecke schlaegt die
+  // geschriebene Rechnung (so steht das Spiel auch in der Liste).
+  function wegBand(spiele, jetzt) {
+    var z = { pruefen: 0, abrechnen: 0, geld: 0, erledigt: 0, gesamt: 0 };
+    jetzt = jetzt || new Date();
+    (spiele || []).forEach(function (sp) {
+      if (new Date(sp.beginn) >= jetzt) return;
+      z.gesamt++;
+      if (istErledigt(sp)) z.erledigt++;
+      else if (zuPruefen(sp)) z.pruefen++;
+      else if (hatRechnung(sp)) z.geld++;
+      else z.abrechnen++;
+    });
+    return z;
+  }
+  function bandZeichnen(el, spiele) {
+    if (!el) return;
+    leeren(el);
+    var z = wegBand(spiele);
+    // Ohne Rechnungsliste stuende jedes Spiel unter "Abrechnen" - lieber
+    // kurz nichts als eine falsche Linie.
+    el.hidden = !z.gesamt || !aufRechnung;
+    if (el.hidden) return;
+    var leiste = h("div", { class: "mg-wegband-leiste", "aria-hidden": "true" });
+    [["pruefen", z.pruefen], ["abrechnen", z.abrechnen], ["geld", z.geld], ["erledigt", z.erledigt]].forEach(function (t) {
+      if (!t[1]) return;
+      var teil = h("i", { class: "teil-" + t[0] });
+      teil.style.flexGrow = String(t[1]);
+      leiste.appendChild(teil);
+    });
+    el.appendChild(leiste);
+    var anteil = Math.round(z.erledigt * 100 / z.gesamt);
+    el.appendChild(h("small", { class: "mg-wegband-text", text: z.erledigt === z.gesamt
+      ? (z.gesamt === 1 ? "Das gespielte Spiel ist erledigt ✓" : "Alle " + z.gesamt + " gespielten Spiele erledigt ✓")
+      : z.erledigt + " von " + z.gesamt + (z.gesamt === 1 ? " gespieltem Spiel" : " gespielten Spielen") + " erledigt · " + anteil + " %" }));
+  }
+
   function stufenZahlenNachfuehren() {
     if (!inhalt || !inhalt.isConnected) return;
     var spiele = saisonSpiele(gewaehlteSaison);
     var wz = wegZahlen(spiele);
+    bandZeichnen(inhalt.querySelector(".mg-wegband"), spiele);
     Array.prototype.forEach.call(inhalt.querySelectorAll(".mg-weg .mg-schritt"), function (b, i) {
       if (!wz[i]) return;
       var z = b.querySelector(".zahl"), was = b.querySelector(".was");
@@ -6992,6 +7161,9 @@ window.Mitglieder = (function () {
     leeren(inhalt);
     var spiele = saisonSpiele(gewaehlteSaison);
     rechnungsstandLaden();
+    // Auch hier, nicht nur nach dem Laden der Liste: kam die Liste vor dem
+    // Profil, hat nachSpielBezahlen() dort noch nichts getan.
+    if (rechnungListe) nachSpielBezahlen(rechnungListe);
     // In der Eintrage-Stufe liegen die Felder offen; sonst die Karten,
     // die mehr zeigen als drei Zahlen.
     // Frueher: in der Eintrage-Stufe die Zeilen, sonst die Karten. Seit
@@ -7153,15 +7325,19 @@ window.Mitglieder = (function () {
       fehlendesNachtragen(spiele).then(function () { rendereAbrechnung(); },
         function (e) { meldung("Aktualisieren fehlgeschlagen: " + fehlerText(e), "warn"); rendereAbrechnung(); });
     });
+    var band = h("div", { class: "mg-wegband" });
+    bandZeichnen(band, spiele);
     inhalt.appendChild(h("div", { class: "mg-abrechnung-kopf" }, [
-      h("div", { class: "mg-kopfzeile" }, [saisonWahl, neuLaden, zahnrad]), chips]));
+      h("div", { class: "mg-kopfzeile" }, [saisonWahl, neuLaden, zahnrad]), chips, band]));
     // Fassung 341: was die drei Schritte bedeuten, einmal in je einem Satz.
     // Danach weiss man es; die Erklaerung steht auch im title der Knoepfe.
     if (!(ctx && ctx.lesen && ctx.lesen("weg-erklaert"))) {
       var erkl = h("div", { class: "karte mg-weg-erklaerung" }, [
         h("p", {}, [h("b", { text: "Prüfen: " }), "Die App rechnet Betrag und Kilometer vor, du schaust drüber."]),
         h("p", {}, [h("b", { text: "Abrechnen: " }), "Für geprüfte Spiele die Rechnung an den Verein schreiben."]),
-        h("p", {}, [h("b", { text: "Geld: " }), "Die Rechnung ist raus. Abhaken, sobald das Geld da ist."]),
+        h("p", {}, [h("b", { text: "Geld: " }), autoBezahltAn()
+          ? "Nach dem Spiel gilt die Rechnung als bezahlt. Fehlt das Geld noch, an der Rechnung „Zurückstellen“."
+          : "Die Rechnung ist raus. Abhaken, sobald das Geld da ist."]),
         h("button", { type: "button", class: "textknopf", text: "Verstanden", onclick: function () {
           if (ctx && ctx.schreiben) ctx.schreiben("weg-erklaert", "1");
           erkl.remove();
@@ -15825,6 +16001,7 @@ window.Mitglieder = (function () {
     doppelteGruppen: doppelteGruppen, gespielt: gespielt, gruppenSchluessel: gruppenSchluessel,
     rechnungBezahlt: rechnungBezahlt, rechnungenOffenSumme: rechnungenOffenSumme,
     fehlendeHaken: fehlendeHaken, hakenAusCache: hakenAusCache, rechnungenLaden: rechnungenLaden,
+    nachDemSpiel: nachDemSpiel, wegBand: wegBand, rgBaubar: rgBaubar,
     rechnungenVergessen: rechnungenVergessen,
     vereinHaupt: vereinHaupt, vereinKanon: vereinKanon, vereinAnschrift: vereinAnschrift, hallenVorschlag: hallenVorschlag,
     keinVerein: keinVerein, vereinAliaseSetzen: vereinAliaseSetzen, vereinNaechster: vereinNaechster,

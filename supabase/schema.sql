@@ -2398,8 +2398,12 @@ insert into public.funktionen (schluessel, aktiv) values ('design', false)
 -- Abschnitt nach. Danach bleibt der Schalter unter Betreiber der Weg
 -- zurueck; ein spaeteres Abschalten ueberschreibt das hier nicht, weil
 -- der Abschnitt nur einmal von Hand laeuft.
+-- Fassung 352: "do nothing" statt "do update". Der Abschnitt laeuft
+-- eben nicht nur einmal - jedes Einspielen schaltete den Schalter wieder
+-- an und setzte "geaendert" neu (gefunden beim Bau des Waechters, v80). Die
+-- App liest "design" seit Fassung 204 nicht mehr.
 insert into public.funktionen (schluessel, aktiv) values ('design', true)
-  on conflict (schluessel) do update set aktiv = true, geaendert = now();
+  on conflict (schluessel) do nothing;
 
 
 -- ======================================================================
@@ -3904,3 +3908,23 @@ begin
 end $$;
 revoke all on function public.spiele_zusammenfuehren(text, text) from public;
 grant execute on function public.spiele_zusammenfuehren(text, text) to authenticated;
+
+
+-- ======================================================================
+-- v80: Schema-Waechter (Fassung 352) - keine Aenderung an der Datenbank
+-- ======================================================================
+-- Dieser Abschnitt aendert nichts; er haelt fest, wer seit v79 aufpasst.
+-- sicherung_probe.py spielt sonntags die neueste Sicherung in eine
+-- Wegwerf-Postgres ein und danach diese Datei noch ZWEIMAL darueber:
+--
+--   1. Mal  so wie der Betreiber beim naechsten Einspielen - was sich
+--           dabei aendert, steht nur im Protokoll (eine Reparatur wie in
+--           v79 darf das einmal).
+--   2. Mal  muss ein Nullschritt sein. Aendert sich eine Tabelle (Zeilen,
+--           Inhalt oder Spalten), sucht die Probe die Anweisung, die es
+--           war, und legt ein Issue an. Ebenso fuer Anweisungen, die beim
+--           Wiederholen scheitern.
+--
+-- Ein Fall fuer ihn waere v50 gewesen: "on conflict do update set aktiv
+-- = true, geaendert = now()" schaltete das Design bei jedem Einspielen
+-- wieder an (seit Fassung 352 "do nothing").

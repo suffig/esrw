@@ -17,6 +17,11 @@ wegwirft:
      Fremdschluesseln und Triggern, wie beim echten Zurueckspielen in
      eine leere Datenbank.
   4. Je Tabelle: stehen so viele Zeilen drin wie in der Sicherung?
+  5. Schema-Waechter (Fassung 352): schema.sql noch zweimal ueber die
+     Daten. Das erste Mal ist das naechste echte Einspielen und darf
+     etwas tun (eine Reparatur wie v79). Das zweite Mal muss ein
+     Nullschritt sein - bis Fassung 351 loeschte jedes Einspielen alle
+     Haken (v18: drop column bezahlt), und niemand sah es am Schema.
 
 Schlaegt etwas fehl, schreibt das Skript sicherung_alarm.txt; der
 Workflow macht daraus ein Issue (GitHub schickt dafuer eine E-Mail).
@@ -31,6 +36,7 @@ import glob
 import io
 import json
 import os
+import re
 import sys
 
 import tresor
@@ -122,6 +128,120 @@ def anweisungen(text):
     return aus
 
 
+def kopf(anweisung):
+    return " ".join(anweisung.split())[:90]
+
+
+def einspielen(db, schema):
+    """Jede Anweisung fuer sich; was scheitert, kommt als (Kopf, Fehler)
+    zurueck. Autocommit: eine gescheiterte haelt die naechste nicht auf."""
+    fehler = []
+    for a in anweisungen(schema):
+        try:
+            db.execute(a)
+        except Exception as e:
+            fehler.append((kopf(a), str(e).splitlines()[0][:140]))
+    return fehler
+
+
+def fingerabdruck(db, name):
+    """Spalten (Name und Typ in Reihenfolge), Zeilenzahl und eine Pruefsumme
+    ueber alle Zeilen. Die Zeilen werden nach ihrer eigenen Pruefsumme
+    sortiert - die Reihenfolge auf der Platte ist kein Inhalt. Eine
+    Spalte, die verschwindet und leer wiederkommt (v18/v41), aendert
+    beides: die Spaltenfolge und jede Zeile."""
+    spalten = db.execute(
+        "select coalesce(string_agg(column_name || ':' || data_type, ',' order by ordinal_position), '') "
+        "from information_schema.columns where table_schema = 'public' and table_name = %s", (name,)).fetchone()[0]
+    n, summe = db.execute(
+        'select count(*), coalesce(md5(string_agg(md5(t::text), \'\' order by md5(t::text))), \'\') '
+        'from public."%s" t' % name).fetchone()
+    return (spalten, n, summe)
+
+
+def fingerabdruecke(db):
+    namen = [r[0] for r in db.execute(
+        "select table_name from information_schema.tables "
+        "where table_schema = 'public' and table_type = 'BASE TABLE' order by 1").fetchall()]
+    return {n: fingerabdruck(db, n) for n in namen}
+
+
+def unterschiede(vorher, nachher):
+    aus = []
+    for n in sorted(set(vorher) | set(nachher)):
+        a, b = vorher.get(n), nachher.get(n)
+        if a == b:
+            continue
+        if a is None:
+            aus.append("%s: neu angelegt" % n)
+        elif b is None:
+            aus.append("%s: verschwunden" % n)
+        elif a[0] != b[0]:
+            aus.append("%s: Spalten geaendert" % n)
+        elif a[1] != b[1]:
+            aus.append("%s: %d statt %d Zeilen" % (n, b[1], a[1]))
+        else:
+            aus.append("%s: Inhalt geaendert (%d Zeilen)" % (n, b[1]))
+    return aus
+
+
+def schema_waechter(db, schema, leer_fehler):
+    """Schritt 5. Gibt die Befunde zurueck - leer heisst bestanden."""
+    # Wie beim echten Einspielen: mit Triggern (die Sicherung kam ohne).
+    db.execute("set session_replication_role = origin")
+    leer_koepfe = set(k for k, _f in leer_fehler)
+    befunde = []
+
+    vor = fingerabdruecke(db)
+    erste = einspielen(db, schema)
+    mitte = fingerabdruecke(db)
+    naechstes = unterschiede(vor, mitte)
+    print("\nSchema-Waechter: das naechste Einspielen aendert %s"
+          % ("nichts." if not naechstes else "%d Tabelle(n):" % len(naechstes)))
+    for u in naechstes:
+        print("  - " + u)
+    for k, f in erste:
+        if k not in leer_koepfe:
+            befunde.append("scheitert auf den echten Daten: %s -> %s" % (k, f))
+
+    zweite = einspielen(db, schema)
+    nach = fingerabdruecke(db)
+    erste_koepfe = set(k for k, _f in erste)
+    for k, f in zweite:
+        if k not in erste_koepfe:
+            befunde.append("scheitert beim Wiederholen: %s -> %s" % (k, f))
+    geaendert = [n for n in sorted(set(mitte) | set(nach)) if mitte.get(n) != nach.get(n)]
+    for u in unterschiede(mitte, nach):
+        befunde.append("zweites Einspielen veraendert " + u)
+
+    # Wer war es? Ein drittes Mal, und nach jeder Anweisung, die eine der
+    # Tabellen nennt, deren Abdruck neu gerechnet. Was nur beim ersten Mal
+    # wirkt (ein Recht, das schon wieder da ist), findet das nicht mehr -
+    # dann steht nur die Tabelle im Befund.
+    if geaendert:
+        stand = {n: fingerabdruck(db, n) for n in geaendert if n in nach}
+        muster = {n: re.compile(r"\b%s\b" % re.escape(n)) for n in stand}
+        for a in anweisungen(schema):
+            betrifft = [n for n in stand if muster[n].search(a)]
+            try:
+                db.execute(a)
+            except Exception:
+                continue
+            for n in betrifft:
+                neu = fingerabdruck(db, n)
+                if neu != stand[n]:
+                    befunde.append("  %s <- %s" % (n, kopf(a)))
+                    stand[n] = neu
+
+    if befunde:
+        print("\nSchema-Waechter: %d Befund(e):" % len(befunde))
+        for b in befunde:
+            print("  - " + b)
+    else:
+        print("Schema-Waechter: zweites Einspielen ist ein Nullschritt.")
+    return befunde
+
+
 def alarm(titel, text):
     try:
         with io.open(ALARM, "w", encoding="utf-8") as f:
@@ -150,15 +270,12 @@ def main():
     import psycopg
     with io.open(SCHEMA, encoding="utf-8") as f:
         schema = f.read()
-    schema_fehler, probleme = [], []
+    schema_fehler, probleme, waechter = [], [], []
     with psycopg.connect(dsn, autocommit=True) as db:
         for a in anweisungen(PLATZHALTER):
             db.execute(a)
-        for a in anweisungen(schema):
-            try:
-                db.execute(a)
-            except Exception as e:
-                schema_fehler.append("%s ... -> %s" % (" ".join(a.split())[:90], str(e).splitlines()[0][:140]))
+        leer_fehler = einspielen(db, schema)
+        schema_fehler = ["%s ... -> %s" % (k, f) for k, f in leer_fehler]
         # Wie beim echten Zurueckspielen in eine leere Datenbank: erst
         # alles hinein, Fremdschluessel und Trigger schweigen dabei.
         db.execute("set session_replication_role = replica")
@@ -183,17 +300,28 @@ def main():
             print("  %-24s %6d in der Sicherung, %6d eingespielt%s" % (name, len(zeilen), n, "" if ok else "  <- ABWEICHUNG"))
             if not ok:
                 probleme.append("%s: %d in der Sicherung, %d eingespielt" % (name, len(zeilen), n))
+        try:
+            waechter = schema_waechter(db, schema, leer_fehler)
+        except Exception as e:
+            waechter = ["Waechter selbst gescheitert: %s" % str(e).splitlines()[0][:160]]
 
     if schema_fehler:
         print("\n%d Anweisung(en) aus schema.sql liefen hier nicht (meist Supabase-Eigenes):" % len(schema_fehler))
         for z in schema_fehler[:40]:
             print("  - " + z)
-    if probleme:
-        alarm("Sicherungsprobe: %d Tabelle(n) liessen sich nicht zurueckspielen" % len(probleme),
-              "Probe mit %s.\n\n%s\n\nSiehe den Lauf \"Sicherung probeweise zurueckspielen\" in GitHub Actions."
-              % (os.path.basename(neueste), "\n".join("  * " + p for p in probleme)))
+    if probleme or waechter:
+        teile = []
+        if probleme:
+            teile.append("Zurueckspielen:\n" + "\n".join("  * " + p for p in probleme))
+        if waechter:
+            teile.append("Schema-Waechter - schema.sql ist beim Wiederholen kein Nullschritt "
+                         "(siehe CLAUDE.md, Abschnitt Schema):\n" + "\n".join("  * " + w for w in waechter))
+        titel = ("Sicherungsprobe: %d Tabelle(n) liessen sich nicht zurueckspielen" % len(probleme)) if probleme \
+            else "Schema-Waechter: Einspielen von schema.sql veraendert beim Wiederholen Daten"
+        alarm(titel, "Probe mit %s.\n\n%s\n\nSiehe den Lauf \"Sicherung probeweise zurueckspielen\" in GitHub Actions."
+              % (os.path.basename(neueste), "\n\n".join(teile)))
         return 1
-    print("\nProbe bestanden: alle %d Tabellen mit allen Zeilen zurueckgespielt." % len(tabellen))
+    print("\nProbe bestanden: alle %d Tabellen mit allen Zeilen zurueckgespielt, Schema wiederholbar." % len(tabellen))
     return 0
 
 

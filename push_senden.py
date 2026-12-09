@@ -773,16 +773,24 @@ def euro_text(betrag):
     return ("%.2f" % float(betrag or 0)).replace(".", ",") + " €"
 
 
-def rechnung_erinnerungen(rechnungen, bezahlt, jetzt, schon, ab_tagen=30):
+def rechnung_erinnerungen(rechnungen, bezahlt, jetzt, schon, ab_tagen=30, auto=None):
     """Offene Rechnungen ohne Zahlungseingang seit ab_tagen Tagen: je Rechnung
     eine Nachricht, hoechstens einmal je ab_tagen (der Schluessel enthaelt
     die Stufe: 30, 60, 90 Tage). bezahlt ist eine Menge (user_id, kennung)
     der abgehakten Spiele - sind alle Spiele einer Rechnung abgehakt, ist
     sie bezahlt, auch wenn gezahlt_am noch fehlt (das traegt erst die App
-    beim naechsten Oeffnen nach). Liefert {user_id: [(schluessel, nutzlast)]}."""
+    beim naechsten Oeffnen nach). Liefert {user_id: [(schluessel, nutzlast)]}.
+
+    auto (Fassung 352): die user_ids, bei denen eine Rechnung nach dem
+    Spiel als bezahlt gilt. Die App vermerkt das erst beim Oeffnen - wer
+    einen Monat nicht hineinsah, bekaeme sonst eine Mahnung fuer eine
+    Rechnung, die er selbst als bezahlt fuehrt. Bei ihnen zaehlt nur, was
+    von Hand zurueckgestellt ist (felder.offen_gehalten)."""
     raus = {}
     for r in rechnungen or []:
         if r.get("gezahlt_am") or not r.get("user_id"):
+            continue
+        if auto and r["user_id"] in auto and not ((r.get("felder") or {}).get("offen_gehalten")):
             continue
         try:
             datum = datetime.fromisoformat(str(r.get("datum"))[:10]).date()
@@ -1240,7 +1248,7 @@ def main():
     if an("abrechnung") and 9 <= jetzt.hour < 20:
         try:
             grenze = (jetzt - timedelta(days=30)).date().isoformat()
-            offen = api(url, service, "rechnungen?select=id,user_id,nummer,verein,betrag,datum,kennungen,gezahlt_am"
+            offen = api(url, service, "rechnungen?select=id,user_id,nummer,verein,betrag,datum,kennungen,gezahlt_am,felder"
                         "&gezahlt_am=is.null&datum=lte." + grenze) or []
             offen = [r for r in offen if r.get("user_id") in profil_von and
                      ((profil_von[r["user_id"]].get("einstellungen") or {}).get("pushabrechnung")) != "0"]
@@ -1252,7 +1260,9 @@ def main():
                 schon_r = {}
                 for g in frueher:
                     schon_r.setdefault(g["user_id"], set()).add(g["schluessel"])
-                for uid, liste in rechnung_erinnerungen(offen, bezahlt, jetzt, schon_r).items():
+                auto = {u for u in uids
+                        if (profil_von[u].get("einstellungen") or {}).get("rechnung_auto") is not False}
+                for uid, liste in rechnung_erinnerungen(offen, bezahlt, jetzt, schon_r, auto=auto).items():
                     nachrichten.setdefault(uid, []).extend(liste)
         except Exception as e:
             print("Push: Rechnungserinnerung nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)

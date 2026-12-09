@@ -287,3 +287,10 @@ Vor dem Freigeben:
 ```bash
 grep -nE "^(update|delete|alter table .* drop column)" supabase/schema.sql
 ```
+
+Seit Fassung 352 prüft das auch der **Schema-Wächter** in
+`sicherung_probe.py` (sonntags, `sicherung-probe.yml`): nach dem
+Zurückspielen der Sicherung läuft `schema.sql` noch zweimal darüber, und
+das zweite Mal muss jede Tabelle unverändert lassen. Sonst entsteht ein
+Issue mit der Anweisung, die es war. `on conflict … do update set …
+= now()` fällt dort genauso auf wie ein `update` ohne Bedingung.

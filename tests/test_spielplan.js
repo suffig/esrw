@@ -1490,6 +1490,12 @@ gleich(P.saisonMotiv(new Date(2027, 2, 1)).schluessel, "playoffs-2027", "1. Maer
 gleich(P.saisonMotiv(new Date(2027, 3, 15)).art, "playoffs", "15. April noch Playoffs");
 pruefe(P.saisonMotiv(new Date(2027, 3, 16)) === null, "16. April vorbei");
 
+// Fassung 352: Binde im Kalendertitel
+gleich(P.kalTitelRolle("HSR", { rolle: true, binde: true }), "🟥 ", "Kalender: rote Binde");
+gleich(P.kalTitelRolle("LSR", { rolle: true, binde: true }), "▦ ", "Kalender: gestreift");
+gleich(P.kalTitelRolle("SR", { rolle: true, binde: false }), "SR · ", "Kalender: Binde aus");
+gleich(P.kalTitelRolle("HSR", { rolle: false, binde: true }), "", "Kalender: Rolle aus");
+
 console.log("Alle Pruefungen bestanden.");
 // app.js laesst Zeitgeber laufen (Standzeile, Wetter). Ohne das hier
 // haengt Node, bis sie von selbst aufhoeren - und das tun sie nicht.

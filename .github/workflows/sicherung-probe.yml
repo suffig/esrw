@@ -5,6 +5,10 @@ name: Sicherung probeweise zurueckspielen
 # danach weggeworfen - die laufende Datenbank bei Supabase wird nicht
 # angefasst. Geht etwas schief, entsteht ein Issue mit dem Label
 # "sicherung", wie beim Alarm der taeglichen Sicherung.
+#
+# Seit Fassung 352 steckt hier auch der Schema-Waechter: schema.sql wird
+# danach noch zweimal ueber die Daten gespielt, und das zweite Mal darf
+# nichts mehr aendern (sicherung_probe.py, schema_waechter()).
 on:
   schedule:
     - cron: "41 4 * * 0"     # sonntags frueh, UTC

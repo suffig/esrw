@@ -6458,6 +6458,7 @@
       if (knopf) { knopf.disabled = false; knopf.textContent = "Strecke"; }
       if (!r) { toast("Die Strecke ließ sich gerade nicht berechnen.", "warn"); return; }
       var L = window.L, m = mitfahrKarte;
+      if (!m) return;   // die Seite ist inzwischen neu gezeichnet
       if (mitfahrEbene) mitfahrEbene.remove();
       mitfahrEbene = L.layerGroup().addTo(m);
       if (r.direkt.weg.length) L.polyline(r.direkt.weg, { color: "#6b7280", weight: 3, dashArray: "6 8", opacity: .85 }).addTo(mitfahrEbene);
@@ -6625,6 +6626,7 @@
           alle.push([w.lat, w.lon]);
         }); });
         function einpassen2() {
+          if (mitfahrKarte !== m) return;   // neu gezeichnet: diese Karte ist weg
           m.invalidateSize();
           var kern = kernPunkte(alle);
           if (kern.length > 1) m.fitBounds(kern, { padding: [24, 24], maxZoom: 11 }); else if (alle.length) m.setView(alle[0], 10);
@@ -9236,6 +9238,11 @@
         });
       }
       function fertig(heim) {
+        // Die Heimat kommt aus einem Promise. Wer bis dahin weitergeblaettert
+        // hat (Karte -> Pucks), hat diese Karte schon entfernt; fitBounds
+        // warf dann in Leaflet, und das .catch unten rief fertig() gleich
+        // noch einmal (Fassung 352, Hash-Durchlauf).
+        if (karteObjekt !== m) return;
         if (heim) {
           var hm = L.circleMarker([heim.lat, heim.lon], { radius: 8, color: "#fff", fillColor: "#d97706", fillOpacity: 1, weight: 3 }).addTo(m).bindPopup("Zuhause");
           [25, 50].forEach(function (km) { L.circle([heim.lat, heim.lon], { radius: km * 1000, color: "#d97706", weight: 1, fill: false, dashArray: "4 6" }).addTo(m); });
@@ -9254,6 +9261,7 @@
         // Erst Groesse melden, dann einpassen - sonst rechnet Leaflet mit einem
         // Kasten von 0 Pixeln und zeigt halb Europa.
         function einpassen() {
+          if (karteObjekt !== m) return;
           kartenHoeheSetzen(div);
           m.invalidateSize();
           if (nah.length) m.fitBounds(nah, { padding: [24, 24], maxZoom: 11 }); else m.setView([51.4, 7.3], 8);
@@ -9351,7 +9359,7 @@
   }
   function icsEvent(s, sk) {
     var w = kalenderEinst(), z = kalenderZeiten(s, sk, w), zeilen = [];
-    var titel = (w.rolle && s.rolle ? s.rolle + " · " : "") + (w.liga && s.liga ? s.liga + ": " : "") + s.paarung + (w.halle && s.halle ? " · " + s.halle : "");
+    var titel = kalTitelRolle(s.rolle, w) + (w.liga && s.liga ? s.liga + ": " : "") + s.paarung + (w.halle && s.halle ? " · " + s.halle : "");
     zeilen.push("BEGIN:VEVENT", "UID:abfahrt-" + icsZeit(z.treff) + "-" + s.paarung.replace(/[^a-z0-9]/gi, "").slice(0, 30) + "@einteilungen",
       "DTSTAMP:" + icsZeit(new Date()), "DTSTART:" + icsZeit(z.start), "DTEND:" + icsZeit(z.ende),
       "SUMMARY:" + icsText(titel),
@@ -9956,8 +9964,16 @@
   // (profile.einstellungen.kalender) und esrw_ical.py liest sie beim
   // naechsten Lauf. Sichtbar wird eine Aenderung also erst, wenn der
   // Kalender das naechste Mal nachsieht.
-  var KAL_STANDARD = { rolle: true, liga: true, halle: false, gespann: false,
+  var KAL_STANDARD = { rolle: true, binde: true, liga: true, halle: false, gespann: false,
                        beginn: "treffpunkt", ende: "spiel", alarme: ["-PT1H"] };
+  // Fassung 352: die Rolle als Binde, wie an den Gespann-Chips. Dieselbe
+  // Tafel steht als BINDE in esrw_ical.py - das Abo baut der Workflow.
+  var KAL_BINDE = { HSR: "🟥", SR: "▦", LSR: "▦", "(L)SR": "▦" };
+  function kalTitelRolle(rolle, w) {
+    if (!w.rolle || !rolle) return "";
+    if (w.binde && KAL_BINDE[rolle]) return KAL_BINDE[rolle] + " ";
+    return rolle + " · ";
+  }
   function kalenderEinst() {
     var g = {};
     try { g = JSON.parse(lesen("kalender") || "{}") || {}; } catch (e) {}
@@ -9982,7 +9998,7 @@
     box.innerHTML = "";
     var w = kalenderEinst();
     var teile = [];
-    if (w.rolle) teile.push("Rolle");
+    if (w.rolle) teile.push(w.binde ? "Rolle als Binde" : "Rolle");
     if (w.liga) teile.push("Liga");
     if (w.halle) teile.push("Halle");
     if (w.gespann) teile.push("Gespann");
@@ -10013,11 +10029,10 @@
     vorschau.className = "meta kal-vorschau";
     function vorschauBauen() {
       var teile = [];
-      if (w.rolle) teile.push("(L)SR");
       teile.push((w.liga ? "U13 RLB: " : "") + "Herforder EV – Krefelder EV");
       if (w.halle) teile.push("Eishalle Herford");
       if (w.gespann) teile.push("mit Menzel, Hofer");
-      vorschau.textContent = teile.join(" · ");
+      vorschau.textContent = kalTitelRolle("HSR", w) + teile.join(" · ");
     }
 
     function schalter(schluessel, titel, erklaerung) {
@@ -10037,7 +10052,8 @@
     box.appendChild(kopf);
     vorschauBauen();
     box.appendChild(vorschau);
-    schalter("rolle", "Deine Rolle", "„(L)SR“ vorneweg");
+    schalter("rolle", "Deine Rolle", "vorneweg im Titel");
+    schalter("binde", "Rolle als Binde", "🟥 Hauptschiedsrichter, ▦ Schiedsrichter und Linienrichter – statt „HSR“ oder „SR“");
     schalter("liga", "Liga", "„U13 RLB:“ vor der Paarung");
     schalter("halle", "Halle", "hinten am Titel, auch ohne Ortsangabe sichtbar");
     schalter("gespann", "Gespann", "die Nachnamen der Kollegen");
@@ -11408,7 +11424,7 @@
       zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel,
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
-      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende,
+      aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende, kalTitelRolle: kalTitelRolle,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
