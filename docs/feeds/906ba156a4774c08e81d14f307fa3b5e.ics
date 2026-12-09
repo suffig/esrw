@@ -7,24 +7,4 @@ X-WR-CALNAME:Schiri-Termine von Maurice
 X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
-BEGIN:VEVENT
-UID:39fdd27675fb31f5359430c33ad760e0d35e7181@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261210T173000Z
-DTEND:20261210T210000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 18:30 Uhr\, Anstoß 19:30 Uhr in PreZero Rheinlandha
- lle Duisburg.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:PreZero Rheinlandhalle Duisburg\, Margaretenstr. 17-19\, 47055 Dui
- sburg
-GEO:51.405718;6.780082
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
- sburg, Margaretenstr. 17-19, 47055 Duisburg";X-APPLE-RADIUS=100;X-TITLE="P
- reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
-END:VEVENT
 END:VCALENDAR

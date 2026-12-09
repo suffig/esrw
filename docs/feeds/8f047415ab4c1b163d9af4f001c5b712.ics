@@ -77,16 +77,16 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 END:VEVENT
 BEGIN:VEVENT
 UID:a56591e80aa20f1f730af4ca42f4394795de2b14@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
+SEQUENCE:1
+DTSTAMP:20261209T151412Z
+LAST-MODIFIED:20261209T151412Z
 DTSTART:20261210T173000Z
 DTEND:20261210T210000Z
 SUMMARY:▦ U15 RLB: EV Duisburg – Iserlohner EC 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: PreZero Rheinla
  ndhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGespann:
-  Musga\, Maurice\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.es
+  Hornig\, Marius\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.es
  rw.de/einteilungen.html
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
