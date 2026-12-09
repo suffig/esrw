@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T120000Z
 DTEND:20261206T153000Z
-SUMMARY:SR · U15 RLB: Düsseldorfer EG 1b – EHC Troisdorf
+SUMMARY:▦ U15 RLB: Düsseldorfer EG 1b – EHC Troisdorf
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 14:00 Uhr\nTreffpunkt:
   13:00 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Eishalle Brehms
  traße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Engler\, G
@@ -36,7 +36,7 @@ DTSTAMP:20261203T141533Z
 LAST-MODIFIED:20261203T141533Z
 DTSTART:20261206T160000Z
 DTEND:20261206T193000Z
-SUMMARY:LSR · U20 RL: EHC Troisdorf – Herforder EV
+SUMMARY:▦ U20 RL: EHC Troisdorf – Herforder EV
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: ICEDOME Troisdor
  f\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Kiefer\, D
@@ -58,7 +58,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T081500Z
 DTEND:20261212T114500Z
-SUMMARY:SR · Frauen BZL: DSC Krefeld – ESV Bergisch Gladbach 1b
+SUMMARY:▦ Frauen BZL: DSC Krefeld – ESV Bergisch Gladbach 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:15 Uhr\nTreffpunkt:
   09:15 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen BZL\nHalle: Rheinlandhal
  le Krefeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Prudlo\
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen BZL: DSC Krefeld 
- – ESV Bergisch Gladbach 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen BZL: DSC Krefeld – 
+ ESV Bergisch Gladbach 1b
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -86,7 +86,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T180000Z
 DTEND:20261213T213000Z
-SUMMARY:SR · U17 LL: SpG Neusser EV / GSC Moers – ESV Grizzlys Bergkamen
+SUMMARY:▦ U17 LL: SpG Neusser EV / GSC Moers – ESV Grizzlys Bergkamen
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 LL\nHalle: Eissporthalle Ne
  uss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Schlüter\, Tho
@@ -103,8 +103,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Neuss, Jakob
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 LL: SpG Neusser EV / G
- SC Moers – ESV Grizzlys Bergkamen
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 LL: SpG Neusser EV / GSC
+  Moers – ESV Grizzlys Bergkamen
 END:VALARM
 END:VEVENT
 END:VCALENDAR

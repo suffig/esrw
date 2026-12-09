@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T161500Z
 DTEND:20261206T194500Z
-SUMMARY:SR · U13 BZL Gr.B: Aachener EC – Neusser EV 1b
+SUMMARY:▦ U13 BZL Gr.B: Aachener EC – Neusser EV 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:15 Uhr\nTreffpunkt:
   17:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: 100'5 Aren
  a Aachen\nAdresse: Hubert-Wienen-Straße 8\, 52070 Aachen\nGespann: Bockle
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T160000Z
 DTEND:20261212T193000Z
-SUMMARY:SR · U11 LL Grau: Grefrather EG
+SUMMARY:▦ U11 LL Grau: Grefrather EG
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U11 LL Grau\nHalle: Eissportzen
  trum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Hart
@@ -53,7 +53,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U11 LL Grau: Grefrather EG
+DESCRIPTION:In einer Stunde an der Halle - ▦ U11 LL Grau: Grefrather EG
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -63,7 +63,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T183000Z
 DTEND:20261212T220000Z
-SUMMARY:SR · U15 BZL: Grefrather EG – ESV Grizzlys Bergkamen 1b
+SUMMARY:▦ U15 BZL: Grefrather EG – ESV Grizzlys Bergkamen 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:30 Uhr\nTreffpunkt:
   19:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 BZL\nHalle: Eissportzentrum
   Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Hartmann
@@ -80,8 +80,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 BZL: Grefrather EG –
-  ESV Grizzlys Bergkamen 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 BZL: Grefrather EG – E
+ SV Grizzlys Bergkamen 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

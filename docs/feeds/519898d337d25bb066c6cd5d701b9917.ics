@@ -14,7 +14,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:HSR · Senioren RLW: Grefrather EG – GSC Moers
+SUMMARY:🟥 Senioren RLW: Grefrather EG – GSC Moers
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 20:00 Uhr\nTreff
  punkt: 19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  portzentrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespan
@@ -31,8 +31,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · Senioren RLW: Grefrather 
- EG – GSC Moers
+DESCRIPTION:In einer Stunde an der Halle - 🟥 Senioren RLW: Grefrather EG
+  – GSC Moers
 END:VALARM
 END:VEVENT
 END:VCALENDAR

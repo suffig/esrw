@@ -14,7 +14,7 @@ DTSTAMP:20261203T080054Z
 LAST-MODIFIED:20261203T080054Z
 DTSTART:20261205T113000Z
 DTEND:20261205T150000Z
-SUMMARY:SR · U7 Rot: Krefelder EV – KEC/DEG/TRO (Yayla Arena)
+SUMMARY:▦ U7 Rot: Krefelder EV – KEC/DEG/TRO (Yayla Arena)
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U7 Rot\nHalle: Rheinlandhalle K
  refeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Hofer\, Car
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T073000Z
 DTEND:20261212T110000Z
-SUMMARY:SR · DFEL2 Nord: EC Bergisch Land – Sharks Woman Mechelen
+SUMMARY:▦ DFEL2 Nord: EC Bergisch Land – Sharks Woman Mechelen
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:30 Uhr\nTreffpunkt:
   08:30 Uhr (60 Min vor Spielbeginn)\nLiga: DFEL2 Nord\nHalle: Eissporthall
  e Solingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Kuriat
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · DFEL2 Nord: EC Bergisch La
- nd – Sharks Woman Mechelen
+DESCRIPTION:In einer Stunde an der Halle - ▦ DFEL2 Nord: EC Bergisch Land
+  – Sharks Woman Mechelen
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T150000Z
 DTEND:20261213T183000Z
-SUMMARY:SR · U15 RLB: Krefelder EV 1b – Düsseldorfer EG 1b
+SUMMARY:▦ U15 RLB: Krefelder EV 1b – Düsseldorfer EG 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:00 Uhr\nTreffpunkt:
   16:00 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Rheinlandhalle 
  Krefeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Lindemans\
@@ -81,8 +81,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 RLB: Krefelder EV 1b 
- – Düsseldorfer EG 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 RLB: Krefelder EV 1b –
+  Düsseldorfer EG 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

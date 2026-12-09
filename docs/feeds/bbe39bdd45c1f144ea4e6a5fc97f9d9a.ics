@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T173000Z
 DTEND:20261206T210000Z
-SUMMARY:HSR · Senioren RLW: ESV Bergisch Gladbach – Dinslakener Kobras
+SUMMARY:🟥 Senioren RLW: ESV Bergisch Gladbach – Dinslakener Kobras
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 19:30 Uhr\nTreff
  punkt: 18:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Bergisch Gladbach\nAdresse: Saaler Mühle 100\, 51429 Bergisch G
@@ -38,7 +38,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T163000Z
 DTEND:20261213T200000Z
-SUMMARY:HSR · Senioren RLW: ESV Grizzlys Bergkamen – Dinslakener Kobras
+SUMMARY:🟥 Senioren RLW: ESV Grizzlys Bergkamen – Dinslakener Kobras
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 18:30 Uhr\nTreff
  punkt: 17:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Zy
@@ -55,8 +55,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · Senioren RLW: ESV Grizzly
- s Bergkamen – Dinslakener Kobras
+DESCRIPTION:In einer Stunde an der Halle - 🟥 Senioren RLW: ESV Grizzlys 
+ Bergkamen – Dinslakener Kobras
 END:VALARM
 END:VEVENT
 END:VCALENDAR

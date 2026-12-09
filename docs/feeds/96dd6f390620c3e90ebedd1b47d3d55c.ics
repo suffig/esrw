@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T173000Z
 DTEND:20261206T210000Z
-SUMMARY:HSR · Senioren RLW: Grefrather EG – ESV Grizzlys Bergkamen
+SUMMARY:🟥 Senioren RLW: Grefrather EG – ESV Grizzlys Bergkamen
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 19:30 Uhr\nTreff
  punkt: 18:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  portzentrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespan
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:HSR · U20 RL: Neusser EV – Eisadler Dortmund
+SUMMARY:🟥 U20 RL: Neusser EV – Eisadler Dortmund
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 20:00 Uhr\nTreff
  punkt: 19:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: Eissportha
  lle Neuss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Reuter\, 
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Neuss, Jakob
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · U20 RL: Neusser EV – Ei
- sadler Dortmund
+DESCRIPTION:In einer Stunde an der Halle - 🟥 U20 RL: Neusser EV – Eisa
+ dler Dortmund
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T170000Z
 DTEND:20261213T203000Z
-SUMMARY:SR · Senioren LL: Eisadler Dortmund 1b – TSVE Bielefeld
+SUMMARY:▦ Senioren LL: Eisadler Dortmund 1b – TSVE Bielefeld
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren LL\nHalle: Eissportzen
  trum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Licau\
@@ -81,8 +81,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Senioren LL: Eisadler Dort
- mund 1b – TSVE Bielefeld
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren LL: Eisadler Dortmu
+ nd 1b – TSVE Bielefeld
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T160000Z
 DTEND:20261205T193000Z
-SUMMARY:SR · U13 LL: Neusser EV – EV Duisburg 1b
+SUMMARY:▦ U13 LL: Neusser EV – EV Duisburg 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle Ne
  uss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Beckford\, Eman
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T183000Z
 DTEND:20261205T220000Z
-SUMMARY:LSR · U20 RL: Neusser EV – Dinslakener Kobras
+SUMMARY:▦ U20 RL: Neusser EV – Dinslakener Kobras
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:30 Uhr\nTreffpunkt:
   19:30 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: Eissporthalle Ne
  uss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Krawinkel\, Mar
@@ -58,7 +58,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T151500Z
 DTEND:20261206T184500Z
-SUMMARY:LSR · Senioren RLW: TuS Wiehl – EG Diez-Limburg
+SUMMARY:▦ Senioren RLW: TuS Wiehl – EG Diez-Limburg
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
   16:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Wiehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Krawinkel\, 
@@ -80,7 +80,7 @@ DTSTAMP:20261205T130051Z
 LAST-MODIFIED:20261205T130051Z
 DTSTART:20261212T144500Z
 DTEND:20261212T181500Z
-SUMMARY:SR · Senioren BZL: EHC Gelsenkirchen – EHC Troisdorf 1b
+SUMMARY:▦ Senioren BZL: EHC Gelsenkirchen – EHC Troisdorf 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:45 Uhr\nTreffpunkt:
   15:45 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Emscher-Li
  ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
@@ -98,8 +98,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Senioren BZL: EHC Gelsenki
- rchen – EHC Troisdorf 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: EHC Gelsenkirc
+ hen – EHC Troisdorf 1b
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -109,7 +109,7 @@ DTSTAMP:20261128T140255Z
 LAST-MODIFIED:20261128T140255Z
 DTSTART:20261213T150000Z
 DTEND:20261213T183000Z
-SUMMARY:SR · U15 LL: Ratinger Ice Aliens – Dinslakener Kobras
+SUMMARY:▦ U15 LL: Ratinger Ice Aliens – Dinslakener Kobras
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:00 Uhr\nTreffpunkt:
   16:00 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: Eissporthalle Ra
  tingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Kalischke\, Chr
@@ -126,8 +126,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 LL: Ratinger Ice Alien
- s – Dinslakener Kobras
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: Ratinger Ice Aliens 
+ – Dinslakener Kobras
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -137,7 +137,7 @@ DTSTAMP:20261128T140255Z
 LAST-MODIFIED:20261128T140255Z
 DTSTART:20261213T180000Z
 DTEND:20261213T213000Z
-SUMMARY:SR · U17 RL: Ratinger Ice Aliens – TuS Wiehl
+SUMMARY:▦ U17 RL: Ratinger Ice Aliens – TuS Wiehl
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eissporthalle Ra
  tingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Kalischke\, Chr
@@ -154,8 +154,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Ratinger Ice Alien
- s – TuS Wiehl
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: Ratinger Ice Aliens 
+ – TuS Wiehl
 END:VALARM
 END:VEVENT
 END:VCALENDAR

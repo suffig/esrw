@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T180000Z
 DTEND:20261206T213000Z
-SUMMARY:HSR · Senioren RLW: Neusser EV – Eisadler Dortmund
+SUMMARY:🟥 Senioren RLW: Neusser EV – Eisadler Dortmund
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 20:00 Uhr\nTreff
  punkt: 19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Neuss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Rie
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T181500Z
 DTEND:20261211T214500Z
-SUMMARY:HSR · U20 RL: EHC Troisdorf – Dinslakener Kobras
+SUMMARY:🟥 U20 RL: EHC Troisdorf – Dinslakener Kobras
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 20:15 Uhr\nTreff
  punkt: 19:15 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: ICEDOME Tr
  oisdorf\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Krem
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="ICEDOME Troisdorf, Uckendo
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · U20 RL: EHC Troisdorf –
-  Dinslakener Kobras
+DESCRIPTION:In einer Stunde an der Halle - 🟥 U20 RL: EHC Troisdorf – D
+ inslakener Kobras
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T151500Z
 DTEND:20261213T184500Z
-SUMMARY:HSR · Senioren RLW: TuS Wiehl – Eisadler Dortmund
+SUMMARY:🟥 Senioren RLW: TuS Wiehl – Eisadler Dortmund
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 17:15 Uhr\nTreff
  punkt: 16:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Wiehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Fenke\
@@ -81,8 +81,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · Senioren RLW: TuS Wiehl 
- – Eisadler Dortmund
+DESCRIPTION:In einer Stunde an der Halle - 🟥 Senioren RLW: TuS Wiehl –
+  Eisadler Dortmund
 END:VALARM
 END:VEVENT
 END:VCALENDAR

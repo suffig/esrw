@@ -14,7 +14,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T173000Z
 DTEND:20261211T210000Z
-SUMMARY:LSR · U20 RL: Ratinger Ice Aliens – Herforder EV
+SUMMARY:▦ U20 RL: Ratinger Ice Aliens – Herforder EV
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: Eissporthalle Ra
  tingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Kiefer\, Dennis
@@ -31,8 +31,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · U20 RL: Ratinger Ice Alie
- ns – Herforder EV
+DESCRIPTION:In einer Stunde an der Halle - ▦ U20 RL: Ratinger Ice Aliens 
+ – Herforder EV
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -42,7 +42,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T104500Z
 DTEND:20261212T141500Z
-SUMMARY:SR · U11 LL Gelb: Ratinger Ice Aliens
+SUMMARY:▦ U11 LL Gelb: Ratinger Ice Aliens
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:45 Uhr\nTreffpunkt:
   11:45 Uhr (60 Min vor Spielbeginn)\nLiga: U11 LL Gelb\nHalle: Eissporthal
  le Ratingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Heyer\, Ch
@@ -59,8 +59,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U11 LL Gelb: Ratinger Ice 
- Aliens
+DESCRIPTION:In einer Stunde an der Halle - ▦ U11 LL Gelb: Ratinger Ice Al
+ iens
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -70,7 +70,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T173000Z
 DTEND:20261213T210000Z
-SUMMARY:LSR · Senioren RLW: ESV Bergisch Gladbach – Neusser EV
+SUMMARY:▦ Senioren RLW: ESV Bergisch Gladbach – Neusser EV
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Bergisch Gladbach\nAdresse: Saaler Mühle 100\, 51429 Bergisch Gladbac
@@ -88,8 +88,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: ESV Bergisc
- h Gladbach – Neusser EV
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: ESV Bergisch G
+ ladbach – Neusser EV
 END:VALARM
 END:VEVENT
 END:VCALENDAR

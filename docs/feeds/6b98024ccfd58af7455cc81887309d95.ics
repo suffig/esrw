@@ -14,7 +14,7 @@ DTSTAMP:20261207T151536Z
 LAST-MODIFIED:20261207T151536Z
 DTSTART:20261205T083000Z
 DTEND:20261205T120000Z
-SUMMARY:SR · U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
+SUMMARY:▦ U13 LL: ESV Grizzlys Bergkamen – Mädchen W.I.N. 1
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
   09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle Be
  rgkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Malik\, Orland
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T103000Z
 DTEND:20261212T140000Z
-SUMMARY:SR · U15 LL: EHC Essen Ruhr – Ratinger Ice Aliens
+SUMMARY:▦ U15 LL: EHC Essen Ruhr – Ratinger Ice Aliens
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:30 Uhr\nTreffpunkt:
   11:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: Eissporthalle Es
  sen-West\nAdresse: Curtiusstr. 2\, 45144 Essen\nGespann: Melchert\, Philip
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Essen-West,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 LL: EHC Essen Ruhr –
-  Ratinger Ice Aliens
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: EHC Essen Ruhr – R
+ atinger Ice Aliens
 END:VALARM
 END:VEVENT
 END:VCALENDAR

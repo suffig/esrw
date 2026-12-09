@@ -14,7 +14,7 @@ DTSTAMP:20261203T143048Z
 LAST-MODIFIED:20261203T143048Z
 DTSTART:20261213T053000Z
 DTEND:20261213T090000Z
-SUMMARY:⚠ SR · U9 LL Grün: SV Brackwede
+SUMMARY:⚠ ▦ U9 LL Grün: SV Brackwede
 DESCRIPTION:Geändert: Angaben angepasst\n\nRolle: Schiedsrichter (SR)\nSpi
  elbeginn: 07:30 Uhr\nTreffpunkt: 06:30 Uhr (60 Min vor Spielbeginn)\nLiga:
   U9 LL Grün\nHalle: Oetker Eisbahn Bielefeld\nAdresse: Duisburger Str. 14
@@ -32,8 +32,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ⚠ SR · U9 LL Grün: SV Brackw
- ede
+DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U9 LL Grün: SV Brackwed
+ e
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -43,7 +43,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T180000Z
 DTEND:20261213T213000Z
-SUMMARY:SR · Frauen Pokal Gr.B: TSVE Bielefeld – Dinslakener Kobras
+SUMMARY:▦ Frauen Pokal Gr.B: TSVE Bielefeld – Dinslakener Kobras
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen Pokal Gr.B\nHalle: Oetke
  r Eisbahn Bielefeld\nAdresse: Duisburger Str. 14\, 33647 Bielefeld\nGespan
@@ -60,8 +60,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen Pokal Gr.B: TSVE Bi
- elefeld – Dinslakener Kobras
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen Pokal Gr.B: TSVE Biel
+ efeld – Dinslakener Kobras
 END:VALARM
 END:VEVENT
 END:VCALENDAR

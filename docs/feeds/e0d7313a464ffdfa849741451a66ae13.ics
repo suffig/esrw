@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T113000Z
 DTEND:20261205T150000Z
-SUMMARY:SR · U9 LL Blau: Eisadler Dortmund · Eissportzentrum Westfalen
+SUMMARY:▦ U9 LL Blau: Eisadler Dortmund · Eissportzentrum Westfalen
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U9 LL Blau\nHalle: Eissportzent
  rum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Heu\, A
@@ -36,8 +36,8 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T153000Z
 DTEND:20261212T190000Z
-SUMMARY:SR · Frauen BZL: ESV Grizzlys Bergkamen – TSVE Bielefeld · Eiss
- porthalle Bergkamen
+SUMMARY:▦ Frauen BZL: ESV Grizzlys Bergkamen – TSVE Bielefeld · Eisspo
+ rthalle Bergkamen
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:30 Uhr\nTreffpunkt:
   16:30 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen BZL\nHalle: Eissporthall
  e Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Zynda\, Ja
@@ -54,14 +54,14 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen BZL: ESV Grizzlys B
- ergkamen – TSVE Bielefeld · Eissporthalle Bergkamen
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen BZL: ESV Grizzlys Ber
+ gkamen – TSVE Bielefeld · Eissporthalle Bergkamen
 END:VALARM
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-P1D
-DESCRIPTION:Morgen Spiel - SR · Frauen BZL: ESV Grizzlys Bergkamen – TSV
- E Bielefeld · Eissporthalle Bergkamen
+DESCRIPTION:Morgen Spiel - ▦ Frauen BZL: ESV Grizzlys Bergkamen – TSVE 
+ Bielefeld · Eissporthalle Bergkamen
 END:VALARM
 END:VEVENT
 END:VCALENDAR

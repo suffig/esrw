@@ -14,7 +14,7 @@ DTSTAMP:20261120T094530Z
 LAST-MODIFIED:20261120T094530Z
 DTSTART:20261203T163000Z
 DTEND:20261203T200000Z
-SUMMARY:SR · U13 LL: EV Duisburg 1b – EHC Essen Ruhr
+SUMMARY:▦ U13 LL: EV Duisburg 1b – EHC Essen Ruhr
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
   17:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: PreZero Rheinlan
  dhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGespann: 
@@ -37,7 +37,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T073000Z
 DTEND:20261205T110000Z
-SUMMARY:SR · U15 RLB: Iserlohner EC 1b – EJ Kassel
+SUMMARY:▦ U15 RLB: Iserlohner EC 1b – EJ Kassel
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:30 Uhr\nTreffpunkt:
   08:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Emscher-Lippe-H
  alle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\nGesp
@@ -60,7 +60,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T113000Z
 DTEND:20261212T150000Z
-SUMMARY:SR · U13 RLA: Düsseldorfer EG – Krefelder EV
+SUMMARY:▦ U13 RLA: Düsseldorfer EG – Krefelder EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLA\nHalle: Eishalle Brehms
  traße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Störmann\
@@ -77,7 +77,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 RLA: Düsseldorfer EG 
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLA: Düsseldorfer EG 
  – Krefelder EV
 END:VALARM
 END:VEVENT
@@ -88,7 +88,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T143000Z
 DTEND:20261212T180000Z
-SUMMARY:SR · DFEL2 Nord: Düsseldorfer EG – EC Hannover Indians
+SUMMARY:▦ DFEL2 Nord: Düsseldorfer EG – EC Hannover Indians
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
   15:30 Uhr (60 Min vor Spielbeginn)\nLiga: DFEL2 Nord\nHalle: Eishalle Bre
  hmstraße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Störma
@@ -105,8 +105,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · DFEL2 Nord: Düsseldorfer 
- EG – EC Hannover Indians
+DESCRIPTION:In einer Stunde an der Halle - ▦ DFEL2 Nord: Düsseldorfer EG
+  – EC Hannover Indians
 END:VALARM
 END:VEVENT
 END:VCALENDAR

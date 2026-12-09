@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T170000Z
 DTEND:20261206T203000Z
-SUMMARY:SR · U20 LL: EC Bergisch Land – GSC Moers
+SUMMARY:▦ U20 LL: EC Bergisch Land – GSC Moers
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 LL\nHalle: Eissporthalle So
  lingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Heffler\, 
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T080000Z
 DTEND:20261212T113000Z
-SUMMARY:SR · U13 RLB: EHC Troisdorf – Herforder EV
+SUMMARY:▦ U13 RLB: EHC Troisdorf – Herforder EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:00 Uhr\nTreffpunkt:
   09:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLB\nHalle: ICEDOME Troisdo
  rf\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Moritz\, 
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="ICEDOME Troisdorf, Uckendo
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 RLB: EHC Troisdorf –
-  Herforder EV
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLB: EHC Troisdorf – H
+ erforder EV
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T053000Z
 DTEND:20261213T090000Z
-SUMMARY:SR · U13 BZL Gr.B: Grefrather EG – EHC Die Bären Neuwied 1b
+SUMMARY:▦ U13 BZL Gr.B: Grefrather EG – EHC Die Bären Neuwied 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 07:30 Uhr\nTreffpunkt:
   06:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: Eissportze
  ntrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Pru
@@ -81,8 +81,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.B: Grefrather E
- G – EHC Die Bären Neuwied 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.B: Grefrather EG 
+ – EHC Die Bären Neuwied 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T180000Z
 DTEND:20261204T213000Z
-SUMMARY:SR · Senioren BZL: EHC Essen Ruhr – EHC Troisdorf 1b
+SUMMARY:▦ Senioren BZL: EHC Essen Ruhr – EHC Troisdorf 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Eissportha
  lle Essen-West\nAdresse: Curtiusstr. 2\, 45144 Essen\nGespann: Priebsch\, 
@@ -36,7 +36,7 @@ DTSTAMP:20261203T080054Z
 LAST-MODIFIED:20261203T080054Z
 DTSTART:20261205T113000Z
 DTEND:20261205T150000Z
-SUMMARY:SR · U7 Rot: Krefelder EV – KEC/DEG/TRO (Yayla Arena)
+SUMMARY:▦ U7 Rot: Krefelder EV – KEC/DEG/TRO (Yayla Arena)
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U7 Rot\nHalle: Rheinlandhalle K
  refeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Krüger\, M
@@ -58,7 +58,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T173000Z
 DTEND:20261206T210000Z
-SUMMARY:LSR · Senioren RLW: Grefrather EG – ESV Grizzlys Bergkamen
+SUMMARY:▦ Senioren RLW: Grefrather EG – ESV Grizzlys Bergkamen
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportze
  ntrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Sto
@@ -80,7 +80,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:LSR · Senioren RLW: Grefrather EG – GSC Moers
+SUMMARY:▦ Senioren RLW: Grefrather EG – GSC Moers
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportze
  ntrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Kü
@@ -97,8 +97,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: Grefrather 
- EG – GSC Moers
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Grefrather EG 
+ – GSC Moers
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -108,7 +108,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T140000Z
 DTEND:20261212T173000Z
-SUMMARY:LSR · DNL III: EV Duisburg – Crocodiles Hamburg
+SUMMARY:▦ DNL III: EV Duisburg – Crocodiles Hamburg
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 16:00 Uhr\nTreffpunkt:
   15:00 Uhr (60 Min vor Spielbeginn)\nLiga: DNL III\nHalle: PreZero Rheinla
  ndhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGespann:
@@ -126,8 +126,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · DNL III: EV Duisburg – 
- Crocodiles Hamburg
+DESCRIPTION:In einer Stunde an der Halle - ▦ DNL III: EV Duisburg – Cro
+ codiles Hamburg
 END:VALARM
 END:VEVENT
 END:VCALENDAR

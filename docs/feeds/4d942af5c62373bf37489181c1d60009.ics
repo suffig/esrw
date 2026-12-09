@@ -14,8 +14,8 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T154500Z
 DTEND:20261205T191500Z
-SUMMARY:SR · U13 BZL Gr.A: GSC Moers – SpG EHC Gelsenkirchen / Herner EV
-  1b
+SUMMARY:▦ U13 BZL Gr.A: GSC Moers – SpG EHC Gelsenkirchen / Herner EV 1
+ b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:45 Uhr\nTreffpunkt:
   16:45 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Eissportha
  lle Moers\nAdresse: Filderstraße 140\, 47447 Moers\nGespann: Fenke\, Matt
@@ -37,7 +37,7 @@ DTSTAMP:20261124T090052Z
 LAST-MODIFIED:20261124T090052Z
 DTSTART:20261206T060000Z
 DTEND:20261206T093000Z
-SUMMARY:SR · U13 BZL Gr.B: ESV Bergisch Gladbach – ESC Darmstadt 1b
+SUMMARY:▦ U13 BZL Gr.B: ESV Bergisch Gladbach – ESC Darmstadt 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 08:00 Uhr\nTreffpunkt:
   07:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: Eissportha
  lle Bergisch Gladbach\nAdresse: Saaler Mühle 100\, 51429 Bergisch Gladbac
@@ -60,8 +60,8 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T073000Z
 DTEND:20261212T110000Z
-SUMMARY:SR · U13 BZL Gr.A: SpG EHC Gelsenkirchen / Herner EV 1b – Eisadl
- er Dortmund 1b
+SUMMARY:▦ U13 BZL Gr.A: SpG EHC Gelsenkirchen / Herner EV 1b – Eisadler
+  Dortmund 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:30 Uhr\nTreffpunkt:
   08:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Emscher-Li
  ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
@@ -79,8 +79,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.A: SpG EHC Gels
- enkirchen / Herner EV 1b – Eisadler Dortmund 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: SpG EHC Gelsen
+ kirchen / Herner EV 1b – Eisadler Dortmund 1b
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -90,7 +90,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T120000Z
 DTEND:20261213T153000Z
-SUMMARY:SR · U11 RL: Düsseldorfer EG
+SUMMARY:▦ U11 RL: Düsseldorfer EG
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 14:00 Uhr\nTreffpunkt:
   13:00 Uhr (60 Min vor Spielbeginn)\nLiga: U11 RL\nHalle: Eishalle Brehmst
  raße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Kuriata\, F
@@ -107,7 +107,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U11 RL: Düsseldorfer EG
+DESCRIPTION:In einer Stunde an der Halle - ▦ U11 RL: Düsseldorfer EG
 END:VALARM
 END:VEVENT
 END:VCALENDAR

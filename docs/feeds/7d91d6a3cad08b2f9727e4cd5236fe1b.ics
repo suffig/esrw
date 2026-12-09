@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T180000Z
 DTEND:20261204T213000Z
-SUMMARY:HSR · Senioren RLW: Eisadler Dortmund – Dinslakener Kobras
+SUMMARY:🟥 Senioren RLW: Eisadler Dortmund – Dinslakener Kobras
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 20:00 Uhr\nTreff
  punkt: 19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  portzentrum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann:
@@ -36,8 +36,8 @@ DTSTAMP:20261127T000057Z
 LAST-MODIFIED:20261127T000057Z
 DTSTART:20261205T100000Z
 DTEND:20261205T133000Z
-SUMMARY:SR · U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – ESC Rhe
- ine Young Cats
+SUMMARY:▦ U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – ESC Rhein
+ e Young Cats
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:00 Uhr\nTreffpunkt:
   11:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Der Eissch
  uppen Lippstadt\nAdresse: Grasweg 5\, 59557 Lippstadt\nGespann: Brücker\,
@@ -59,7 +59,7 @@ DTSTAMP:20261127T000057Z
 LAST-MODIFIED:20261127T000057Z
 DTSTART:20261206T160000Z
 DTEND:20261206T193000Z
-SUMMARY:SR · Senioren BZL: ESC Kristall Lippstadt – Grefrather EG 1b
+SUMMARY:▦ Senioren BZL: ESC Kristall Lippstadt – Grefrather EG 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Der Eissch
  uppen Lippstadt\nAdresse: Grasweg 5\, 59557 Lippstadt\nGespann: Warnke\, C
@@ -81,7 +81,7 @@ DTSTAMP:20261205T130051Z
 LAST-MODIFIED:20261205T130051Z
 DTSTART:20261212T144500Z
 DTEND:20261212T181500Z
-SUMMARY:SR · Senioren BZL: EHC Gelsenkirchen – EHC Troisdorf 1b
+SUMMARY:▦ Senioren BZL: EHC Gelsenkirchen – EHC Troisdorf 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:45 Uhr\nTreffpunkt:
   15:45 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Emscher-Li
  ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
@@ -99,8 +99,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Senioren BZL: EHC Gelsenki
- rchen – EHC Troisdorf 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: EHC Gelsenkirc
+ hen – EHC Troisdorf 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

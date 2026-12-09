@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T054500Z
 DTEND:20261205T091500Z
-SUMMARY:SR · U13 BZL Gr.A: TSVE Bielefeld – Eisadler Dortmund 1b
+SUMMARY:▦ U13 BZL Gr.A: TSVE Bielefeld – Eisadler Dortmund 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 07:45 Uhr\nTreffpunkt:
   06:45 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Oetker Eis
  bahn Bielefeld\nAdresse: Duisburger Str. 14\, 33647 Bielefeld\nGespann: Zy
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T170000Z
 DTEND:20261206T203000Z
-SUMMARY:SR · Senioren LL: ESC Rheine – ESV Grizzlys Bergkamen 1b
+SUMMARY:▦ Senioren LL: ESC Rheine – ESV Grizzlys Bergkamen 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren LL\nHalle: Rheiner Eis
  sporthalle\nAdresse: Kopernikusstraße 34\, 48429 Rheine\nGespann: Zynda\,
@@ -58,7 +58,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T101500Z
 DTEND:20261212T134500Z
-SUMMARY:SR · U13 RLA: Iserlohner EC – Kölner Junghaie
+SUMMARY:▦ U13 RLA: Iserlohner EC – Kölner Junghaie
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:15 Uhr\nTreffpunkt:
   11:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLA\nHalle: Eissporthalle a
  m Seilersee\nAdresse: Seeuferstraße 25\, 58636 Iserlohn\nGespann: Malik\,
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle am Seilersee
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 RLA: Iserlohner EC –
-  Kölner Junghaie
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLA: Iserlohner EC – K
+ ölner Junghaie
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -86,7 +86,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T163000Z
 DTEND:20261213T200000Z
-SUMMARY:LSR · Senioren RLW: ESV Grizzlys Bergkamen – Dinslakener Kobras
+SUMMARY:▦ Senioren RLW: ESV Grizzlys Bergkamen – Dinslakener Kobras
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
   17:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Pernt\, 
@@ -103,8 +103,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: ESV Grizzly
- s Bergkamen – Dinslakener Kobras
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: ESV Grizzlys B
+ ergkamen – Dinslakener Kobras
 END:VALARM
 END:VEVENT
 END:VCALENDAR

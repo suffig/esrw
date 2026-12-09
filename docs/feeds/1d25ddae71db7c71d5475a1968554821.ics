@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T113000Z
 DTEND:20261206T150000Z
-SUMMARY:SR · U13 LL: Eisadler Dortmund – ESV Grizzlys Bergkamen
+SUMMARY:▦ U13 LL: Eisadler Dortmund – ESV Grizzlys Bergkamen
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissportzentrum 
  Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Heu\, Alexa
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T083000Z
 DTEND:20261212T120000Z
-SUMMARY:SR · U11 LL Lila: ESV Grizzlys Bergkamen
+SUMMARY:▦ U11 LL Lila: ESV Grizzlys Bergkamen
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
   09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U11 LL Lila\nHalle: Eissporthal
  le Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Zynda\, J
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U11 LL Lila: ESV Grizzlys 
- Bergkamen
+DESCRIPTION:In einer Stunde an der Halle - ▦ U11 LL Lila: ESV Grizzlys Be
+ rgkamen
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T084500Z
 DTEND:20261205T121500Z
-SUMMARY:SR · U17 RL: TuS Wiehl – Herner EV
+SUMMARY:▦ U17 RL: TuS Wiehl – Herner EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:45 Uhr\nTreffpunkt:
   09:45 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eissporthalle Wi
  ehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Schlüter\, Thomas
@@ -36,7 +36,7 @@ DTSTAMP:20261130T100053Z
 LAST-MODIFIED:20261130T100053Z
 DTSTART:20261206T151500Z
 DTEND:20261206T184500Z
-SUMMARY:SR · U11 RL: Kölner Junghaie
+SUMMARY:▦ U11 RL: Kölner Junghaie
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
   16:15 Uhr (60 Min vor Spielbeginn)\nLiga: U11 RL\nHalle: Kölnarena 2\nAd
  resse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Kuriata\, Florian\n
@@ -58,7 +58,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T170000Z
 DTEND:20261213T203000Z
-SUMMARY:SR · U17 LL: EC Bergisch Land – ESV Bergisch Gladbach
+SUMMARY:▦ U17 LL: EC Bergisch Land – ESV Bergisch Gladbach
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 LL\nHalle: Eissporthalle So
  lingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Melchert\,
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 LL: EC Bergisch Land 
- – ESV Bergisch Gladbach
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 LL: EC Bergisch Land –
+  ESV Bergisch Gladbach
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -86,7 +86,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261217T164500Z
 DTEND:20261217T201500Z
-SUMMARY:SR · U13 RLB: EHC Troisdorf – Krefelder EV 1b
+SUMMARY:▦ U13 RLB: EHC Troisdorf – Krefelder EV 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:45 Uhr\nTreffpunkt:
   17:45 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLB\nHalle: ICEDOME Troisdo
  rf\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Starke\, 
@@ -103,8 +103,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="ICEDOME Troisdorf, Uckendo
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 RLB: EHC Troisdorf –
-  Krefelder EV 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLB: EHC Troisdorf – K
+ refelder EV 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T180000Z
 DTEND:20261204T213000Z
-SUMMARY:LSR · Senioren RLW: Neusser EV – ESV Bergisch Gladbach
+SUMMARY:▦ Senioren RLW: Neusser EV – ESV Bergisch Gladbach
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Neuss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Licau\, S
@@ -36,7 +36,7 @@ DTSTAMP:20261127T000057Z
 LAST-MODIFIED:20261127T000057Z
 DTSTART:20261205T160000Z
 DTEND:20261205T193000Z
-SUMMARY:SR · U9 LL Lila: SpG Grefrather EG – EV Duisburg 1b
+SUMMARY:▦ U9 LL Lila: SpG Grefrather EG – EV Duisburg 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U9 LL Lila\nHalle: Eissportzent
  rum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Baum\
@@ -58,7 +58,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T180000Z
 DTEND:20261206T213000Z
-SUMMARY:LSR · Senioren RLW: Neusser EV – Eisadler Dortmund
+SUMMARY:▦ Senioren RLW: Neusser EV – Eisadler Dortmund
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Neuss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Kyei-Nima
@@ -80,7 +80,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T113000Z
 DTEND:20261212T150000Z
-SUMMARY:SR · U13 RLA: Düsseldorfer EG – Krefelder EV
+SUMMARY:▦ U13 RLA: Düsseldorfer EG – Krefelder EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLA\nHalle: Eishalle Brehms
  traße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Honselmann
@@ -97,7 +97,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 RLA: Düsseldorfer EG 
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLA: Düsseldorfer EG 
  – Krefelder EV
 END:VALARM
 END:VEVENT
@@ -108,7 +108,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T143000Z
 DTEND:20261212T180000Z
-SUMMARY:SR · DFEL2 Nord: Düsseldorfer EG – EC Hannover Indians
+SUMMARY:▦ DFEL2 Nord: Düsseldorfer EG – EC Hannover Indians
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
   15:30 Uhr (60 Min vor Spielbeginn)\nLiga: DFEL2 Nord\nHalle: Eishalle Bre
  hmstraße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Honselm
@@ -125,8 +125,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · DFEL2 Nord: Düsseldorfer 
- EG – EC Hannover Indians
+DESCRIPTION:In einer Stunde an der Halle - ▦ DFEL2 Nord: Düsseldorfer EG
+  – EC Hannover Indians
 END:VALARM
 END:VEVENT
 END:VCALENDAR

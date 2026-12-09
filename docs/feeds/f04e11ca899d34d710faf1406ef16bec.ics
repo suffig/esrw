@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T093000Z
 DTEND:20261205T130000Z
-SUMMARY:SR · U17 RL: Herforder EV – EHC Troisdorf
+SUMMARY:▦ U17 RL: Herforder EV – EHC Troisdorf
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 11:30 Uhr\nTreffpunkt:
   10:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eishalle Im Klei
  nen Felde\nAdresse: Im Kleinen Felde\, 32051 Herford\nGespann: Keller\, Al
@@ -36,8 +36,8 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T060000Z
 DTEND:20261212T093000Z
-SUMMARY:SR · U15 LL: Herforder EV – SpG ESV Grizzlys Bergkamen / ESC Rhe
- ine Young Cats
+SUMMARY:▦ U15 LL: Herforder EV – SpG ESV Grizzlys Bergkamen / ESC Rhein
+ e Young Cats
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 08:00 Uhr\nTreffpunkt:
   07:00 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: Eishalle Im Klei
  nen Felde\nAdresse: Im Kleinen Felde\, 32051 Herford\nGespann: Funk\, Marv
@@ -54,8 +54,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Im Kleinen Felde,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 LL: Herforder EV – S
- pG ESV Grizzlys Bergkamen / ESC Rheine Young Cats
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: Herforder EV – SpG
+  ESV Grizzlys Bergkamen / ESC Rheine Young Cats
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -65,7 +65,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T093000Z
 DTEND:20261212T130000Z
-SUMMARY:SR · U17 RL: Herforder EV – Herner EV
+SUMMARY:▦ U17 RL: Herforder EV – Herner EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 11:30 Uhr\nTreffpunkt:
   10:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eishalle Im Klei
  nen Felde\nAdresse: Im Kleinen Felde\, 32051 Herford\nGespann: Funk\, Marv
@@ -82,8 +82,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Im Kleinen Felde,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Herforder EV – H
- erner EV
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: Herforder EV – Her
+ ner EV
 END:VALARM
 END:VEVENT
 END:VCALENDAR

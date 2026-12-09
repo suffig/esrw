@@ -14,7 +14,7 @@ DTSTAMP:20261128T140255Z
 LAST-MODIFIED:20261128T140255Z
 DTSTART:20261206T060000Z
 DTEND:20261206T093000Z
-SUMMARY:SR · U13 LL: Lippe Hockey Hamm – Ratinger Ice Aliens
+SUMMARY:▦ U13 LL: Lippe Hockey Hamm – Ratinger Ice Aliens
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 08:00 Uhr\nTreffpunkt:
   07:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: beta FINANZ Eiss
  portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: Ka
@@ -37,7 +37,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T113000Z
 DTEND:20261213T150000Z
-SUMMARY:SR · U17 RL: Eisadler Dortmund – Herner EV
+SUMMARY:▦ U17 RL: Eisadler Dortmund – Herner EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eissportzentrum 
  Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Zynda\, Jay
@@ -54,7 +54,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Eisadler Dortmund 
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: Eisadler Dortmund 
  – Herner EV
 END:VALARM
 END:VEVENT

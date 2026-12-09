@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T180000Z
 DTEND:20261204T213000Z
-SUMMARY:HSR · Senioren RLW: Ratinger Ice Aliens – Grefrather EG
+SUMMARY:🟥 Senioren RLW: Ratinger Ice Aliens – Grefrather EG
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 20:00 Uhr\nTreff
  punkt: 19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Ratingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Hef
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T080000Z
 DTEND:20261206T113000Z
-SUMMARY:HSR · DNL III: EV Duisburg – RT Bad Nauheim
+SUMMARY:🟥 DNL III: EV Duisburg – RT Bad Nauheim
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 10:00 Uhr\nTreff
  punkt: 09:00 Uhr (60 Min vor Spielbeginn)\nLiga: DNL III\nHalle: PreZero R
  heinlandhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGe
@@ -59,7 +59,7 @@ DTSTAMP:20261203T141533Z
 LAST-MODIFIED:20261203T141533Z
 DTSTART:20261206T160000Z
 DTEND:20261206T193000Z
-SUMMARY:HSR · U20 RL: EHC Troisdorf – Herforder EV
+SUMMARY:🟥 U20 RL: EHC Troisdorf – Herforder EV
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 18:00 Uhr\nTreff
  punkt: 17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: ICEDOME Tr
  oisdorf\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Brau
@@ -81,7 +81,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T173000Z
 DTEND:20261211T210000Z
-SUMMARY:HSR · U20 RL: Ratinger Ice Aliens – Herforder EV
+SUMMARY:🟥 U20 RL: Ratinger Ice Aliens – Herforder EV
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 19:30 Uhr\nTreff
  punkt: 18:30 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: Eissportha
  lle Ratingen\nAdresse: Am Sandbach 12\, 40878 Ratingen\nGespann: Berner\, 
@@ -98,8 +98,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · U20 RL: Ratinger Ice Alie
- ns – Herforder EV
+DESCRIPTION:In einer Stunde an der Halle - 🟥 U20 RL: Ratinger Ice Aliens
+  – Herforder EV
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261128T140255Z
 LAST-MODIFIED:20261128T140255Z
 DTSTART:20261205T090000Z
 DTEND:20261205T123000Z
-SUMMARY:SR · U9 LL Rot: Iserlohner EC 1b
+SUMMARY:▦ U9 LL Rot: Iserlohner EC 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 11:00 Uhr\nTreffpunkt:
   10:00 Uhr (60 Min vor Spielbeginn)\nLiga: U9 LL Rot\nHalle: Eissporthalle
   am Seilersee\nAdresse: Seeuferstraße 25\, 58636 Iserlohn\nGespann: Kalis
@@ -36,7 +36,7 @@ DTSTAMP:20261127T000057Z
 LAST-MODIFIED:20261127T000057Z
 DTSTART:20261206T160000Z
 DTEND:20261206T193000Z
-SUMMARY:SR · Senioren BZL: ESC Kristall Lippstadt – Grefrather EG 1b
+SUMMARY:▦ Senioren BZL: ESC Kristall Lippstadt – Grefrather EG 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Der Eissch
  uppen Lippstadt\nAdresse: Grasweg 5\, 59557 Lippstadt\nGespann: Müller\, 
@@ -58,8 +58,8 @@ DTSTAMP:20261208T181530Z
 LAST-MODIFIED:20261208T181530Z
 DTSTART:20261212T091500Z
 DTEND:20261212T124500Z
-SUMMARY:⚠ SR · U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC
-  Moers
+SUMMARY:⚠ ▦ U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC M
+ oers
 DESCRIPTION:Geändert: Angaben angepasst\n\nRolle: Schiedsrichter (SR)\nSpi
  elbeginn: 11:15 Uhr\nTreffpunkt: 10:15 Uhr (60 Min vor Spielbeginn)\nLiga:
   U13 BZL Gr.A\nHalle: Eissportzentrum Möhnesee\nAdresse: Teigelhof 4\, 59
@@ -76,8 +76,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ⚠ SR · U13 BZL Gr.A: SpG Kris
- tall Lippstadt / Soester EG – GSC Moers
+DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U13 BZL Gr.A: SpG Krista
+ ll Lippstadt / Soester EG – GSC Moers
 END:VALARM
 END:VEVENT
 END:VCALENDAR

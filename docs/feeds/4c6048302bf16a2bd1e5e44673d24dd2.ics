@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T161500Z
 DTEND:20261206T194500Z
-SUMMARY:LSR · Senioren RLW: GSC Moers – Ratinger Ice Aliens
+SUMMARY:▦ Senioren RLW: GSC Moers – Ratinger Ice Aliens
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:15 Uhr\nTreffpunkt:
   17:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Moers\nAdresse: Filderstraße 140\, 47447 Moers\nGespann: Caelers\, Fa
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:LSR · Senioren RLW: Grefrather EG – GSC Moers
+SUMMARY:▦ Senioren RLW: Grefrather EG – GSC Moers
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportze
  ntrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Kü
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: Grefrather 
- EG – GSC Moers
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Grefrather EG 
+ – GSC Moers
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T140000Z
 DTEND:20261212T173000Z
-SUMMARY:LSR · DNL III: EV Duisburg – Crocodiles Hamburg
+SUMMARY:▦ DNL III: EV Duisburg – Crocodiles Hamburg
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 16:00 Uhr\nTreffpunkt:
   15:00 Uhr (60 Min vor Spielbeginn)\nLiga: DNL III\nHalle: PreZero Rheinla
  ndhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGespann:
@@ -82,8 +82,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · DNL III: EV Duisburg – 
- Crocodiles Hamburg
+DESCRIPTION:In einer Stunde an der Halle - ▦ DNL III: EV Duisburg – Cro
+ codiles Hamburg
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -93,7 +93,7 @@ DTSTAMP:20261125T100050Z
 LAST-MODIFIED:20261125T100050Z
 DTSTART:20261213T090000Z
 DTEND:20261213T123000Z
-SUMMARY:SR · U17 I: Krefelder EV – Eisbären Juniors Berlin
+SUMMARY:▦ U17 I: Krefelder EV – Eisbären Juniors Berlin
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 11:00 Uhr\nTreffpunkt:
   10:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 I\nHalle: Rheinlandhalle Kr
  efeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Heffler\, Ph
@@ -110,8 +110,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 I: Krefelder EV – Ei
- sbären Juniors Berlin
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 I: Krefelder EV – Eisb
+ ären Juniors Berlin
 END:VALARM
 END:VEVENT
 END:VCALENDAR

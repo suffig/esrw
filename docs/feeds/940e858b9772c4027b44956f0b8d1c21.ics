@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T183000Z
 DTEND:20261205T220000Z
-SUMMARY:HSR · U20 RL: Neusser EV – Dinslakener Kobras
+SUMMARY:🟥 U20 RL: Neusser EV – Dinslakener Kobras
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 20:30 Uhr\nTreff
  punkt: 19:30 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: Eissportha
  lle Neuss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Beckford\
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T151500Z
 DTEND:20261206T184500Z
-SUMMARY:HSR · Senioren RLW: TuS Wiehl – EG Diez-Limburg
+SUMMARY:🟥 Senioren RLW: TuS Wiehl – EG Diez-Limburg
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 17:15 Uhr\nTreff
  punkt: 16:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Wiehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Kudal\
@@ -58,7 +58,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T160000Z
 DTEND:20261212T193000Z
-SUMMARY:SR · U13 BZL Gr.B: Neusser EV 1b – TuS Wiehl
+SUMMARY:▦ U13 BZL Gr.B: Neusser EV 1b – TuS Wiehl
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: Eissportha
  lle Neuss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Baum\, Fa
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Neuss, Jakob
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.B: Neusser EV 1
- b – TuS Wiehl
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.B: Neusser EV 1b 
+ – TuS Wiehl
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -86,7 +86,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T183000Z
 DTEND:20261212T220000Z
-SUMMARY:SR · U15 LL: SpG Neusser EV / GSC Moers – Eisadler Dortmund
+SUMMARY:▦ U15 LL: SpG Neusser EV / GSC Moers – Eisadler Dortmund
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:30 Uhr\nTreffpunkt:
   19:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: Eissporthalle Ne
  uss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Baum\, Fabian (
@@ -103,8 +103,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Neuss, Jakob
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 LL: SpG Neusser EV / G
- SC Moers – Eisadler Dortmund
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: SpG Neusser EV / GSC
+  Moers – Eisadler Dortmund
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -114,7 +114,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T173000Z
 DTEND:20261213T210000Z
-SUMMARY:HSR · Senioren RLW: ESV Bergisch Gladbach – Neusser EV
+SUMMARY:🟥 Senioren RLW: ESV Bergisch Gladbach – Neusser EV
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 19:30 Uhr\nTreff
  punkt: 18:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eiss
  porthalle Bergisch Gladbach\nAdresse: Saaler Mühle 100\, 51429 Bergisch G
@@ -132,8 +132,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · Senioren RLW: ESV Bergisc
- h Gladbach – Neusser EV
+DESCRIPTION:In einer Stunde an der Halle - 🟥 Senioren RLW: ESV Bergisch 
+ Gladbach – Neusser EV
 END:VALARM
 END:VEVENT
 END:VCALENDAR

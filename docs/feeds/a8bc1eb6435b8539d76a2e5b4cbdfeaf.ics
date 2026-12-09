@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T163000Z
 DTEND:20261206T200000Z
-SUMMARY:SR · Senioren BZL: ESV Grizzlys Bergkamen 1c – Herner EV 1b
+SUMMARY:▦ Senioren BZL: ESV Grizzlys Bergkamen 1c – Herner EV 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
   17:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Eissportha
  lle Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Hartmann
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T151500Z
 DTEND:20261211T184500Z
-SUMMARY:SR · U13 LL: EC Bergisch Land – Neusser EV
+SUMMARY:▦ U13 LL: EC Bergisch Land – Neusser EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
   16:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle So
  lingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Garcia Nie
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 LL: EC Bergisch Land 
- – Neusser EV
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 LL: EC Bergisch Land –
+  Neusser EV
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T181500Z
 DTEND:20261211T214500Z
-SUMMARY:SR · Senioren LL: EC Bergisch Land – Dinslakener Kobras 1b
+SUMMARY:▦ Senioren LL: EC Bergisch Land – Dinslakener Kobras 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:15 Uhr\nTreffpunkt:
   19:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren LL\nHalle: Eissporthal
  le Solingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Garci
@@ -81,8 +81,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Senioren LL: EC Bergisch L
- and – Dinslakener Kobras 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren LL: EC Bergisch Lan
+ d – Dinslakener Kobras 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

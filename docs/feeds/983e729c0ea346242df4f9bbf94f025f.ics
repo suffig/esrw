@@ -14,7 +14,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T060000Z
 DTEND:20261212T093000Z
-SUMMARY:SR · U13 BZL Gr.A: ESC Rheine Young Cats – TSVE Bielefeld
+SUMMARY:▦ U13 BZL Gr.A: ESC Rheine Young Cats – TSVE Bielefeld
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 08:00 Uhr\nTreffpunkt:
   07:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Rheiner Ei
  ssporthalle\nAdresse: Kopernikusstraße 34\, 48429 Rheine\nGespann: Brück
@@ -31,8 +31,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheiner Eissporthalle, Kop
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.A: ESC Rheine Y
- oung Cats – TSVE Bielefeld
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: ESC Rheine You
+ ng Cats – TSVE Bielefeld
 END:VALARM
 END:VEVENT
 END:VCALENDAR

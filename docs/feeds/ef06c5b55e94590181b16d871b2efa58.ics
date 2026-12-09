@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T173000Z
 DTEND:20261205T210000Z
-SUMMARY:SR · U17 I: Iserlohner EC – ESC Dresden
+SUMMARY:▦ U17 I: Iserlohner EC – ESC Dresden
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 I\nHalle: Eissporthalle am 
  Seilersee\nAdresse: Seeuferstraße 25\, 58636 Iserlohn\nGespann: Bergmann\
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:SR · Senioren BZL: Herner EV 1b – Neusser EV 1b
+SUMMARY:▦ Senioren BZL: Herner EV 1b – Neusser EV 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Emscher-Li
  ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
@@ -54,8 +54,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Senioren BZL: Herner EV 1b
-  – Neusser EV 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: Herner EV 1b 
+ – Neusser EV 1b
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -65,8 +65,8 @@ DTSTAMP:20261206T113042Z
 LAST-MODIFIED:20261206T113042Z
 DTSTART:20261213T144500Z
 DTEND:20261213T181500Z
-SUMMARY:SR · U13 BZL Gr.A: SpG EHC Gelsenkirchen / Herner EV 1b – TSVE B
- ielefeld
+SUMMARY:▦ U13 BZL Gr.A: SpG EHC Gelsenkirchen / Herner EV 1b – TSVE Bie
+ lefeld
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:45 Uhr\nTreffpunkt:
   15:45 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Emscher-Li
  ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
@@ -84,8 +84,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.A: SpG EHC Gels
- enkirchen / Herner EV 1b – TSVE Bielefeld
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: SpG EHC Gelsen
+ kirchen / Herner EV 1b – TSVE Bielefeld
 END:VALARM
 END:VEVENT
 END:VCALENDAR

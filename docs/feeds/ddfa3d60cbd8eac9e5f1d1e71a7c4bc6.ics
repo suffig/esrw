@@ -14,8 +14,8 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T154500Z
 DTEND:20261205T191500Z
-SUMMARY:SR · U13 BZL Gr.A: GSC Moers – SpG EHC Gelsenkirchen / Herner EV
-  1b · Eissporthalle Moers
+SUMMARY:▦ U13 BZL Gr.A: GSC Moers – SpG EHC Gelsenkirchen / Herner EV 1
+ b · Eissporthalle Moers
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:45 Uhr\nTreffpunkt:
   16:45 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Eissportha
  lle Moers\nAdresse: Filderstraße 140\, 47447 Moers\nGespann: Victor\, Tob
@@ -37,8 +37,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T073000Z
 DTEND:20261206T110000Z
-SUMMARY:SR · U15 RLB: Herner EV – Krefelder EV 1b · Gysenberghalle Hern
- e
+SUMMARY:▦ U15 RLB: Herner EV – Krefelder EV 1b · Gysenberghalle Herne
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:30 Uhr\nTreffpunkt:
   08:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Gysenberghalle 
  Herne\nAdresse: Am Revierpark 22\, 44627 Herne\nGespann: Baum\, Fabian (N)
@@ -60,8 +59,8 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T083000Z
 DTEND:20261212T120000Z
-SUMMARY:SR · U20 LL: Lippe Hockey Hamm – EHC Die Bären Neuwied · b
- eta FINANZ Eissportarena Hamm
+SUMMARY:▦ U20 LL: Lippe Hockey Hamm – EHC Die Bären Neuwied · bet
+ a FINANZ Eissportarena Hamm
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
   09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U20 LL\nHalle: beta FINANZ Eiss
  portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: St
@@ -79,7 +78,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="beta FINANZ Eissportarena
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U20 LL: Lippe Hockey Hamm 
+DESCRIPTION:In einer Stunde an der Halle - ▦ U20 LL: Lippe Hockey Hamm 
  – EHC Die Bären Neuwied · beta FINANZ Eissportarena Hamm
 END:VALARM
 END:VEVENT
@@ -90,8 +89,8 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T151500Z
 DTEND:20261213T184500Z
-SUMMARY:LSR · Senioren RLW: TuS Wiehl – Eisadler Dortmund · Eissporthal
- le Wiehl
+SUMMARY:▦ Senioren RLW: TuS Wiehl – Eisadler Dortmund · Eissporthalle 
+ Wiehl
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
   16:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Wiehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Kyei-Nimako\
@@ -108,8 +107,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: TuS Wiehl 
- – Eisadler Dortmund · Eissporthalle Wiehl
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: TuS Wiehl – 
+ Eisadler Dortmund · Eissporthalle Wiehl
 END:VALARM
 END:VEVENT
 END:VCALENDAR

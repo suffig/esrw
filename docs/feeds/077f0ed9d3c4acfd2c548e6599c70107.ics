@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T053000Z
 DTEND:20261206T090000Z
-SUMMARY:SR · U13 BZL Gr.B: Grefrather EG – TuS Wiehl
+SUMMARY:▦ U13 BZL Gr.B: Grefrather EG – TuS Wiehl
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 07:30 Uhr\nTreffpunkt:
   06:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: Eissportze
  ntrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Mel
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T081500Z
 DTEND:20261212T114500Z
-SUMMARY:SR · Frauen BZL: DSC Krefeld – ESV Bergisch Gladbach 1b
+SUMMARY:▦ Frauen BZL: DSC Krefeld – ESV Bergisch Gladbach 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:15 Uhr\nTreffpunkt:
   09:15 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen BZL\nHalle: Rheinlandhal
  le Krefeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Braun\,
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen BZL: DSC Krefeld 
- – ESV Bergisch Gladbach 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen BZL: DSC Krefeld – 
+ ESV Bergisch Gladbach 1b
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T053000Z
 DTEND:20261213T090000Z
-SUMMARY:SR · U13 BZL Gr.B: Grefrather EG – EHC Die Bären Neuwied 1b
+SUMMARY:▦ U13 BZL Gr.B: Grefrather EG – EHC Die Bären Neuwied 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 07:30 Uhr\nTreffpunkt:
   06:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: Eissportze
  ntrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Wun
@@ -81,8 +81,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 BZL Gr.B: Grefrather E
- G – EHC Die Bären Neuwied 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.B: Grefrather EG 
+ – EHC Die Bären Neuwied 1b
 END:VALARM
 END:VEVENT
 END:VCALENDAR

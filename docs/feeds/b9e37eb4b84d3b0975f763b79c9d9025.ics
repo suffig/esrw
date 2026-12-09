@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T180000Z
 DTEND:20261204T213000Z
-SUMMARY:LSR · Senioren RLW: Eisadler Dortmund – Dinslakener Kobras
+SUMMARY:▦ Senioren RLW: Eisadler Dortmund – Dinslakener Kobras
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportze
  ntrum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Müll
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T100000Z
 DTEND:20261206T133000Z
-SUMMARY:SR · U17 I: Iserlohner EC – ESC Dresden
+SUMMARY:▦ U17 I: Iserlohner EC – ESC Dresden
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:00 Uhr\nTreffpunkt:
   11:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 I\nHalle: Eissporthalle am 
  Seilersee\nAdresse: Seeuferstraße 25\, 58636 Iserlohn\nGespann: Steeg\, C
@@ -58,7 +58,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T164500Z
 DTEND:20261206T201500Z
-SUMMARY:SR · Senioren LL: Soester EG – TSVE Bielefeld
+SUMMARY:▦ Senioren LL: Soester EG – TSVE Bielefeld
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:45 Uhr\nTreffpunkt:
   17:45 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren LL\nHalle: Eissportzen
  trum Möhnesee\nAdresse: Teigelhof 4\, 59519 Möhnesee\nGespann: Steeg\, C
@@ -80,7 +80,7 @@ DTSTAMP:20261125T094534Z
 LAST-MODIFIED:20261125T094534Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:LSR · Senioren RLW: Eisadler Dortmund – EG Diez-Limburg Dortmund
+SUMMARY:▦ Senioren RLW: Eisadler Dortmund – EG Diez-Limburg Dortmund
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportze
  ntrum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Steeg
@@ -97,8 +97,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: Eisadler Do
- rtmund – EG Diez-Limburg Dortmund
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Eisadler Dortm
+ und – EG Diez-Limburg Dortmund
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -108,7 +108,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T173000Z
 DTEND:20261212T210000Z
-SUMMARY:SR · U15 RLB: Krefelder EV 1b – Iserlohner EC 1b
+SUMMARY:▦ U15 RLB: Krefelder EV 1b – Iserlohner EC 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Rheinlandhalle 
  Krefeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Leibfried\
@@ -125,8 +125,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 RLB: Krefelder EV 1b 
- – Iserlohner EC 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 RLB: Krefelder EV 1b –
+  Iserlohner EC 1b
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -136,7 +136,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T070000Z
 DTEND:20261213T103000Z
-SUMMARY:SR · U13 RLB: Iserlohner EC 1b – EV Duisburg
+SUMMARY:▦ U13 RLB: Iserlohner EC 1b – EV Duisburg
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:00 Uhr\nTreffpunkt:
   08:00 Uhr (60 Min vor Spielbeginn)\nLiga: U13 RLB\nHalle: Eissporthalle a
  m Seilersee\nAdresse: Seeuferstraße 25\, 58636 Iserlohn\nGespann: Zimmerm
@@ -153,7 +153,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle am Seilersee
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U13 RLB: Iserlohner EC 1b 
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLB: Iserlohner EC 1b 
  – EV Duisburg
 END:VALARM
 END:VEVENT

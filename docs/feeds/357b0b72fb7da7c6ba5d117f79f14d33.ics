@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T174500Z
 DTEND:20261205T211500Z
-SUMMARY:SR · U17 I: Kölner Junghaie – Augsburger EV
+SUMMARY:▦ U17 I: Kölner Junghaie – Augsburger EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:45 Uhr\nTreffpunkt:
   18:45 Uhr (60 Min vor Spielbeginn)\nLiga: U17 I\nHalle: Kölnarena 2\nAdr
  esse: Gummersbacher Straße 4\, 50679 Köln\nGespann: van Himbeeck\, Frede
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T140000Z
 DTEND:20261212T173000Z
-SUMMARY:HSR · DNL III: EV Duisburg – Crocodiles Hamburg
+SUMMARY:🟥 DNL III: EV Duisburg – Crocodiles Hamburg
 DESCRIPTION:Rolle: Hauptschiedsrichter (HSR)\nSpielbeginn: 16:00 Uhr\nTreff
  punkt: 15:00 Uhr (60 Min vor Spielbeginn)\nLiga: DNL III\nHalle: PreZero R
  heinlandhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGe
@@ -54,8 +54,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - HSR · DNL III: EV Duisburg – 
- Crocodiles Hamburg
+DESCRIPTION:In einer Stunde an der Halle - 🟥 DNL III: EV Duisburg – Cr
+ ocodiles Hamburg
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T173000Z
 DTEND:20261206T210000Z
-SUMMARY:LSR · Senioren RLW: ESV Bergisch Gladbach – Dinslakener Kobras
+SUMMARY:▦ Senioren RLW: ESV Bergisch Gladbach – Dinslakener Kobras
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Bergisch Gladbach\nAdresse: Saaler Mühle 100\, 51429 Bergisch Gladbac
@@ -37,7 +37,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:LSR · U20 RL: Neusser EV – Eisadler Dortmund
+SUMMARY:▦ U20 RL: Neusser EV – Eisadler Dortmund
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: Eissporthalle Ne
  uss\nAdresse: Jakob-Koch-Straße 1\, 41466 Neuss\nGespann: Stocker\, Quiri
@@ -54,8 +54,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Neuss, Jakob
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · U20 RL: Neusser EV – Ei
- sadler Dortmund
+DESCRIPTION:In einer Stunde an der Halle - ▦ U20 RL: Neusser EV – Eisad
+ ler Dortmund
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -65,7 +65,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T113000Z
 DTEND:20261212T150000Z
-SUMMARY:SR · U11 RL: Krefelder EV – YAYLA Krefeld
+SUMMARY:▦ U11 RL: Krefelder EV – YAYLA Krefeld
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U11 RL\nHalle: Rheinlandhalle K
  refeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Schlüter\,
@@ -82,8 +82,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U11 RL: Krefelder EV – Y
- AYLA Krefeld
+DESCRIPTION:In einer Stunde an der Halle - ▦ U11 RL: Krefelder EV – YAY
+ LA Krefeld
 END:VALARM
 END:VEVENT
 END:VCALENDAR

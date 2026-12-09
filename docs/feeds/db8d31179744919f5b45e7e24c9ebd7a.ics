@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T073000Z
 DTEND:20261205T110000Z
-SUMMARY:SR · U15 BZL: EC Bergisch Land – Aachener EC
+SUMMARY:▦ U15 BZL: EC Bergisch Land – Aachener EC
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:30 Uhr\nTreffpunkt:
   08:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 BZL\nHalle: Eissporthalle S
  olingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Heyer\, C
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T170000Z
 DTEND:20261206T203000Z
-SUMMARY:SR · U20 LL: EC Bergisch Land – GSC Moers
+SUMMARY:▦ U20 LL: EC Bergisch Land – GSC Moers
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 LL\nHalle: Eissporthalle So
  lingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Wunsch\, P
@@ -58,7 +58,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T173000Z
 DTEND:20261212T210000Z
-SUMMARY:SR · U15 RLB: Düsseldorfer EG 1b – Herner EV
+SUMMARY:▦ U15 RLB: Düsseldorfer EG 1b – Herner EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:30 Uhr\nTreffpunkt:
   18:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Eishalle Brehms
  traße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Schöche\,
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 RLB: Düsseldorfer EG 
- 1b – Herner EV
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 RLB: Düsseldorfer EG 1b
+  – Herner EV
 END:VALARM
 END:VEVENT
 END:VCALENDAR

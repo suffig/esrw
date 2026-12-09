@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T161500Z
 DTEND:20261206T194500Z
-SUMMARY:SR · U13 BZL Gr.B: Aachener EC – Neusser EV 1b
+SUMMARY:▦ U13 BZL Gr.B: Aachener EC – Neusser EV 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:15 Uhr\nTreffpunkt:
   17:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: 100'5 Aren
  a Aachen\nAdresse: Hubert-Wienen-Straße 8\, 52070 Aachen\nGespann: Kurtz\
@@ -36,7 +36,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T084500Z
 DTEND:20261212T121500Z
-SUMMARY:SR · U17 RL: TuS Wiehl – Dinslakener Kobras
+SUMMARY:▦ U17 RL: TuS Wiehl – Dinslakener Kobras
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:45 Uhr\nTreffpunkt:
   09:45 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eissporthalle Wi
  ehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Hoffmann\, Jan\nVe
@@ -53,8 +53,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: TuS Wiehl – Dins
- lakener Kobras
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: TuS Wiehl – Dinsla
+ kener Kobras
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -64,7 +64,7 @@ DTSTAMP:20261207T160053Z
 LAST-MODIFIED:20261207T160053Z
 DTSTART:20261214T160000Z
 DTEND:20261214T193000Z
-SUMMARY:SR · NRW U13: EHV U13 – KEC U14
+SUMMARY:▦ NRW U13: EHV U13 – KEC U14
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: NRW U13\nHalle: Kölnarena 2\nA
  dresse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Hoffmann\, Jan\nVe
@@ -81,8 +81,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Kölnarena 2, Gummersbache
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · NRW U13: EHV U13 – KEC U
- 14
+DESCRIPTION:In einer Stunde an der Halle - ▦ NRW U13: EHV U13 – KEC U14
 END:VALARM
 END:VEVENT
 END:VCALENDAR

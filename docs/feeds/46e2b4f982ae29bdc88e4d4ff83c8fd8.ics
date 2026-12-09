@@ -14,7 +14,7 @@ DTSTAMP:20261120T094530Z
 LAST-MODIFIED:20261120T094530Z
 DTSTART:20261202T163000Z
 DTEND:20261202T200000Z
-SUMMARY:SR · U15 ODM: Düsseldorfer EG – Iserlohner EC
+SUMMARY:▦ U15 ODM: Düsseldorfer EG – Iserlohner EC
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
   17:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 ODM\nHalle: Eishalle Brehms
  traße\nAdresse: Brehmstraße 27a\, 40239 Düsseldorf\nGespann: Priebsch\,
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T180000Z
 DTEND:20261204T213000Z
-SUMMARY:LSR · Senioren RLW: Eisadler Dortmund – Dinslakener Kobras
+SUMMARY:▦ Senioren RLW: Eisadler Dortmund – Dinslakener Kobras
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportze
  ntrum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Müll
@@ -58,7 +58,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261209T170000Z
 DTEND:20261209T203000Z
-SUMMARY:SR · U15 RLB: Herner EV – Iserlohner EC 1b
+SUMMARY:▦ U15 RLB: Herner EV – Iserlohner EC 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Gysenberghalle 
  Herne\nAdresse: Am Revierpark 22\, 44627 Herne\nGespann: Kaminski-Balsam\,
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Gysenberghalle Herne, Am R
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 RLB: Herner EV – Ise
- rlohner EC 1b
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 RLB: Herner EV – Iserl
+ ohner EC 1b
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -86,7 +86,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T080000Z
 DTEND:20261212T113000Z
-SUMMARY:SR · U9 RL: EV Duisburg
+SUMMARY:▦ U9 RL: EV Duisburg
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:00 Uhr\nTreffpunkt:
   09:00 Uhr (60 Min vor Spielbeginn)\nLiga: U9 RL\nHalle: PreZero Rheinland
  halle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGespann: M
@@ -104,7 +104,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U9 RL: EV Duisburg
+DESCRIPTION:In einer Stunde an der Halle - ▦ U9 RL: EV Duisburg
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -114,7 +114,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T080000Z
 DTEND:20261213T113000Z
-SUMMARY:LSR · DNL III: EV Duisburg – Crocodiles Hamburg
+SUMMARY:▦ DNL III: EV Duisburg – Crocodiles Hamburg
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 10:00 Uhr\nTreffpunkt:
   09:00 Uhr (60 Min vor Spielbeginn)\nLiga: DNL III\nHalle: PreZero Rheinla
  ndhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGespann:
@@ -132,8 +132,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · DNL III: EV Duisburg – 
- Crocodiles Hamburg
+DESCRIPTION:In einer Stunde an der Halle - ▦ DNL III: EV Duisburg – Cro
+ codiles Hamburg
 END:VALARM
 END:VEVENT
 END:VCALENDAR

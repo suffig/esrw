@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T073000Z
 DTEND:20261205T110000Z
-SUMMARY:SR · U15 RLB: Iserlohner EC 1b – EJ Kassel
+SUMMARY:▦ U15 RLB: Iserlohner EC 1b – EJ Kassel
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:30 Uhr\nTreffpunkt:
   08:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Emscher-Lippe-H
  alle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\nGesp
@@ -37,7 +37,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T163000Z
 DTEND:20261206T200000Z
-SUMMARY:SR · U17 RL: Lippe Hockey Hamm – Dinslakener Kobras
+SUMMARY:▦ U17 RL: Lippe Hockey Hamm – Dinslakener Kobras
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:30 Uhr\nTreffpunkt:
   17:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: beta FINANZ Eiss
  portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: Ma
@@ -60,7 +60,7 @@ DTSTAMP:20261125T094534Z
 LAST-MODIFIED:20261125T094534Z
 DTSTART:20261211T180000Z
 DTEND:20261211T213000Z
-SUMMARY:LSR · Senioren RLW: Eisadler Dortmund – EG Diez-Limburg Dortmund
+SUMMARY:▦ Senioren RLW: Eisadler Dortmund – EG Diez-Limburg Dortmund
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:00 Uhr\nTreffpunkt:
   19:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportze
  ntrum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Steeg
@@ -77,8 +77,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: Eisadler Do
- rtmund – EG Diez-Limburg Dortmund
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Eisadler Dortm
+ und – EG Diez-Limburg Dortmund
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -88,7 +88,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T143000Z
 DTEND:20261212T180000Z
-SUMMARY:SR · U17 I: Krefelder EV – Eisbären Juniors Berlin
+SUMMARY:▦ U17 I: Krefelder EV – Eisbären Juniors Berlin
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 16:30 Uhr\nTreffpunkt:
   15:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 I\nHalle: Rheinlandhalle Kr
  efeld\nAdresse: Westparkstraße 126\, 47803 Krefeld\nGespann: Priebsch\, J
@@ -105,8 +105,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 I: Krefelder EV – Ei
- sbären Juniors Berlin
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 I: Krefelder EV – Eisb
+ ären Juniors Berlin
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -116,7 +116,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T151500Z
 DTEND:20261213T184500Z
-SUMMARY:LSR · Senioren RLW: TuS Wiehl – Eisadler Dortmund
+SUMMARY:▦ Senioren RLW: TuS Wiehl – Eisadler Dortmund
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
   16:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren RLW\nHalle: Eissportha
  lle Wiehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Kyei-Nimako\
@@ -133,8 +133,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - LSR · Senioren RLW: TuS Wiehl 
- – Eisadler Dortmund
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: TuS Wiehl – 
+ Eisadler Dortmund
 END:VALARM
 END:VEVENT
 END:VCALENDAR

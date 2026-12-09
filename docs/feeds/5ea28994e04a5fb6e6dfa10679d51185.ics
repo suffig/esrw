@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T080000Z
 DTEND:20261205T113000Z
-SUMMARY:SR · U11 LL Blau: EV Duisburg 1b
+SUMMARY:▦ U11 LL Blau: EV Duisburg 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:00 Uhr\nTreffpunkt:
   09:00 Uhr (60 Min vor Spielbeginn)\nLiga: U11 LL Blau\nHalle: PreZero Rhe
  inlandhalle Duisburg\nAdresse: Margaretenstr. 17-19\, 47055 Duisburg\nGesp
@@ -37,7 +37,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T053000Z
 DTEND:20261206T090000Z
-SUMMARY:SR · U13 BZL Gr.B: Grefrather EG – TuS Wiehl
+SUMMARY:▦ U13 BZL Gr.B: Grefrather EG – TuS Wiehl
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 07:30 Uhr\nTreffpunkt:
   06:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.B\nHalle: Eissportze
  ntrum Grefrath\nAdresse: Stadionstraße 161\, 47929 Grefrath\nGespann: Pru
@@ -59,7 +59,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T103000Z
 DTEND:20261212T140000Z
-SUMMARY:SR · U15 LL: EHC Essen Ruhr – Ratinger Ice Aliens
+SUMMARY:▦ U15 LL: EHC Essen Ruhr – Ratinger Ice Aliens
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 12:30 Uhr\nTreffpunkt:
   11:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: Eissporthalle Es
  sen-West\nAdresse: Curtiusstr. 2\, 45144 Essen\nGespann: Budzynski\, Mika 
@@ -76,8 +76,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Essen-West,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 LL: EHC Essen Ruhr –
-  Ratinger Ice Aliens
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: EHC Essen Ruhr – R
+ atinger Ice Aliens
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -87,7 +87,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T170000Z
 DTEND:20261213T203000Z
-SUMMARY:SR · U17 LL: EC Bergisch Land – ESV Bergisch Gladbach
+SUMMARY:▦ U17 LL: EC Bergisch Land – ESV Bergisch Gladbach
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: U17 LL\nHalle: Eissporthalle So
  lingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Hindley\, 
@@ -104,8 +104,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 LL: EC Bergisch Land 
- – ESV Bergisch Gladbach
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 LL: EC Bergisch Land –
+  ESV Bergisch Gladbach
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T151500Z
 DTEND:20261205T184500Z
-SUMMARY:LSR · U20 RL: TuS Wiehl – Eisadler Dortmund
+SUMMARY:▦ U20 RL: TuS Wiehl – Eisadler Dortmund
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
   16:15 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: Eissporthalle Wi
  ehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Moritz\, Alexander
@@ -36,7 +36,7 @@ DTSTAMP:20261203T141533Z
 LAST-MODIFIED:20261203T141533Z
 DTSTART:20261206T160000Z
 DTEND:20261206T193000Z
-SUMMARY:LSR · U20 RL: EHC Troisdorf – Herforder EV
+SUMMARY:▦ U20 RL: EHC Troisdorf – Herforder EV
 DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: ICEDOME Troisdor
  f\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Kiefer\, D
@@ -58,7 +58,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T084500Z
 DTEND:20261212T121500Z
-SUMMARY:SR · U17 RL: TuS Wiehl – Dinslakener Kobras
+SUMMARY:▦ U17 RL: TuS Wiehl – Dinslakener Kobras
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:45 Uhr\nTreffpunkt:
   09:45 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eissporthalle Wi
  ehl\nAdresse: Mühlenstraße 23\, 51674 Wiehl\nGespann: Bocklemünd\, Cid\
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: TuS Wiehl – Dins
- lakener Kobras
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: TuS Wiehl – Dinsla
+ kener Kobras
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -86,7 +86,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T153000Z
 DTEND:20261213T190000Z
-SUMMARY:SR · U15 RLB: Kölner Junghaie 1b – EJ Kassel
+SUMMARY:▦ U15 RLB: Kölner Junghaie 1b – EJ Kassel
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:30 Uhr\nTreffpunkt:
   16:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 RLB\nHalle: Kölnarena 2\nA
  dresse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Hornig\, Marius\nV
@@ -103,8 +103,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Kölnarena 2, Gummersbache
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U15 RLB: Kölner Junghaie 
- 1b – EJ Kassel
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 RLB: Kölner Junghaie 1b
+  – EJ Kassel
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -114,7 +114,7 @@ DTSTAMP:20261207T160053Z
 LAST-MODIFIED:20261207T160053Z
 DTSTART:20261214T160000Z
 DTEND:20261214T193000Z
-SUMMARY:SR · NRW U13: EHV U13 – KEC U14
+SUMMARY:▦ NRW U13: EHV U13 – KEC U14
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
   17:00 Uhr (60 Min vor Spielbeginn)\nLiga: NRW U13\nHalle: Kölnarena 2\nA
  dresse: Gummersbacher Straße 4\, 50679 Köln\nGespann: Bocklemünd\, Cid\
@@ -131,8 +131,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Kölnarena 2, Gummersbache
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · NRW U13: EHV U13 – KEC U
- 14
+DESCRIPTION:In einer Stunde an der Halle - ▦ NRW U13: EHV U13 – KEC U14
 END:VALARM
 END:VEVENT
 END:VCALENDAR

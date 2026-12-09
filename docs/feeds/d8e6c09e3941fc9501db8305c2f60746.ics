@@ -14,8 +14,8 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T083000Z
 DTEND:20261205T120000Z
-SUMMARY:SR · U15 LL: Lippe Hockey Hamm – SpG ESV Grizzlys Bergkamen / ES
- C Rheine Young Cats
+SUMMARY:▦ U15 LL: Lippe Hockey Hamm – SpG ESV Grizzlys Bergkamen / ESC 
+ Rheine Young Cats
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
   09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: beta FINANZ Eiss
  portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: Ro
@@ -38,8 +38,8 @@ DTSTAMP:20261208T181530Z
 LAST-MODIFIED:20261208T181530Z
 DTSTART:20261212T091500Z
 DTEND:20261212T124500Z
-SUMMARY:⚠ SR · U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC
-  Moers
+SUMMARY:⚠ ▦ U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC M
+ oers
 DESCRIPTION:Geändert: Angaben angepasst\n\nRolle: Schiedsrichter (SR)\nSpi
  elbeginn: 11:15 Uhr\nTreffpunkt: 10:15 Uhr (60 Min vor Spielbeginn)\nLiga:
   U13 BZL Gr.A\nHalle: Eissportzentrum Möhnesee\nAdresse: Teigelhof 4\, 59
@@ -56,8 +56,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ⚠ SR · U13 BZL Gr.A: SpG Kris
- tall Lippstadt / Soester EG – GSC Moers
+DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U13 BZL Gr.A: SpG Krista
+ ll Lippstadt / Soester EG – GSC Moers
 END:VALARM
 END:VEVENT
 END:VCALENDAR

@@ -14,7 +14,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T054500Z
 DTEND:20261205T091500Z
-SUMMARY:SR · U13 BZL Gr.A: TSVE Bielefeld – Eisadler Dortmund 1b
+SUMMARY:▦ U13 BZL Gr.A: TSVE Bielefeld – Eisadler Dortmund 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 07:45 Uhr\nTreffpunkt:
   06:45 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Oetker Eis
  bahn Bielefeld\nAdresse: Duisburger Str. 14\, 33647 Bielefeld\nGespann: Zy
@@ -36,7 +36,7 @@ DTSTAMP:20261123T193045Z
 LAST-MODIFIED:20261123T193045Z
 DTSTART:20261206T170000Z
 DTEND:20261206T203000Z
-SUMMARY:SR · Senioren LL: ESC Rheine – ESV Grizzlys Bergkamen 1b
+SUMMARY:▦ Senioren LL: ESC Rheine – ESV Grizzlys Bergkamen 1b
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 19:00 Uhr\nTreffpunkt:
   18:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren LL\nHalle: Rheiner Eis
  sporthalle\nAdresse: Kopernikusstraße 34\, 48429 Rheine\nGespann: Zynda\,
@@ -58,7 +58,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T083000Z
 DTEND:20261212T120000Z
-SUMMARY:SR · U11 LL Lila: ESV Grizzlys Bergkamen
+SUMMARY:▦ U11 LL Lila: ESV Grizzlys Bergkamen
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
   09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U11 LL Lila\nHalle: Eissporthal
  le Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Arntz\, F
@@ -75,8 +75,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U11 LL Lila: ESV Grizzlys 
- Bergkamen
+DESCRIPTION:In einer Stunde an der Halle - ▦ U11 LL Lila: ESV Grizzlys Be
+ rgkamen
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -86,7 +86,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261212T153000Z
 DTEND:20261212T190000Z
-SUMMARY:SR · Frauen BZL: ESV Grizzlys Bergkamen – TSVE Bielefeld
+SUMMARY:▦ Frauen BZL: ESV Grizzlys Bergkamen – TSVE Bielefeld
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:30 Uhr\nTreffpunkt:
   16:30 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen BZL\nHalle: Eissporthall
  e Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Schlüchte
@@ -103,8 +103,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · Frauen BZL: ESV Grizzlys B
- ergkamen – TSVE Bielefeld
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen BZL: ESV Grizzlys Ber
+ gkamen – TSVE Bielefeld
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -114,7 +114,7 @@ DTSTAMP:20261124T193041Z
 LAST-MODIFIED:20261124T193041Z
 DTSTART:20261213T113000Z
 DTEND:20261213T150000Z
-SUMMARY:SR · U17 RL: Eisadler Dortmund – Herner EV
+SUMMARY:▦ U17 RL: Eisadler Dortmund – Herner EV
 DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
   12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U17 RL\nHalle: Eissportzentrum 
  Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Klemm\, Jul
@@ -131,7 +131,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - SR · U17 RL: Eisadler Dortmund 
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: Eisadler Dortmund 
  – Herner EV
 END:VALARM
 END:VEVENT
