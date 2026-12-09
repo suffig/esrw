@@ -1111,7 +1111,20 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
   gleich(m[0].zeilen.map(function (x) { return x.id; }).join(","), "6,2,4", "Dezember: offen vor bezahlt, neueste zuerst");
   gleich(m[1].zeilen.map(function (x) { return x.id; }).join(","), "3,1", "November: offen zuerst");
   gleich(m[0].summe.toFixed(2), "95.50", "Monatssumme");
+  gleich(m[0].bezahlt.toFixed(2), "20.00", "davon bezahlt (Strich unter der Summe)");
+  gleich(m[1].bezahlt.toFixed(2), "40.00", "November: nur die bezahlte");
   gleich(P.rechnungMonate([]).length, 0, "leere Liste");
+  // Fassung 354: welche Monate offen stehen
+  var alt = P.rechnungMonate([
+    { id: 11, datum: "2026-12-01", betrag: 10, gezahlt_am: "2026-12-02" },
+    { id: 12, datum: "2026-11-01", betrag: 10, gezahlt_am: "2026-11-02" },
+    { id: 13, datum: "2026-10-01", betrag: 10, gezahlt_am: "2026-10-02" },
+    { id: 14, datum: "2026-09-01", betrag: 10, gezahlt_am: null, kennungen: [] },
+    { id: 15, datum: "2026-08-01", betrag: 10, gezahlt_am: "2026-08-02" }]);
+  gleich(alt.map(function (x, i) { return P.rechnungMonatAuf(x, i, null, false) ? "auf" : "zu"; }).join(","),
+    "auf,auf,zu,auf,zu", "die beiden neuesten und der mit offener Rechnung sind auf");
+  gleich(P.rechnungMonatAuf(alt[4], 4, [15], false), true, "angesprungene Rechnung klappt ihren Monat auf");
+  gleich(P.rechnungMonatAuf(alt[2], 2, null, true), true, "beim Suchen ist alles auf");
 })();
 
 

@@ -4423,17 +4423,6 @@
     });
     return box;
   }
-  // Die Wochentage kommen als sieben Zahlen ab Montag. Anders als die
-  // uebrigen Balken zaehlen sie ueber alle Saisons - an welchen Tagen
-  // jemand pfeift, zeigt sich erst nach ein paar Jahren.
-  function wochentagBalken(zahlen) {
-    if (!zahlen || !zahlen.length || !zahlen.some(function (n) { return n; })) return null;
-    var NAMEN = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-    var paare = zahlen.map(function (n, i) { return [NAMEN[i], n]; })
-      .filter(function (p2) { return p2[1]; })
-      .sort(function (a, b) { return b[1] - a[1]; });
-    return balken("Wochentage", paare, "orange");
-  }
 
   // ---- Abzeichen (Fassung 323) -------------------------------------------
   // Aus der eigenen Statistik gerechnet, nichts davon wird gespeichert.
@@ -4984,27 +4973,6 @@
     });
     return box;
   }
-  // Die Gespannpartner fuehren zu ihrer Statistik. Der Slug kommt seit
-  // Fassung 320 aus der Pipeline; aeltere Daten haben nur den Namen.
-  function partnerKarte(partner) {
-    if (!partner || !partner.length) return null;
-    var box = balken("Meiste Gespannpartner", partner.map(function (x) {
-      return [String(x[0]).split(",").reverse().join(" ").trim(), x[1]]; }), "blau");
-    if (!box) return null;
-    var reihen = box.querySelectorAll(".reihe");
-    partner.forEach(function (x, i) {
-      var slug = x[2] || ((daten.personen || []).filter(function (q) { return q.name === x[0]; })[0] || {}).slug;
-      if (!fremdeErlaubt || !slug || !personMit(slug) || !reihen[i]) return;
-      var a = document.createElement("a"); a.className = "reihe reihe-link"; a.href = "#statistik/" + encodeURIComponent(slug);
-      while (reihen[i].firstChild) a.appendChild(reihen[i].firstChild);
-      reihen[i].parentNode.replaceChild(a, reihen[i]);
-    });
-    if (box.querySelector(".reihe-link")) {
-      var t = document.createElement("p"); t.className = "meta stat-fuss"; t.textContent = "Antippen zeigt die Statistik des Kollegen.";
-      box.appendChild(t);
-    }
-    return box;
-  }
   // Die Saison als Waermekarte (Fassung 325): je Monat eine Zeile, je
   // Woche ein Feld, dunkler je mehr Spiele. Gepfiffene Wochen aus der
   // Statistik (wochen), kommende aus dem eigenen Plan - gestrichelt.
@@ -5136,16 +5104,159 @@
     }, { threshold: 0.6 });
     ziele.forEach(function (b) { io.observe(b); });
   }
-  function anstossKarte(stunden) {
-    if (!stunden || !stunden.some(function (n) { return n; })) return null;
-    var NAMEN = ["vor 12 Uhr", "12 bis 16 Uhr", "16 bis 19 Uhr", "ab 19 Uhr"];
-    var paare = stunden.map(function (n, i) { return [NAMEN[i], n]; }).filter(function (x) { return x[1]; });
-    // Reihenfolge der Uhr, nicht der Groesse - balken() misst am ersten
-    // Eintrag, also eine Messzeile vorn, die danach wieder weg ist.
-    var hoechste = Math.max.apply(null, paare.map(function (x) { return x[1]; }));
-    var box = balken("Anstoßzeiten", [["", hoechste]].concat(paare), "rot");
-    if (box) { var erste = box.querySelector(".reihe"); if (erste) erste.remove(); }
+  // ---- Statistik in Abschnitten (Fassung 354) ------------------------------
+  // Bis 353 standen siebzehn Karten untereinander, sechs davon mit einer
+  // einzigen Zeile ("Meiste Ligen: U17 Oberliga 7x" - die zweite Liga
+  // fehlte, weil nur die Spitze aus "ligen" kam, nicht "ligen_alle"). Der
+  // Pfeil der Kollegen rutschte unter den Balken. Jetzt vier Abschnitte mit
+  // Sprungleiste; Ligen, Hallen und Kollegen stehen als Bestenliste in
+  // einer Karte mit Reitern, Wochentag und Anstoss unter "Wann du pfeifst".
+  var statReiter = "ligen", statAlle = false, statBeobachter = null;
+  function statRuhig() {
+    try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
+  }
+  function bestenKarte(s) {
+    function partnerName(x) { return String(x[0]).split(",").reverse().join(" ").trim(); }
+    var arten = [["ligen", "Ligen", s.ligen_alle || s.ligen || []], ["hallen", "Hallen", s.hallen_alle || s.hallen || []],
+                 ["partner", "Kollegen", s.partner || []]].filter(function (a) { return a[2].length; });
+    if (!arten.length) return null;
+    if (!arten.some(function (a) { return a[0] === statReiter; })) statReiter = arten[0][0];
+    var box = statKarte("Bestenliste", "lila"); box.classList.add("stat-besten");
+    var reiter = document.createElement("div"); reiter.className = "stat-reiter"; reiter.setAttribute("role", "tablist");
+    var liste = document.createElement("ol"); liste.className = "stat-rang";
+    var mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "textknopf stat-mehr";
+    var fuss = document.createElement("p"); fuss.className = "meta stat-fuss"; fuss.textContent = "Antippen zeigt die Statistik des Kollegen.";
+    function zeichnen() {
+      var art = arten.filter(function (a) { return a[0] === statReiter; })[0], zeilen = art[2];
+      [].forEach.call(reiter.children, function (b) {
+        var an = b._art === statReiter; b.classList.toggle("aktiv", an); b.setAttribute("aria-selected", an ? "true" : "false");
+      });
+      liste.innerHTML = "";
+      var hoechste = zeilen[0][1] || 1;
+      (statAlle ? zeilen : zeilen.slice(0, 5)).forEach(function (x, i) {
+        var name = art[0] === "partner" ? partnerName(x) : String(x[0]);
+        var slug = art[0] === "partner" ? (x[2] || ((daten.personen || []).filter(function (q) { return q.name === x[0]; })[0] || {}).slug) : null;
+        var link = !!(slug && fremdeErlaubt && personMit(slug));
+        var li = document.createElement("li");
+        var zeile = document.createElement(link ? "a" : "div"); zeile.className = "stat-rang-zeile" + (i === 0 ? " erster" : "");
+        if (link) zeile.href = "#statistik/" + encodeURIComponent(slug);
+        var platz = document.createElement("span"); platz.className = "stat-platz"; platz.textContent = String(i + 1);
+        var mitte = document.createElement("span"); mitte.className = "stat-rang-name";
+        var nm = document.createElement("b"); nm.textContent = name; mitte.appendChild(nm);
+        var strich = document.createElement("i"); strich.style.width = Math.max(4, Math.round(x[1] / hoechste * 100)) + "%";
+        if (art[0] === "ligen") strich.style.background = ligaFarbe(name).punkt;
+        mitte.appendChild(strich);
+        var zahl = document.createElement("em"); zahl.textContent = x[1] + "×";
+        zeile.appendChild(platz); zeile.appendChild(mitte); zeile.appendChild(zahl);
+        if (link) { var pf = document.createElement("span"); pf.className = "pfeil"; pf.setAttribute("aria-hidden", "true"); pf.textContent = "›"; zeile.appendChild(pf); }
+        li.appendChild(zeile); liste.appendChild(li);
+      });
+      mehr.hidden = zeilen.length <= 5;
+      mehr.textContent = statAlle ? "Nur die ersten fünf" : "Alle " + zeilen.length + " zeigen";
+      fuss.hidden = !liste.querySelector("a");
+    }
+    arten.forEach(function (a) {
+      var b = document.createElement("button"); b.type = "button"; b._art = a[0]; b.setAttribute("role", "tab");
+      var t = document.createElement("span"); t.textContent = a[1]; b.appendChild(t);
+      var n = document.createElement("small"); n.textContent = String(a[2].length); b.appendChild(n);
+      b.addEventListener("click", function () { statReiter = a[0]; statAlle = false; zeichnen(); });
+      reiter.appendChild(b);
+    });
+    mehr.addEventListener("click", function () { statAlle = !statAlle; zeichnen(); });
+    if (arten.length > 1) box.appendChild(reiter);
+    else box.querySelector("h4").textContent = "Meiste " + arten[0][1];
+    box.appendChild(liste); box.appendChild(mehr); box.appendChild(fuss);
+    zeichnen();
     return box;
+  }
+  // Wochentag und Anstoss in einer Karte, beide in der Reihenfolge der Uhr
+  // statt nach Groesse sortiert - "Samstag 6, Sonntag 2, Dienstag 1" las
+  // sich wie eine Rangliste, gemeint war die Woche. Die Wochentage zaehlen
+  // ueber alle Saisons: an welchen Tagen jemand pfeift, zeigt sich erst
+  // nach ein paar Jahren.
+  function zeitenKarte(s) {
+    var w = s.wochentage || [], st = s.stunden || [];
+    var hatW = w.some(function (n) { return n; }), hatS = st.some(function (n) { return n; });
+    if (!hatW && !hatS) return null;
+    var TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+    var TAGE_LANG = ["montags", "dienstags", "mittwochs", "donnerstags", "freitags", "samstags", "sonntags"];
+    var ZEIT = ["vor 12", "12–16", "16–19", "ab 19"];
+    var ZEIT_LANG = ["vor 12 Uhr", "zwischen 12 und 16 Uhr", "zwischen 16 und 19 Uhr", "ab 19 Uhr"];
+    function spitze(z) { var b = 0; z.forEach(function (n, i) { if (n > z[b]) b = i; }); return b; }
+    var box = statKarte("Wann du pfeifst", "orange");
+    var satz = [];
+    if (hatW) satz.push("Am häufigsten " + TAGE_LANG[spitze(w)]);
+    if (hatS) satz.push((hatW ? "meist " : "Meist ") + ZEIT_LANG[spitze(st)]);
+    var p = document.createElement("p"); p.className = "stat-satz"; p.textContent = satz.join(", ") + "."; box.appendChild(p);
+    function saeulen(titel, zahlen, namen) {
+      var hoch = Math.max.apply(null, zahlen) || 1, b = spitze(zahlen);
+      var kopf = document.createElement("small"); kopf.className = "stat-unterkopf"; kopf.textContent = titel; box.appendChild(kopf);
+      var reihe = document.createElement("div"); reihe.className = "stat-saeulen stat-saeulen-klein";
+      zahlen.forEach(function (n, i) {
+        var sp = document.createElement("div"); sp.className = "stat-saeule" + (n && i === b ? " stat-max" : "");
+        var z = document.createElement("small"); z.textContent = n ? String(n) : "";
+        var bar = document.createElement("i"); bar.style.height = Math.max(n ? 6 : 2, Math.round(n / hoch * 60)) + "px";
+        var nm = document.createElement("span"); nm.textContent = namen[i];
+        sp.title = namen[i] + ": " + n;
+        sp.appendChild(z); sp.appendChild(bar); sp.appendChild(nm); reihe.appendChild(sp);
+      });
+      box.appendChild(reihe);
+    }
+    if (hatW) saeulen("Wochentag · alle Saisons", w, TAGE);
+    if (hatS) saeulen("Anstoß", st, ZEIT);
+    return box;
+  }
+  // Spiele je Saison als Saeulen von alt nach neu; die laufende Saison ist
+  // gestrichelt, sie ist ja noch nicht fertig.
+  function saisonsKarte(s) {
+    var js = (s.je_saison || []).filter(function (z) { return z[1]; });
+    if (js.length < 2) return null;
+    js = js.slice().sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).slice(-8);
+    var hoch = Math.max.apply(null, js.map(function (z) { return z[1]; })) || 1;
+    var box = statKarte("Spiele je Saison", "gruen");
+    var reihe = document.createElement("div"); reihe.className = "stat-saeulen stat-saeulen-klein";
+    js.forEach(function (z) {
+      var jetzt = z[0] === daten.saison;
+      var sp = document.createElement("div"); sp.className = "stat-saeule" + (z[1] === hoch ? " stat-max" : "") + (jetzt ? " jetzt" : "");
+      var n = document.createElement("small"); n.textContent = String(z[1]);
+      var bar = document.createElement("i"); bar.style.height = Math.max(6, Math.round(z[1] / hoch * 60)) + "px";
+      var nm = document.createElement("span"); nm.textContent = String(z[0]).slice(2);
+      sp.title = "Saison " + z[0] + ": " + z[1] + (z[1] === 1 ? " Spiel" : " Spiele") + (jetzt ? " (läuft noch)" : "");
+      sp.appendChild(n); sp.appendChild(bar); sp.appendChild(nm); reihe.appendChild(sp);
+    });
+    box.appendChild(reihe);
+    if (js.some(function (z) { return z[0] === daten.saison; })) {
+      var f = document.createElement("p"); f.className = "meta stat-fuss"; f.textContent = "Gestrichelt: die laufende Saison."; box.appendChild(f);
+    }
+    return box;
+  }
+  // Die Sprungleiste klebt unter dem Kopf; hervorgehoben ist der
+  // Abschnitt, der gerade oben steht.
+  function statSprung(abschnitte) {
+    var nav = document.createElement("nav"); nav.className = "stat-sprung"; nav.setAttribute("aria-label", "Abschnitte der Statistik");
+    var knoepfe = {};
+    function markieren(id) {
+      Object.keys(knoepfe).forEach(function (k) { knoepfe[k].classList.toggle("aktiv", k === id); });
+    }
+    abschnitte.forEach(function (a, i) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = a[2];
+      if (!i) b.classList.add("aktiv");
+      b.addEventListener("click", function () {
+        var z = el("stat-" + a[0]); if (!z) return;
+        markieren("stat-" + a[0]);
+        z.scrollIntoView({ block: "start", behavior: statRuhig() ? "auto" : "smooth" });
+      });
+      knoepfe["stat-" + a[0]] = b; nav.appendChild(b);
+    });
+    if (statBeobachter) statBeobachter.disconnect();
+    statBeobachter = null;
+    if (window.IntersectionObserver) {
+      statBeobachter = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) markieren(e.target.id); });
+      }, { rootMargin: "-130px 0px -60% 0px" });
+      setTimeout(function () { abschnitte.forEach(function (a) { var z = el("stat-" + a[0]); if (z && statBeobachter) statBeobachter.observe(z); }); }, 0);
+    }
+    return nav;
   }
 
   function zeigeStatistik(p) {
@@ -5199,22 +5310,26 @@
     });
     ziel.appendChild(zahlen);
     hochzaehlen(zahlen);
-    [rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p),
-     waermeKarte(s, p),
-     monatsKarte(s),
-     balken("Meiste Ligen", s.ligen, "lila", function (n) { return ligaFarbe(n).punkt; }),
-     balken("Meiste Hallen", s.hallen, "tuerkis"),
-     partnerKarte(s.partner),
-     anstossKarte(s.stunden),
-     s.je_saison && s.je_saison.length > 1 ? balken("Spiele je Saison", s.je_saison.slice().reverse(), "gruen") : null,
-     wochentagBalken(s.wochentage)
-    ].forEach(function (b) { if (b) ziel.appendChild(b); });
+    // [id, Ueberschrift, Name in der Sprungleiste, Karten]
+    var abschnitte = [
+      ["ueberblick", "Überblick", "Überblick", [rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p)]],
+      ["saison", "Deine Saison", "Saison", [waermeKarte(s, p), monatsKarte(s), saisonsKarte(s)]],
+      ["besten", "Ligen, Hallen, Kollegen", "Bestenliste", [bestenKarte(s)]],
+      ["zeiten", "Zeiten", "Zeiten", [zeitenKarte(s)]]
+    ].map(function (a) { return [a[0], a[1], a[2], a[3].filter(Boolean)]; }).filter(function (a) { return a[3].length; });
+    if (abschnitte.length > 2) ziel.appendChild(statSprung(abschnitte));
+    abschnitte.forEach(function (a) {
+      var gruppe = document.createElement("div"); gruppe.className = "stat-gruppe"; gruppe.id = "stat-" + a[0];
+      var kopf = document.createElement("h4"); kopf.className = "stat-abschnitt"; kopf.textContent = a[1]; gruppe.appendChild(kopf);
+      a[3].forEach(function (k) { gruppe.appendChild(k); });
+      ziel.appendChild(gruppe);
+    });
     var fuss = document.createElement("p"); fuss.className = "meta"; fuss.style.marginTop = "10px";
     fuss.textContent = "Das Archiv wächst mit jedem Lauf, esrw.de selbst zeigt nur wenige Tage.";
     ziel.appendChild(fuss);
     if (s.gesamt) {
-      var rk = document.createElement("button"); rk.type = "button"; rk.className = "mg-neben rueckblick-knopf"; rk.style.width = "100%";
-      rk.className = "knopf-zeichen"; rk.appendChild(ikone("i-teilen")); rk.appendChild(document.createTextNode("Meine Saison als Bild teilen"));
+      var rk = document.createElement("button"); rk.type = "button"; rk.style.width = "100%";
+      rk.className = "knopf-zeichen stat-teilen"; rk.appendChild(ikone("i-teilen")); rk.appendChild(document.createTextNode("Meine Saison als Bild teilen"));
       rk.addEventListener("click", function () { rueckblickBild(p, rk); });
       ziel.appendChild(rk);
     }
@@ -6830,10 +6945,13 @@
       function fuellen(id, werte, leer) { var sel = el(id), alt = sel.value; sel.innerHTML = ""; var o0 = document.createElement("option"); o0.value = ""; o0.textContent = leer; sel.appendChild(o0); werte.forEach(function (w) { var o = document.createElement("option"); o.value = w[0]; o.textContent = w[1]; sel.appendChild(o); }); sel.value = werte.some(function (w) { return w[0] === alt; }) ? alt : ""; }
       var saisons = {}, ligen = {}, hallen = {}, personen = {};
       archivStand.spiele.forEach(function (s) { saisons[s.saison] = 1; if (s.liga) ligen[s.liga] = (ligen[s.liga] || 0) + 1; if (s.halle) hallen[s.halle] = (hallen[s.halle] || 0) + 1; s.besetzung.forEach(function (b) { if (b.slug) personen[b.slug] = b.name; }); });
-      fuellen("archiv-saison", Object.keys(saisons).sort().reverse().map(function (x) { return [x, "Saison " + x]; }), "Alle Saisons");
-      fuellen("archiv-liga", Object.keys(ligen).sort().map(function (x) { return [x, x + " (" + ligen[x] + ")"]; }), "Alle Ligen");
-      fuellen("archiv-halle", Object.keys(hallen).sort(function (a, b) { return a.localeCompare(b, "de"); }).map(function (x) { return [x, x]; }), "Alle Hallen");
-      if (alle) fuellen("archiv-person", Object.keys(personen).map(function (x) { return [x, personen[x]]; }).sort(function (a, b) { return a[1].localeCompare(b[1], "de"); }), "Alle Kollegen");
+      // Seit Fassung 354 eine Zeile Filterknoepfe: leer heisst er wie das,
+      // was er filtert ("Liga"), gewaehlt traegt er den Wert und ist
+      // hervorgehoben - "Alle Ligen" passte nicht viermal in eine Zeile.
+      fuellen("archiv-saison", Object.keys(saisons).sort().reverse().map(function (x) { return [x, "Saison " + x]; }), "Saison");
+      fuellen("archiv-liga", Object.keys(ligen).sort().map(function (x) { return [x, x + " (" + ligen[x] + ")"]; }), "Liga");
+      fuellen("archiv-halle", Object.keys(hallen).sort(function (a, b) { return a.localeCompare(b, "de"); }).map(function (x) { return [x, x]; }), "Halle");
+      if (alle) fuellen("archiv-person", Object.keys(personen).map(function (x) { return [x, personen[x]]; }).sort(function (a, b) { return a[1].localeCompare(b[1], "de"); }), "Kollege");
       archivChips();
       archivRendern();
     });
@@ -6901,7 +7019,7 @@
       c.addEventListener("click", function () { el("archiv-suche").value = q; archivRendern(); });
       box.appendChild(c);
     });
-    var neu = document.createElement("button"); neu.type = "button"; neu.className = "textknopf"; neu.textContent = "+ Filter merken";
+    var neu = document.createElement("button"); neu.type = "button"; neu.className = "textknopf archiv-merken"; neu.textContent = "+ Filter merken";
     neu.addEventListener("click", function () {
       var f = archivFilterStand();
       if (!f.q && !f.s && !f.l && !f.r && !f.h) { toast("Erst filtern, dann merken.", ""); return; }
@@ -6914,6 +7032,29 @@
       });
     });
     box.appendChild(neu);
+    var fs = archivFilterStand();
+    archivChipsZeigen(!!(fs.q || fs.s || fs.l || fs.r || fs.h));
+  }
+  // Fassung 354: "+ Filter merken" erst, wenn es etwas zu merken gibt, und
+  // ohne gemerkte Filter und Suchen bleibt die Zeile ganz weg - bis 353
+  // stand dort allein der Knopf und schob die Liste 54 px nach unten.
+  function archivChipsZeigen(gefiltert) {
+    var box = el("archiv-chips"), neu = box.querySelector(".archiv-merken");
+    if (neu) neu.hidden = !gefiltert;
+    box.hidden = !box.querySelector(".chip") && !gefiltert;
+  }
+  // Geht die Filterzeile rechts weiter, laeuft sie dort aus - sonst sah
+  // man von vier Filtern nur zwei und wusste nichts von den anderen.
+  function archivReiheRand() {
+    var reihe = document.querySelector("#archiv .archiv-selects"); if (!reihe) return;
+    // Am letzten Feld gemessen, nicht an scrollWidth - das zaehlt das
+    // Polster am Ende mit und blendete aus, obwohl alles zu sehen war.
+    function messen() {
+      var r = reihe.getBoundingClientRect(), l = reihe.lastElementChild && reihe.lastElementChild.getBoundingClientRect();
+      reihe.classList.toggle("mehr-rechts", !!l && l.right > r.right - 2);
+    }
+    if (!reihe._rand) { reihe._rand = true; reihe.addEventListener("scroll", messen, { passive: true }); window.addEventListener("resize", messen); }
+    messen();
   }
   function archivSucheMerken(q) {
     q = (q || "").trim(); if (q.length < 3) return;
@@ -6964,16 +7105,23 @@
       var paare = Object.keys(zaehl).map(function (k) { return [k, zaehl[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12);
       var bk = balken(titel, paare); if (bk) { bk.style.marginTop = "10px"; z.parentNode.insertBefore(bk, z.nextSibling); z._aufschl = bk; }
     }
-    // Export der gefilterten Liste
-    var ex = document.createElement("div"); ex.className = "zweit"; ex.style.margin = "8px 0 0";
+    // Was einschraenkt, ist hervorgehoben: in der schmalen Filterzeile
+    // stuende sonst "U17 Oberliga" genauso da wie "Alle Ligen".
+    ["archiv-saison", "archiv-liga", "archiv-rolle", "archiv-halle", "archiv-person"].forEach(function (id) {
+      var e = el(id); if (e) e.classList.toggle("an", !!e.value);
+    });
+    archivReiheRand();
+    archivChipsZeigen(gefiltert);
+    // Export der gefilterten Liste - seit Fassung 354 unter der Liste; oben
+    // stand er zwischen Zahlen und Spielen und schob die Spiele unter den Rand.
+    var ex = document.createElement("div"); ex.className = "zweit archiv-export";
     var c1 = document.createElement("button"); c1.type = "button"; c1.textContent = "CSV"; c1.addEventListener("click", function () { archivCsv(treffer, wer); }); ex.appendChild(c1);
     var c2 = document.createElement("button"); c2.type = "button"; c2.className = "knopf-zeichen";
     c2.appendChild(ikone("i-teilen"));
     c2.appendChild(document.createTextNode(navigator.share ? "Liste teilen" : "Liste kopieren"));
     c2.addEventListener("click", function () { archivTeilen(treffer, wer); }); ex.appendChild(c2);
-    liste.appendChild(ex);
     if (!treffer.length) { liste.appendChild(archivLeer(archivStand.spiele.length, gefiltert)); return; }
-    var monat = null, box = null, n = 0;
+    var monat = null, box = null, n = 0, jetzt = new Date();
     treffer.forEach(function (s) {
       var d = new Date(s.beginn), m = d.getFullYear() + "-" + d.getMonth();
       if (m !== monat) {
@@ -6985,14 +7133,20 @@
       // Aeltere liess sich nicht oeffnen. Die Spielseite holt sich
       // fehlende Spiele jetzt selbst aus dem Archiv.
       var zl = document.createElement("a"); zl.className = "zeile"; zl.href = "#spiel/" + encodeURIComponent(s.kennung);
+      // Was noch kommt, steht schon im Archiv (das Datenfenster reicht in
+      // die Zukunft) - blasser und mit Marke, damit es nicht wie gepfiffen aussieht.
+      var kommt = d > jetzt;
+      if (kommt) zl.classList.add("kommt");
       if (s.liga) { zl.style.setProperty("--liga-linie", ligaFarbe(s.liga).punkt); zl.classList.add("mit-liga"); }
       var dt = document.createElement("span"); dt.className = "datum"; dt.textContent = wochentag[d.getDay()] + " " + ("0" + d.getDate()).slice(-2) + "."; var sm0 = document.createElement("small"); sm0.textContent = uhr(d); dt.appendChild(sm0); zl.appendChild(dt);
       var ich = wer ? s.besetzung.filter(function (b) { return b.slug === wer; })[0] : null;
       zl.appendChild(rolleBadge(ich ? ich.rolle : (s.system >= 3 ? s.system + "er" : "2er")));
       var tx = document.createElement("span"); tx.className = "text"; var b1 = document.createElement("b"); b1.textContent = (s.liga ? s.liga + ": " : "") + s.paarung; tx.appendChild(b1);
+      if (kommt) { var km = document.createElement("span"); km.className = "archiv-kommt"; km.textContent = "kommt"; b1.appendChild(km); }
       var sm = document.createElement("small"); sm.textContent = (s.halle || "Halle unbekannt") + (s.besetzung.length ? " · " + s.besetzung.filter(function (b) { return b.slug !== wer; }).map(function (b) { return b.name.split(",")[0]; }).join(", ") : "") + (s.manuell ? " · vom Betreiber" : ""); tx.appendChild(sm); zl.appendChild(tx);
       box.appendChild(zl); n++;
     });
+    liste.appendChild(ex);
   }
 
   // ------------------------------------------------ Aenderungsprotokoll

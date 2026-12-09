@@ -3970,8 +3970,13 @@ window.Mitglieder = (function () {
   // Filter darf die Zeile verstecken; sie leuchtet kurz auf. Die Frist
   // deckt das Laden der Saison ab, wenn man von einer anderen Seite kommt.
   var rgHervor = null;
-  function rechnungZeigen(ids) {
+  // Fassung 354: kam man ueber den Nummern-Chip einer Spielkarte, fuehrt
+  // eine Pille unten zurueck zu genau dieser Karte. Gilt, solange die
+  // Rechnungsliste offen ist (rendereAbrechnung raeumt sie sonst weg).
+  var rgZurueck = null;
+  function rechnungZeigen(ids, vonSpiel) {
     rgHervor = { ids: (ids || []).slice(), bis: Date.now() + 15000 };
+    rgZurueck = vonSpiel || null;
     rgFilter.status = "alle"; rgFilter.jahr = "alle"; rgFilter.wort = ""; rgWahl = null;
     abrechnungPanel = "rechnungen"; panelUnten = false;
     if (reiter === "abrechnung" && inhalt && inhalt.isConnected) { rendereAbrechnung(); return; }
@@ -4003,14 +4008,27 @@ window.Mitglieder = (function () {
     }).forEach(function (rg) {
       var m = String(rg.datum || "").slice(0, 7);
       if (!gruppen[m]) {
-        gruppen[m] = { monat: m, zeilen: [], summe: 0,
+        gruppen[m] = { monat: m, zeilen: [], summe: 0, bezahlt: 0,
           titel: /^\d{4}-\d{2}$/.test(m) ? MONATE[Number(m.slice(5)) - 1] + " " + m.slice(0, 4) : "ohne Datum" };
         reihe.push(gruppen[m]);
       }
       gruppen[m].zeilen.push(rg);
       gruppen[m].summe += Number(rg.betrag) || 0;
+      if (rechnungBezahlt(rg)) gruppen[m].bezahlt += Number(rg.betrag) || 0;
     });
     return reihe;
+  }
+  // Fassung 354: aeltere Monate zugeklappt. Offen bleiben die beiden
+  // neuesten, jeder mit offener Rechnung (dort ist noch etwas zu tun) und
+  // jeder, in dem eine angesprungene Rechnung steht. Beim Suchen ist alles
+  // offen - ein Treffer im zugeklappten Monat waere sonst unsichtbar. Was
+  // man selbst auf- oder zuklappt, gilt bis zum Neuladen.
+  var rgMonatAuf = {};
+  function rechnungMonatAuf(m, i, hervor, suche) {
+    if (hervor && m.zeilen.some(function (rg) { return hervor.indexOf(rg.id) >= 0; })) return true;
+    if (suche) return true;
+    if (Object.prototype.hasOwnProperty.call(rgMonatAuf, m.monat)) return !!rgMonatAuf[m.monat];
+    return i < 2 || m.zeilen.some(function (rg) { return !rechnungBezahlt(rg); });
   }
   function rechnungArchivRendern(box) {
     leeren(box);
@@ -4090,10 +4108,29 @@ window.Mitglieder = (function () {
       // Je Monat ein Kopf, der beim Scrollen oben stehen bleibt und die
       // Summe nennt (rechnungMonate).
       var hervor = rgHervor && Date.now() < rgHervor.bis ? rgHervor.ids : null, erste = null;
-      rechnungMonate(t).forEach(function (m) {
-        liste.appendChild(h("div", { class: "tag rg-jahrkopf rg-monatkopf" }, [h("span", { text: m.titel }),
-          h("small", { text: m.zeilen.length + (m.zeilen.length === 1 ? " Rechnung · " : " Rechnungen · ") + euro(m.summe) })]));
+      var suchtAktiv = !!(rgFilter.wort || "").trim();
+      rechnungMonate(t).forEach(function (m, mi) {
+        var auf = rechnungMonatAuf(m, mi, hervor, suchtAktiv);
+        var offenBetrag = m.summe - m.bezahlt, anteil = m.summe > 0 ? Math.round(m.bezahlt * 100 / m.summe) : 100;
         var karte = h("div", { class: "karte rg-karte" });
+        karte.hidden = !auf;
+        // Der Strich unter der Summe: gruen bezahlt, gelb offen - der Monat
+        // auf einen Blick, auch zugeklappt.
+        var kopf = h("button", { type: "button", class: "tag rg-jahrkopf rg-monatkopf" + (auf ? " auf" : ""),
+          "aria-expanded": auf ? "true" : "false",
+          title: offenBetrag > 0.005 ? euro(m.bezahlt) + " bezahlt · " + euro(offenBetrag) + " offen" : "alles bezahlt" }, [
+          h("span", { class: "rg-monat-titel", text: m.titel }),
+          h("small", { text: m.zeilen.length + (m.zeilen.length === 1 ? " Rechnung · " : " Rechnungen · ") + euro(m.summe) }),
+          h("i", { class: "rg-monatstrich" + (offenBetrag > 0.005 ? "" : " voll"), "aria-hidden": "true" },
+            [h("b", { style: "width:" + anteil + "%" })])]);
+        kopf.addEventListener("click", function () {
+          var jetztAuf = karte.hidden;
+          rgMonatAuf[m.monat] = jetztAuf;
+          karte.hidden = !jetztAuf;
+          kopf.classList.toggle("auf", jetztAuf);
+          kopf.setAttribute("aria-expanded", jetztAuf ? "true" : "false");
+        });
+        liste.appendChild(kopf);
         liste.appendChild(karte);
         m.zeilen.forEach(function (rg) {
           var z = rechnungVerlaufZeile(rg, wahl);
@@ -4115,6 +4152,14 @@ window.Mitglieder = (function () {
       onclick: function () { rechnungNachtragenForm(nachtragenBox); } }, ["+ Rechnung nachtragen"]));
     nachtragenBox.appendChild(h("small", { class: "meta", text: "Eine geschriebene Rechnung fehlt hier? Spiel wählen, Nummer und Datum wie auf deinem PDF." }));
     box.appendChild(nachtragenBox);
+    // Klebt unten ueber der Leiste (sticky, nicht fixed: das Panel kann
+    // beim Aufgehen transformiert sein, dann laege fixed im Panel).
+    if (rgZurueck) {
+      var zurueckZu = rgZurueck;
+      box.appendChild(h("button", { type: "button", class: "rg-zurueck", onclick: function () {
+        rgZurueck = null; abrechnungPanel = null; abrechnungZiel = zurueckZu; zielLeise = true; rendereAbrechnung();
+      } }, [h("span", { "aria-hidden": "true", text: "‹" }), " Zurück zum Spiel"]));
+    }
     zeichnen();
     rechnungenLaden().then(function (l) {
       if (!box.isConnected) return;
@@ -6380,7 +6425,7 @@ window.Mitglieder = (function () {
   // Menue am Listenende) oder von oben (Saldo-Kopf, Pruefzeile,
   // Entwurfszeile). Danach richtet sich, wo es gezeichnet wird - das Blatt
   // soll dort aufgehen, wo getippt wurde.
-  var abrechnungZiel = null, abrechnungPanel = null, panelUnten = false;
+  var abrechnungZiel = null, abrechnungPanel = null, panelUnten = false, zielLeise = false;
   function panelOeffnen(name, vonUnten) {
     abrechnungPanel = abrechnungPanel === name ? null : name;
     panelUnten = !!vonUnten;
@@ -7190,6 +7235,14 @@ window.Mitglieder = (function () {
       leiste.appendChild(k);
       return k;
     });
+    // Fassung 354: der Anteil steht als Faehnchen an der Kante, an der das
+    // gruene Stueck waechst - es wandert mit, wenn das Band beim Oeffnen
+    // waechst. Nahe am Rand klappt es nach innen, sonst stuende es ueber.
+    var anteil = Math.round(z.erledigt * 100 / z.gesamt);
+    var mitFahne = z.erledigt > 0 && z.erledigt < z.gesamt;
+    el.classList.toggle("mit-fahne", mitFahne);
+    if (mitFahne) teile[3].appendChild(h("span", { class: "wb-fahne" + (anteil >= 85 ? " links" : anteil <= 15 ? " rechts" : ""),
+      "aria-hidden": "true", text: anteil + " %" }));
     el.appendChild(leiste);
     var jetztStand = { pruefen: z.pruefen, abrechnen: z.abrechnen, geld: z.geld, erledigt: z.erledigt };
     el._zuletzt = jetztStand;
@@ -7199,10 +7252,9 @@ window.Mitglieder = (function () {
     if (!ruhig) requestAnimationFrame(function () { requestAnimationFrame(function () {
       teile.forEach(function (k, i) { k.style.flexGrow = String(jetztStand[BAND_TEILE[i][0]]); });
     }); });
-    var anteil = Math.round(z.erledigt * 100 / z.gesamt);
     el.appendChild(h("small", { class: "mg-wegband-text", text: z.erledigt === z.gesamt
       ? (z.gesamt === 1 ? "Das gespielte Spiel ist erledigt ✓" : "Alle " + z.gesamt + " gespielten Spiele erledigt ✓")
-      : z.erledigt + " von " + z.gesamt + (z.gesamt === 1 ? " gespieltem Spiel" : " gespielten Spielen") + " erledigt · " + anteil + " %" }));
+      : z.erledigt + " von " + z.gesamt + (z.gesamt === 1 ? " gespieltem Spiel" : " gespielten Spielen") + " erledigt" + (mitFahne ? "" : " · " + anteil + " %") }));
   }
 
   function stufenZahlenNachfuehren() {
@@ -7248,6 +7300,7 @@ window.Mitglieder = (function () {
 
   function rendereAbrechnung() {
     leeren(inhalt);
+    if (abrechnungPanel !== "rechnungen") rgZurueck = null;
     var spiele = saisonSpiele(gewaehlteSaison);
     rechnungsstandLaden();
     // Auch hier, nicht nur nach dem Laden der Liste: kam die Liste vor dem
@@ -7733,8 +7786,14 @@ window.Mitglieder = (function () {
     auswahlLeiste();
     if (abrechnungZiel) {
       var zielZeile = inhalt.querySelector('[data-kennung="' + abrechnungZiel.replace(/"/g, "") + '"]');
-      abrechnungZiel = null;
-      if (zielZeile) { zielZeile.classList.add("offen"); zielZeile.querySelector(".mg-details").classList.remove("versteckt"); setTimeout(function () { zielZeile.scrollIntoView({ block: "center", behavior: "smooth" }); }, 150); }
+      // "Zurueck zum Spiel" oeffnet nichts, es zeigt nur, wo man war.
+      var nurZeigen = zielLeise;
+      abrechnungZiel = null; zielLeise = false;
+      if (zielZeile) {
+        if (nurZeigen) zielZeile.classList.add("rg-zurueck-ziel");
+        else { zielZeile.classList.add("offen"); zielZeile.querySelector(".mg-details").classList.remove("versteckt"); }
+        setTimeout(function () { zielZeile.scrollIntoView({ block: "center", behavior: bewegungAus() ? "auto" : "smooth" }); }, 150);
+      }
     }
   }
 
@@ -8367,7 +8426,7 @@ window.Mitglieder = (function () {
       title: "Rechnung " + rgDa.nummer + (e.bezahlt ? ", abgehakt am " + new Date(e.bezahlt).toLocaleDateString("de-DE") : ", noch offen") + ": zeigen",
       "aria-label": "Rechnung " + rgDa.nummer + (e.bezahlt ? ", bezahlt" : ", offen") + " zeigen",
       text: (e.bezahlt ? "✓ " : "") + "Nr. " + rgDa.nummer,
-      onclick: function () { rechnungZeigen([rgDa.id]); } }) : null;
+      onclick: function () { rechnungZeigen([rgDa.id], sp.kennung); } }) : null;
     // Beleg-Foto direkt aus der Zeile: Kamera oeffnet sich, Bild wird verkleinert hochgeladen
     // Seit Fassung 335 der Scanner: Ecken erkannt, gerade gezogen, mehrere
     // Seiten in einem Rutsch. Ohne Kamera faellt er selbst auf die
@@ -16242,7 +16301,7 @@ window.Mitglieder = (function () {
     gelerntBauen: gelerntBauen, gelerntBetrag: gelerntBetrag, gelerntKm: gelerntKm,
     haeufigster: haeufigster, kmVorschlag: kmVorschlag,
     rechnungSuchtext: rechnungSuchtext,
-    datenbankBefund: datenbankBefund, probeBefund: probeBefund, rechnungMonate: rechnungMonate,
+    datenbankBefund: datenbankBefund, probeBefund: probeBefund, rechnungMonate: rechnungMonate, rechnungMonatAuf: rechnungMonatAuf,
     ligaEinordnen: ligaEinordnen, grundgebuehr: grundgebuehr,
     sollBetrag: sollBetrag, regelBetrag: regelBetrag, regelKm: regelKm,
     zeitzuschlag: zeitzuschlag,

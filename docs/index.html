@@ -5603,6 +5603,120 @@
   .probe-zeile small { display:block; color:var(--dim); font-size:var(--s-xs); overflow-wrap:anywhere; }
   .probe-punkt { flex:none; width:10px; height:10px; margin-top:4px; border-radius:50%; background:var(--gut); }
   .probe-zeile.rot .probe-punkt { background:var(--rot); }
+
+  /* ---- Nachtrag Fassung 354: Monatsstrich, Faehnchen, Zurueck zum Spiel, Statistik und Archiv ---- */
+  /* hidden gegen eigene display-Regeln durchsetzen (Autorregeln schlagen das UA-Stylesheet) */
+  .rg-karte[hidden], .archiv-chips[hidden], .stat-mehr[hidden], .stat-fuss[hidden], .archiv-merken[hidden] { display:none !important; }
+
+  /* Rechnungen: der Monatskopf ist ein Knopf - Titel, Summe, Pfeil; darunter
+     der Strich: gruen bezahlt, gelb offen */
+  .mg-panel .rg-liste button.rg-monatkopf { width:100%; display:grid; grid-template-columns:1fr auto 16px; align-items:center; column-gap:8px;
+    min-height:44px; margin:12px 0 4px; padding:8px 2px 9px; border:0; border-radius:0; box-shadow:none; background:var(--karte);
+    font:inherit; font-size:var(--s-s); font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); text-align:left; cursor:pointer; }
+  .mg-panel .rg-liste button.rg-monatkopf::after { content:"›"; grid-row:1; grid-column:3; justify-self:center; font-size:1.15rem; line-height:1;
+    letter-spacing:0; transform:rotate(90deg); transition:transform .2s ease; }
+  .mg-panel .rg-liste button.rg-monatkopf:not(.auf)::after { transform:none; }
+  .rg-monatkopf .rg-monat-titel { grid-row:1; grid-column:1; color:var(--text); }
+  .rg-monatkopf small { grid-row:1; grid-column:2; }
+  .rg-monatstrich { grid-row:2; grid-column:1 / -1; display:block; height:4px; margin-top:7px; border-radius:2px; overflow:hidden; background:#d4a017; }
+  .rg-monatstrich b { display:block; height:100%; background:var(--gut); }
+  .rg-monatstrich.voll { background:var(--gut); }
+  @media (prefers-reduced-motion: reduce) { .mg-panel .rg-liste button.rg-monatkopf::after { transition:none; } }
+
+  /* Band: Faehnchen an der Kante, an der das gruene Stueck waechst */
+  .mg-wegband.mit-fahne { padding-top:14px; }
+  .mg-wegband .wb-fahne { position:absolute; bottom:calc(100% - 4px); left:0; transform:translateX(-50%); z-index:1; pointer-events:none;
+    padding:0 6px; border-radius:var(--radius-pille); background:var(--gut); color:var(--karte); font-size:var(--s-xs); font-weight:800;
+    line-height:1.45; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .mg-wegband .wb-fahne::after { content:""; position:absolute; top:100%; left:50%; margin-left:-4px; border:4px solid transparent; border-top-color:var(--gut); }
+  .mg-wegband .wb-fahne.links { transform:none; border-bottom-left-radius:2px; }
+  .mg-wegband .wb-fahne.links::after { left:0; margin-left:0; border-left-color:var(--gut); }
+  .mg-wegband .wb-fahne.rechts { transform:translateX(-100%); border-bottom-right-radius:2px; }
+  .mg-wegband .wb-fahne.rechts::after { left:auto; right:0; margin-left:0; border-right-color:var(--gut); }
+
+  /* "Zurueck zum Spiel": klebt unten ueber der Leiste */
+  .mg-panel .rg-zurueck { position:sticky; bottom:calc(var(--leiste-h, 64px) + 12px); z-index:7; display:flex; align-items:center; gap:6px;
+    width:max-content; max-width:100%; min-height:44px; margin:14px auto 0; padding:0 18px; border:0; border-radius:var(--radius-pille);
+    background:var(--akzent); color:var(--akzent-text); font:inherit; font-weight:800; box-shadow:0 10px 28px rgba(0,0,0,.28); cursor:pointer; }
+  .rg-zurueck span { font-size:1.35rem; line-height:1; margin-top:-3px; }
+  .mg-eintrag.rg-zurueck-ziel { outline:3px solid transparent; outline-offset:2px; animation:rg-zurueck-ziel 2.8s ease-out .25s both; }
+  @keyframes rg-zurueck-ziel { 0%, 55% { outline-color:var(--akzent); } 100% { outline-color:transparent; } }
+  @media (prefers-reduced-motion: reduce) { .mg-eintrag.rg-zurueck-ziel { animation:none; outline-color:var(--akzent); } }
+
+  /* Statistik: Sprungleiste und Abschnitte */
+  #statistik .stat-sprung { position:sticky; top:0; z-index:5; display:flex; gap:6px; margin:12px -4px 0; padding:6px 4px;
+    overflow-x:auto; scrollbar-width:none; background:var(--bg); }
+  html.kopf-klein #statistik .stat-sprung { top:var(--mini-h); }
+  #statistik .stat-sprung::-webkit-scrollbar { display:none; }
+  #statistik .stat-sprung button { position:relative; flex:none; min-height:36px; padding:0 14px; border:1px solid var(--linie);
+    border-radius:var(--radius-pille); background:var(--karte); color:var(--text); font:inherit; font-size:var(--s-s); font-weight:700;
+    box-shadow:none; cursor:pointer; }
+  #statistik .stat-sprung button::after { content:""; position:absolute; inset:-5px -3px; }
+  /* Breitbild: die Karten liegen seit 354 in Abschnitten, nicht mehr direkt
+     in #statistik - die alte Zweispaltenregel griff nicht mehr. Bleibt eine
+     Karte allein in der Reihe, nimmt sie die volle Breite. */
+  @media (min-width: 900px) {
+    #statistik .stat-gruppe { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:16px; align-items:start; }
+    #statistik .stat-gruppe > .stat-abschnitt,
+    #statistik .stat-gruppe > .stat-karte:last-child:nth-child(even) { grid-column:1 / -1; }
+  }
+  #statistik .stat-sprung button.aktiv { background:var(--akzent); border-color:var(--akzent); color:var(--akzent-text); }
+  #statistik .stat-gruppe { scroll-margin-top:calc(var(--mini-h) + 54px); }
+  #statistik .stat-abschnitt { margin:24px 2px 8px; font-size:var(--s-s); font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); }
+  #statistik .stat-gruppe > .karte + .karte { margin-top:10px; }
+  #statistik .stat-teilen { margin-top:12px; background:var(--akzent-hell); color:var(--akzent); border:0; font-weight:800; }
+
+  /* Bestenliste: Reiter, Plaetze, Balken */
+  .stat-reiter { display:flex; gap:4px; padding:4px; margin:0 0 8px; border-radius:var(--radius-pille); background:var(--fh, var(--akzent-hell)); }
+  #statistik .stat-reiter button { position:relative; flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-height:40px; padding:0 8px; border:0; border-radius:var(--radius-pille); background:none; color:var(--text); font:inherit;
+    font-size:var(--s-s); font-weight:700; box-shadow:none; cursor:pointer; }
+  #statistik .stat-reiter button::after { content:""; position:absolute; inset:-2px 0; }
+  #statistik .stat-reiter button small { font-size:var(--s-xs); font-weight:800; color:var(--dim); font-variant-numeric:tabular-nums; }
+  #statistik .stat-reiter button.aktiv { background:var(--karte); color:var(--f); box-shadow:var(--schatten); }
+  .stat-rang { list-style:none; margin:0; padding:0; }
+  .stat-rang li + li { border-top:1px solid var(--linie); }
+  .stat-rang-zeile { display:grid; grid-template-columns:26px minmax(0, 1fr) auto; align-items:center; column-gap:10px; min-height:48px;
+    padding:6px 0; color:inherit; text-decoration:none; }
+  a.stat-rang-zeile { grid-template-columns:26px minmax(0, 1fr) auto 10px; }
+  .stat-platz { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:var(--s-xs); font-weight:800;
+    background:var(--fh); color:var(--f); font-variant-numeric:tabular-nums; }
+  .stat-rang-zeile.erster .stat-platz { background:var(--f); color:var(--karte); }
+  .stat-rang-name b { display:block; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .stat-rang-name i { display:block; height:5px; margin-top:5px; border-radius:3px; background:var(--f); }
+  .stat-rang-zeile em { font-style:normal; font-weight:800; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .stat-rang-zeile .pfeil { color:var(--dim); font-size:1.2rem; line-height:1; }
+  #statistik .stat-mehr { display:block; min-height:44px; margin:2px auto 0; }
+
+  /* Wann du pfeifst, Spiele je Saison: kleine Saeulen */
+  .stat-satz { margin:0 0 6px; font-weight:700; }
+  .stat-unterkopf { display:block; margin:12px 0 0; font-size:var(--s-xs); font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); }
+  .stat-saeulen.stat-saeulen-klein { height:96px; }
+  .stat-saeule.jetzt i { opacity:1; box-sizing:border-box; border:2px dashed var(--f); background:color-mix(in srgb, var(--f) 18%, transparent); }
+
+  /* Archiv: eine Filterzeile statt vier Felder im Raster, flache Zahlen,
+     Monatskopf klebt, Kommendes blasser */
+  #archiv .archiv-filter { padding:10px 12px; gap:8px; }
+  #archiv .archiv-selects { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 -12px; padding:0 12px 2px; }
+  #archiv .archiv-selects::-webkit-scrollbar { display:none; }
+  #archiv .archiv-selects select { flex:none; width:auto; max-width:72%; min-height:44px; padding:0 26px 0 12px;
+    border-radius:var(--radius-pille); font-size:var(--s-m); font-weight:700; text-overflow:ellipsis; }
+  #archiv .archiv-selects select.an { border-color:var(--akzent); background-color:var(--akzent-hell); color:var(--akzent); }
+  /* so breit wie der gewaehlte Text, wo der Browser das kann (sonst so breit wie die laengste Liga) */
+  @supports (field-sizing: content) { #archiv .archiv-selects select { field-sizing:content; } }
+  #archiv .archiv-selects.mehr-rechts { -webkit-mask-image:linear-gradient(to right, #000 78%, transparent);
+    mask-image:linear-gradient(to right, #000 78%, transparent); }
+  #archiv .archiv-chips { margin:8px 0 0; }
+  #archiv .archiv-zahlen { margin:10px 0 0; gap:6px; }
+  #archiv .archiv-zahlen .zahl.karte { padding:9px 6px 10px; }
+  #archiv .archiv-zahlen .zahl b { font-size:1.25rem; }
+  #archiv .archiv-zahlen .zahl .woher { display:none; }
+  #archiv .archiv-monat { position:sticky; top:0; z-index:3; margin:12px 0 4px; padding:8px 2px; background:var(--bg); }
+  html.kopf-klein #archiv .archiv-monat { top:var(--mini-h); }
+  #archiv .archiv-liste .zeile.kommt { opacity:.6; }
+  .archiv-kommt { display:inline-block; margin-left:6px; padding:0 7px; border-radius:var(--radius-pille); background:var(--akzent-hell);
+    color:var(--akzent); font-size:var(--s-xs); font-weight:800; line-height:1.6; vertical-align:1px; }
+  #archiv .archiv-export { margin:14px 0 0; }
 </style>
 </head>
 <body>
@@ -5961,16 +6075,16 @@
       <button class="textknopf zurueck" id="archiv-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
     </div>
     <div class="karte archiv-filter">
-      <input type="search" id="archiv-suche" placeholder="Suchen: Verein, Halle, Liga, Kollege …" autocomplete="off">
+      <input type="search" id="archiv-suche" placeholder="Verein, Halle, Liga, Kollege …" aria-label="Archiv durchsuchen" autocomplete="off">
       <div class="archiv-selects">
-        <select id="archiv-saison"><option value="">Alle Saisons</option></select>
-        <select id="archiv-liga"><option value="">Alle Ligen</option></select>
-        <select id="archiv-rolle"><option value="">Alle Rollen</option><option value="SR">SR</option><option value="HSR">HSR</option><option value="LSR">LSR</option></select>
-        <select id="archiv-halle"><option value="">Alle Hallen</option></select>
+        <select id="archiv-saison" aria-label="Saison"><option value="">Saison</option></select>
+        <select id="archiv-liga" aria-label="Liga"><option value="">Liga</option></select>
+        <select id="archiv-rolle" aria-label="Rolle"><option value="">Rolle</option><option value="SR">SR</option><option value="HSR">HSR</option><option value="LSR">LSR</option></select>
+        <select id="archiv-halle" aria-label="Halle"><option value="">Halle</option></select>
       </div>
       <div class="archiv-admin versteckt" id="archiv-admin">
         <label class="mg-check"><input type="checkbox" id="archiv-alle"> Alle Spiele aller Kollegen</label>
-        <select id="archiv-person" class="versteckt"><option value="">Alle Kollegen</option></select>
+        <select id="archiv-person" class="versteckt" aria-label="Kollege"><option value="">Kollege</option></select>
       </div>
     </div>
     <div class="ligen schnell archiv-chips" id="archiv-chips"></div>
@@ -6076,6 +6190,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=353"></script>
+<script src="app.js?v=354"></script>
 </body>
 </html>

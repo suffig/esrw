@@ -3955,11 +3955,19 @@ drop policy if exists "Schema-Stand lesen" on public.schema_stand;
 create policy "Schema-Stand lesen" on public.schema_stand for select
   to authenticated using (true);
 
-create or replace function public.schema_stand_setzen(n int) returns void
+-- Seit Fassung 354 gibt sie einen Satz zurueck. Mit "returns void" stand
+-- nach dem Einspielen nur "NULL" im SQL-Editor, und man wusste nicht, ob
+-- es geklappt hatte. Den Rueckgabetyp aendert "create or replace" nicht,
+-- deshalb vorher drop - an der Funktion haengt nichts.
+drop function if exists public.schema_stand_setzen(int);
+create function public.schema_stand_setzen(n int) returns text
 language sql security definer set search_path = public as $$
   insert into public.schema_stand (id, fassung) values (1, n)
   on conflict (id) do update set fassung = excluded.fassung, eingespielt = now()
     where public.schema_stand.fassung < excluded.fassung;
+  select 'Fertig: Datenbank auf v' || fassung || ' (seit '
+    || to_char(eingespielt at time zone 'Europe/Berlin', 'DD.MM.YYYY, HH24:MI') || ' Uhr)'
+  from public.schema_stand where id = 1;
 $$;
 -- Nur der SQL-Editor (Eigentuemer) setzt den Stand, niemand aus der App.
 revoke all on function public.schema_stand_setzen(int) from public, anon, authenticated;
