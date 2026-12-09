@@ -1099,6 +1099,33 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
   var alt = Pb([{ zeitpunkt: "2026-11-22T05:00:00Z", ok: true }], jetzt);
   pruefe(alt.offen && alt.text === "zuletzt grün am 22.11.2026, seitdem kein Lauf", "gruen, aber zu alt", alt.text);
 
+  console.log("\nWer fehlt noch?");
+  (function () {
+    var jetzt2 = new Date("2026-12-09T12:00:00Z").getTime();
+    function sp(tag, abgesagt) { return { beginn: "2026-12-" + tag + "T19:00:00+01:00", korrektur: abgesagt ? { abgesagt: true } : null }; }
+    var personen = [
+      { slug: "a", name: "Alt, Anna", spiele: [sp("20")] },
+      { slug: "b", name: "Berg, Bo", spiele: [sp("12"), sp("14"), sp("02")] },
+      { slug: "c", name: "Cohn, Cem", spiele: [sp("13")] },
+      { slug: "d", name: "Dorn, Dana", spiele: [sp("11")] },
+      { slug: "e", name: "Ende, Eva", spiele: [sp("01")] },
+      { slug: "f", name: "Frei, Fin", spiele: [sp("15", true)] },
+      { slug: "g", name: "Gut, Gil", spiele: [sp("16")] },
+      { slug: "h", name: "Haupt, Hel", spiele: [sp("17")] }];
+    var profile = [{ id: "1", slug: "c", freigeschaltet: false }, { id: "2", slug: "d", freigeschaltet: true },
+      { id: "3", slug: "g", freigeschaltet: true }, { id: "4", slug: "h", admin: true }];
+    var ein = [{ slug: "a", email: "anna@beispiel.de", freischalten: true }, { slug: "b", email: "x@beispiel.de", eingeloest_am: "2026-01-01" }];
+    function arten(l) { return l.map(function (z) { return z.slug + ":" + (z.art || "da"); }).join(" "); }
+    var l = P.fehltListe(personen, profile, ein, { 3: 2, 4: 1 }, jetzt2);
+    gleich(arten(l), "d:push b:konto c:wartet g:da h:da a:eingeladen", "nur mit kommenden Spielen, das naechste zuerst; abgesagt und vorbei zaehlt nicht");
+    gleich(l[1].spiele, 2, "kommende Spiele gezaehlt");
+    gleich(arten(P.fehltListe(personen, profile, ein, null, jetzt2)), "d:da b:konto c:wartet g:da h:da a:eingeladen", "ohne v82 gilt niemand als ohne Push");
+    gleich(P.fehltSatz(l), "1 ohne Konto, 1 eingeladen, 1 wartet, 1 ohne Push", "Satz fuer Was ansteht");
+    pruefe(/^Hallo Anna,\n/.test(P.fehltText(l[5])) && P.fehltText(l[5]).indexOf("anna@beispiel.de, dann bist du sofort dabei") > 0, "Einladung nennt die Adresse", P.fehltText(l[5]));
+    pruefe(/Push einschalten/.test(P.fehltText(l[0])) && !/Konto anlegen/.test(P.fehltText(l[0])), "ohne Push: anderer Text");
+    pruefe(/Wähl dort deinen Namen/.test(P.fehltText(l[1])), "ohne Konto: Namen waehlen");
+  })();
+
   console.log("\nRechnungen nach Monat");
   var m = P.rechnungMonate([
     { id: 1, datum: "2026-11-03", betrag: 40, gezahlt_am: "2026-11-05" },

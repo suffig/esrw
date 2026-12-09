@@ -5,7 +5,7 @@
  * Parkhaus, Zug - kommt die zuletzt gespeicherte Fassung zum Zug.
  */
 
-const VERSION = "v346";
+const VERSION = "v347";
 const CACHE = "einteilungen-" + VERSION;
 
 // Wird beim ersten Besuch gespeichert, damit die App auch dann startet,
@@ -25,6 +25,7 @@ const GRUNDGERUEST = [
   "./mitglieder.js",
   "./rechnung.js",
   "./scanner.js",
+  "./extras.js",
   "./abrechnung/vorlage.json",
   "./abrechnung/blanko.pdf",
   "./supabase.json",

@@ -1517,6 +1517,45 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(b.ab + "-" + b.ende + "-" + b.wecker.length, "17-21-0", "Blatt: ohne Wecker");
 })();
 
+// Fassung 356: "Gesehen" im Gespann
+(function () {
+  function v(slug, stand, feld, art) { return { slug: slug, stand: stand, kennung: "k1", art: art || "geaendert", felder: [{ feld: feld, vorher: "a", nachher: "b" }] }; }
+  var pl = [v("anna", "2026-12-01T10:00:00+01:00", "Datum"), v("bo", "2026-12-01T10:00:00+01:00", "Datum"),
+            v("anna", "2026-12-05T10:00:00+01:00", "Anstoß"), v("cem", "2026-12-05T10:00:00+01:00", "Anstoß"),
+            v("bo", "2026-12-06T10:00:00+01:00", "Rolle"), v("bo", "2026-12-07T10:00:00+01:00", "Gespann"),
+            v("bo", "2026-12-08T10:00:00+01:00", "Datum", "entfallen")];
+  pruefe(P.istVerlegung(pl[0]) && P.istVerlegung({ art: "geaendert", felder: [{ feld: "Rolle" }, { feld: "Halle" }] }), "Verlegung: Zeit oder Halle");
+  pruefe(!P.istVerlegung(pl[4]) && !P.istVerlegung(pl[6]) && !P.istVerlegung({ art: "geaendert" }), "keine Verlegung: Rolle, Absetzung, ohne Felder");
+  var l = P.letzteVerlegung(pl, "k1");
+  gleich(l.slugs.join(), "anna,cem", "die juengste Verlegung und wen sie betrifft");
+  gleich(P.letzteVerlegung(pl, "k2"), null, "anderes Spiel");
+  gleich(P.letzteVerlegung(pl, null), null, "ohne Kennung nichts");
+  var st = P.gesehenStand(l, [{ slug: "anna", stand: "2026-12-05T09:00:00Z", gesehen_am: "x" }, { slug: "cem", stand: "2026-12-01T09:00:00Z", gesehen_am: "y" }],
+    [{ slug: "anna", name: "A" }, { slug: "cem", name: "C" }, { slug: "neu", name: "N" }, { slug: null, name: "Offen" }]);
+  gleich(st.map(function (z) { return z.slug + (z.am ? "+" : "-"); }).join(), "anna+,cem-", "alter Vermerk gilt nach neuer Verlegung nicht, wer spaeter dazukam fehlt");
+})();
+
+// Fassung 356: Extras
+(function () {
+  require(path.join(WURZEL, "docs", "extras.js"));
+  var E = window.Extras.pruefstand, t = 1e12, std = 3600000;
+  function tafel(jetzt) { var s = E.tafelStand(jetzt, t, t + 1.25 * std); return s.was + " " + s.felder.map(function (f) { return f[1] + f[0].charAt(0); }).join(" "); }
+  gleich(tafel(t - 50 * std), "bis zum Treffpunkt 02T 02S 00M", "Tafel: ueber einen Tag");
+  gleich(tafel(t - 24 * std), "bis zum Treffpunkt 01T 00S 00M", "Tafel: genau ein Tag");
+  gleich(tafel(t - 24 * std + 1), "bis zum Treffpunkt 01T 00S 00M", "Tafel: aufgerundet, nicht 24:00:00");
+  gleich(tafel(t - 24 * std + 1000), "bis zum Treffpunkt 23S 59M 59S", "Tafel: unter einem Tag mit Sekunden");
+  gleich(tafel(t - 1), "bis zum Treffpunkt 00S 00M 01S", "Tafel: letzte Sekunde");
+  gleich(tafel(t), "bis Spielbeginn 01S 15M 00S", "Tafel: ab Treffpunkt bis Spielbeginn");
+  gleich(tafel(t + 1.25 * std), "Spiel läuft 00S 00M 00S", "Tafel: Spiel beginnt");
+  gleich(tafel(t + 2 * std), "Spiel läuft 00S 45M 00S", "Tafel: zaehlt die Spielzeit hoch");
+  // Jede Strafe der Tabelle braucht eine Auskunft - neue Namen fallen hier auf
+  var st = require(path.join(WURZEL, "docs", "strafen.json"));
+  var namen = st.strafen.map(function (s) { return s.name; }).concat([st.faustkampf.name]);
+  gleich(namen.filter(function (n) { return !E.zeichenFuer(n); }).join(), "", "Handzeichen: zu jeder Strafe eine Auskunft");
+  gleich(namen.filter(function (n) { return !E.zeichenFuer(n).zeichen; }).join(), "Kleine Bankstrafe,Kopfstoß,Treten,Slew-Footing", "Handzeichen: ohne eigenes Zeichen laut Regelbuch");
+  gleich(E.zeichenFuer("Gibt es nicht"), null, "Handzeichen: unbekannte Strafe");
+})();
+
 console.log("Alle Pruefungen bestanden.");
 // app.js laesst Zeitgeber laufen (Standzeile, Wetter). Ohne das hier
 // haengt Node, bis sie von selbst aufhoeren - und das tun sie nicht.

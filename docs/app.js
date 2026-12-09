@@ -8,12 +8,11 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-06", punkte: [
-    "Lange Liga-Namen stehen auf den Spielkarten gekürzt und passen jetzt ganz hinein",
-    "Im Sommer ohne Spiele zeigt Start die Sommerpause, mit dem Rückblick auf deine Saison",
-    "Bis zum ersten Spiel der neuen Saison zählen Statistik und Saisonziel noch die alte",
-    "Anmelden mit Passkey: Face ID oder Fingerabdruck statt Passwort, einzurichten unter Konto",
-    "Auf gemeldete Probleme antwortet der Betreiber jetzt direkt, du bekommst dazu eine Mitteilung"
+  var NEUIGKEITEN = { version: "2026-12-09", punkte: [
+    "Wird ein Spiel verlegt, siehst du auf der Spielseite, welche Kollegen die neue Zeit schon gesehen haben",
+    "Vier Extras zum Einschalten: Anzeigetafel, Eismaschine, Ticketabrisse und Handzeichen, unter Einstellungen",
+    "Statistik und Archiv sind neu geordnet, mit Bestenliste für Ligen, Hallen und Kollegen",
+    "An der Spielkarte in der Abrechnung steht die Rechnungsnummer, ein Tipp öffnet die Rechnung"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -1103,7 +1102,8 @@
     });
     verkehrLaden(nurAnwenden);
     el("ziel").value = lesen("ziel") || "";
-    startBausteineRendern();
+    startBausteineRendern(); extrasRendern();
+    if (extraAn("tafel") || extraAn("eis") || extraAn("zeichen")) ladeExtras().catch(function () {});
     if (nurAnwenden) return;
     el("stand").style.cursor = "pointer"; el("stand").title = "Antippen: neu laden";
     el("abo").addEventListener("click", function () { schreiben("abo-geklickt", "1"); setTimeout(function () { kalenderBoxStand(!!(profil && aktuell && profil.slug === aktuell.slug)); onboardingStand(); }, 500); });
@@ -2258,6 +2258,7 @@
       });
       wer.appendChild(lg);
     }
+    if (meins && !s.vergangen && funktion("gespann") && sitzungVorhanden()) gesehenZeigen(wer, kennungVon(s), liste);
 
     if (meins && !s.vergangen && funktion("checkliste")) checkliste(karteAbschnitt("Spieltag-Checkliste"), s);
     if (s.liga && funktion("regeln")) regelnKarte(karteAbschnitt("Regeln für dieses Spiel"), s);
@@ -3118,6 +3119,14 @@
       lg.appendChild(document.createTextNode(s.liga)); h.appendChild(lg);
     }
     var pa = document.createElement("p"); pa.className = "paarung"; pa.textContent = s.paarung; h.appendChild(pa);
+    // Anzeigetafel (Extra): Uhrzeit und Paarung stehen dann auf der Tafel.
+    // Die alten Zeilen bleiben fuer den Screenreader da, nur unsichtbar.
+    if (meinSpiel) mitExtra("tafel", function (E) {
+      if (h._tafel) return;
+      h._tafel = E.tafel({ paarung: s.paarung, beginn: s.beginn, treffpunkt: s.treffpunkt });
+      if (h._ab) h._tafel._abfahrt(h._ab);
+      h.insertBefore(h._tafel, z); h.classList.add("mit-tafel");
+    });
     var ha = document.createElement("div"); ha.className = "halle"; ha.appendChild(ikone("i-pin"));
     ha.appendChild(document.createTextNode((s.halle || "Halle unbekannt") + " · Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr")); h.appendChild(ha);
     // Wer dabei ist, mit Vornamen und ohne einen selbst - vorher standen
@@ -3250,10 +3259,12 @@
         z.appendChild(zt);
         // Fuer heldFahrt(): wer jemanden abholt, muss um den Umweg frueher los
         h._ab = ab; h._abFett = zb; h._abKlein = zs; h._abKleinText = zs.textContent;
+        if (h._tafel) h._tafel._abfahrt(ab);
         if (h._abgleich) h._abgleich();
         abfahrtNachWetter(s.halle, ab, function (neu, zusatz) {
           if (!zb.isConnected) return;
           h._ab = neu; zb.textContent = uhr(neu);
+          if (h._tafel) h._tafel._abfahrt(neu);
           zs.textContent += " · " + zusatz; h._abKleinText = zs.textContent;
           if (h._abfahrtSetzen) h._abfahrtSetzen(neu);
           if (h._abgleich) h._abgleich();
@@ -6480,7 +6491,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -7122,6 +7133,10 @@
     c2.addEventListener("click", function () { archivTeilen(treffer, wer); }); ex.appendChild(c2);
     if (!treffer.length) { liste.appendChild(archivLeer(archivStand.spiele.length, gefiltert)); return; }
     var monat = null, box = null, n = 0, jetzt = new Date();
+    // Ticketabrisse (Extra): nur das eigene Archiv - "alle Spiele aller
+    // Kollegen" sind keine Andenken und Tausende Zeilen lang
+    var alsTicket = extraAn("tickets") && !alle;
+    liste.classList.toggle("als-tickets", alsTicket);
     treffer.forEach(function (s) {
       var d = new Date(s.beginn), m = d.getFullYear() + "-" + d.getMonth();
       if (m !== monat) {
@@ -7143,7 +7158,12 @@
       zl.appendChild(rolleBadge(ich ? ich.rolle : (s.system >= 3 ? s.system + "er" : "2er")));
       var tx = document.createElement("span"); tx.className = "text"; var b1 = document.createElement("b"); b1.textContent = (s.liga ? s.liga + ": " : "") + s.paarung; tx.appendChild(b1);
       if (kommt) { var km = document.createElement("span"); km.className = "archiv-kommt"; km.textContent = "kommt"; b1.appendChild(km); }
-      var sm = document.createElement("small"); sm.textContent = (s.halle || "Halle unbekannt") + (s.besetzung.length ? " · " + s.besetzung.filter(function (b) { return b.slug !== wer; }).map(function (b) { return b.name.split(",")[0]; }).join(", ") : "") + (s.manuell ? " · vom Betreiber" : ""); tx.appendChild(sm); zl.appendChild(tx);
+      var mit = s.besetzung.filter(function (b) { return b.slug !== wer; }).map(function (b) { return b.name.split(",")[0]; }).join(", ");
+      var sm = document.createElement("small"); sm.textContent = (s.halle || "Halle unbekannt") + (mit ? " · " + mit : "") + (s.manuell ? " · vom Betreiber" : ""); tx.appendChild(sm); zl.appendChild(tx);
+      if (alsTicket) {
+        if (s.liga) zl.style.setProperty("--liga-ton", ligaTon(s.liga));
+        var tn = document.createElement("small"); tn.className = "ticket-nr"; tn.textContent = "Nr. " + spielNr(s.kennung); tx.appendChild(tn);
+      }
       box.appendChild(zl); n++;
     });
     liste.appendChild(ex);
@@ -7213,7 +7233,7 @@
             aenderung: zerlegt.aenderung, spielText: zerlegt.spielText,
             halle: e.art === "neu" ? (e.halle || "") : "", felder: e.felder || null, was: null,
             href: s ? "#spiel/" + encodeURIComponent(kennungVon(s)) : "#" + e.slug, slug: e.slug,
-            slugs: [e.slug], namen: [name], rollen: [rolle],
+            slugs: [e.slug], namen: [name], rollen: [rolle], kennung: e.kennung || null,
             spiel: s ? new Date(s.beginn).getTime() : spielZeitAus(e.kennung) };
           gleich[schl] = neu; eintraege.push(neu);
         });
@@ -7458,7 +7478,7 @@
       var k = e.href || ("x" + nr);
       if (imTag[k]) { imTag[k].weitere.push(e); return; }
       var zeileEl = aendZeile(e, d);
-      var huelle = { zeile: zeileEl, weitere: [] };
+      var huelle = { zeile: zeileEl, eintrag: e, weitere: [] };
       imTag[k] = huelle; huellen.push(huelle);
       box.appendChild(zeileEl);
     });
@@ -7472,6 +7492,7 @@
       hu.weitere.forEach(function (e2) { det.appendChild(aendZeile(e2, new Date(e2.zeit))); });
       hu.zeile.parentNode.insertBefore(det, hu.zeile.nextSibling);
     });
+    gesehenAusListe(huellen.map(function (hu) { return hu.eintrag; }));
   }
 
   // Fassung 348: die Aenderungen in Klartext. Oben, was passiert ist
@@ -7604,6 +7625,112 @@
     txt.appendChild(sm); z.appendChild(txt);
     return z;
   }
+  // ---- "Gesehen" im Gespann (Fassung 356, Tabelle spiel_gesehen v82)
+  //
+  // Wird ein Spiel verlegt, will man wissen, ob die Kollegen es wissen.
+  // Es zaehlt, was Zeit oder Ort betrifft - eine andere Rolle geht nur
+  // den an, der sie hat. Vermerkt wird nur, was die App wirklich gezeigt
+  // hat: die Spielseite, eine sichtbare Zeile der Aenderungen oder das
+  // Banner, wenn es genau diese eine Aenderung nennt.
+  var GESEHEN_FELDER = ["Datum", "Anstoß", "Treffpunkt", "Halle"];
+  function istVerlegung(e) {
+    return !!e && e.art === "geaendert" && (e.felder || []).some(function (f) { return GESEHEN_FELDER.indexOf(f.feld) >= 0; });
+  }
+  // Die juengste Verlegung: ihr Stand, was anders ist und wen sie betrifft.
+  // Wer erst danach ins Gespann kam, kennt nur die neue Zeit und fehlt hier.
+  function letzteVerlegung(pl, kennung) {
+    var v = null;
+    (pl || []).forEach(function (e) {
+      if (!kennung || e.kennung !== kennung || !e.stand || !istVerlegung(e)) return;
+      var t = new Date(e.stand).getTime();
+      if (!v || t > v.zeit) v = { stand: e.stand, zeit: t, slugs: [], felder: e.felder };
+      if (t === v.zeit && v.slugs.indexOf(e.slug) < 0) v.slugs.push(e.slug);
+    });
+    return v;
+  }
+  function gesehenStand(v, zeilen, besetzung) {
+    return (besetzung || []).filter(function (b) { return b.slug && v.slugs.indexOf(b.slug) >= 0; }).map(function (b) {
+      var z = (zeilen || []).filter(function (x) { return x.slug === b.slug && new Date(x.stand).getTime() >= v.zeit; })[0];
+      return { slug: b.slug, name: b.name, am: z ? z.gesehen_am : null };
+    });
+  }
+  // liste: [{ kennung, stand, gespann }]. Was schon gemeldet ist, merkt
+  // sich das Geraet - sonst schriebe jeder Blick auf die Seite.
+  function gesehenVermerken(liste) {
+    if (!sitzungVorhanden() || !profil || !profil.slug || !funktion("gespann")) return Promise.resolve(false);
+    var schon = {}, ich = profil.slug;
+    try { schon = JSON.parse(lesen("gesehen-gemeldet") || "{}") || {}; } catch (e) {}
+    var offen = (liste || []).filter(function (e) {
+      var s = schon[ich + "|" + e.kennung];
+      return e.kennung && e.stand && !(s && new Date(s).getTime() >= new Date(e.stand).getTime());
+    });
+    if (!offen.length) return Promise.resolve(true);
+    return ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+      .then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.gesehenMelden(offen, ich) : false; })
+      .then(function (ok) {
+        if (!ok) return false;
+        // Aelter als das Protokoll reicht, braucht es niemand mehr
+        var grenze = Date.now() - 20 * 86400000, neu = {};
+        Object.keys(schon).forEach(function (k) { if (new Date(schon[k]).getTime() > grenze) neu[k] = schon[k]; });
+        offen.forEach(function (e) { neu[ich + "|" + e.kennung] = e.stand; });
+        schreiben("gesehen-gemeldet", JSON.stringify(neu));
+        return true;
+      }).catch(function () { return false; });
+  }
+  function gesehenBlock(v, andere) {
+    var box = document.createElement("div"); box.className = "gesehen-block";
+    var alle = andere.every(function (p) { return p.am; });
+    var kopf = document.createElement("b"); kopf.className = "gesehen-kopf";
+    kopf.textContent = alle ? "Alle kennen die Änderung" : "Wer kennt die Änderung schon?"; box.appendChild(kopf);
+    var was = document.createElement("small"); was.className = "gesehen-was";
+    was.textContent = v.felder.map(function (f) { var x = aendFeldText(f); return x.feld + " " + (x.vorher ? x.vorher + " → " : "") + x.nachher; }).join(" · ");
+    box.appendChild(was);
+    var h0 = new Date(); h0.setHours(0, 0, 0, 0);
+    andere.forEach(function (p) {
+      var z = document.createElement("div"); z.className = "gesehen-zeile" + (p.am ? " ja" : "");
+      var i = document.createElement("i"); i.setAttribute("aria-hidden", "true"); i.textContent = p.am ? "✓" : ""; z.appendChild(i);
+      var n = document.createElement("span"); n.textContent = aendName(p.name); z.appendChild(n);
+      var w = document.createElement("small"), d = p.am && new Date(p.am);
+      w.textContent = d ? "gesehen " + (d >= h0 ? "heute" : datumKurz(d)) + " " + uhr(d) : "noch nicht gesehen"; z.appendChild(w);
+      box.appendChild(z);
+    });
+    var f = document.createElement("small"); f.className = "gesehen-fuss";
+    f.textContent = (alle ? "" : "Wer die App nicht nutzt, bleibt hier offen. ") + "Dein Gespann sieht auch, wann du sie gesehen hast.";
+    box.appendChild(f);
+    return box;
+  }
+  function gesehenZeigen(karte, kennung, besetzung) {
+    var ich = profil.slug;
+    holeProtokoll().then(function (pl) {
+      var v = letzteVerlegung(pl, kennung);
+      if (!v || v.slugs.indexOf(ich) < 0 || !karte.isConnected) return;
+      return gesehenVermerken([{ kennung: kennung, stand: v.stand, gespann: besetzung.map(function (b) { return b.slug; }) }])
+        .then(function () { return ladeMitglieder(); }).then(function (M) { return M.bereit(mitgliederKontext()); })
+        .then(function () { return window.Mitglieder.gesehenLaden(kennung, ich); })
+        .then(function (zeilen) {
+          if (!zeilen || !karte.isConnected) return;
+          var andere = gesehenStand(v, zeilen, besetzung).filter(function (p) { return p.slug !== ich; });
+          if (andere.length) karte.appendChild(gesehenBlock(v, andere));
+        });
+    }).catch(function () {});
+  }
+  // Fuer die Aenderungsseite und das Banner: was dort zu lesen stand.
+  // Gemeldet wird nur die juengste Verlegung eines Spiels - steht (bei
+  // "Aelteste zuerst") eine aeltere da, kennt man die geltende Zeit nicht.
+  function gesehenAusListe(eintraege) {
+    if (!profil || !profil.slug) return;
+    gesehenVermerken(eintraege.map(function (e) {
+      if (!e.kennung || !istVerlegung(e) || (e.slugs || []).indexOf(profil.slug) < 0) return null;
+      var v = letzteVerlegung(protokollDaten, e.kennung);
+      if (!v || new Date(e.zeit).getTime() !== v.zeit) return null;
+      var s = spielAusDaten(e.kennung);
+      if (!s || new Date(s.beginn) < new Date()) return null;
+      return { kennung: e.kennung, stand: e.zeit, gespann: (s.besetzung || []).map(function (b) { return b.slug; }) };
+    }).filter(Boolean));
+  }
+  function spielAusDaten(kennung) {
+    return kennung ? (daten.spiele || []).filter(function (x) { return kennungVon(x) === kennung; })[0] || null : null;
+  }
   // Fassung 349: eine Aenderung am eigenen Spiel steht oben auf der
   // Startseite, bis man die Aenderungsseite gesehen oder das Banner
   // weggetippt hat. Bisher stand sie nur als Zahl am Knopf im Spielplan -
@@ -7616,7 +7743,9 @@
       var jetzt = Date.now(), grenze = Math.max(gesehen, jetzt - 7 * 86400000);
       var meine = (pl || []).filter(function (e) {
         if (e.slug !== profil.slug || !e.stand || new Date(e.stand).getTime() <= grenze) return false;
-        var t = spielZeitAus(e.kennung);
+        // Die Kennung traegt den ersten Termin. Nach einer Verlegung auf
+        // spaeter ist der laengst vorbei, das Spiel aber nicht.
+        var sp = spielAusDaten(e.kennung), t = sp ? new Date(sp.beginn).getTime() : spielZeitAus(e.kennung);
         return !t || t > jetzt - 3 * 3600000;
       });
       if (!meine.length || !platz.isConnected) return;
@@ -7637,6 +7766,9 @@
       zu.addEventListener("click", function (ev) {
         ev.preventDefault(); ev.stopPropagation();
         schreiben("aenderungen-gesehen", String(Date.now()));
+        // Nur wenn das Banner die Aenderung selbst nannte, nicht bei
+        // "3 Änderungen an deinen Spielen"
+        if (eins) gesehenAusListe([{ art: e.art, felder: e.felder, kennung: e.kennung, zeit: e.stand, slugs: [e.slug] }]);
         if (a.parentNode) a.parentNode.removeChild(a);
       });
       a.appendChild(zu);
@@ -8606,6 +8738,18 @@
     window.scrollTo(0, 0);
   }
 
+  // Das grosse Bild mit Beschreibung, unter der aufgeklappten Strafe
+  function handzeichenBlock(E, name) {
+    var z = E.zeichenFuer(name); if (!z) return null;
+    var box = document.createElement("div"); box.className = "handzeichen-block" + (z.zeichen ? "" : " ohne");
+    var bild = E.zeichenBild(name, true); if (bild) box.appendChild(bild);
+    var tx = document.createElement("span");
+    var b = document.createElement("b"); b.textContent = z.zeichen ? "So zeigst du es an" : "Kein eigenes Handzeichen"; tx.appendChild(b);
+    var p = document.createElement("span"); p.textContent = z.text; tx.appendChild(p);
+    if (z.quelle) { var q = document.createElement("small"); q.textContent = z.quelle; tx.appendChild(q); }
+    box.appendChild(tx);
+    return box;
+  }
   function regelnZeichnen() {
     var ziel = el("regeln-liste"); ziel.innerHTML = "";
     var arten = el("regeln-arten"); arten.innerHTML = "";
@@ -8850,8 +8994,14 @@
     // Die Matrix: eine Zeile je Vergehen, ein Punkt je moeglicher Strafe.
     // Das Raster steht in einer CSS-Variablen, damit Kopf und Zeilen
     // garantiert dieselben Spalten haben.
+    // Handzeichen (Extra): beim ersten Mal ist die Datei vielleicht noch
+    // unterwegs - dann zeichnet die Seite danach einmal neu
+    var hz = extraAn("zeichen") ? window.Extras || null : null;
+    if (extraAn("zeichen") && !hz) ladeExtras().then(function () {
+      if (regelnTeil === "strafen" && !el("regeln").classList.contains("versteckt")) regelnZeichnen();
+    }).catch(function () {});
     var karte = document.createElement("div");
-    karte.className = "karte strafen-matrix";
+    karte.className = "karte strafen-matrix" + (hz ? " mit-zeichen" : "");
     karte.style.setProperty("--spalten", spalten.length);
     if (!treffer.length) {
       ziel.appendChild(hinweisKarte("Nichts gefunden."));
@@ -8868,7 +9018,12 @@
       treffer.forEach(function (r) {
         var zeile = document.createElement("div"); zeile.className = "matrix-zeile";
         zeile.tabIndex = 0; zeile.setAttribute("role", "button");
-        zeile.setAttribute("aria-label", r.name + ": Strafen anzeigen");
+        zeile.setAttribute("aria-label", r.name + (hz ? ": Strafen und Handzeichen anzeigen" : ": Strafen anzeigen"));
+        if (hz) {
+          var hzk = document.createElement("span"); hzk.className = "matrix-zeichen";
+          var hzb = hz.zeichenBild(r.name); if (hzb) hzk.appendChild(hzb); else hzk.textContent = "–";
+          zeile.appendChild(hzk);
+        }
         var name = document.createElement("span"); name.className = "matrix-name";
         var b = document.createElement("b"); b.textContent = r.name; name.appendChild(b);
         if (r.info) { var sm = document.createElement("small"); sm.textContent = r.info; name.appendChild(sm); }
@@ -8897,6 +9052,7 @@
             info.appendChild(ohne);
           }
           if (r.info) { var t = document.createElement("small"); t.textContent = r.info; info.appendChild(t); }
+          if (hz) { var hzg = handzeichenBlock(hz, r.name); if (hzg) info.appendChild(hzg); }
           zeile.parentNode.insertBefore(info, zeile.nextSibling);
           zeile._info = info; zeile.classList.add("offen");
         }
@@ -8931,6 +9087,7 @@
         fkarte.appendChild(zt);
         fk.zusatz.forEach(function (r) { fkarte.appendChild(rollenZeile(r)); });
       }
+      if (hz) { var fkz = handzeichenBlock(hz, fk.name); if (fkz) fkarte.appendChild(fkz); }
       ziel.appendChild(fkarte);
     }
 
@@ -8957,7 +9114,7 @@
   // ausgeblendeten Abschnitt fuehrte ins Leere.
   function einstellungenSprung() {
     sprungleiste("einstellungen-sprung", "einstellungen", [["konto-bereich", "Konto"], ["konto-profil", "Profil"], ["konto-push", "Push"],
-       ["konto-daten", "Daten"], ["schrift", "Aussehen"], ["kalender-einst", "Kalender"], ["karten-app", "Unterwegs"], ["start-bausteine", "Startseite"], ["start-ordnung", "Reihenfolge"], ["schnell-wahl", "Schnellzugriff"], ["tab-wahl", "Leiste"], ["bereiche", "Bereiche"], ["sicherung-raus", "Sicherung"], ["adminzeile", "Betreiber"]]);
+       ["konto-daten", "Daten"], ["schrift", "Aussehen"], ["extras-wahl", "Extras"], ["kalender-einst", "Kalender"], ["karten-app", "Unterwegs"], ["start-bausteine", "Startseite"], ["start-ordnung", "Reihenfolge"], ["schnell-wahl", "Schnellzugriff"], ["tab-wahl", "Leiste"], ["bereiche", "Bereiche"], ["sicherung-raus", "Sicherung"], ["adminzeile", "Betreiber"]]);
   }
 
   // Ein Chip-Titel darf kurz sein, aber nicht mitten im Wort enden -
@@ -9049,7 +9206,7 @@
       k.classList.add("hervor");
       setTimeout(function () { k.classList.remove("hervor"); }, 2200);
     }, 300);
-    bereicheRendern(); startBausteineRendern(); startOrdnungRendern(); schnellWahlRendern(); tabWahlRendern(); pushVerlaufRendern(); adminZeileRendern();
+    bereicheRendern(); extrasRendern(); startBausteineRendern(); startOrdnungRendern(); schnellWahlRendern(); tabWahlRendern(); pushVerlaufRendern(); adminZeileRendern();
     setTimeout(einstellungenSprung, 400);
     var kb = el("konto-bereich"); kb.innerHTML = "";
     if (!sitzungVorhanden()) {
@@ -9931,6 +10088,57 @@
     zur.addEventListener("click", function () { schreiben("start-ordnung", null); einstellungenSync(); startOrdnungRendern(); if (aktuell) startOrdnungAnwenden(); });
     box.appendChild(zur);
   }
+  // ---- Extras (Fassung 356) --------------------------------------
+  //
+  // Zum Spass und von Haus aus aus; jedes hat seinen eigenen Schalter.
+  // [Schluessel, Name, Erklaerung, Funktion, ohne die es nichts zu sehen
+  // gibt, wo man es findet]. Der Wert steht als "extra-<schluessel>".
+  var EXTRAS = [
+    ["tafel", "Anzeigetafel", "Dein nächstes Spiel steht auf Start wie auf dem Hallenwürfel, mit Leuchtziffern bis zum Treffpunkt", null, "auf Start"],
+    ["eis", "Eismaschine", "Sind alle gespielten Spiele abgerechnet, zieht sie oben in der Abrechnung einmal das Eis glatt", "abrechnung", "in der Abrechnung"],
+    ["tickets", "Ticketabrisse", "Gepfiffene Spiele liegen im Archiv als entwertete Eintrittskarten in der Ligafarbe", "archiv", "im Archiv"],
+    ["zeichen", "Handzeichen", "Unter Regeln steht an jeder Strafe eine Zeichnung, wie du sie anzeigst", "regeln", "unter Regeln"]
+  ];
+  function extraAn(k) { return lesen("extra-" + k) === "1"; }
+  var extrasGeladen = null;
+  function ladeExtras() {
+    if (window.Extras) return Promise.resolve(window.Extras);
+    if (!extrasGeladen) {
+      extrasGeladen = new Promise(function (ok, nein) {
+        var s = document.createElement("script"); s.src = "extras.js?v=" + APP_VERSION;
+        s.onload = function () { window.Extras ? ok(window.Extras) : nein(new Error("extras.js leer")); };
+        s.onerror = function () { nein(new Error("extras.js nicht ladbar")); };
+        document.head.appendChild(s);
+      });
+      // Ohne Netz gescheitert heisst nicht fuer immer gescheitert
+      extrasGeladen.catch(function () { extrasGeladen = null; });
+    }
+    return extrasGeladen;
+  }
+  // Ist die Datei schon da, laeuft fn sofort - sonst spraenge die
+  // Kopfkarte bei jedem Wechsel auf Start einmal um. Ohne Datei bleibt
+  // alles, wie es ohne das Extra aussieht.
+  function mitExtra(k, fn) {
+    if (!extraAn(k)) return;
+    if (window.Extras) { fn(window.Extras); return; }
+    ladeExtras().then(fn).catch(function () {});
+  }
+  function extrasRendern() {
+    var box = el("extras-wahl"); if (!box) return; box.innerHTML = "";
+    EXTRAS.forEach(function (x) {
+      if (x[3] && !funktion(x[3])) return;
+      var l = document.createElement("label"), t = document.createElement("span");
+      var b = document.createElement("b"); b.textContent = x[1]; t.appendChild(b);
+      var sm = document.createElement("small"); sm.textContent = x[2]; t.appendChild(sm);
+      var c = document.createElement("input"); c.type = "checkbox"; c.checked = extraAn(x[0]);
+      c.addEventListener("change", function () {
+        schreiben("extra-" + x[0], c.checked ? "1" : null); einstellungenSync();
+        if (c.checked && x[0] !== "tickets") ladeExtras().catch(function () {});
+        toast(x[1] + (c.checked ? " an, zu sehen " + x[4] : " aus"), c.checked ? "gut" : "");
+      });
+      l.appendChild(t); l.appendChild(c); box.appendChild(l);
+    });
+  }
   function startBausteineRendern() {
     var box = el("start-bausteine"); if (!box) return; box.innerHTML = "";
     START_BAUSTEINE.forEach(function (b) {
@@ -9949,7 +10157,8 @@
   // Sicherung: alles, was nur hier liegt und nach einem verlorenen Konto
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
-    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin"];
+    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -10099,6 +10308,7 @@
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
     "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
     // gilt fuer alle Geraete desselben Kontos, sonst steht beides nach jedem
     // Abmelden wieder da.
@@ -11736,6 +11946,7 @@
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
       aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende, kalTitelRolle: kalTitelRolle, kalBlatt: kalBlatt, kalAlarmMinuten: kalAlarmMinuten,
+      istVerlegung: istVerlegung, letzteVerlegung: letzteVerlegung, gesehenStand: gesehenStand,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,

@@ -5721,6 +5721,132 @@
      formularHilfen) - ein Ziehgriff wuerde beim naechsten Tippen
      ueberschrieben, also keiner */
   textarea.waechst { resize:none; }
+
+  /* ---- Fassung 356 ---- */
+  /* "Gesehen" im Gespann: unter der Besetzung auf der Spielseite */
+  .gesehen-block { margin-top:12px; padding:12px; border-radius:var(--radius-m); background:var(--akzent-hell); }
+  .gesehen-kopf { display:block; }
+  .gesehen-was, .gesehen-fuss { display:block; color:var(--dim); margin-top:2px; overflow-wrap:anywhere; }
+  .gesehen-zeile { display:grid; grid-template-columns:20px minmax(0, 1fr) auto; align-items:center; column-gap:8px; padding:6px 0 0; }
+  .gesehen-zeile i { display:grid; place-items:center; width:18px; height:18px; box-sizing:border-box; border:2px solid var(--dim); border-radius:50%;
+    font-style:normal; font-size:11px; font-weight:800; line-height:1; }
+  .gesehen-zeile.ja i { border-color:var(--gut); background:var(--gut); color:var(--karte); }
+  .gesehen-zeile span { font-weight:700; overflow-wrap:anywhere; }
+  .gesehen-zeile small { color:var(--dim); font-variant-numeric:tabular-nums; }
+  .gesehen-fuss { margin-top:8px; }
+
+  /* Wer fehlt noch? */
+  .fehlt-balken { height:8px; margin:0 0 12px; border-radius:4px; background:var(--linie); overflow:hidden; }
+  .fehlt-balken i { display:block; height:100%; background:var(--gut); }
+  .fehlt-filter { margin:8px 0 4px; }
+
+  /* Extra: Anzeigetafel. Die Farben stehen fest - eine Tafel ist in jedem
+     Thema schwarz mit roten Lampen. */
+  .tafel { position:relative; z-index:1; margin:10px 0 4px; padding:12px 10px 10px; border-radius:12px; background:#08080a; color:#ffb938;
+    border:3px solid #2c2d33; box-shadow:inset 0 0 0 1px #000, inset 0 0 26px rgba(255,60,40,.10); text-align:center; }
+  .held.mit-tafel > .zeit, .held.mit-tafel > .paarung { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .held.mit-tafel > .countdown { display:none; }
+  .tafel-teams { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; }
+  .tafel-teams.eins { grid-template-columns:1fr; }
+  .tafel small { display:block; font-size:10px; line-height:1.4; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:#b9bac2; }
+  .tafel-teams b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:var(--s-l); line-height:1.2; font-weight:800;
+    text-transform:uppercase; letter-spacing:.03em; overflow-wrap:anywhere; text-shadow:0 0 9px rgba(255,185,56,.45); }
+  .tafel-uhr { display:flex; justify-content:center; align-items:flex-start; gap:7px; margin:12px 0 4px; }
+  .tafel-uhr i { font-style:normal; font-weight:800; font-size:1.7rem; line-height:46px; color:#ff4a36; text-shadow:0 0 9px rgba(255,74,54,.6); }
+  .tafel-uhr .led { display:block; height:clamp(38px, 13.3vw, 50px); width:auto; }
+  .tafel-uhr small { margin-top:4px; }
+  .led polygon { fill:#ff4a36; opacity:.09; }
+  .led .an { fill:#ff4a36; opacity:1; }
+  .tafel-uhr .led { filter:drop-shadow(0 0 4px rgba(255,74,54,.55)); }
+  .tafel-was { font-size:var(--s-m); font-weight:800; text-transform:uppercase; letter-spacing:.1em; }
+  .tafel.eilt .tafel-was { color:#ff4a36; }
+  .tafel-zeiten { display:flex; justify-content:space-evenly; gap:8px; margin-top:10px; padding-top:9px; border-top:1px solid #26272d; }
+  .tafel-zeiten .led { display:block; height:19px; width:auto; margin:3px auto 0; }
+  .tafel-zeiten .led polygon, .tafel-zeiten .led .an { fill:#58e07a; }
+  .tafel-zeiten .vorbei .led polygon, .tafel-zeiten .vorbei .led .an { fill:#ff4a36; }
+
+  /* Extra: Eismaschine */
+  .eisbahn { --eis-a:#dcebf4; --eis-b:#f6fbfe; --eis-c:#b9d3e2; --eis-t:#123a52; position:relative; height:60px; margin-top:8px; border-radius:30px; overflow:hidden;
+    background:var(--eis-a); box-shadow:inset 0 0 0 2px var(--eis-c); }
+  :root[data-theme="dark"] .eisbahn { --eis-a:#22333e; --eis-b:#36505f; --eis-c:#4b6a7b; --eis-t:#eaf6fd; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .eisbahn { --eis-a:#22333e; --eis-b:#36505f; --eis-c:#4b6a7b; --eis-t:#eaf6fd; } }
+  .eis-rau { position:absolute; inset:0; width:100%; height:100%; }
+  .eis-rau path { fill:none; stroke:var(--eis-c); stroke-width:1; stroke-linecap:round; }
+  .eis-rau .hell { stroke:var(--eis-b); stroke-width:1.6; } .eis-rau .tief { stroke-width:2; }
+  .eis-glatt { position:absolute; inset:0; display:grid; place-items:center; padding:0 18px; text-align:center; color:var(--eis-t);
+    background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.5) 42%, transparent 54%), linear-gradient(var(--eis-b), var(--eis-a));
+    clip-path:inset(0 100% 0 0); }
+  .eis-glatt b { font-size:var(--s-l); line-height:1.25; }
+  .eisbahn.fertig .eis-glatt { clip-path:none; }
+  .eismaschine { position:absolute; left:0; bottom:6px; width:74px; height:44px; transform:translateX(-76px); }
+  .eisbahn.faehrt .eismaschine { animation:eis-fahrt var(--eis-dauer) linear var(--eis-ab) both; }
+  .eisbahn.faehrt .eis-glatt { animation:eis-spur var(--eis-dauer) linear var(--eis-ab) both; }
+  @keyframes eis-fahrt { from { transform:translateX(-76px); } to { transform:translateX(var(--eis-weg)); } }
+  @keyframes eis-spur { from { clip-path:inset(0 calc(100% + 72px) 0 0); } to { clip-path:inset(0 -4px 0 0); } }
+  .em-rumpf { fill:#e30613; } .em-wanne { fill:#f4f5f7; stroke:#9aa5ae; } .em-streif { fill:#fff; } .em-duse { fill:#3b4046; }
+  .em-mann { fill:#fff; stroke:#15161a; stroke-width:1; } .em-trikot { stroke:#15161a; stroke-width:1.5; fill:none; } .em-helm { fill:#15161a; }
+  .em-lenker { stroke:#15161a; stroke-width:1.6; fill:none; } .em-rad { fill:#15161a; } .em-nabe { fill:#aab2b9; }
+
+  /* Extra: Ticketabrisse. Der gezackte Rand rechts ist die Seitenfarbe
+     ueber der Karte und keine Maske - in langen Listen kostet die Maske
+     je Zeile spuerbar beim Rollen. */
+  #archiv .als-tickets .archiv-liste { padding:0; background:none; border:0; box-shadow:none; display:grid; gap:8px; }
+  #archiv .als-tickets .zeile { --t-bg:hsl(var(--liga-ton, 215) 60% 94%); --t-fg:hsl(var(--liga-ton, 215) 70% 26%); --t-kante:hsl(var(--liga-ton, 215) 45% 66%);
+    position:relative; grid-template-columns:62px minmax(0, 1fr) auto; gap:0 12px; align-items:center; min-height:76px; padding:0 22px 0 0;
+    border:0; border-radius:10px 0 0 10px; background:var(--karte); box-shadow:none; overflow:hidden; }
+  :root[data-theme="dark"] #archiv .als-tickets .zeile { --t-bg:hsl(var(--liga-ton, 215) 40% 20%); --t-fg:hsl(var(--liga-ton, 215) 85% 82%); --t-kante:hsl(var(--liga-ton, 215) 35% 42%); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #archiv .als-tickets .zeile { --t-bg:hsl(var(--liga-ton, 215) 40% 20%); --t-fg:hsl(var(--liga-ton, 215) 85% 82%); --t-kante:hsl(var(--liga-ton, 215) 35% 42%); } }
+  #archiv .als-tickets .zeile .datum { align-self:stretch; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2px;
+    background:var(--t-bg); color:var(--t-fg); border-right:2px dashed var(--t-kante); }
+  #archiv .als-tickets .zeile .datum small { color:inherit; opacity:.85; }
+  #archiv .als-tickets .zeile .text { grid-column:2; grid-row:1; padding:10px 0; }
+  #archiv .als-tickets .zeile .rolle { grid-column:3; grid-row:1; }
+  #archiv .als-tickets .zeile .text .ticket-nr { margin-top:3px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; letter-spacing:.04em; }
+  /* Entwertet: Lochung, Stempel und die abgerissene Kante */
+  #archiv .als-tickets .zeile:not(.kommt) .datum::after { content:""; width:11px; height:11px; margin-top:3px; border-radius:50%; background:var(--bg); box-shadow:inset 0 1px 2px rgba(0,0,0,.35); }
+  #archiv .als-tickets .zeile:not(.kommt) .rolle { background:none; color:var(--t-fg); border:2px solid var(--t-kante); border-radius:8px; padding:4px 8px; transform:rotate(-9deg); font-weight:800; letter-spacing:.05em; }
+  #archiv .als-tickets .zeile:not(.kommt)::after { content:""; position:absolute; right:-1px; top:0; bottom:0; width:8px;
+    background:linear-gradient(225deg, var(--bg) 5.2px, transparent 5.4px) 0 0 / 8px 10px, linear-gradient(315deg, var(--bg) 5.2px, transparent 5.4px) 0 0 / 8px 10px; }
+  #archiv .als-tickets .zeile.kommt { opacity:1; border-radius:10px; padding-right:14px; }
+
+  /* Extra: Handzeichen */
+  .handzeichen { display:block; color:var(--text); }
+  .handzeichen path, .handzeichen rect, .handzeichen circle { stroke-linecap:round; stroke-linejoin:round; }
+  .hz-f { fill:var(--karte); stroke:currentColor; stroke-width:1.8; }
+  .hz-d { fill:currentColor; }
+  .hz-l { fill:none; stroke:currentColor; stroke-width:1.4; }
+  .hz-streif { fill:none; stroke:currentColor; stroke-width:2.2; opacity:.85; }
+  .hz-aa { fill:none; stroke:currentColor; stroke-width:10.4; }
+  .hz-ai { fill:none; stroke:var(--karte); stroke-width:7; }
+  .handzeichen .hz-ab { fill:none; stroke:var(--rot); stroke-width:7; stroke-linecap:butt; }
+  .hz-fa { fill:none; stroke:currentColor; stroke-width:4; }
+  .hz-fi { fill:none; stroke:var(--karte); stroke-width:1.7; }
+  .hz-ba { fill:none; stroke:currentColor; stroke-width:20; }
+  .hz-bi { fill:none; stroke:var(--linie); stroke-width:16.6; }
+  .hz-schuh { fill:currentColor; stroke:currentColor; stroke-width:1.8; }
+  .hz-eis { stroke:var(--blau); stroke-width:2; opacity:.6; }
+  .hz-pfeil { fill:none; stroke:var(--rot); stroke-width:2.8; }
+  .matrix-zeichen { display:grid; place-items:center; color:var(--dim); }
+  .matrix-zeichen .handzeichen { width:48px; height:46px; }
+  .strafen-matrix.mit-zeichen .matrix-zeile { padding:5px 0; }
+  /* Name ueber die ganze Breite, die Punkte darunter: neben Bild und
+     Punkten blieben bei 375 px nur 80 px fuer "Stockendenstoß". */
+  .strafen-matrix.mit-zeichen .matrix-kopf, .strafen-matrix.mit-zeichen .matrix-zeile { grid-template-columns:48px minmax(0, 1fr) repeat(var(--spalten, 6), 1.95rem); column-gap:2px; }
+  .strafen-matrix.mit-zeichen .matrix-kopf > span:first-child { grid-column:1 / 3; }
+  .strafen-matrix.mit-zeichen .matrix-zeichen { grid-row:1 / 3; }
+  .strafen-matrix.mit-zeichen .matrix-name { grid-column:2 / -1; padding-left:8px; }
+  .strafen-matrix.mit-zeichen .matrix-feld:nth-child(3) { grid-column-start:3; }
+  @media (min-width: 640px) {
+    .strafen-matrix.mit-zeichen .matrix-zeichen { grid-row:1; }
+    .strafen-matrix.mit-zeichen .matrix-name { grid-column:2; }
+  }
+  .handzeichen-block { flex-basis:100%; display:grid; grid-template-columns:132px minmax(0, 1fr); gap:12px; align-items:center; margin-top:4px; padding:10px;
+    border-radius:var(--radius-m); background:var(--bg); }
+  .handzeichen-block.ohne { grid-template-columns:1fr; }
+  .handzeichen-block .handzeichen { width:100%; height:auto; }
+  .handzeichen-block > span > b, .handzeichen-block > span > span { display:block; }
+  .handzeichen-block > span > span { margin-top:2px; }
+  .handzeichen-block small { display:block; margin-top:6px; color:var(--dim); }
 </style>
 </head>
 <body>
@@ -5980,6 +6106,8 @@
       <label><span><b>Aussehen</b><small>„Abends“: von 19 bis 7 Uhr dunkel</small></span> <span class="stufen" id="thema-wahl"><button type="button" data-thema="">System</button><button type="button" data-thema="light">Hell</button><button type="button" data-thema="dark">Dunkel</button><button type="button" data-thema="abend">Abends</button></span></label>
       <label>Kompakte Ansicht <input type="checkbox" id="kompakt"></label>
     </div>
+    <h3 class="abschnitt">Extras<small>Zum Spaß, jedes für sich einzuschalten</small></h3>
+    <div class="karte einstellungen-liste" id="extras-wahl"></div>
     <h3 class="abschnitt">Kalender<small>Was in deinen Terminen steht und wann der Wecker klingelt</small></h3>
     <div class="karte einstellungen-liste" id="kalender-einst"></div>
     <h3 class="abschnitt">Unterwegs<small>Route, Abfahrt und dein Ziel für die Saison</small></h3>
@@ -6194,6 +6322,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=355"></script>
+<script src="app.js?v=356"></script>
 </body>
 </html>

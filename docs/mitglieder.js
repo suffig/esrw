@@ -434,6 +434,9 @@ window.Mitglieder = (function () {
         });
       }
       function ausfuehren() {
+        // mock_fehlt: Tabellen und Funktionen, die es "noch nicht gibt" - so
+        // laesst sich der Rueckfall vor dem Einspielen des Schemas ansehen
+        if (lies("fehlt", []).indexOf(name) >= 0) return { data: null, error: { code: "PGRST205", message: "Could not find the table 'public." + name + "' in the schema cache" } };
         var zeilen = lies(name, []);
         if (!aktion || aktion === "select") {
           var t = zeilen.filter(passt);
@@ -571,6 +574,7 @@ window.Mitglieder = (function () {
       from: tabelle,
       storage: { from: ablage },
       rpc: function (name, args) {
+        if (lies("fehlt", []).indexOf(name) >= 0) return Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function public." + name + " in the schema cache" } });
         // Nachgebaut wie die Funktion in schema.sql (v55): umhaengen,
         // was an der alten Kennung haengt, und die Zuordnung merken.
         // v69: wie in schema.sql - je Person und Bucket, die Person aus dem
@@ -587,6 +591,13 @@ window.Mitglieder = (function () {
             jeP[sch].anzahl++; jeP[sch].bytes += Math.round(String(localStorage.getItem(k)).length * 0.75);
           });
           return Promise.resolve({ data: Object.keys(jeP).map(function (s) { return jeP[s]; }), error: null });
+        }
+        // v82: Zahl der Push-Geraete je Konto, nur fuer Admins
+        if (name === "push_geraete_je_konto") {
+          var jeK = {}, sA = sitzung();
+          var ichA = sA && lies("profile", []).filter(function (x) { return x.id === sA.user.id; })[0];
+          if (ichA && ichA.admin) lies("push_abos", []).forEach(function (a) { jeK[a.user_id] = (jeK[a.user_id] || 0) + 1; });
+          return Promise.resolve({ data: Object.keys(jeK).map(function (u) { return { uid: u, geraete: jeK[u] }; }), error: null });
         }
         // v68: nur Zahlen je Abzeichen, wie in schema.sql
         if (name === "abzeichen_seltenheit") {
@@ -1437,6 +1448,35 @@ window.Mitglieder = (function () {
         }
         return true;
       });
+    }).catch(function () { return false; });
+  }
+  // "Gesehen" (v82): wem die App eine Aenderung schon gezeigt hat. null
+  // heisst "weiss ich nicht" (Tabelle fehlt, offline) - dann zeigt die
+  // Spielseite nichts, statt allen ein "noch nicht" anzuhaengen.
+  function gesehenLaden(kennung, als) {
+    return ladeProfil().then(function () {
+      if (!sb || !session || !profil || als !== profil.slug) return null;
+      return sb.from("spiel_gesehen").select("slug,stand,gesehen_am").eq("kennung", kennung)
+        .then(function (r) {
+          if (r && r.error && tabelleFehlt(r.error)) spalteFehlt("spiel_gesehen", 82, "„Gesehen“ im Gespann nach einer Verlegung");
+          return r && !r.error ? (r.data || []) : null;
+        });
+    }).catch(function () { return null; });
+  }
+  // eintraege: [{ kennung, gespann: [slug], stand }]. "als" ist die Person,
+  // deren Plan die App gerade zeigt: sieht der Betreiber die App als ein
+  // Kollege an, hat der Kollege nichts gesehen. Still - ein Vermerk, der
+  // nicht durchgeht, wird beim naechsten Ansehen nachgeholt.
+  function gesehenMelden(eintraege, als) {
+    return ladeProfil().then(function () {
+      if (!sb || !session || !profil || !profil.slug || !(eintraege || []).length) return false;
+      if (als !== profil.slug) return false;
+      return Promise.resolve(sb.from("spiel_gesehen").upsert(eintraege.map(function (e) {
+        var gespann = (e.gespann || []).filter(Boolean);
+        if (gespann.indexOf(profil.slug) < 0) gespann = gespann.concat([profil.slug]);
+        return { kennung: e.kennung, user_id: session.user.id, slug: profil.slug, gespann: gespann,
+                 stand: e.stand, gesehen_am: new Date().toISOString() };
+      }), { onConflict: "kennung,user_id" })).then(function (r) { return !(r && r.error); });
     }).catch(function () { return false; });
   }
   // Statistik je Person (v64). Die Zugriffsregel gibt jedem nur die
@@ -7252,7 +7292,20 @@ window.Mitglieder = (function () {
     if (!ruhig) requestAnimationFrame(function () { requestAnimationFrame(function () {
       teile.forEach(function (k, i) { k.style.flexGrow = String(jetztStand[BAND_TEILE[i][0]]); });
     }); });
-    el.appendChild(h("small", { class: "mg-wegband-text", text: z.erledigt === z.gesamt
+    // Eismaschine (Extra): ist alles erledigt, steht der Satz auf glattem
+    // Eis. Gefahren wird einmal; sobald wieder etwas offen ist, darf sie
+    // beim naechsten Mal erneut.
+    var eisMerk = "mg_eis_" + (gewaehlteSaison || ""), alleFertig = z.erledigt === z.gesamt;
+    if (!alleFertig) { if (lokalLesen(eisMerk, null)) lokalSchreiben(eisMerk, null); }
+    else if (ctx && ctx.mitExtra) ctx.mitExtra("eis", function (E) {
+      var satz = el.querySelector(".mg-wegband-text"), alt = el.querySelector(".eisbahn");
+      if (alt) alt.remove();
+      var neu = E.eis({ text: (z.gesamt === 1 ? "Das gespielte Spiel ist erledigt" : "Alle " + z.gesamt + " gespielten Spiele erledigt") + " ✓",
+        schluessel: eisMerk, gefahren: !!lokalLesen(eisMerk, null), losgefahren: function () { lokalSchreiben(eisMerk, 1); } });
+      if (satz) satz.remove();
+      el.appendChild(neu);
+    });
+    if (!el.querySelector(".eisbahn")) el.appendChild(h("small", { class: "mg-wegband-text", text: alleFertig
       ? (z.gesamt === 1 ? "Das gespielte Spiel ist erledigt ✓" : "Alle " + z.gesamt + " gespielten Spiele erledigt ✓")
       : z.erledigt + " von " + z.gesamt + (z.gesamt === 1 ? " gespieltem Spiel" : " gespielten Spielen") + " erledigt" + (mitFahne ? "" : " · " + anteil + " %") }));
   }
@@ -12010,7 +12063,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 81;
+  var SCHEMA_SOLL = 82;
   var REPO_URL = "https://github.com/suffig/esrw";
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
@@ -12141,12 +12194,138 @@ window.Mitglieder = (function () {
     });
   }
 
+  // ---- Wer fehlt noch? (Fassung 356) ------------------------------
+  //
+  // Wer im Plan steht und von einer Aenderung nichts mitbekommt: kein
+  // Konto, noch nicht freigeschaltet oder kein Geraet mit Push. Gezaehlt
+  // wird nur, wer noch Spiele vor sich hat - wer diese Saison nicht
+  // pfeift, muss auch nicht erinnert werden. Zaehler, Filter und "Was
+  // ansteht" nehmen alle diese eine Liste.
+  //
+  // geraete ist { uid: anzahl } oder null, wenn die Datenbank es nicht
+  // weiss (vor v82): dann fehlt die Auskunft, statt dass alle ohne Push
+  // dastehen.
+  function fehltListe(personen, profile, einladungen, geraete, jetzt) {
+    var jeSlug = {}, ein = {};
+    (profile || []).forEach(function (p) { if (p.slug) jeSlug[p.slug] = p; });
+    (einladungen || []).forEach(function (e) { if (e.slug && !e.eingeloest_am) ein[e.slug] = e; });
+    return (personen || []).map(function (p) {
+      var kommend = (p.spiele || []).filter(function (s) {
+        return new Date(s.beginn).getTime() > jetzt && !(s.korrektur && s.korrektur.abgesagt);
+      }).map(function (s) { return new Date(s.beginn).getTime(); }).sort(function (a, b) { return a - b; });
+      if (!kommend.length) return null;
+      var k = jeSlug[p.slug], art = null;
+      if (!k) art = ein[p.slug] ? "eingeladen" : "konto";
+      else if (!k.freigeschaltet && !k.admin) art = "wartet";
+      else if (geraete && !geraete[k.id]) art = "push";
+      return { slug: p.slug, name: p.name, art: art, spiele: kommend.length, naechstes: kommend[0],
+               einladung: !k && ein[p.slug] || null };
+    }).filter(Boolean).sort(function (a, b) { return a.naechstes - b.naechstes || String(a.name).localeCompare(String(b.name), "de"); });
+  }
+  function fehltText(z) {
+    var vor = (String(z.name || "").split(",")[1] || z.name || "").trim().split(" ")[0];
+    var gruss = "Hallo" + (vor ? " " + vor : "") + ",\n";
+    var anleitung = "\nSchritt für Schritt: https://www.esrw.app/tutorial/";
+    if (z.art === "push") return gruss + "in der ESRW App sind bei dir die Mitteilungen noch aus. Unter Einstellungen → „Push einschalten“ "
+      + "sagt sie dir sofort Bescheid, wenn eines deiner Spiele verlegt wird." + anleitung + "#push";
+    var e = z.einladung;
+    return gruss + "deine ESRW-Einteilungen gibt es auch als App: https://www.esrw.app\n"
+      + "Leg sie auf den Home-Bildschirm und tippe auf „Konto anlegen“. "
+      + (e && e.email ? "Nimm bitte die Adresse " + e.email + (e.freischalten ? ", dann bist du sofort dabei." : ".")
+                      : "Wähl dort deinen Namen aus der Liste, danach schalte ich dich frei.") + anleitung;
+  }
+  var FEHLT_ARTEN = [["konto", "Ohne Konto", "kein Konto"], ["eingeladen", "Eingeladen", "eingeladen"],
+    ["wartet", "Wartet", "wartet auf dich"], ["push", "Ohne Push", "ohne Push"]];
+  var fehltFilter = "";
+  function fehltLaden() {
+    return Promise.all([
+      speichern(sb.from("profile").select("id,slug,freigeschaltet,admin,obmann")),
+      speichern(sb.from("einladungen").select("email,slug,freischalten,eingeloest_am")),
+      speichern(sb.rpc("push_geraete_je_konto"))
+    ]).then(function (r) {
+      if (!r[0] || r[0].error) throw (r[0] && r[0].error) || new Error("keine Antwort");
+      var geraete = null;
+      if (r[2] && !r[2].error) { geraete = {}; (r[2].data || []).forEach(function (g) { geraete[g.uid] = g.geraete; }); }
+      else if (r[2]) spalteFehlt("push_geraete_je_konto", 82, "„Wer fehlt noch?“: wer keinen Push hat");
+      var profile = r[0].data || [];
+      return {
+        liste: fehltListe((ctx.daten && ctx.daten.personen) || [], profile, (r[1] && r[1].data) || [], geraete, Date.now()),
+        pushBekannt: !!geraete,
+        // Ein Konto ohne Namen kann jeder aus der Liste sein
+        ohneNamen: profile.filter(function (p) { return !p.slug && !p.obmann; }).length
+      };
+    });
+  }
+  function fehltSatz(liste) {
+    var z = {}; liste.forEach(function (x) { if (x.art) z[x.art] = (z[x.art] || 0) + 1; });
+    return [[z.konto, "ohne Konto"], [z.eingeladen, "eingeladen"], [z.wartet, z.wartet === 1 ? "wartet" : "warten"], [z.push, "ohne Push"]]
+      .filter(function (p) { return p[0]; }).map(function (p) { return p[0] + " " + p[1]; }).join(", ");
+  }
+  function fehltRendern(box) {
+    Promise.all([fehltLaden(), telefonbuchLaden().catch(function () { return null; })]).then(function (r) {
+      var d = r[0], nummern = {};
+      if (r[1]) telefonbuchZeilen(r[1]).forEach(function (z) { if (z.telefon) nummern[z.slug] = telefonLink(z.telefon); });
+      zeichnen();
+      function zeichnen() {
+        var fehlen = d.liste.filter(function (z) { return z.art; });
+        leeren(box);
+        box.appendChild(h("h4", {}, [ikone("i-users"), " Wer fehlt noch?"]));
+        if (!d.liste.length) {
+          box.appendChild(h("p", { class: "meta", text: "Gerade hat niemand ein kommendes Spiel. Die Liste füllt sich, sobald wieder eingeteilt ist." }));
+          return;
+        }
+        var erreicht = d.liste.length - fehlen.length;
+        box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text: d.pushBekannt
+          ? erreicht + " von " + d.liste.length + " Schiedsrichtern mit kommenden Spielen " + (erreicht === 1 ? "bekommt" : "bekommen") + " Änderungen aufs Handy."
+          : erreicht + " von " + d.liste.length + " Schiedsrichtern mit kommenden Spielen " + (erreicht === 1 ? "hat" : "haben") + " ein freigeschaltetes Konto. "
+            + "Wer keinen Push hat, weiß die App erst, wenn schema.sql bis v82 eingespielt ist." }));
+        box.appendChild(h("div", { class: "fehlt-balken", "aria-hidden": "true" }, [h("i", { style: "width:" + Math.round(erreicht / d.liste.length * 100) + "%" })]));
+        if (d.ohneNamen) box.appendChild(h("p", { class: "meta" }, [
+          (d.ohneNamen === 1 ? "Ein Konto hat" : d.ohneNamen + " Konten haben") + " noch keinen Namen und " + (d.ohneNamen === 1 ? "könnte" : "könnten") + " dazugehören. ",
+          h("button", { type: "button", class: "textknopf", text: "Namen zuordnen", onclick: function () { kontoFilter = "ohne"; kontoSuche = ""; adminHinein("freischaltung"); } })]));
+        if (!fehlen.length) { box.appendChild(h("p", { class: "meta gut-text", text: "Es fehlt niemand." })); return; }
+        if (fehltFilter && !fehlen.some(function (z) { return z.art === fehltFilter; })) fehltFilter = "";
+        box.appendChild(h("div", { class: "filterchips fehlt-filter" }, [["", "Alle"]].concat(FEHLT_ARTEN).map(function (a) {
+          var n = a[0] ? fehlen.filter(function (z) { return z.art === a[0]; }).length : fehlen.length;
+          if (!n) return null;
+          return h("button", { type: "button", class: "filterknopf" + (fehltFilter === a[0] ? " aktiv" : ""),
+            onclick: function () { fehltFilter = a[0]; zeichnen(); } }, [a[1], h("i", { text: String(n) })]);
+        }).filter(Boolean)));
+        fehlen.filter(function (z) { return !fehltFilter || z.art === fehltFilter; }).forEach(function (z) {
+          var marke = FEHLT_ARTEN.filter(function (a) { return a[0] === z.art; })[0][2], text = fehltText(z), nr = nummern[z.slug];
+          var tag = new Date(z.naechstes);
+          box.appendChild(h("div", { class: "konto-zeile" }, [
+            h("div", { class: "konto-kopf" }, [h("b", { text: z.name || z.slug }),
+              h("span", { class: "merkzeichen" + (z.art === "push" ? "" : " warn"), text: marke })]),
+            h("small", { text: "nächstes Spiel " + WT[tag.getDay()] + " " + tag.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })
+              + (z.spiele > 1 ? " · " + z.spiele + " kommende" : "") + (z.einladung && z.einladung.email ? " · " + z.einladung.email : "") }),
+            h("span", { class: "zweit-klein" }, z.art === "wartet"
+              ? [h("button", { type: "button", class: "anfrage", text: "Zur Freischaltung", onclick: function () { kontoFilter = "wartet"; kontoSuche = ""; adminHinein("freischaltung"); } })]
+              : profil && z.slug === profil.slug
+              ? [h("a", { class: "textknopf", href: "#einstellungen/konto-push", text: "Das bist du: Push einschalten ›" })]
+              // Verschickt wird nichts: WhatsApp oeffnet sich mit dem Text,
+              // senden tut der Betreiber
+              : [h("a", { class: "anfrage", target: "_blank", rel: "noopener", href: (nr ? nr.wa : "https://wa.me/") + "?text=" + encodeURIComponent(text),
+                  text: nr ? "WhatsApp" : "WhatsApp, Kontakt wählen" }),
+                 h("button", { type: "button", class: "textknopf", text: "Text kopieren", onclick: function () { kopieren(text, "Nachricht"); } })])
+          ]));
+        });
+        box.appendChild(h("p", { class: "meta", style: "margin:12px 0 0", text: "Aufgeführt ist, wer noch Spiele vor sich hat. Von den Geräten siehst du nur, ob es eines mit Push gibt." }));
+      }
+    }).catch(function (e) {
+      leeren(box);
+      box.appendChild(h("p", { class: "achtung", text: "Die Liste lässt sich gerade nicht laden: " + fehlerText(e) }));
+    });
+  }
+
   function adminAbschnitte() {
     return [
       ["freischaltung", "Freischaltung", "i-check", adminRendern, "freischalten",
        "Neue Anmeldungen freigeben, Rechte vergeben, Einladungen"],
       ["funktionen", "Funktionen", "i-shield", funktionenRendern, "funktionen",
        "Welche Teile der App für alle an sind"],
+      ["fehlt", "Wer fehlt noch?", "i-users", fehltRendern, null,
+       "Wer Spiele hat, aber kein Konto oder keinen Push"],
       ["ansehen", "Ansehen als", "i-auge", ansehenRendern, null,
        "Die App einmal mit den Augen eines Kollegen sehen"],
       ["spiel", "Spiel anlegen", "i-cal", spielAnlegenRendern, "spiele",
@@ -12203,7 +12382,7 @@ window.Mitglieder = (function () {
   }
   // Reihenfolge nach Haeufigkeit des Gebrauchs, nicht alphabetisch.
   var ADMIN_GRUPPEN = [
-    ["Konten und Rechte", "i-users", ["freischaltung", "funktionen", "ansehen"]],
+    ["Konten und Rechte", "i-users", ["freischaltung", "fehlt", "funktionen", "ansehen"]],
     ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "einsaetze"]],
     ["Stammdaten", "i-pin", ["saison", "hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
     ["System", "i-shield", ["betrieb", "push", "speicher", "datenbank", "abo", "probleme", "fehler", "abzeichen"]]
@@ -12447,7 +12626,8 @@ window.Mitglieder = (function () {
       istAdminAn() ? speichern(sb.from("saisons").select("saison,erstes_spiel,vorbereitet").not("erstes_spiel", "is", null)
         .order("saison", { ascending: false }).limit(1)) : Promise.resolve(null),
       istAdminAn() ? schemaStandLaden(true) : Promise.resolve(null),
-      istAdminAn() ? probeLaeufeLaden(3) : Promise.resolve(null)
+      istAdminAn() ? probeLaeufeLaden(3) : Promise.resolve(null),
+      istAdminAn() ? fehltLaden().catch(function () { return null; }) : Promise.resolve(null)
     ]).then(function (r) {
       if (!karte.isConnected) return;
       var profile = (r[0] && r[0].data) || null;
@@ -12494,6 +12674,14 @@ window.Mitglieder = (function () {
         zeile(wartend, "Freischaltung",
           wartend ? (wartend === 1 ? "ein Konto wartet" : wartend + " Konten warten")
                   : "niemand wartet", "freischaltung");
+      }
+
+      // Auskunft, keine Aufgabe: ob jemand die App nutzt, entscheidet er
+      // selbst. Eine rote Zahl stuende hier fuer immer.
+      var fl = r[11] && r[11].liste;
+      if (fl && fl.length) {
+        var flN = fl.filter(function (z) { return z.art; }).length;
+        zeile(flN, "Wer fehlt noch?", flN ? fehltSatz(fl) : "alle mit kommenden Spielen sind erreichbar", "fehlt", "auskunft");
       }
 
       if (meldungen) {
@@ -16305,6 +16493,7 @@ window.Mitglieder = (function () {
     gelerntBauen: gelerntBauen, gelerntBetrag: gelerntBetrag, gelerntKm: gelerntKm,
     haeufigster: haeufigster, kmVorschlag: kmVorschlag,
     rechnungSuchtext: rechnungSuchtext,
+    fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz,
     datenbankBefund: datenbankBefund, probeBefund: probeBefund, rechnungMonate: rechnungMonate, rechnungMonatAuf: rechnungMonatAuf,
     ligaEinordnen: ligaEinordnen, grundgebuehr: grundgebuehr,
     sollBetrag: sollBetrag, regelBetrag: regelBetrag, regelKm: regelKm,
@@ -16345,7 +16534,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist

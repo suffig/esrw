@@ -3992,3 +3992,66 @@ create policy "Probelauf lesen" on public.probe_lauf for select
   using (public.ist_admin());
 
 select public.schema_stand_setzen(81);
+
+
+-- ======================================================================
+-- v82: "Gesehen" im Gespann, Push-Geraete je Konto
+-- ======================================================================
+--
+-- 1. Nach einer Verlegung ruft einer im Gespann herum, ob alle die neue
+--    Zeit kennen. Die App haelt jetzt fest, wem sie die Aenderung
+--    gezeigt hat. "stand" ist der Stand genau der Aenderung, die zu sehen
+--    war (aus protokoll.json), nicht die Uhrzeit des Ansehens: wird das
+--    Spiel danach noch einmal verlegt, gilt der alte Vermerk nicht mehr.
+--
+--    Lesen darf nur, wer selbst im Gespann steht - auch der Betreiber
+--    nicht, denn wann jemand in die App sieht, geht ihn nichts an. Der
+--    Name steht nicht drin, den kennt die App aus dem Spiel. Schreiben
+--    kann jeder nur fuer sich: user_id und slug muessen die eigenen sein.
+--
+--    In spiele_zusammenfuehren() fehlt die Tabelle mit Absicht: auch das
+--    Protokoll haengt nicht um, und ohne Aenderung im Protokoll zeigt die
+--    App keinen Vermerk. Der Workflow raeumt nach 30 Tagen auf.
+create table if not exists public.spiel_gesehen (
+  kennung     text not null,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  slug        text not null,
+  gespann     text[] not null default '{}',
+  stand       timestamptz not null,
+  gesehen_am  timestamptz not null default now(),
+  primary key (kennung, user_id)
+);
+alter table public.spiel_gesehen enable row level security;
+drop policy if exists "Gesehen lesen"    on public.spiel_gesehen;
+drop policy if exists "Gesehen setzen"   on public.spiel_gesehen;
+drop policy if exists "Gesehen aendern"  on public.spiel_gesehen;
+drop policy if exists "Gesehen loeschen" on public.spiel_gesehen;
+create policy "Gesehen lesen" on public.spiel_gesehen for select to authenticated
+  using (public.ist_freigeschaltet() and (user_id = auth.uid() or public.mein_slug() = any (gespann)));
+create policy "Gesehen setzen" on public.spiel_gesehen for insert to authenticated
+  with check (user_id = auth.uid() and public.ist_freigeschaltet() and slug = public.mein_slug());
+create policy "Gesehen aendern" on public.spiel_gesehen for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and public.ist_freigeschaltet() and slug = public.mein_slug());
+create policy "Gesehen loeschen" on public.spiel_gesehen for delete to authenticated
+  using (user_id = auth.uid());
+
+-- 2. Admin -> "Wer fehlt noch?": wer im Plan steht und keine Nachricht
+--    bekommt. push_abos kann jeder nur fuer sich lesen, und das bleibt
+--    so - Endpunkt und Schluessel eines Geraets gehen niemanden etwas an.
+--    Die Funktion gibt dem Betreiber nur die Zahl der Geraete je Konto.
+create or replace function public.push_geraete_je_konto()
+returns table (uid uuid, geraete integer)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.ist_admin() then
+    return;
+  end if;
+  return query
+    select a.user_id, count(*)::integer from public.push_abos a group by a.user_id;
+end;
+$$;
+revoke all on function public.push_geraete_je_konto() from public, anon;
+grant execute on function public.push_geraete_je_konto() to authenticated;
+
+select public.schema_stand_setzen(82);

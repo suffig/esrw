@@ -1463,6 +1463,13 @@ def main():
         api(url, service, "push_lauf?zeitpunkt=lt." + urllib.parse.quote(weg), "DELETE")
     except Exception as e:
         print("Push: Lauf nicht protokolliert: %s" % str(e)[:120], file=sys.stderr)
+    # "Gesehen"-Vermerke (v82): das Protokoll reicht 14 Tage zurueck,
+    # danach fragt niemand mehr danach. Vor v82 gibt es die Tabelle nicht.
+    try:
+        weg = (jetzt - timedelta(days=30)).astimezone(timezone.utc).isoformat()
+        api(url, service, "spiel_gesehen?gesehen_am=lt." + urllib.parse.quote(weg), "DELETE")
+    except Exception:
+        pass
     print("Push: %d gesendet, %d tote Abos entfernt, %d Fehler." % (gesendet_n, tot, fehler_n))
     # Scheitert die Buchfuehrung, kommt beim naechsten Lauf alles noch
     # einmal: push_gesendet kennt die Erinnerung nicht, der Haken fehlt.
