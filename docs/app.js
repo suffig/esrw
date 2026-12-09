@@ -11626,6 +11626,88 @@
     spielBlaettern(e.key === "ArrowRight" ? 1 : -1);
   });
 
+  // Fassung 355: zwei Formularhilfen fuer die ganze App, einmal hier statt
+  // an jedem Feld - die Formulare entstehen an Dutzenden Stellen in beiden
+  // Dateien, und ein neues Feld soll beides von selbst koennen.
+  (function formularHilfen() {
+    var TEXTARTIG = /^(|text|email|tel|url|number|password)$/;
+    function textartig(e) {
+      if (!e || e.disabled || e.readOnly) return false;
+      if (e.tagName === "TEXTAREA") return true;
+      return e.tagName === "INPUT" && TEXTARTIG.test((e.getAttribute("type") || "").toLowerCase());
+    }
+    // Reihenfolge innerhalb dessen, was zusammengehoert: das Formular, sonst
+    // die Spielkarte, das Blatt, die Karte. Datum und Auswahllisten bleiben
+    // aussen vor - iOS oeffnet sie per focus() nicht, die Taste taete nichts.
+    function naechstes(e) {
+      var g = e.form || e.closest(".mg-eintrag, .blatt, .mg-panel, .karte, .mg-form");
+      if (!g) return null;
+      var l = [].slice.call(g.querySelectorAll("input, textarea")).filter(function (f) {
+        return textartig(f) && f.offsetParent !== null;
+      });
+      var i = l.indexOf(e);
+      return i >= 0 ? l[i + 1] || null : null;
+    }
+    // "Weiter" auf der Handytastatur springt ins naechste Feld, "Fertig" am
+    // letzten schliesst sie (im Formular schickt der Browser ab). Felder mit
+    // eigenem Sinn fuer Enter (Suche, Adresse) setzen enterkeyhint selbst
+    // oder verhindern den Standard - beides bleibt unangetastet.
+    document.addEventListener("focusin", function (ev) {
+      var e = ev.target;
+      if (!textartig(e) || e.tagName === "TEXTAREA") return;
+      if (e.hasAttribute("enterkeyhint") && !e.hasAttribute("data-weiter")) return;
+      e.setAttribute("enterkeyhint", naechstes(e) ? "next" : "done");
+      e.setAttribute("data-weiter", "");
+    });
+    document.addEventListener("keydown", function (ev) {
+      var e = ev.target;
+      if (ev.key !== "Enter" || ev.defaultPrevented || ev.isComposing || ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (!e || !e.hasAttribute || !e.hasAttribute("data-weiter") || !textartig(e) || e.tagName === "TEXTAREA") return;
+      var n = naechstes(e);
+      if (n) { ev.preventDefault(); n.focus(); return; }
+      if (!e.form) { ev.preventDefault(); e.blur(); }
+    });
+
+    // Textfelder wachsen mit dem Text, bis 60 % der Fensterhoehe - darueber
+    // scrollen sie wieder innen, sonst schoebe ein langer Bericht das Feld
+    // unter die Tastatur.
+    function passen(ta) {
+      if (!ta || ta.tagName !== "TEXTAREA" || ta.offsetParent === null) return;
+      var cs = getComputedStyle(ta);
+      var rand = cs.boxSizing === "border-box"
+        ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
+        : -((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0));
+      // height:auto laesst die Seite kurz schrumpfen; ohne das Zurueckstellen
+      // sprang sie beim Tippen am Seitenende nach oben.
+      var y = window.scrollY;
+      ta.style.height = "auto";
+      var soll = ta.scrollHeight + rand, grenze = Math.round(window.innerHeight * 0.6);
+      ta.style.height = Math.min(soll, grenze) + "px";
+      ta.style.overflowY = soll > grenze ? "auto" : "hidden";
+      ta.classList.add("waechst");
+      if (window.scrollY !== y) window.scrollTo(0, y);
+    }
+    document.addEventListener("input", function (ev) { passen(ev.target); }, true);
+    document.addEventListener("focusin", function (ev) { passen(ev.target); });
+    document.addEventListener("toggle", function (ev) {
+      if (ev.target && ev.target.open && ev.target.querySelectorAll) [].forEach.call(ev.target.querySelectorAll("textarea"), passen);
+    }, true);
+    // Neue Felder, auch die mit gespeichertem Text: die Notiz stand sonst
+    // in vier Zeilen mit Rollbalken da, bis man hineintippte.
+    var alle = document.getElementsByTagName("textarea");
+    if (window.MutationObserver) new MutationObserver(function (liste) {
+      if (!alle.length) return;
+      liste.forEach(function (m) {
+        [].forEach.call(m.addedNodes, function (k) {
+          if (k.nodeType !== 1) return;
+          if (k.tagName === "TEXTAREA") passen(k);
+          else if (k.querySelector && k.querySelector("textarea")) [].forEach.call(k.querySelectorAll("textarea"), passen);
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", function () { [].forEach.call(alle, function (ta) { if (ta.classList.contains("waechst")) passen(ta); }); });
+  })();
+
   // Luke fuer die Tests - dieselbe wie window.Mitglieder.pruefstand in
   // mitglieder.js. Die Datei ist eine geschlossene IIFE; ohne das hier
   // laesst sich keine ihrer Rechenfunktionen pruefen, ausser von Hand

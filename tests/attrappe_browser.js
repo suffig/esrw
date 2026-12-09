@@ -82,6 +82,8 @@ global.document = {
     };
   })(),
   documentElement: knoten(), body: knoten(), head: knoten(),
+  // app.js zaehlt darueber die Textfelder (formularHilfen, Fassung 355)
+  getElementsByTagName: function () { return []; },
   hidden: false, visibilityState: "visible"
 };
 global.localStorage = speicher();

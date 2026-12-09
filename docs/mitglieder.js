@@ -1589,7 +1589,7 @@ window.Mitglieder = (function () {
   }
   function adressFeld(werte) {
     werte = werte || {};
-    var feld = h("input", { type: "text", value: werte.wert || "", autocomplete: "off",
+    var feld = h("input", { type: "text", value: werte.wert || "", autocomplete: "off", enterkeyhint: "search",
       placeholder: werte.platzhalter || "Straße und Hausnummer, dann Ort, z. B. „Curtiusstr. 25 Essen“" });
     feld.setAttribute("autocorrect", "off"); feld.setAttribute("spellcheck", "false");
     var liste = h("div", { class: "adress-liste versteckt" });
@@ -10208,7 +10208,7 @@ window.Mitglieder = (function () {
         });
         innen.appendChild(verlauf);
         try { if (kommentare.length) localStorage.setItem("gespann-gelesen:" + kennung, String(Date.now())); } catch (e) {}
-        var ki = h("input", { type: "text", placeholder: "Nachricht ans Gespann …", maxlength: "300" });
+        var ki = h("input", { type: "text", placeholder: "Nachricht ans Gespann …", maxlength: "300", enterkeyhint: "send" });
         var kiWeg = entwurfFeld(ki, "chat|" + kennung);
         // Ohne Sperre schickte ein zweiter Tipp dieselbe Nachricht noch
         // einmal - und mit ihr einen zweiten Push an das ganze Gespann.
@@ -10223,6 +10223,9 @@ window.Mitglieder = (function () {
               extrasLaden([spiel]).then(function () { spielExtras(spiel, ziel, istIch); var d = ziel.querySelector("details"); if (d) d.open = true; }); })
             .catch(function (e) { freigeben(kSenden); meldung(fehlerText(e), "warn"); });
         } });
+        // Seit 355 traegt die Tastatur "Senden" - dann soll Enter auch senden,
+        // statt nur die Tastatur zu schliessen (formularHilfen in app.js).
+        ki.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); kSenden.click(); } });
         innen.appendChild(h("div", { class: "mg-form" }, [ki, kSenden]));
       }
 
@@ -11617,7 +11620,7 @@ window.Mitglieder = (function () {
     var start = String(feld.value).trim();
     knopf.style.display = "none";
     feld.addEventListener("input", function () { knopf.style.display = String(feld.value).trim() !== start ? "" : "none"; });
-    feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && knopf.style.display !== "none") knopf.click(); });
+    feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && knopf.style.display !== "none") { ev.preventDefault(); knopf.click(); } });
   }
 
   function gebuehrenZeilenName(pfad) {
@@ -12809,7 +12812,8 @@ window.Mitglieder = (function () {
       } })])]));
     // Neue Halle
     var hname = h("input", { type: "text", placeholder: "Hallenname", maxlength: "80" });
-    var hadresse = h("input", { type: "text", placeholder: "Straße Hausnummer, PLZ Ort", autocomplete: "off" });
+    var hadresse = h("input", { type: "text", placeholder: "Straße Hausnummer, PLZ Ort", autocomplete: "off", enterkeyhint: "search" });
+    hadresse.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); suchen.click(); } });
     var koord = h("p", { class: "meta", text: "" }); var lat = null, lon = null;
     var suchen = h("button", { type: "button", class: "mg-neben", text: "Adresse suchen", onclick: function () {
       var q = hadresse.value.trim(); if (!q) return; koord.textContent = "suche …";
@@ -13033,7 +13037,7 @@ window.Mitglieder = (function () {
           } });
           knoepfe.appendChild(sichern);
           feld.addEventListener("input", function () { sichern.style.display = feld.value.trim() !== start ? "" : "none"; });
-          feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && sichern.style.display !== "none") sichern.click(); });
+          feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && sichern.style.display !== "none") { ev.preventDefault(); sichern.click(); } });
           if (a) knoepfe.appendChild(h("button", { type: "button", class: "mg-neben",
             title: "Wieder den Namen von esrw.de anzeigen",
             text: "Zurücksetzen", onclick: function () {
@@ -16183,7 +16187,7 @@ window.Mitglieder = (function () {
           if (opt.nachher) opt.nachher();
         });
       });
-      feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter") sichern.click(); });
+      feld.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); sichern.click(); } });
       meinBox.appendChild(h("div", { class: "mf-formular" }, [
         h("b", { text: art === "suche" ? "Mitfahrt suchen" : "Plätze anbieten" }),
         h("label", { class: "mf-label" }, ["Von wo", feld]),

@@ -5717,6 +5717,10 @@
   .archiv-kommt { display:inline-block; margin-left:6px; padding:0 7px; border-radius:var(--radius-pille); background:var(--akzent-hell);
     color:var(--akzent); font-size:var(--s-xs); font-weight:800; line-height:1.6; vertical-align:1px; }
   #archiv .archiv-export { margin:14px 0 0; }
+  /* Nachtrag Fassung 355: Textfelder wachsen mit dem Text (app.js,
+     formularHilfen) - ein Ziehgriff wuerde beim naechsten Tippen
+     ueberschrieben, also keiner */
+  textarea.waechst { resize:none; }
 </style>
 </head>
 <body>
@@ -6190,6 +6194,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=354"></script>
+<script src="app.js?v=355"></script>
 </body>
 </html>
