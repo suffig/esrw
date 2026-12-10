@@ -3221,6 +3221,7 @@ def main():
     # nicht mehr, auch nicht unter unratbarem Namen (Vorgabe des Betreibers).
     if ablage:
         kalender_veroeffentlichen(ablage)
+    gesehen = {t["kennung"] for p in personen for t in p["termine"]}
 
     name_von = {p["schluessel"]: p["name"] for p in personen}
     slug_von_schl = {p["schluessel"]: p["slug"] for p in personen}
