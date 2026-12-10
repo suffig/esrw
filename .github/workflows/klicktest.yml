@@ -1,8 +1,9 @@
 name: Klicktest
 
-# Nach jeder Freigabe einmal alle Seiten durchklicken (tests/klicktest/).
-# Laeuft gegen eine Kopie von docs/ mit Testdaten - ohne Supabase, ohne
-# Secrets. Findet er einen Fehler im Seitencode oder waagerechten
+# Nach jeder Freigabe einmal alle Seiten oeffnen und seit Fassung 358 auf
+# jeder Seite jeden Knopf antippen (tests/klicktest/). Laeuft gegen eine
+# Kopie von docs/ mit Testdaten - ohne Supabase, ohne Secrets. Findet er
+# einen Fehler im Seitencode, abgeschnittene Knoepfe oder waagerechten
 # Ueberlauf, entsteht ein Issue mit dem Label "klicktest"; GitHub schickt
 # dafuer eine E-Mail. Die Seite selbst ist dann schon draussen - der Lauf
 # sagt nur schnell, dass etwas zurueckgenommen oder nachgebessert gehoert.
@@ -26,6 +27,8 @@ concurrency:
 jobs:
   klicken:
     runs-on: ubuntu-latest
+    # Jeder Lauf hoert nach 12 Minuten von selbst auf, vier nebeneinander
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
 
@@ -47,11 +50,9 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.47.2
           npx playwright install --with-deps chromium
 
-      - name: Durchklicken
+      - name: Durchklicken und jeden Knopf antippen
         run: |
-          python -m http.server 8099 --directory /tmp/seite > /tmp/server.log 2>&1 &
-          sleep 2
-          node tests/klicktest/klicktest.mjs
+          node tests/klicktest/klicktest.mjs /tmp/seite
 
       - name: Bei Fehlern ein Issue anlegen
         if: failure() && hashFiles('klicktest_alarm.txt') != ''

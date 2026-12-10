@@ -1,5 +1,6 @@
 /* Extras (seit Fassung 356): Anzeigetafel, Eismaschine und Handzeichen,
- * seit 357 dazu Torlampe und Stempelheft.
+ * seit 357 dazu Torlampe und Stempelheft, seit 358 Kabinentuer und
+ * Strichliste.
  *
  * Alle sind von Haus aus aus und einzeln unter Einstellungen ->
  * Extras einzuschalten. Diese Datei holt app.js erst, wenn eines davon an
@@ -554,7 +555,183 @@
     return box;
   }
 
+  // -------------------------------------------------------- Handschrift
+  //
+  // Blockschrift aus einem Strich: Filzstift auf dem Klebeband, Kreide auf
+  // der Tafel. Selbst gezeichnet statt einer Schriftart - eine Handschrift
+  // hat jedes Geraet eine andere und Android oft gar keine lesbare.
+  // [Breite, Pfad], 14 hoch, Grundlinie bei 14.
+  var STRICHE = {
+    A: [9, "M0 14 4.5 0 9 14M1.7 9H7.3"], B: [8, "M0 0V14M0 0H4Q7.5 .3 7.5 3.4 7.5 6.6 4 6.8H0M4 6.8Q8 7.2 8 10.4 8 14 4 14H0"],
+    C: [8.6, "M8.5 2.5Q7 0 4.8 0 0 .2 0 7 0 13.8 4.8 14 7 14 8.5 11.5"], D: [9, "M0 0V14M0 0H3.5Q9 .8 9 7 9 13.2 3.5 14H0"],
+    E: [7, "M7 0H0V14H7M0 6.8H5.6"], F: [7, "M7 0H0V14M0 6.8H5.4"], G: [9, "M8.6 2.5Q7 0 4.8 0 0 .2 0 7 0 13.8 4.8 14 8.6 14 9 8H5.2"],
+    H: [8.5, "M0 0V14M8.5 0V14M0 6.8H8.5"], I: [0, "M0 0V14"], J: [6, "M6 0V10Q6 14 2.8 14 .6 14 0 11.6"],
+    K: [8, "M0 0V14M7.6 0 0 8M2.6 5.4 8 14"], L: [6.6, "M0 0V14H6.6"], M: [11, "M0 14V0L5.5 9 11 0V14"], N: [8.8, "M0 14V0L8.8 14V0"],
+    O: [10, "M5 0Q0 .2 0 7 0 13.8 5 14 10 13.8 10 7 10 .2 5 0Z"], P: [7.6, "M0 14V0H4Q7.6 .3 7.6 3.9 7.6 7.5 4 7.7H0"],
+    Q: [10.4, "M5 0Q0 .2 0 7 0 13.8 5 14 10 13.8 10 7 10 .2 5 0ZM6 10 10.4 14.6"], R: [8, "M0 14V0H4Q7.6 .3 7.6 3.9 7.6 7.5 4 7.7H0M3.6 7.7 8 14"],
+    S: [7.8, "M7.4 2.2Q6.2 0 3.9 0 .3 .2 .3 3.4 .3 6.2 4 6.9 7.8 7.6 7.8 10.6 7.8 13.9 4 14 1.2 14 0 11.6"], T: [8.4, "M0 0H8.4M4.2 0V14"],
+    U: [8.6, "M0 0V9.4Q0 14 4.3 14 8.6 14 8.6 9.4V0"], V: [9, "M0 0 4.5 14 9 0"], W: [13, "M0 0 3.2 14 6.5 3 9.8 14 13 0"],
+    X: [8.6, "M0 0 8.6 14M8.6 0 0 14"], Y: [8.6, "M0 0 4.3 7 8.6 0M4.3 7V14"], Z: [8, "M0 0H8L0 14H8"],
+    0: [8, "M4 0Q0 .2 0 7 0 13.8 4 14 8 13.8 8 7 8 .2 4 0Z"], 1: [3.6, "M0 3 3.6 0V14"], 2: [7.6, "M.2 3Q.8 0 3.8 0 7.4 0 7.4 3.6 7.4 6 4 9.2L0 14H7.6"],
+    3: [7.4, "M.4 1.8Q1.6 0 3.8 0 7 .2 7 3.3 7 6.4 3.2 6.6 7.4 6.8 7.4 10.4 7.4 14 3.6 14 1 14 0 11.8"], 4: [8.4, "M6.2 14V0L0 9.8H8.4"],
+    5: [7.6, "M7 0H1L.5 6.2Q2 5.2 3.8 5.2 7.6 5.4 7.6 9.6 7.6 14 3.6 14 1 14 0 12"], 6: [7.8, "M6.6 .4Q0 2.6 0 9.4 0 14 4 14 7.8 14 7.8 9.9 7.8 6 4.2 6 1 6 .1 9"],
+    7: [7.6, "M0 0H7.6L2.8 14"], 8: [7.6, "M3.8 6.6Q.5 6.2 .5 3.2 .5 0 3.8 0 7.1 0 7.1 3.2 7.1 6.2 3.8 6.6 0 7 0 10.4 0 14 3.8 14 7.6 14 7.6 10.4 7.6 7 3.8 6.6Z"],
+    9: [7.8, "M7.7 5Q6.8 8 3.6 8 0 8 0 4.1 0 0 3.8 0 7.8 0 7.8 4.6 7.8 11.4 1.2 13.6"],
+    // Diese drei zerlegt normalize() nicht in Buchstabe und Zeichen
+    "Ł": [6.6, "M0 0V14H6.6M-2 8.8 3.6 5.2"], "Ø": [10, "M5 0Q0 .2 0 7 0 13.8 5 14 10 13.8 10 7 10 .2 5 0ZM-.4 15 10.4-1"], "Đ": [9, "M0 0V14M0 0H3.5Q9 .8 9 7 9 13.2 3.5 14H0M-2.4 7H3.6"],
+    "-": [5, "M0 7.4H5"], "/": [5, "M0 14.6 5-.6"], ".": [0, "M0 13.7V14"], "'": [0, "M0 0V3"]
+  };
+  // Zeichen ueber und unter dem Buchstaben, um seine Mitte gezeichnet. Ein
+  // Name ohne seinen Haken ist ein anderer Name.
+  var AKZENTE = {
+    "\u0308": "M-2.2-3.4V-3.1M2.2-3.4V-3.1", "\u0301": "M-1-2.4 1.6-4.6", "\u0300": "M1-2.4-1.6-4.6", "\u0302": "M-2.4-2.4 0-4.6 2.4-2.4",
+    "\u030C": "M-2.4-4.6 0-2.4 2.4-4.6", "\u0303": "M-2.8-2.8Q-1.2-4.8 0-3.5 1.2-2.2 2.8-4.2", "\u030A": "M0-4.8Q-1.8-4.8-1.8-3.3 0-1.4 1.8-3.3 1.8-4.8 0-4.8",
+    "\u0306": "M-2.4-4.6Q0-1.4 2.4-4.6", "\u0304": "M-2.4-3.4H2.4", "\u0307": "M0-3.4V-3.1", "\u0327": "M.2 14.4Q2 15.6-.8 16.8", "\u0328": "M1 14.2Q-1 16.4 1.8 16.8"
+  };
+  var ERSATZ = { "Æ": "AE", "Œ": "OE", "–": "-", "’": "'", "ẞ": "SS" };
+  // Zufall, der bei jedem Zeichnen derselbe ist - sonst wackelt die
+  // Schrift bei jedem Neuzeichnen anders
+  function krumm(n) { var x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
+  // Was geschrieben wird, Buchstabe fuer Buchstabe: [Zeichen, Akzente].
+  // null, wenn eines fehlt (kyrillisch etwa) - dann nimmt der Aufrufer die
+  // gewoehnliche Schrift, statt Buchstaben zu verschlucken.
+  function buchstaben(text) {
+    var aus = [], fehlt = false;
+    Array.from(String(text || "").toUpperCase()).forEach(function (z) {
+      Array.from(ERSATZ[z] || z.normalize("NFD")).forEach(function (c) {
+        if (AKZENTE[c] && aus.length) aus[aus.length - 1][1].push(c);
+        else if (c === " " || STRICHE[c]) aus.push([c, []]);
+        else fehlt = true;
+      });
+    });
+    return fehlt || !aus.length ? null : aus;
+  }
+  function schriftzug(text, klasse, saat) {
+    var l = buchstaben(text); if (!l) return d("span", "handschrift-ersatz " + (klasse || ""), text);
+    var x = 1.6, g = s("g", {}); saat = saat || String(text).length;
+    l.forEach(function (b, i) {
+      if (b[0] === " ") { x += 5.4; return; }
+      var z = STRICHE[b[0]], k = saat * 7 + i;
+      var kinder = [s("path", { d: z[1] })].concat(b[1].map(function (a) { return s("path", { d: AKZENTE[a], transform: "translate(" + z[0] / 2 + " 0)" }); }));
+      g.appendChild(s("g", { transform: "translate(" + x.toFixed(1) + " " + (krumm(k) * 0.55).toFixed(2) + ") rotate(" + (krumm(k + 31) * 2.6).toFixed(1) + " " + z[0] / 2 + " 7)" }, kinder));
+      x += z[0] + 3.5 + krumm(k + 57) * 0.4;
+    });
+    return s("svg", { "class": "handschrift " + (klasse || ""), viewBox: "0 -6 " + (x - 1.4).toFixed(1) + " 24", preserveAspectRatio: "xMinYMid meet", "aria-hidden": "true" }, [g]);
+  }
+
+  // --------------------------------------------------------- Kabinentuer
+  //
+  // Das Gespann auf Klebeband an der Tuer der Schiedsrichterkabine. Am
+  // Anfang jedes Streifens klebt die Rolle: rotes Band wie die Binde,
+  // schwarz-weisses wie das Trikot - dieselben Zeichen wie sonst am Bild,
+  // deshalb gilt auch die Legende darunter weiter.
+  // o: { leute: [{ name, rolle (in Worten), zusatz, ziel, ich, zeichen,
+  // schmuck }], kennung }
+  var angeklebt = {};
+  // Lange Namen auf zwei Zeilen: in einer waeren die Buchstaben auf einem
+  // schmalen Handy noch 9 px hoch. Geteilt wird am Leerzeichen, das der
+  // Mitte am naechsten liegt.
+  function zweiZeilen(name) {
+    if (name.length < 18) return [name];
+    var best = -1;
+    for (var i = name.indexOf(" "); i >= 0; i = name.indexOf(" ", i + 1)) if (best < 0 || Math.abs(i - name.length / 2) < Math.abs(best - name.length / 2)) best = i;
+    return best < 0 ? [name] : [name.slice(0, best), name.slice(best + 1)];
+  }
+  function tuer(o) {
+    var box = d("div", "tuer"), neu = !angeklebt[o.kennung] && !ruhig(); angeklebt[o.kennung] = 1;
+    var schild = d("div", "tuer-schild", "Schiedsrichter"); schild.setAttribute("aria-hidden", "true"); box.appendChild(schild);
+    var griff = s("svg", { "class": "tuer-griff", viewBox: "0 0 48 76", "aria-hidden": "true" }, [
+      s("rect", { "class": "tg-blech", x: 25, y: 2, width: 20, height: 72, rx: 5 }),
+      s("rect", { "class": "tg-druecker", x: 2, y: 18, width: 36, height: 10, rx: 5 }), s("circle", { "class": "tg-druecker", cx: 35, cy: 23, r: 8 }),
+      s("path", { "class": "tg-loch", d: "M35 48a4 4 0 0 1 2 7.4V62h-4v-6.6a4 4 0 0 1 2-7.4z" })]);
+    box.appendChild(griff);
+    var feld = d("div", "tuer-feld"); box.appendChild(feld);
+    o.leute.forEach(function (p, i) {
+      var e = d(p.ziel ? "a" : "span", "klebeband" + (p.ich ? " ich" : "") + (neu ? " frisch" : "")), saat = i * 5 + p.name.length;
+      if (p.ziel) e.href = p.ziel;
+      e.setAttribute("aria-label", p.name + (p.rolle ? ", " + p.rolle : "") + (p.ich ? " (du)" : ""));
+      e.style.setProperty("--dreh", (krumm(saat) * 1.5).toFixed(2) + "deg"); e.style.setProperty("--ein", Math.round((krumm(saat + 9) + 1) * 8) + "px");
+      e.style.setProperty("--i", i);
+      if (p.zeichen) e.appendChild(p.zeichen);
+      var tuch = d("span", "klebeband-tuch"), wer = d("span", "klebeband-name");
+      zweiZeilen(p.name + (p.zusatz ? " " + p.zusatz : "")).forEach(function (t, j) { wer.appendChild(schriftzug(t, "hs-stift", saat + j)); });
+      tuch.appendChild(wer);
+      if (p.schmuck) tuch.appendChild(p.schmuck);
+      e.appendChild(tuch); feld.appendChild(e);
+    });
+    return box;
+  }
+
+  // --------------------------------------------------------- Strichliste
+  //
+  // Die Saison in Kreide: je Spiel ein Strich, der fuenfte quer.
+  // Welche Monate dastehen: ab August bis zum laufenden. Was noch kommt,
+  // steht auf keiner Strichliste. jetzt und vor sind Zwoelferlisten ab
+  // Januar; ohne Vorsaison ist vor null.
+  function strichMonate(jetzt, vor, monat) {
+    if (!jetzt) return [];
+    var folge = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5];
+    if (jetzt[6] || (vor && vor[6])) folge.unshift(7);
+    if (jetzt[5] || (vor && vor[5])) folge.push(6);
+    var bis = folge.indexOf(monat); if (bis < 0) bis = folge.length - 1;
+    folge.forEach(function (m, i) { if (jetzt[m - 1]) bis = Math.max(bis, i); });
+    if (!folge.some(function (m) { return jetzt[m - 1]; })) return [];
+    return folge.slice(0, bis + 1).map(function (m) { return { m: m, n: jetzt[m - 1] || 0, vor: vor ? vor[m - 1] || 0 : null }; });
+  }
+  var M_KURZ = ["JAN", "FEB", "MÄR", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"];
+  var M_LANG = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  function buendel(n, saat, ab) {
+    var wege = [];
+    for (var i = 0; i < Math.min(n, 4); i++) {
+      var x = 4 + i * 6.4, k = saat + i * 3;
+      wege.push("M" + (x + krumm(k)).toFixed(1) + " " + (3 + krumm(k + 1) * 1.6).toFixed(1) + "Q" + (x + krumm(k + 4) * 1.2).toFixed(1) + " 13 " + (x + krumm(k + 2)).toFixed(1) + " " + (23 + krumm(k + 5) * 1.6).toFixed(1));
+    }
+    if (n === 5) wege.push("M-.5 " + (18 + krumm(saat + 7)).toFixed(1) + "Q13 13 27 " + (6.5 + krumm(saat + 8)).toFixed(1));
+    return s("svg", { "class": "kreide-buendel", viewBox: "-2 0 31 26", width: 31, height: 26 }, [s("g", { filter: "url(#kreide-korn)" },
+      wege.map(function (w, i) { var p = s("path", { d: w, pathLength: 1 }); p.style.setProperty("--i", ab + i); return p; }))]);
+  }
+  function strichliste(o) {
+    if (!o.zeilen.length) return null;
+    var mitVor = o.zeilen[0].vor !== null, box = d("div", "schiefer" + (mitVor ? " mit-vor" : "")), flaeche = d("div", "schiefer-flaeche");
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", "Spiele je Monat in der Saison " + o.saison + ": " + o.zeilen.map(function (z) {
+      return M_LANG[z.m - 1] + " " + z.n + (mitVor ? " (Vorsaison " + z.vor + ")" : ""); }).join(", "));
+    // Koernung der Kreide. userSpaceOnUse: ein senkrechter Strich ist null
+    // breit, und ein Filter ueber eine leere Flaeche zeichnet gar nichts.
+    box.appendChild(s("svg", { width: 0, height: 0, style: "position:absolute" }, [s("filter", { id: "kreide-korn", filterUnits: "userSpaceOnUse", x: -6, y: -8, width: 420, height: 44 }, [
+      s("feTurbulence", { type: "fractalNoise", baseFrequency: 0.9, numOctaves: 2, result: "r" }),
+      s("feDisplacementMap", { "in": "SourceGraphic", in2: "r", scale: 1.5, result: "k" }),
+      s("feColorMatrix", { "in": "r", type: "matrix", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4.2 3", result: "korn" }),
+      s("feComposite", { "in": "k", in2: "korn", operator: "in" })])]));
+    function kreide(text, klasse, saat) { var e = schriftzug(text, "kr-" + klasse, saat), g = e.querySelector("g"); if (g) g.setAttribute("filter", "url(#kreide-korn)"); return e; }
+    var kopf = d("div", "schiefer-zeile schiefer-kopf"); kopf.appendChild(kreide(o.saison, "titel", 3));
+    if (mitVor) kopf.appendChild(kreide("Vorsaison", "blass", 5));
+    flaeche.appendChild(kopf);
+    o.zeilen.forEach(function (z, i) {
+      var zeile = d("div", "schiefer-zeile" + (i === o.zeilen.length - 1 ? " zuletzt" : "")), st = d("span", "schiefer-striche");
+      zeile.appendChild(kreide(M_KURZ[z.m - 1], "monat", z.m));
+      for (var r = z.n, b = 0; r > 0; r -= 5, b++) st.appendChild(buendel(Math.min(5, r), z.m * 11 + b * 17, b * 5));
+      zeile.appendChild(st); zeile.appendChild(kreide(String(z.n), "zahl", z.m + 2));
+      if (mitVor) zeile.appendChild(kreide(String(z.vor), "zahl kr-blass", z.m + 5));
+      flaeche.appendChild(zeile);
+    });
+    box.appendChild(flaeche);
+    var leiste = d("div", "schiefer-leiste"); leiste.setAttribute("aria-hidden", "true"); leiste.appendChild(d("i")); leiste.appendChild(d("b")); box.appendChild(leiste);
+    // Die Striche des laufenden Monats schreibt die Kreide, sobald die
+    // Tafel im Bild ist - einmal
+    if (!ruhig() && window.IntersectionObserver) {
+      box.classList.add("wartet");
+      var sieht = new IntersectionObserver(function (e) {
+        if (!e.some(function (x) { return x.isIntersecting; })) return;
+        sieht.disconnect(); box.classList.remove("wartet"); box.classList.add("schreibt");
+      }, { threshold: 0.35 });
+      sieht.observe(box);
+    }
+    return box;
+  }
+
   window.Extras = { tafel: tafel, eis: eis, zeichenBild: zeichenBild, zeichenFuer: zeichenFuer, lampe: lampe,
-                    stempelListe: stempelListe, stempelheft: stempelheft,
-                    pruefstand: { tafelStand: tafelStand, zeichenFuer: zeichenFuer, stempelListe: stempelListe, stempelOrt: stempelOrt } };
+                    stempelListe: stempelListe, stempelheft: stempelheft, tuer: tuer, strichMonate: strichMonate, strichliste: strichliste,
+                    pruefstand: { tafelStand: tafelStand, zeichenFuer: zeichenFuer, stempelListe: stempelListe, stempelOrt: stempelOrt,
+                                  buchstaben: buchstaben, zweiZeilen: zweiZeilen, strichMonate: strichMonate } };
 })();

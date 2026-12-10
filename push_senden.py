@@ -788,7 +788,8 @@ def rechnung_erinnerungen(rechnungen, bezahlt, jetzt, schon, ab_tagen=30, auto=N
     von Hand zurueckgestellt ist (felder.offen_gehalten)."""
     raus = {}
     for r in rechnungen or []:
-        if r.get("gezahlt_am") or not r.get("user_id"):
+        # Entfallen (Fassung 358): das Spiel fiel aus, es kommt kein Geld
+        if r.get("gezahlt_am") or not r.get("user_id") or (r.get("felder") or {}).get("entfallen"):
             continue
         if auto and r["user_id"] in auto and not ((r.get("felder") or {}).get("offen_gehalten")):
             continue

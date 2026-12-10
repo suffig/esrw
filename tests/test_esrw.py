@@ -1681,6 +1681,10 @@ def test_push_rechnungen():
     gehalten = [dict(r[0], felder={"offen_gehalten": True})]
     pruefe([k for k, _ in P.rechnung_erinnerungen(gehalten, set(), jetzt, {}, auto={"u"}).get("u", [])] == ["rechnung|1|1"],
            "zurueckgestellt: die Erinnerung kommt")
+    # Fassung 358: entfallen heisst, es kommt kein Geld - auch nicht mahnen
+    weg = [dict(r[0], felder={"entfallen": "2026-10-20", "offen_gehalten": True})]
+    pruefe(not P.rechnung_erinnerungen(weg, set(), jetzt, {}, auto={"u"}) and not P.rechnung_erinnerungen(weg, set(), jetzt, {}),
+           "entfallene Rechnung: keine Erinnerung")
 
 
 def test_push_meldungen():

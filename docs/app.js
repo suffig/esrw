@@ -8,10 +8,10 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-10", punkte: [
+  var NEUIGKEITEN = { version: "2026-12-10b", punkte: [
+    "Rechnung zu einem abgesagten Spiel: „Entfällt“ legt sie weg, ohne dass sie als bezahlt zählt",
+    "Acht Extras zum Einschalten, neu dabei: Kabinentür fürs Gespann und Strichliste in der Statistik, unter Einstellungen",
     "Wird ein Spiel verlegt, siehst du auf der Spielseite, welche Kollegen die neue Zeit schon gesehen haben",
-    "Sechs Extras zum Einschalten, neu dabei: Torlampe und Stempelheft der Hallen, unter Einstellungen",
-    "Rechnungen bleiben offen, wenn ihr Spiel abgesagt ist oder nicht mehr im Plan steht",
     "An der Spielkarte in der Abrechnung steht die Rechnungsnummer, ein Tipp öffnet die Rechnung"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
@@ -1103,7 +1103,7 @@
     verkehrLaden(nurAnwenden);
     el("ziel").value = lesen("ziel") || "";
     startBausteineRendern(); extrasRendern();
-    if (extraAn("tafel") || extraAn("eis") || extraAn("zeichen") || extraAn("lampe")) ladeExtras().catch(function () {});
+    if (["tafel", "eis", "zeichen", "lampe", "tuer", "striche"].some(extraAn)) ladeExtras().catch(function () {});
     if (nurAnwenden) return;
     el("stand").style.cursor = "pointer"; el("stand").title = "Antippen: neu laden";
     el("abo").addEventListener("click", function () { schreiben("abo-geklickt", "1"); setTimeout(function () { kalenderBoxStand(!!(profil && aktuell && profil.slug === aktuell.slug)); onboardingStand(); }, 500); });
@@ -2252,6 +2252,15 @@
     if (liste.length) liste.forEach(function (k) { chips.appendChild(chip(k, s.system >= 3, null, true)); });
     else { var o = document.createElement("span"); o.className = "chip offen"; o.textContent = "noch nicht besetzt"; chips.appendChild(o); }
     wer.appendChild(chips);
+    // Kabinentuer (Extra): dieselben Leute auf Klebeband statt als Chips
+    if (liste.length) mitExtra("tuer", function (E) {
+      if (chips.parentNode) chips.parentNode.replaceChild(E.tuer({ kennung: kennungVon(s), leute: liste.map(function (k) {
+        var bekannt = /^(HSR|LSR|SR)$/.test(k.rolle || "");
+        return { name: String(k.name || namenAusSlug(k.slug) || "ohne Namen").split(",").reverse().join(" ").trim(), rolle: k.rolle ? rollenName(k.rolle) : "",
+          zusatz: s.system >= 3 && !bekannt ? k.rolle : "", ziel: k.slug ? "#" + k.slug : "", ich: !!(profil && k.slug && k.slug === profil.slug),
+          zeichen: rollenZeichen(k.rolle), schmuck: k.slug ? vitrineZeichen(k.slug) : null };
+      }) }), chips);
+    });
     var rl = rollenLegende(liste);
     if (rl.length) {
       var lg = document.createElement("p"); lg.className = "rollen-legende";
@@ -2953,6 +2962,18 @@
     if (gestreift.length) teile.push([da.LSR ? "LSR" : "SR", "Gestreift: " + gestreift.join(" und ")]);
     return teile;
   }
+  // Fassung 351: die Rolle als Zeichen - rote Binde fuer den
+  // Hauptschiedsrichter, schwarz-weiss gestreift fuer Schieds- und
+  // Linienrichter. Ein Tipp darauf sagt, was es heisst (statt zum Profil
+  // zu springen).
+  function rollenZeichen(rolle) {
+    if (!/^(HSR|LSR|SR)$/.test(rolle || "")) return null;
+    var rb = document.createElement("span"); rb.className = "rollen-band " + rolle;
+    rb.setAttribute("role", "img"); rb.setAttribute("aria-label", rollenName(rolle));
+    rb.title = rollenErklaerung(rolle);
+    rb.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); toast(rollenErklaerung(rolle), ""); });
+    return rb;
+  }
   function chip(person, mitRolle, klasseExtra, mitVitrine) {
     var e = document.createElement(person.slug ? "a" : "span");
     e.className = "chip" + (profil && person.slug === profil.slug ? " ich" : "") + (klasseExtra ? " " + klasseExtra : "");
@@ -2961,17 +2982,8 @@
     av.style.backgroundColor = farbeFuer(person.slug || person.name);
     if (person.slug) { av.setAttribute("data-slug", person.slug); bildAnwenden(av, person.slug); }
     e.appendChild(av);
-    // Fassung 351: die Rolle als Zeichen am Bild - rote Binde fuer den
-    // Hauptschiedsrichter, schwarz-weiss gestreift fuer Schieds- und
-    // Linienrichter. Das Kuerzel daneben faellt dafuer weg. Ein Tipp auf
-    // das Zeichen sagt, was es heisst (statt zum Profil zu springen).
-    if (person.rolle === "HSR" || person.rolle === "LSR" || person.rolle === "SR") {
-      var rb = document.createElement("span"); rb.className = "rollen-band " + person.rolle;
-      rb.setAttribute("role", "img"); rb.setAttribute("aria-label", rollenName(person.rolle));
-      rb.title = rollenErklaerung(person.rolle);
-      rb.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); toast(rollenErklaerung(person.rolle), ""); });
-      e.appendChild(rb);
-    }
+    // Das Zeichen sitzt am Bild, das Kuerzel daneben faellt dafuer weg
+    var rb = rollenZeichen(person.rolle); if (rb) e.appendChild(rb);
     // Fehlt der Name (eine Korrektur, die nur den Slug setzt), stand hier
     // wortwoertlich "undefined" auf der Spielseite
     e.appendChild(document.createTextNode(person.name || namenAusSlug(person.slug) || "ohne Namen"));
@@ -4988,6 +5000,19 @@
     });
     return box;
   }
+  // Strichliste (Extra): dieselbe Karte, aber die Saison in Kreide. Der
+  // Satz zum Vorsaisonvergleich bleibt, Saeulen, Linie und Legende gehen -
+  // die Zahlen beider Saisons stehen auf der Tafel.
+  function strichKarte(s, box) {
+    if (box) mitExtra("striche", function (E) {
+      var vor = s.monate_vorsaison && s.monate_vorsaison.some(function (n) { return n; }) ? s.monate_vorsaison : null;
+      var tafel = E.strichliste({ saison: daten.saison || "", zeilen: E.strichMonate(s.monate_saison, vor, new Date().getMonth() + 1) });
+      if (!tafel || box.querySelector(".schiefer")) return;
+      [].forEach.call(box.querySelectorAll(".verlauf-flaeche, .verlauf-namen, .verlauf-legende, .sr-info, .stat-saeulen, .stat-fuss"), function (e) { e.remove(); });
+      box.appendChild(tafel);
+    });
+    return box;
+  }
   // Die Saison als Waermekarte (Fassung 325): je Monat eine Zeile, je
   // Woche ein Feld, dunkler je mehr Spiele. Gepfiffene Wochen aus der
   // Statistik (wochen), kommende aus dem eigenen Plan - gestrichelt.
@@ -5328,7 +5353,7 @@
     // [id, Ueberschrift, Name in der Sprungleiste, Karten]
     var abschnitte = [
       ["ueberblick", "Überblick", "Überblick", [rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p)]],
-      ["saison", "Deine Saison", "Saison", [waermeKarte(s, p), monatsKarte(s), saisonsKarte(s)]],
+      ["saison", "Deine Saison", "Saison", [waermeKarte(s, p), strichKarte(s, monatsKarte(s)), saisonsKarte(s)]],
       ["besten", "Ligen, Hallen, Kollegen", "Bestenliste", [bestenKarte(s)]],
       ["zeiten", "Zeiten", "Zeiten", [zeitenKarte(s)]]
     ].map(function (a) { return [a[0], a[1], a[2], a[3].filter(Boolean)]; }).filter(function (a) { return a[3].length; });
@@ -10161,6 +10186,8 @@
     ["zeichen", "Handzeichen", "Unter Regeln steht an jeder Strafe eine Zeichnung, wie du sie anzeigst", "regeln", "unter Regeln"],
     ["lampe", "Torlampe", "Kommt eine neue Einteilung, geht auf Start das rote Licht an und dreht sich ein paar Sekunden", "aenderungen", "bei deiner nächsten neuen Einteilung"],
     ["stempel", "Stempelheft", "In der Hallenkarte bekommt jede Halle, in der du gepfiffen hast, ihren Stempel, die anderen warten als leeres Feld", "hallen", "unter Mehr → Hallenkarte"],
+    ["tuer", "Kabinentür", "Auf der Spielseite steht das Gespann auf Klebeband an der Tür der Schiedsrichterkabine", null, "auf jeder Spielseite"],
+    ["striche", "Strichliste", "Die Spiele dieser Saison stehen Monat für Monat als Kreidestriche an der Tafel", "statistik", "unter Mehr → Statistik"],
     // Der sechste Wert: nur fuer Admins, die anderen haben die Seite nicht
     ["geschrieben", "„Angeschrieben am …“", "„Wer fehlt noch?“ merkt sich, wem du wann geschrieben hast, und stellt die anderen nach oben", null, "unter Admin → Wer fehlt noch?", true]
   ];
@@ -10237,7 +10264,7 @@
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
     "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-geschrieben"];
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-geschrieben"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -10387,7 +10414,7 @@
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
     "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-geschrieben",
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-geschrieben",
     // Admin -> "Wer fehlt noch?": wem man schon geschrieben hat
     "angeschrieben",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das

@@ -143,6 +143,17 @@ Fensterbreite.
   Bildschirmfoto). Wer vorher in der Abrechnung war, sah den Fehler
   nicht. Also je Seite neu laden, dann tippen; und wer etwas zeichnet,
   nimmt den Behälter, in dem der Knopf steht.
+* **Der Klicktest tippt jeden Knopf an** (`tests/klicktest/`, seit
+  Fassung 358, Workflow `klicktest.yml` nach jeder Freigabe): als
+  Betreiber mit allen Extras, als Mitglied ohne, einmal ohne Konto. Er
+  meldet Fehler, „undefined“ im Text, Überlauf und abgeschnittene Knöpfe.
+  Extras und Funktionen liest er selbst aus `app.js`; eine neue **Seite**
+  gehört von Hand in `LAEUFE`.
+* **„Nicht bezahlt“ heißt nicht „offen“.** Seit Fassung 358 gibt es
+  entfallene Rechnungen (`felder.entfallen`): kein Geld, aber auch keine
+  Forderung. Wer wissen will, ob noch Geld kommt, fragt
+  `rechnungOffen(rg)`, nie `!rechnungBezahlt(rg)`. Dasselbe gilt in
+  `push_senden.py`.
 * **Im Pane hängt der Seitenübergang.** Liegt es im Hintergrund,
   zeichnet es keine Bilder, und `startViewTransition` ruft seinen
   Rückruf nie auf: die Adresse wechselt, die alte Seite bleibt stehen.
@@ -166,7 +177,9 @@ Fensterbreite.
 * **Vor einem neuen Klassennamen `grep` auf den Namen.** In Fassung 311
   bekamen Leerzustände die Klasse `mit-bild` – die gab es schon für
   Avatarfotos, mit `color:transparent` und `text-indent:-999px`. Bild
-  und Knopf standen da, der Satz dazwischen war unsichtbar.
+  und Knopf standen da, der Satz dazwischen war unsichtbar. In
+  Fassung 358 dasselbe mit `zahl`: die Ziffern der Strichliste saßen
+  8 px zu tief, weil die Kacheln der Statistik so heißen.
   `node --check` und die Tests sahen nichts; gefunden hat es der
   Screenshot.
 * **Backticks nie in ein doppelt gequotetes `python -c "…"`.** Bash

@@ -1,42 +1,122 @@
-// Klicktest: alle Seiten bei 375 px, einmal als Mitglied, einmal als
-// Betreiber. Schlaegt fehl bei Fehlern im Seitencode (pageerror,
-// "Uncaught", "is not defined", "is not a function") und bei
-// waagerechtem Ueberlauf. Zu kleine Tippflaechen werden nur genannt -
-// gemessen ohne ::after, das wuerde die Kopfknoepfe falsch melden.
+// Klicktest in zwei Teilen.
+//
+// 1. Ansehen: alle Seiten bei 375 px, einmal als Mitglied, einmal als
+//    Betreiber. Schlaegt fehl bei Fehlern im Seitencode (pageerror,
+//    "Uncaught", "is not defined", "is not a function") und bei
+//    waagerechtem Ueberlauf. Zu kleine Tippflaechen werden nur genannt -
+//    gemessen ohne ::after, das wuerde die Kopfknoepfe falsch melden.
+// 2. Antippen (Fassung 358, durchtippen.js): auf jeder Seite jeden Knopf
+//    einmal, als Betreiber mit allen Extras, als Mitglied ohne und ohne
+//    Konto. Findet Fehler, die erst beim Tippen kommen, und was dabei aus
+//    dem Bild rutscht.
 //
 // Warum: node --check und die Rechentests sehen keinen freien Namen und
 // keinen Fehler, der erst beim Aufruf einer Seite kommt. "seit is not
-// defined" lag zwoelf Fassungen lang draussen. Aufruf siehe
-// .github/workflows/klicktest.yml.
+// defined" lag zwoelf Fassungen lang draussen, "Hinweis zur Abrechnung
+// nachlesen" warf, bis es ein Mitglied meldete.
+//
+// Aufruf: node tests/klicktest/klicktest.mjs <ordner>
+// <ordner> ist die mit attrappe.py vorbereitete Kopie von docs/.
 import { chromium } from "playwright";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
 
-const BASIS = process.env.BASIS || "http://localhost:8099/";
+const ORDNER = path.resolve(process.argv[2] || "");
 const ZIELE = ["#start", "#spielplan", "#kollegen", "#statistik", "#archiv", "#aenderungen", "#karte",
   "#karte/meine", "#mitglieder/abrechnung", "#mitglieder/info", "#mitglieder/notizen", "#mehr",
   "#einstellungen", "#mitfahren", "#regeln", "#rechner", "#spiel/s0", "#spiel/s10",
   "#statistik/kollege-zwei", "#archiv/alle", "#mitglieder/admin", "#start"];
-const ROLLEN = [{ name: "Mitglied", admin: false }, { name: "Betreiber", admin: true }];
 const SCHLIMM = /Uncaught|ReferenceError|TypeError|is not defined|is not a function|Cannot read prop/;
+if (!fs.existsSync(path.join(ORDNER, "index.html"))) {
+  console.error("Aufruf: node tests/klicktest/klicktest.mjs <Kopie von docs/, vorbereitet mit attrappe.py>");
+  process.exit(2);
+}
+// Extras und Funktionen stehen als Listen in app.js: [Schluessel, Name, …].
+// Als Betreiber sind hier alle an, als Mitglied gilt, was von Haus aus an
+// ist. Ohne das zeigten "Tausch" und "Frei" nur die Abrechnung.
+const APP = fs.readFileSync(path.join(ORDNER, "app.js"), "utf8");
+function schluessel(liste) {
+  const block = APP.split(`var ${liste} = [`)[1]; if (!block) throw new Error(`${liste} steht nicht mehr in app.js`);
+  return [...block.split(/\n {2}\];/)[0].matchAll(/^\s*\["([a-z]+)"/gm)].map((m) => m[1]);
+}
+const EXTRAS = schluessel("EXTRAS"), FUNKTIONEN = schluessel("FUNKTIONEN");
+const MITGLIED = { name: "Mitglied", konto: true, admin: false, extras: [], funktionen: [] };
+const BETREIBER = { name: "Betreiber", konto: true, admin: true, extras: EXTRAS, funktionen: FUNKTIONEN };
+const GAST = { name: "Ohne Konto", konto: false, admin: false, extras: [], funktionen: [] };
+
+// Antippen: was lange dauert, bekommt seinen eigenen Lauf
+const LAEUFE = [
+  [BETREIBER, ["#mitglieder/admin"]],
+  [BETREIBER, ["#mitglieder/abrechnung", "#statistik"]],
+  [BETREIBER, ["#einstellungen", "#kollegen"]],
+  [BETREIBER, ["", "#spiel/s10", "#spiel/s0", "#karte/stempel"]],
+  [BETREIBER, ["#spielplan", "#archiv", "#aenderungen", "#mitfahren"]],
+  [BETREIBER, ["#mitglieder/tausch", "#mitglieder/info", "#mitglieder/notizen", "#mitglieder/profil"]],
+  [BETREIBER, ["#mitglieder/frei", "#rechnung/s4", "#halle/sporthalle-nord", "#karte/pucks"]],
+  [BETREIBER, ["#regeln", "#rechner", "#mehr", "#mitteilungen", "#jahr", "#kollege-zwei"]],
+  [MITGLIED, ["", "#mitglieder/abrechnung", "#mehr"]],
+  [MITGLIED, ["#einstellungen", "#statistik", "#spiel/s10"]],
+  // Ohne Konto zeigt jede Adresse dieselbe Anmeldeseite
+  [GAST, [""]]
+];
+const KNOEPFE_JE_SEITE = 260, MINUTEN_JE_LAUF = 12, NEBENEINANDER = 4;
+// Eigener kleiner Server: der von Python nimmt nur fuenf Verbindungen auf
+// einmal an, bei vier Laeufen nebeneinander fehlten dann Dateien.
+const ART = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", json: "application/json",
+  svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", ics: "text/calendar", webmanifest: "application/manifest+json" };
+const server = http.createServer((frage, antwort) => {
+  let p = decodeURIComponent(frage.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
+  const datei = path.join(ORDNER, p);
+  if (!datei.startsWith(ORDNER + path.sep) || !fs.existsSync(datei) || !fs.statSync(datei).isFile()) { antwort.writeHead(404); antwort.end(); return; }
+  antwort.writeHead(200, { "Content-Type": ART[p.split(".").pop()] || "application/octet-stream", "Cache-Control": "no-cache" });
+  antwort.end(fs.readFileSync(datei));
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const BASIS = `http://localhost:${server.address().port}/`;
 
 const fehler = [], hinweise = [];
 const browser = await chromium.launch();
-for (const rolle of ROLLEN) {
+
+async function oeffnen(rolle, opt) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2,
-    isMobile: true, hasTouch: true, locale: "de-DE", timezoneId: "Europe/Berlin" });
+    isMobile: true, hasTouch: true, locale: "de-DE", timezoneId: "Europe/Berlin", ...opt });
   const seite = await ctx.newPage();
   seite.on("pageerror", (e) => fehler.push(`${rolle.name}: ${e.message}`));
   seite.on("console", (m) => { if (m.type() === "error" && SCHLIMM.test(m.text())) fehler.push(`${rolle.name}: ${m.text()}`); });
-  await seite.goto(BASIS);
-  await seite.evaluate((admin) => {
-    localStorage.setItem("mock_session", JSON.stringify({ id: "u1", email: "probe@example.test" }));
-    localStorage.setItem("mock_funktionen", "[]");
-    localStorage.setItem("mock_profile", JSON.stringify([{ id: "u1", slug: "probe-person", name: "Person, Probe",
-      freigeschaltet: true, admin: admin, rechte: [], einstellungen: { abrechnung_ok: true },
-      heimat_lat: 51.25, heimat_lon: 7.15 }]));
+  // Die Anleitung liegt unter derselben Adresse, hat aber nichts mit dem
+  // Speicher der App zu tun - hier laesst er sich in Ruhe fuellen.
+  await seite.goto(BASIS + "tutorial/");
+  await seite.evaluate((r) => {
+    localStorage.clear();
+    localStorage.setItem("tour-start", "1");
     localStorage.setItem("profil", JSON.stringify({ slug: "probe-person", name: "Person, Probe", gesehen: {}, begonnen: true }));
-    localStorage.setItem("tour-start", "1"); localStorage.setItem("tour-konto", "1");
-  }, rolle.admin);
-  await seite.reload();
+    r.extras.forEach((k) => localStorage.setItem("extra-" + k, "1"));
+    if (!r.konto) return;
+    const einstellungen = { abrechnung_ok: true };
+    r.extras.forEach((k) => { einstellungen["extra-" + k] = "1"; });
+    const vor = (tage) => new Date(Date.now() - tage * 86400000).toISOString().slice(0, 10);
+    const rechnung = (id, tage, spiel, rest) => Object.assign({ id, user_id: "u1", nummer: "2026-" + id.slice(1), datum: vor(tage),
+      verein: "Verein " + id, betrag: 85, kennungen: [spiel], felder: { name: "Person, Probe", verein: "Verein " + id, zeilen: [] }, gezahlt_am: null }, rest);
+    localStorage.setItem("tour-konto", "1");
+    localStorage.setItem("mock_session", JSON.stringify({ id: "u1", email: "probe@example.test" }));
+    localStorage.setItem("mock_funktionen", JSON.stringify(r.funktionen.map((k) => ({ schluessel: k, aktiv: true }))));
+    localStorage.setItem("mock_profile", JSON.stringify([{ id: "u1", slug: "probe-person", name: "Person, Probe",
+      freigeschaltet: true, admin: r.admin, rechte: [], einstellungen, heimat_lat: 51.25, heimat_lon: 7.15 }]));
+    // Bezahlt, Spiel abgesagt, lange offen, entfallen - die vier Zeilen, die
+    // verschiedene Knoepfe haben
+    localStorage.setItem("mock_rechnungen", JSON.stringify([rechnung("r1", 3, "s1", { gezahlt_am: vor(2) }), rechnung("r2", 9, "s2"),
+      rechnung("r3", 45, "s6", { felder: { name: "Person, Probe", verein: "Verein r3", zeilen: [], offen_gehalten: true } }),
+      rechnung("r4", 20, "s3", { felder: { name: "Person, Probe", zeilen: [], entfallen: vor(10) } })]));
+    localStorage.setItem("mock_spiel_korrekturen", JSON.stringify([{ kennung: "s2", abgesagt: true }]));
+  }, rolle);
+  return { ctx, seite };
+}
+
+// ------------------------------------------------------------- 1. Ansehen
+for (const rolle of [MITGLIED, BETREIBER]) {
+  const { ctx, seite } = await oeffnen(rolle);
+  await seite.goto(BASIS);
   await seite.waitForTimeout(3500);
   for (const ziel of ZIELE) {
     await seite.evaluate((h) => { location.hash = h; }, ziel);
@@ -52,16 +132,53 @@ for (const rolle of ROLLEN) {
   }
   await ctx.close();
 }
-await browser.close();
+console.log(`Angesehen: ${ZIELE.length} Seiten x 2 Rollen.`);
 
-console.log(`Klicktest: ${ZIELE.length} Seiten x ${ROLLEN.length} Rollen.`);
+// ------------------------------------------------------------ 2. Antippen
+const TIPPEN = fs.readFileSync(new URL("./durchtippen.js", import.meta.url), "utf8");
+let klicks = 0;
+async function antippen([rolle, seiten]) {
+  // Ohne Service Worker: er hielte Dateien des ersten Ladens fest
+  const { ctx, seite } = await oeffnen(rolle, { serviceWorkers: "block" });
+  const ende = Date.now() + MINUTEN_JE_LAUF * 60000;
+  let stand = { stand: "Start", funde: [], seiten: [], klicks: 0 };
+  try {
+    await seite.evaluate(TIPPEN);
+    await seite.evaluate(([s, n]) => {
+      const d = window.DURCHTIPPEN;
+      d.lauf(s, n).catch((e) => { d.funde.push(d.stand + ": Lauf abgebrochen, " + (e.stack || e.message)); d.fertig = true; });
+    }, [seiten, KNOEPFE_JE_SEITE]);
+    while (!stand.fertig && Date.now() < ende) {
+      await seite.waitForTimeout(1000);
+      const neu = await Promise.race([
+        seite.evaluate(() => { const d = window.DURCHTIPPEN; return !d ? { weg: true } : { fertig: d.fertig, stand: d.stand, funde: d.funde, seiten: d.seiten, klicks: d.klicks }; }),
+        new Promise((r) => setTimeout(() => r(null), 45000))]);
+      if (!neu) { fehler.push(`${rolle.name} ${stand.stand}: die Seite antwortet nicht mehr`); break; }
+      // "Zurueck" zaehlt auch die Seite vor der App mit (bis Fassung 356)
+      if (neu.weg) { fehler.push(`${rolle.name} ${stand.stand} (oder kurz danach): die App wurde verlassen, vermutlich ueber „Zurück“`); break; }
+      stand = neu;
+    }
+    // Ein langsamer Rechner ist kein Fehler der App
+    if (!stand.fertig && Date.now() >= ende) hinweise.push(`${rolle.name} ${seiten.join(" ")}: nicht fertig in ${MINUTEN_JE_LAUF} Minuten, zuletzt ${stand.stand}`);
+  } catch (e) { fehler.push(`${rolle.name} ${stand.stand}: Lauf abgerissen, ${e.message.split("\n")[0]}`); }
+  stand.funde.forEach((f) => fehler.push(`${rolle.name} ${f}`));
+  klicks += stand.klicks;
+  console.log(`Angetippt, ${rolle.name}: ${stand.seiten.join(", ")}`);
+  await ctx.close();
+}
+const reihe = LAEUFE.slice();
+await Promise.all(Array.from({ length: NEBENEINANDER }, async () => { while (reihe.length) await antippen(reihe.shift()); }));
+await browser.close();
+server.close();
+
+console.log(`\nKlicktest: ${klicks} Knoepfe angetippt, ${EXTRAS.length} Extras, ${FUNKTIONEN.length} Funktionen.`);
 if (hinweise.length) { console.log("\nHinweise (kein Fehler):"); hinweise.forEach((h) => console.log("  - " + h)); }
 const einzeln = [...new Set(fehler)];
 if (einzeln.length) {
   console.log(`\n${einzeln.length} Fehler:`);
   einzeln.forEach((f) => console.log("  - " + f));
-  const fs = await import("node:fs");
-  fs.writeFileSync("klicktest_alarm.txt", `Klicktest: ${einzeln.length} Fehler auf den Seiten\n` + einzeln.map((f) => "  * " + f).join("\n") + "\n");
+  fs.writeFileSync("klicktest_alarm.txt", `Klicktest: ${einzeln.length} Fehler auf den Seiten\n` + einzeln.slice(0, 60).map((f) => "  * " + f).join("\n") + "\n");
   process.exit(1);
 }
 console.log("\nKeine Fehler, kein Ueberlauf.");
+process.exit(0);

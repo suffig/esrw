@@ -1021,6 +1021,26 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
                                   { gezahlt_am: null, kennungen: ["c"], betrag: 85, datum: "2026-10-03" }]);
   gleich(o.zeilen.length, 1, "Summe zaehlt nur die wirklich offene");
   etwa(o.summe, 85, "offener Betrag");
+
+  // Fassung 358: "Entfällt" - das Spiel fiel aus, es kommt kein Geld
+  var weg = { id: 7, gezahlt_am: null, kennungen: ["a"], betrag: 60, datum: "2026-10-04", felder: { entfallen: "2026-10-05" } };
+  gleich([P.rechnungBezahlt(weg), P.rechnungOffen(weg), P.rechnungEntfallen(weg)].join(), "false,false,true",
+    "entfallen: weder bezahlt noch offen, auch wenn das Spiel abgehakt ist");
+  gleich(P.rechnungenOffenSumme([weg]).zeilen.length, 0, "entfallen: nicht in der offenen Summe");
+  var doch = { gezahlt_am: "2026-10-09", kennungen: ["c"], felder: { entfallen: "2026-10-05" } };
+  gleich([P.rechnungBezahlt(doch), P.rechnungEntfallen(doch)].join(), "true,false", "doch noch bezahlt: der Eingang geht vor");
+  var offen = { id: 8, gezahlt_am: null, kennungen: ["c"], betrag: 85, datum: "2026-10-03", felder: {} };
+  gleich(P.rechnungOffen(offen), true, "ohne Marke: offen");
+  var m = P.rechnungMonate([weg, offen, { id: 9, gezahlt_am: "2026-10-09", kennungen: ["b"], betrag: 40, datum: "2026-10-01" }])[0];
+  etwa(m.summe, 125, "Monatssumme ohne die entfallene");
+  etwa(m.bezahlt, 40, "davon bezahlt");
+  gleich(m.zeilen.map(function (x) { return x.id; }).join(), "8,7,9", "Monat: offene zuerst, die entfallene steht trotzdem da");
+  gleich(P.rechnungMonatAuf({ monat: "2026-01", zeilen: [weg] }, 5, null, false), false, "nur entfallene: alter Monat bleibt zu");
+  P.setze({ rechnungListe: [weg] });
+  gleich(P.rechnungZu("a"), null, "eine entfallene belegt ihr Spiel nicht mehr");
+  P.setze({ rechnungListe: [weg, { id: 10, kennungen: ["a"], felder: {} }] });
+  gleich(P.rechnungZu("a").id, 10, "die neue Rechnung zum selben Spiel gilt");
+  P.setze({ rechnungListe: [] });
 })();
 
 // Fassung 351: schema.sql v18 loeschte bei jedem Einspielen die Haken-Spalte.
@@ -1071,7 +1091,8 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
     { id: 9, gezahlt_am: null, datum: "2026-12-07", kennungen: ["a", "d"], felder: null },   // spaetestes Spiel zaehlt
     { id: 10, gezahlt_am: null, datum: "2026-12-01", kennungen: ["a", "x"], felder: {} },    // eines von zweien fehlt
     { id: 11, gezahlt_am: null, datum: "2026-12-01", kennungen: [], felder: {} },            // nennt kein Spiel
-    { id: 12, gezahlt_am: null, datum: "2026-12-09", felder: {} }                            // nennt kein Spiel, heute
+    { id: 12, gezahlt_am: null, datum: "2026-12-09", felder: {} },                           // nennt kein Spiel, heute
+    { id: 13, gezahlt_am: null, datum: "2026-12-06", kennungen: ["a"], felder: { entfallen: "2026-12-07" } }  // entfällt (358)
   ], von, jetzt);
   // Bis Fassung 356 stand die 6 mit in der Liste: ein gestrichenes Spiel
   // machte die vorab geschriebene Rechnung am naechsten Tag "bezahlt"

@@ -3117,9 +3117,19 @@ window.Mitglieder = (function () {
   // nach dem Einspielen von v54 alle als offen da.
   function rechnungBezahlt(rg) {
     if (rg.gezahlt_am) return true;
+    if (rechnungEntfallen(rg)) return false;
     var k = rg.kennungen || [];
     return k.length > 0 && k.every(function (kn) { var e = einsatzZu(kn); return !!(e && e.bezahlt); });
   }
+  // Fassung 358: Das Spiel faellt aus, es kommt kein Geld. Bis dahin ging
+  // so eine Rechnung nur mit "Bezahlt" weg, und die Summe stimmte nicht
+  // mehr. Loeschen geht nicht: die Nummer ist vergeben, und das PDF liegt
+  // vielleicht schon beim Verein. Die Marke steht in "felder", wie
+  // offen_gehalten - eine eigene Spalte braucht es dafuer nicht.
+  function rechnungEntfallen(rg) { return !!(rg && !rg.gezahlt_am && rg.felder && rg.felder.entfallen); }
+  // Wartet noch auf Geld. Nicht "nicht bezahlt": das ist eine entfallene
+  // Rechnung auch.
+  function rechnungOffen(rg) { return !rechnungBezahlt(rg) && !rechnungEntfallen(rg); }
   // Eine Rechnung kann eine Kennung tragen, die der Betreiber inzwischen
   // mit einer anderen zusammengefuehrt hat (spiel_zusammen).
   function einsatzZu(kn) { return einsaetze[kn] || einsaetze[echteKennung(kn)]; }
@@ -3196,7 +3206,7 @@ window.Mitglieder = (function () {
   function nachDemSpiel(liste, beginnVon, jetzt) {
     var heute = isoTag(jetzt), aus = [];
     (liste || []).forEach(function (rg) {
-      if (!rg || rg.gezahlt_am || !("gezahlt_am" in rg) || (rg.felder && rg.felder.offen_gehalten)) return;
+      if (!rg || rg.gezahlt_am || !("gezahlt_am" in rg) || (rg.felder && (rg.felder.offen_gehalten || rg.felder.entfallen))) return;
       var ks = rg.kennungen || [], spaet = null, fehlt = false;
       ks.forEach(function (k) {
         var b = beginnVon(k);
@@ -3229,11 +3239,14 @@ window.Mitglieder = (function () {
     };
   }
   // Warum eine offene Rechnung nicht von selbst abgehakt wird. Erst wenn
-  // Archiv und Rechnungen da sind - vorher fehlt jedes Spiel.
+  // Archiv und Rechnungen da sind - vorher fehlt jedes Spiel. Bei einer
+  // bezahlten zaehlt nur die Absage: die ist sicher, waehrend ein Spiel
+  // von vor drei Saisons auch einfach nicht geladen sein kann.
   function offenWeil(rg) {
-    if (!autoBezahltAn() || !aufRechnung || !dbArchiv || !dbArchiv.length) return "";
+    if (!aufRechnung || !dbArchiv || !dbArchiv.length) return "";
     var ks = rg.kennungen || []; if (!ks.length) return "";
     if (ks.some(function (k) { return spielEntfaellt(echteKennung(k)); })) return "Spiel abgesagt";
+    if (rechnungBezahlt(rg)) return "";
     var von = anstossSucher();
     return ks.some(function (k) { return !von(k); }) ? "Spiel nicht mehr in deinem Plan" : "";
   }
@@ -4003,7 +4016,7 @@ window.Mitglieder = (function () {
           + euro(o.summe) + (o.tage > 0 ? " · die älteste von vor " + o.tage + " Tagen" : "") + "." }));
       } else if (liste2.length) {
         box.appendChild(h("p", { class: "meta gut-text", style: "margin:8px 0 0",
-          text: "Alle geschriebenen Rechnungen sind bezahlt." }));
+          text: liste2.some(rechnungEntfallen) ? "Keine Rechnung ist offen." : "Alle geschriebenen Rechnungen sind bezahlt." }));
       }
       // Bis Fassung 293 stand hier eine zweite, kuerzere Liste der
       // geschriebenen Rechnungen. Jetzt gibt es eine Uebersicht fuer alle
@@ -4053,7 +4066,7 @@ window.Mitglieder = (function () {
     var rg = rechnungZu(sp.kennung);
     if (rg) return rg;
     (rechnungListe || []).forEach(function (x) {
-      if (!rg && (x.kennungen || []).some(function (k) { return echteKennung(k) === sp.kennung; })) rg = x;
+      if (!rg && !rechnungEntfallen(x) && (x.kennungen || []).some(function (k) { return echteKennung(k) === sp.kennung; })) rg = x;
     });
     return rg;
   }
@@ -4066,7 +4079,7 @@ window.Mitglieder = (function () {
     (liste || []).slice().sort(function (x, y) {
       var mx = String(x.datum || "").slice(0, 7), my = String(y.datum || "").slice(0, 7);
       if (mx !== my) return mx < my ? 1 : -1;
-      var bx = rechnungBezahlt(x), by = rechnungBezahlt(y);
+      var bx = !rechnungOffen(x), by = !rechnungOffen(y);
       if (bx !== by) return bx ? 1 : -1;
       return (x.datum || "") < (y.datum || "") ? 1 : (x.datum || "") > (y.datum || "") ? -1 : 0;
     }).forEach(function (rg) {
@@ -4077,6 +4090,7 @@ window.Mitglieder = (function () {
         reihe.push(gruppen[m]);
       }
       gruppen[m].zeilen.push(rg);
+      if (rechnungEntfallen(rg)) return;     // steht da, zaehlt aber nicht
       gruppen[m].summe += Number(rg.betrag) || 0;
       if (rechnungBezahlt(rg)) gruppen[m].bezahlt += Number(rg.betrag) || 0;
     });
@@ -4092,7 +4106,7 @@ window.Mitglieder = (function () {
     if (hervor && m.zeilen.some(function (rg) { return hervor.indexOf(rg.id) >= 0; })) return true;
     if (suche) return true;
     if (Object.prototype.hasOwnProperty.call(rgMonatAuf, m.monat)) return !!rgMonatAuf[m.monat];
-    return i < 2 || m.zeilen.some(function (rg) { return !rechnungBezahlt(rg); });
+    return i < 2 || m.zeilen.some(rechnungOffen);
   }
   function rechnungArchivRendern(box) {
     leeren(box);
@@ -4122,9 +4136,8 @@ window.Mitglieder = (function () {
     function gefiltert() {
       var wort = (rgFilter.wort || "").trim().toLowerCase();
       return alle.filter(function (rg) {
-        var bez = rechnungBezahlt(rg);
-        if (rgFilter.status === "offen" && bez) return false;
-        if (rgFilter.status === "bezahlt" && !bez) return false;
+        if (rgFilter.status === "offen" && !rechnungOffen(rg)) return false;
+        if (rgFilter.status === "bezahlt" && !rechnungBezahlt(rg)) return false;
         if (rgFilter.jahr !== "alle" && String(rg.datum || "").slice(0, 4) !== rgFilter.jahr) return false;
         return !wort || rechnungSuchtext(rg).indexOf(wort) >= 0;
       });
@@ -4138,9 +4151,11 @@ window.Mitglieder = (function () {
         liste.appendChild(leerBild("i-euro", ["Noch keine Rechnung geschrieben. Jede Rechnung, die du baust, steht danach hier und lässt sich jederzeit wieder laden."]));
         return;
       }
-      var offen = rechnungenOffenSumme(alle);
+      var offen = rechnungenOffenSumme(alle), weg = alle.filter(rechnungEntfallen).length;
       info.textContent = alle.length + (alle.length === 1 ? " Rechnung" : " Rechnungen")
-        + (offen.zeilen.length ? " · " + offen.zeilen.length + " offen über " + euro(offen.summe) : " · alle bezahlt");
+        + (offen.zeilen.length ? " · " + offen.zeilen.length + " offen über " + euro(offen.summe)
+           : weg ? " · nichts offen" : " · alle bezahlt")
+        + (weg ? " · " + weg + " entfallen" : "");
       var t = gefiltert();
       var ziel = rgWahl ? t.filter(function (rg) { return rgWahl[rg.id]; }) : t;
       var zip = h("button", { type: "button", class: "anfrage rg-zip" }, [ikone("i-laden"),
@@ -4182,7 +4197,7 @@ window.Mitglieder = (function () {
         // auf einen Blick, auch zugeklappt.
         var kopf = h("button", { type: "button", class: "tag rg-jahrkopf rg-monatkopf" + (auf ? " auf" : ""),
           "aria-expanded": auf ? "true" : "false",
-          title: offenBetrag > 0.005 ? euro(m.bezahlt) + " bezahlt · " + euro(offenBetrag) + " offen" : "alles bezahlt" }, [
+          title: offenBetrag > 0.005 ? euro(m.bezahlt) + " bezahlt · " + euro(offenBetrag) + " offen" : "nichts offen" }, [
           h("span", { class: "rg-monat-titel", text: m.titel }),
           h("small", { text: m.zeilen.length + (m.zeilen.length === 1 ? " Rechnung · " : " Rechnungen · ") + euro(m.summe) }),
           h("i", { class: "rg-monatstrich" + (offenBetrag > 0.005 ? "" : " voll"), "aria-hidden": "true" },
@@ -4326,15 +4341,19 @@ window.Mitglieder = (function () {
   // ihr verloren - also merken, welche Rechnung den Stempel aufgedrueckt
   // bekommt, und das beim Zeichnen setzen.
   var frischGestempelt = null;
+  function stempelFrisch(rg) {
+    frischGestempelt = rg.id;
+    setTimeout(function () { if (frischGestempelt === rg.id) frischGestempelt = null; }, 1500);
+  }
   function rechnungVerlaufZeile(rg, wahl) {
     var zeile = h("div", {});
     function neu() {
       leeren(zeile);
-      var bez = rechnungBezahlt(rg);
-      zeile.className = "rg-zeile " + (bez ? "bezahlt" : "offen") + (wahl && wahl.an(rg) ? " gewaehlt" : "");
+      var bez = rechnungBezahlt(rg), weg = rechnungEntfallen(rg);
+      zeile.className = "rg-zeile " + (weg ? "entfallen" : bez ? "bezahlt" : "offen") + (wahl && wahl.an(rg) ? " gewaehlt" : "");
       var alter = Math.floor((new Date() - new Date(rg.datum)) / 86400000);
       var gehalten = !!(rg.felder && rg.felder.offen_gehalten);
-      var stand = rg.gezahlt_am ? "bezahlt " + new Date(rg.gezahlt_am).toLocaleDateString("de-DE")
+      var stand = weg ? "entfällt" : rg.gezahlt_am ? "bezahlt " + new Date(rg.gezahlt_am).toLocaleDateString("de-DE")
         : bez ? "bezahlt"
         : (gehalten ? "zurückgestellt" : "offen") + (alter > 0 ? " · " + alter + (alter === 1 ? " Tag" : " Tage") : "");
       var kopf = [];
@@ -4350,19 +4369,34 @@ window.Mitglieder = (function () {
       // gelegt, war keins von beiden mehr lesbar (Fassung 352, Pane).
       var gz = rg.gezahlt_am ? new Date(rg.gezahlt_am) : null;
       kopf.push(h("span", { class: "rg-betrag" }, [h("b", { text: euro(rg.betrag || 0) }),
-        h("small", { class: "rg-stand " + (bez ? "gut nur-vorlesen" : "warte"), text: stand }),
+        h("small", { class: "rg-stand " + (bez ? "gut nur-vorlesen" : weg ? "nur-vorlesen" : "warte"), text: stand }),
+        weg ? h("span", { class: "rg-stempel weg" + (frischGestempelt && frischGestempelt === rg.id ? " frisch" : ""), "aria-hidden": "true", text: "Entfällt" }) : null,
         bez ? h("span", { class: "rg-stempel" + (frischGestempelt && frischGestempelt === rg.id ? " frisch" : ""), "aria-hidden": "true",
           text: "Bezahlt" + (gz ? " " + gz.getDate() + "." + (gz.getMonth() + 1) + "." : "") }) : null].filter(Boolean)));
       zeile.appendChild(h("div", { class: "rg-kopf" }, kopf));
-      var weil = bez || gehalten ? "" : offenWeil(rg);
-      if (weil) zeile.appendChild(h("p", { class: "meta rg-weil", text: weil + ". Die Rechnung bleibt offen, bis du „Bezahlt“ tippst." }));
+      var weil = weg ? "" : offenWeil(rg);
+      if (weil) zeile.appendChild(h("p", { class: "meta rg-weil", text: weil + (bez ? ". Kam kein Geld, tippe „Entfällt“."
+        : ". Kommt kein Geld, tippe „Entfällt“.") }));
       var pdf = h("button", { type: "button", class: "rg-knopf", title: "Diese Rechnung noch einmal als PDF laden" },
         [ikone("i-laden"), " PDF"]);
       pdf.addEventListener("click", function () { rechnungNochmal(rg); });
-      var eingang = h("button", { type: "button", class: "rg-knopf" + (bez ? "" : " rg-haupt"),
+      var entfaellt = weil || weg ? h("button", { type: "button", class: "rg-knopf" + (weil && !bez ? " rg-haupt" : ""),
+        title: weg ? "Die Rechnung wartet wieder auf Geld" : "Zu dieser Rechnung kommt kein Geld. Sie bleibt mit ihrer Nummer in der Liste, zählt aber nicht mehr" },
+        [weg ? "Doch offen" : "Entfällt"]) : null;
+      if (entfaellt) entfaellt.addEventListener("click", function () {
+        entfaellt.disabled = true;
+        entfallenSetzen(rg, !weg).then(function (ok) {
+          entfaellt.disabled = false;
+          if (!ok) return;
+          kurzMeldung(weg ? "Rechnung " + rg.nummer + " ist wieder offen." : "Rechnung " + rg.nummer + " entfällt ✓", weg ? "" : "gut");
+          if (!weg) stempelFrisch(rg);
+          neu();
+        });
+      });
+      var eingang = weg ? null : h("button", { type: "button", class: "rg-knopf" + (bez || weil ? "" : " rg-haupt"),
         title: bez ? "Noch kein Geld da: die Rechnung bleibt offen, bis du „Bezahlt“ tippst" : "Das Geld ist da" },
         bez ? ["Zurückstellen"] : [ikone("i-check"), " Bezahlt"]);
-      eingang.addEventListener("click", function () {
+      if (eingang) eingang.addEventListener("click", function () {
         var warOffen = !bez;
         eingang.disabled = true;
         zahlungSetzen(rg, warOffen ? isoTag(new Date()) : null).then(function (ok) {
@@ -4370,20 +4404,17 @@ window.Mitglieder = (function () {
           if (!ok) return;
           kurzMeldung(warOffen ? "Rechnung " + rg.nummer + " ist bezahlt ✓"
             : "Zurückgestellt – bleibt offen, bis du „Bezahlt“ tippst.", warOffen ? "gut" : "");
-          if (warOffen) {
-            frischGestempelt = rg.id;
-            setTimeout(function () { if (frischGestempelt === rg.id) frischGestempelt = null; }, 1500);
-          }
+          if (warOffen) stempelFrisch(rg);
           neu();
         });
       });
       var nummer = h("button", { type: "button", class: "textknopf rg-nummer", text: "Nr. ändern", title: "Rechnungsnummer nachträglich ändern",
         onclick: function () { nummerAendern(rg, zeile); } });
       // Nach 30 Tagen ohne Eingang: ein kurzer Text zum Weiterschicken
-      var erinnern = !bez && alter >= 30 ? h("button", { type: "button", class: "rg-knopf",
+      var erinnern = !bez && !weg && !weil && alter >= 30 ? h("button", { type: "button", class: "rg-knopf",
         title: "Kurze Zahlungserinnerung zum Weiterschicken", onclick: function () { erinnerungTeilen(rg); } },
         [ikone("i-teilen"), " Erinnern"]) : null;
-      zeile.appendChild(h("div", { class: "rg-aktionen" }, [pdf, eingang, erinnern, nummer].filter(Boolean)));
+      zeile.appendChild(h("div", { class: "rg-aktionen" }, [pdf, entfaellt, eingang, erinnern, nummer].filter(Boolean)));
     }
     neu();
     return zeile;
@@ -4457,7 +4488,7 @@ window.Mitglieder = (function () {
       liste.slice().sort(function (x, y) { return (x.datum || "") < (y.datum || "") ? -1 : 1; }).forEach(function (rg) {
         zeilen.push([rg.nummer, rg.datum ? new Date(rg.datum).toLocaleDateString("de-DE") : "", rg.verein || "",
           String(Math.round((Number(rg.betrag) || 0) * 100) / 100).replace(".", ","),
-          rechnungBezahlt(rg) ? "bezahlt" : "offen",
+          rechnungEntfallen(rg) ? "entfallen" : rechnungBezahlt(rg) ? "bezahlt" : "offen",
           rg.gezahlt_am ? new Date(rg.gezahlt_am).toLocaleDateString("de-DE") : "",
           dateiVon[rg.id] || "(alte Fassung, kein PDF)"]);
       });
@@ -4481,7 +4512,7 @@ window.Mitglieder = (function () {
   // Hiess bis Fassung 284 offeneRechnungen - genau wie die Funktion fuer
   // die Startseite weiter unten, die sie ueberschrieb.
   function rechnungenOffenSumme(liste) {
-    var offen = (liste || []).filter(function (rg) { return !rechnungBezahlt(rg); });
+    var offen = (liste || []).filter(rechnungOffen);
     var summe = 0, aeltester = null;
     offen.forEach(function (rg) {
       summe += Number(rg.betrag) || 0;
@@ -4491,6 +4522,23 @@ window.Mitglieder = (function () {
     return { zeilen: offen, summe: summe,
              tage: aeltester ? Math.floor((new Date() - aeltester) / 86400000) : 0 };
   }
+  // "Entfaellt" und zurueck. War sie (faelschlich) bezahlt, gehen Datum
+  // und Haken mit weg - sonst stuende das Spiel weiter im Archiv.
+  function entfallenSetzen(rg, an) {
+    var f = Object.assign({}, rg.felder || {}), warBezahlt = rechnungBezahlt(rg);
+    if (an) f.entfallen = isoTag(new Date()); else delete f.entfallen;
+    var aenderung = { felder: f };
+    if (an && rg.gezahlt_am) aenderung.gezahlt_am = null;
+    return speichern(sb.from("rechnungen").update(aenderung).eq("id", rg.id)).then(function (r) {
+      if (r && r.error) { meldung(fehlerText(r.error), "warn"); return false; }
+      rg.felder = f;
+      if (an && rg.gezahlt_am) rg.gezahlt_am = null;
+      rechnungenVergessen();
+      if (an && warBezahlt) bezahltMarken((rg.kennungen || []).map(function (k) { return { kennung: k, bezahlt: null }; }));
+      rechnungsstandLaden();
+      return true;
+    });
+  }
   function zahlungSetzen(rg, datum) {
     // Von Hand zurueckgestellt heisst: bleibt offen, auch nach dem Spiel
     // (nachSpielBezahlen). Von Hand bezahlt hebt das wieder auf.
@@ -4499,6 +4547,9 @@ window.Mitglieder = (function () {
       if (datum) delete f.offen_gehalten; else f.offen_gehalten = true;
       aenderung.felder = f;
     }
+    // Kam doch noch Geld, gilt "Entfaellt" nicht mehr - sonst kaeme es beim
+    // Zurueckstellen wieder zum Vorschein
+    if (f.entfallen) { delete f.entfallen; aenderung.felder = f; }
     return speichern(sb.from("rechnungen").update(aenderung).eq("id", rg.id))
       .then(function (r) {
         if (r && r.error) {
@@ -5509,7 +5560,9 @@ window.Mitglieder = (function () {
   function rechnungZu(kennung) {
     var treffer = null;
     (rechnungListe || []).forEach(function (rg) {
-      if ((rg.kennungen || []).indexOf(kennung) >= 0) treffer = rg;
+      // Eine entfallene belegt ihr Spiel nicht mehr: findet es doch noch
+      // statt, bekommt es eine neue.
+      if (!rechnungEntfallen(rg) && (rg.kennungen || []).indexOf(kennung) >= 0) treffer = rg;
     });
     return treffer;
   }
@@ -6914,7 +6967,7 @@ window.Mitglieder = (function () {
       kost[d.getMonth()] += fahrtkosten(e) + (e.verpflegung || 0) + (e.auslagen || 0);
     });
     (rechnungListe || []).forEach(function (rg) {
-      if (rechnungBezahlt(rg) || String(rg.datum || "").slice(0, 4) !== ueberblickJahr) return;
+      if (!rechnungOffen(rg) || String(rg.datum || "").slice(0, 4) !== ueberblickJahr) return;
       offen[new Date(rg.datum).getMonth()] += Number(rg.betrag) || 0;
     });
     var groesst = Math.max.apply(null, ein.concat(kost, [1]));
@@ -7221,7 +7274,7 @@ window.Mitglieder = (function () {
     var drin = {};
     (spiele || []).forEach(function (sp) { drin[sp.kennung] = 1; });
     return rechnungListe.filter(function (rg) {
-      if (rechnungBezahlt(rg)) return false;
+      if (!rechnungOffen(rg)) return false;
       if ((rg.kennungen || []).some(function (k) { return drin[k]; })) return false;
       return !gewaehlteSaison || saisonAus(rg.datum) === gewaehlteSaison;
     });
@@ -7383,6 +7436,7 @@ window.Mitglieder = (function () {
       if (!inhalt || !inhalt.isConnected) return;
       var drin = {};
       (geschrieben || []).forEach(function (rg) {
+        if (rechnungEntfallen(rg)) return;
         (rg.kennungen || []).forEach(function (k2) { drin[k2] = 1; drin[echteKennung(k2)] = 1; });
       });
       aufRechnung = drin;
@@ -7601,14 +7655,14 @@ window.Mitglieder = (function () {
         h("span", {}, [h("b", { text: "Rechnungen" }), h("small", { text: rechnungListe === null ? "…"
           : !rgAlle.length ? "noch keine"
           : rgOffen.zeilen.length ? rgOffen.zeilen.length + " offen · " + euro(rgOffen.summe)
-          : rgAlle.length + " · alle bezahlt" })]),
+          : rgAlle.length + (rgAlle.some(rechnungEntfallen) ? " · nichts offen" : " · alle bezahlt") })]),
         h("small", { "aria-hidden": "true", text: "›" })])]));
     var wartet = warteBanner();
     if (wartet) inhalt.appendChild(wartet);
     // In der Stufe "Geld" geht es um Rechnungen, nicht um Spiele: hier
     // stehen sie mit "Bezahlt" daneben. Die Spiele darauf folgen darunter.
     if ((nurUnterwegs || nurUnbezahlt) && rechnungListe && !abrechnungPanel) {
-      var offeneRg = rechnungListe.filter(function (rg) { return !rechnungBezahlt(rg); })
+      var offeneRg = rechnungListe.filter(rechnungOffen)
         .sort(function (x, y) { return (x.datum || "") < (y.datum || "") ? -1 : 1; });
       if (offeneRg.length) {
         var rgk = h("div", { class: "karte rg-karte rg-offenblock" }, [
@@ -8713,7 +8767,7 @@ window.Mitglieder = (function () {
           var grenze = Date.now() - (tage || 30) * 86400000;
           zahlungNachtragen(liste);
           return (liste || []).filter(function (rg) {
-            if (!rg.datum || rechnungBezahlt(rg)) return false;
+            if (!rg.datum || !rechnungOffen(rg)) return false;
             return new Date(rg.datum).getTime() <= grenze;
           }).map(function (rg) {
             return { nummer: rg.nummer, betrag: Number(rg.betrag) || 0, datum: rg.datum };
@@ -16604,7 +16658,7 @@ window.Mitglieder = (function () {
     gebuehrenUebersicht: gebuehrenUebersicht,
     netto: netto, nettoSpiel: nettoSpiel, uebergreifendZeigen: uebergreifendZeigen,
     doppelteGruppen: doppelteGruppen, gespielt: gespielt, gruppenSchluessel: gruppenSchluessel,
-    rechnungBezahlt: rechnungBezahlt, rechnungenOffenSumme: rechnungenOffenSumme,
+    rechnungBezahlt: rechnungBezahlt, rechnungOffen: rechnungOffen, rechnungEntfallen: rechnungEntfallen, rechnungZu: rechnungZu, rechnungenOffenSumme: rechnungenOffenSumme,
     fehlendeHaken: fehlendeHaken, hakenAusCache: hakenAusCache, rechnungenLaden: rechnungenLaden,
     nachDemSpiel: nachDemSpiel, wegBand: wegBand, rgBaubar: rgBaubar,
     rechnungenVergessen: rechnungenVergessen,

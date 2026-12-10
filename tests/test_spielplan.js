@@ -1568,6 +1568,25 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
     "Stempelheft: nach dem ersten Spiel, dann mit kommendem Spiel, dann nach Ort");
   gleich(heft[0].erste, jetzt - 900 * h, "Stempelheft: das erste Spiel zaehlt");
   gleich(heft.filter(function (x) { return !x.bekannt; }).map(function (x) { return x.name; }).join(), "Fremd", "Stempelheft: Halle ohne eigene Seite");
+
+  // Fassung 358: Kabinentuer und Strichliste
+  function schrift(t) { var l = E.buchstaben(t); return l && l.map(function (b) { return b[0] + (b[1].length || ""); }).join(""); }
+  gleich(schrift("Jörg Müller-Voß"), "JO1RG MU1LLER-VOSS", "Handschrift: Umlaute als Punkte, ß als SS");
+  gleich(schrift("Łukasz Żółć"), "ŁUKASZ Z1O1ŁC1", "Handschrift: polnische Zeichen bleiben");
+  gleich(schrift("Çağdaş Işık"), "C1AG1DAS1 IS1IK", "Handschrift: tuerkische Zeichen bleiben");
+  gleich(E.buchstaben("Иван"), null, "Handschrift: fremde Schrift faellt auf die gewoehnliche zurueck");
+  gleich(E.buchstaben(""), null, "Handschrift: leer");
+  gleich(E.zweiZeilen("Jörg Müller").join("|"), "Jörg Müller", "Klebeband: kurzer Name in einer Zeile");
+  gleich(E.zweiZeilen("Maximilian von Schmidt-Berghoff").join("|"), "Maximilian von|Schmidt-Berghoff", "Klebeband: langer Name auf zwei Zeilen");
+  gleich(E.zweiZeilen("Donaudampfschifffahrtsgesell").length, 1, "Klebeband: langer Name ohne Leerzeichen");
+  function tafelZeilen(jetzt, vor, monat) { return E.strichMonate(jetzt, vor, monat).map(function (z) { return z.m + ":" + z.n + (z.vor === null ? "" : "/" + z.vor); }).join(" "); }
+  var diese = [0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 4, 1], letzte = [3, 2, 1, 1, 0, 0, 0, 1, 3, 4, 5, 3];
+  gleich(tafelZeilen(diese, letzte, 12), "8:1/1 9:2/3 10:0/4 11:4/5 12:1/3", "Strichliste: August bis zum laufenden Monat");
+  gleich(tafelZeilen(diese, null, 2), "8:1 9:2 10:0 11:4 12:1 1:0 2:0", "Strichliste: ohne Vorsaison, ueber den Jahreswechsel");
+  gleich(tafelZeilen([1, 0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 0], null, 7).split(" ").length, 10, "Strichliste: in der Sommerpause die ganze Saison");
+  gleich(tafelZeilen([0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0], null, 8), "7:2 8:1", "Strichliste: Juli nur, wenn dort gepfiffen wurde");
+  gleich(tafelZeilen([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], letzte, 9), "", "Strichliste: noch kein Spiel, keine Tafel");
+  gleich(tafelZeilen(undefined, letzte, 9), "", "Strichliste: alte Daten ohne Monate der Saison");
 })();
 
 console.log("Alle Pruefungen bestanden.");
