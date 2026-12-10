@@ -1757,6 +1757,113 @@ def tabelle_schreiben(pfad, zeilen):
     return True
 
 
+# ------------------------------------------------------ Kalender-Ablage
+#
+# Ein Kalenderabo kann sich nicht anmelden: die Datei liegt offen und ist nur
+# durch ihren unratbaren Namen geschuetzt. Bis Fassung 362 lag sie in
+# docs/feeds/ - in einem oeffentlichen Repository steht aber jeder Dateiname
+# in der Liste, und im Kalender der Name des Kollegen. Der Speicher von
+# Supabase gibt eine Datei nur heraus, wenn man ihren Namen kennt: eine Liste
+# bekaeme man erst mit einer Regel auf storage.objects, und fuer diesen
+# Bucket gibt es keine. Nie eine anlegen, und hier keine Namen ausgeben - das
+# Protokoll der Laeufe ist oeffentlich.
+KALENDER_ABLAGE = "kalender"
+
+
+def kalender_datei(zweck):
+    """Name der Kalenderdatei. Dieselbe Rechnung steht als feedMarke() in
+    docs/app.js; die Pruefwerte stehen in beiden Tests."""
+    return tresor.marke(SCHLUESSEL, "kalender:" + zweck) + ".ics"
+
+
+def _ablage(methode, pfad, daten=None, kopf=None):
+    url = os.environ.get("SUPABASE_URL", "").strip()
+    schluessel = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    kopf = dict({"apikey": schluessel, "Authorization": "Bearer " + schluessel}, **(kopf or {}))
+    if isinstance(daten, dict):
+        daten = json.dumps(daten).encode("utf-8")
+        kopf["Content-Type"] = "application/json"
+    letzter = None
+    for versuch in range(3):
+        if versuch:
+            time.sleep(2 * versuch)
+        try:
+            anfrage = urllib.request.Request(url.rstrip("/") + "/storage/v1/" + pfad,
+                                             method=methode, data=daten, headers=kopf)
+            with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+                return json.loads(antwort.read().decode("utf-8") or "null")
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429:
+                raise
+            letzter = e
+        except OSError as e:
+            letzter = e
+    raise letzter
+
+
+def kalender_ablegen(dateien):
+    """Legt die Kalender ab, {Dateiname: Inhalt}. Hochgeladen wird nur, was
+    sich geaendert hat, und was nicht mehr dazugehoert, verschwindet.
+
+    Den Ablageort legt der erste Lauf selbst an. Gibt (geaendert, entfernt)
+    zurueck, None ohne Zugang."""
+    if not os.environ.get("SUPABASE_URL", "").strip() or not os.environ.get("SUPABASE_SERVICE_KEY", "").strip():
+        return None
+    try:
+        _ablage("GET", "bucket/" + KALENDER_ABLAGE)
+    except urllib.error.HTTPError as e:
+        if e.code not in (400, 404):
+            raise
+        _ablage("POST", "bucket", {"id": KALENDER_ABLAGE, "name": KALENDER_ABLAGE, "public": True})
+    da = {}
+    while True:
+        seite = _ablage("POST", "object/list/" + KALENDER_ABLAGE, {
+            "prefix": "", "limit": 1000, "offset": len(da), "sortBy": {"column": "name", "order": "asc"}}) or []
+        for z in seite:
+            da[z["name"]] = str((z.get("metadata") or {}).get("eTag") or "").strip('"')
+        if len(seite) < 1000:
+            break
+    geaendert = 0
+    for name, inhalt in sorted(dateien.items()):
+        roh = inhalt.encode("utf-8")
+        if da.get(name) == hashlib.md5(roh).hexdigest():
+            continue
+        _ablage("POST", "object/%s/%s" % (KALENDER_ABLAGE, name), roh, {
+            "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "max-age=300", "x-upsert": "true"})
+        geaendert += 1
+    weg = sorted(n for n in da if n not in dateien)
+    if weg:
+        _ablage("DELETE", "object/" + KALENDER_ABLAGE, {"prefixes": weg})
+    return geaendert, len(weg)
+
+
+def kalender_veroeffentlichen(dateien):
+    """Wie kalender_ablegen(), aber ohne den Lauf abzubrechen: App und Push
+    sollen weiterlaufen. Ein Kalender, der still stehenbleibt, schickt
+    jemanden zur falschen Zeit in die Halle - deshalb entsteht eine
+    kalender_alarm.txt, aus der der Workflow ein Issue macht."""
+    try:
+        ergebnis = kalender_ablegen(dateien)
+    except Exception as e:
+        grund = str(e)[:160]
+        if isinstance(e, urllib.error.HTTPError):
+            try:
+                grund += " " + e.read().decode("utf-8", "replace")[:200]
+            except Exception:
+                pass
+        grund = re.sub(r"[0-9a-f]{32}", "<Name>", grund)
+        print("  ! Kalender nicht abgelegt: %s" % grund, file=sys.stderr)
+        with open(os.path.join(BASIS, "kalender_alarm.txt"), "w", encoding="utf-8") as f:
+            f.write("Kalender lassen sich nicht ablegen\n\nDie abonnierten Kalender bleiben auf dem alten Stand, "
+                    "bis es wieder geht. Die App selbst ist nicht betroffen.\n\nGrund: %s\n" % grund)
+        return False
+    if ergebnis is None:
+        return False
+    text = "%d Kalender in der Ablage, %d geaendert, %d entfernt" % (len(dateien), ergebnis[0], ergebnis[1])
+    print(("::notice title=Kalender::" if os.environ.get("GITHUB_ACTIONS") else "") + text)
+    return True
+
+
 # --------------------------------------------------- Kennungs-Registratur
 
 def kennungen_laden(cfg, historie):
@@ -3072,7 +3179,7 @@ def main():
 
     # Feeds, die es nicht mehr gibt, entfernen - sonst bleiben veraltete
     # Kalender fuer Leute stehen, die gar nicht mehr eingeteilt werden.
-    gewollt = ({feed_name(p["slug"], p["slug"]) for p in personen} | {feed_name("alle", "alle")}
+    gewollt = ({feed_name(p["slug"], p["slug"]) for p in personen}
                | {feed_name("familie:" + p["slug"], p["slug"] + "-familie") for p in personen})
     for datei in os.listdir(feeds):
         if datei.endswith(".ics") and datei not in gewollt:
@@ -3080,11 +3187,12 @@ def main():
 
     muster = cfg.get("kalender_name_muster", "Einteilungen – {name}")
     wuensche = kalender_einstellungen(cfg)
+    ablage = {}
     for p in personen:
+        eigener = baue_ics(p["termine"], muster.format(name=p["name"]), cfg, stand, wuensche.get(p["slug"]))
         with open(os.path.join(feeds, feed_name(p["slug"], p["slug"])), "w",
                   encoding="utf-8", newline="") as f:
-            f.write(baue_ics(p["termine"], muster.format(name=p["name"]), cfg, stand,
-                             wuensche.get(p["slug"])))
+            f.write(eigener)
         # Fuer die Familie (Fassung 324): nur wann und wo - keine Liga,
         # keine Paarung, kein Gespann, keine Aenderungstexte (die nennen
         # Namen), keine Erinnerungen. Eigene UIDs, damit ein Kalender, der
@@ -3101,26 +3209,18 @@ def main():
                 (" in " + t["halle_name"]) if t.get("halle_name") else "")
             familie.append(k)
         vorname = (p["name"].split(",")[1] if "," in p["name"] else p["name"]).strip().split(" ")[0]
+        fuer_familie = baue_ics(familie, "Schiri-Termine von %s" % vorname, cfg, stand,
+                                dict(KALENDER_STANDARD, alarme=[], beginn="treffpunkt"))
         with open(os.path.join(feeds, feed_name("familie:" + p["slug"], p["slug"] + "-familie")), "w",
                   encoding="utf-8", newline="") as f:
-            f.write(baue_ics(familie, "Schiri-Termine von %s" % vorname, cfg, stand,
-                             dict(KALENDER_STANDARD, alarme=[], beginn="treffpunkt")))
-
-    # Gesamtkalender: jedes Spiel einmal, ohne Rollenbezug
-    gesamt, gesehen = [], set()
-    for p in personen:
-        for t in p["termine"]:
-            if t["kennung"] in gesehen:
-                continue
-            gesehen.add(t["kennung"])
-            kopie = dict(t)
-            kopie["uid"] = hashlib.sha1(t["kennung"].encode("utf-8")).hexdigest() + "@esrw.de"
-            kopie["titel"] = "%s · %s" % (t["liga"], t["paarung"]) if t["liga"] else t["paarung"]
-            kopie["sequence"] = 0
-            gesamt.append(kopie)
-    gesamt.sort(key=lambda t: t["treffpunkt"])
-    with open(os.path.join(feeds, feed_name("alle", "alle")), "w", encoding="utf-8", newline="") as f:
-        f.write(baue_ics(gesamt, "Alle Spiele (ESRW)", cfg, stand))
+            f.write(fuer_familie)
+        if SCHLUESSEL:
+            ablage[kalender_datei(p["slug"])] = eigener
+            ablage[kalender_datei("familie:" + p["slug"])] = fuer_familie
+    # Einen Kalender mit den Spielen aller Kollegen gibt es seit Fassung 363
+    # nicht mehr, auch nicht unter unratbarem Namen (Vorgabe des Betreibers).
+    if ablage:
+        kalender_veroeffentlichen(ablage)
 
     name_von = {p["schluessel"]: p["name"] for p in personen}
     slug_von_schl = {p["schluessel"]: p["slug"] for p in personen}

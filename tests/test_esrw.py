@@ -2459,6 +2459,69 @@ def test_abgesetzt():
         if alt[1] is not None: os.environ["SUPABASE_SERVICE_KEY"] = alt[1]
 
 
+def test_kalender_ablage():
+    """Fassung 363: die Kalender liegen bei Supabase, nicht mehr lesbar im
+    Repository. Gespielt gegen einen nachgestellten Speicher."""
+    print("\nKalender-Ablage")
+    import base64
+    import hashlib
+    import urllib.error
+    alt_schluessel, alt_ablage = E.SCHLUESSEL, E._ablage
+    alt_umgebung = {k: os.environ.get(k) for k in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY")}
+    try:
+        E.SCHLUESSEL = base64.b64decode("UFJPQkUtU0NITFVFU1NFTC0zMi1CWVRFUy1MQU5HISE=")
+        # Dieselben Werte stehen in test_spielplan.js - rechnen beide Seiten
+        # verschieden, zeigt die App auf einen Kalender, den es nicht gibt.
+        pruefe(E.kalender_datei("probe-person") == "24e510a1c0cc0f35f5ed4f31e4afce22.ics", "Name der Kalenderdatei")
+        pruefe(E.kalender_datei("familie:probe-person") == "26e65bd417960b8cbdea2b45e7a1642f.ics", "Name des Familienkalenders")
+
+        for k in alt_umgebung:
+            os.environ.pop(k, None)
+        pruefe(E.kalender_ablegen({"a.ics": "x"}) is None, "ohne Zugang passiert nichts")
+        os.environ["SUPABASE_URL"] = "https://beispiel.invalid"
+        os.environ["SUPABASE_SERVICE_KEY"] = "x"
+        speicher, stand = {}, {"bucket": False}
+
+        def nachgestellt(methode, pfad, daten=None, kopf=None):
+            if pfad == "bucket/kalender" and not stand["bucket"]:
+                raise urllib.error.HTTPError(pfad, 404, "fehlt", {}, None)
+            if pfad == "bucket":
+                stand["bucket"] = daten["public"] is True
+            elif pfad.startswith("object/list/"):
+                namen = sorted(speicher)[daten["offset"]:daten["offset"] + daten["limit"]]
+                return [{"name": n, "metadata": {"eTag": '"%s"' % hashlib.md5(speicher[n]).hexdigest()}} for n in namen]
+            elif methode == "POST":
+                speicher[pfad.split("/")[-1]] = daten
+            elif methode == "DELETE":
+                for n in daten["prefixes"]:
+                    speicher.pop(n)
+            return None
+
+        E._ablage = nachgestellt
+        pruefe(E.kalender_ablegen({"a.ics": "eins", "b.ics": "zwei"}) == (2, 0) and stand["bucket"],
+               "der erste Lauf legt den Ort an und laedt alles hoch")
+        pruefe(E.kalender_ablegen({"a.ics": "eins", "b.ics": "zwei"}) == (0, 0), "unveraendert wird nichts hochgeladen")
+        pruefe(E.kalender_ablegen({"a.ics": "neu", "c.ics": "drei"}) == (2, 1) and sorted(speicher) == ["a.ics", "c.ics"],
+               "Geaendertes kommt, Ueberzaehliges geht")
+        viele = {"%04d.ics" % i: str(i) for i in range(1203)}
+        pruefe(E.kalender_ablegen(viele) == (1203, 2) and E.kalender_ablegen(viele) == (0, 0),
+               "mehr als tausend Dateien: die Liste kommt in Seiten")
+    finally:
+        E.SCHLUESSEL, E._ablage = alt_schluessel, alt_ablage
+        for k, w in alt_umgebung.items():
+            os.environ.pop(k, None)
+            if w is not None:
+                os.environ[k] = w
+    wurzel = os.path.dirname(HIER)
+    with open(os.path.join(wurzel, "supabase", "schema.sql"), encoding="utf-8") as f:
+        regeln = re.findall(r"create policy [^;]*on storage\.objects[^;]*;", f.read())
+    pruefe(len(regeln) >= 9 and all(re.search(r"bucket_id = '(belege|dokumente|rueckmeldungen)'", r) for r in regeln),
+           "keine Regel, mit der sich die Kalender auflisten lassen", "(%d Regeln)" % len(regeln))
+    with open(os.path.join(wurzel, "esrw_ical.py"), encoding="utf-8") as f:
+        quelle = f.read()
+    pruefe('feed_name("alle"' not in quelle and "Alle Spiele (ESRW)" not in quelle, "kein Kalender mit den Spielen aller")
+
+
 def test_schema_stand():
     """Fassung 353: Datenbank, schema.sql und App muessen denselben Stand
     nennen - sonst meldet der Adminbereich einen Rueckstand, den es nicht
@@ -2652,7 +2715,7 @@ def main():
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
                  test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
-                 test_schema_stand, test_probe_zeile, test_portal):
+                 test_schema_stand, test_probe_zeile, test_portal, test_kalender_ablage):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

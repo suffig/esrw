@@ -135,6 +135,24 @@ jobs:
             echo "Issue ist schon offen."
           fi
 
+      # Seit Fassung 363 liegen die abonnierten Kalender bei Supabase. Bleibt
+      # die Ablage haengen, stehen dort alte Zeiten, und niemand merkt es.
+      - name: Bei haengenden Kalendern ein Issue anlegen
+        if: hashFiles('kalender_alarm.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITEL=$(head -n 1 kalender_alarm.txt)
+          tail -n +2 kalender_alarm.txt > krumpf.txt
+          gh label create kalender --color d93f0b --description "Kalender-Ablage haengt" 2>/dev/null || true
+          OFFEN=$(gh issue list --label kalender --state open --limit 1 --json number --jq 'length')
+          if [ "$OFFEN" = "0" ]; then
+            gh issue create --title "$TITEL" --body-file krumpf.txt --label kalender \
+              || gh issue create --title "$TITEL" --body-file krumpf.txt
+          else
+            echo "Issue ist schon offen."
+          fi
+
       # Montags ein Bericht an den Betreiber (Fassung 337): neue Konten,
       # offene Freischaltungen, Fehler, Speicher, Sicherung - als Issue,
       # GitHub mailt es. Der Titel traegt die Kalenderwoche; steht er
@@ -188,7 +206,15 @@ jobs:
             echo "Keine Aenderungen."
           else
             git commit -m "Einteilungen aktualisiert ($(TZ=Europe/Berlin date +'%d.%m.%Y %H:%M'))"
-            git push
+            # Erscheint waehrend des Laufs eine neue Fassung, lehnt GitHub den
+            # Push ab - bis Fassung 362 war der Lauf damit gescheitert. Jetzt
+            # kommt sie darunter. "theirs" ist beim Rebase der eigene Commit:
+            # bei erzeugten Dateien gilt dieser Lauf, er ist der juengere.
+            for versuch in 1 2 3; do
+              if git push; then exit 0; fi
+              git pull --rebase -X theirs || { git rebase --abort; exit 1; }
+            done
+            exit 1
           fi
 
       # continue-on-error haelt die Feeds am Leben, macht den Fehler aber
