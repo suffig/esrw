@@ -13,11 +13,11 @@ GitHub Actions läuft.
 | Mitgliederbereich | `docs/mitglieder.js` | Konto, Abrechnung, Rechnung, Info, Notizen, Admin |
 | Rechnung | `docs/rechnung.js` | PDF der Gebührenabrechnung (eigener PDF-Schreiber) |
 | Scanner | `docs/scanner.js` | Dokumentenscanner (Kamera, Ecken, Entzerren, Filter), erst beim ersten Scan geladen |
-| Portal | `docs/portal.js` | Alle Spiele des Verbands, Kollegen geben sich frei (seit 359, **startet abgeschaltet, nur Admins**) – erst beim Öffnen von `#portal` geladen |
+| Portal | `docs/portal.js` | Alle Spiele von EHV und DEB, Kollegen geben sich frei (seit 359, DEB seit 360, **startet abgeschaltet, nur Admins**) – erst beim Öffnen von `#portal` geladen |
 | Offline | `docs/sw.js` | Service Worker, netz-zuerst |
 | Anleitung | `docs/tutorial/index.html` | www.esrw.app/tutorial – eigene Seite, Kapitel als `<section>`, Pflegehinweise im Kopf. Knopfnamen wie in der App: wer einen umbenennt, ändert ihn hier mit |
 | Einteilungen holen | `esrw_ical.py` | esrw.de auslesen, Feeds, `daten.json`, Protokoll |
-| Spielplan des Verbands | `spielplan_holen.mjs`, `spielplan_portal.py` | ehv-nrw.de ablesen (Workflow `spielplan.yml`), nach `portal_spiele` schreiben |
+| Spielpläne der Verbände | `spielplan_holen.mjs`, `spielplan_portal.py` | ehv-nrw.de und deb-online.live ablesen (Workflow `spielplan.yml`, viermal am Tag), nach `portal_spiele` und `portal_aenderungen` schreiben |
 | Push | `push_senden.py` | Web Push über den Workflow |
 | Tresor | `tresor.py` | AES-256-GCM für die Daten in `docs/` |
 | Datenbank | `supabase/schema.sql` | Tabellen und Zugriffsregeln, fortlaufend v1…vN |
@@ -305,19 +305,29 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   braucht `enable row level security` und eine Regel, die sagt, wer
   lesen darf: nur ich / nur freigeschaltet / (selten) anon.
 
-## Portal (Fassung 359)
+## Portal (Fassung 359/360)
 
 * Schalter `portal` in `funktionen`, von Haus aus aus. Aus heißt: nur
-  `ist_admin()` liest die vier Tabellen `portal_*`, auch wer das Recht
+  `ist_admin()` liest die Tabellen `portal_*`, auch wer das Recht
   `portal` hat, sieht nichts. `portal_sichtbar()` und `portal_fuehren()`
   (v83) entscheiden, `portalRolle()` in `mitglieder.js` zeigt nur an –
   beide müssen dasselbe sagen. Schalten darf ihn nur der Betreiber.
+* Der DEB hat einen zweiten Schalter, `portal_deb` (v84,
+  `portal_deb_sichtbar()`); er wirkt nur zusammen mit `portal`.
 * Die Ligaseiten zeichnen den Spielplan im Browser mit einem Baustein von
   hockeydata. Der Schlüssel dafür steht im Seitentext und gehört dem
   Verband: **nicht selbst benutzen**, die Seiten werden geöffnet wie von
   einem Besucher.
 * Leer ist nicht „keine Spiele“: eine leere oder halbe Liste streicht nie
   etwas (`verschwunden()`).
+* Läuft ein Spiel oder ist es vorbei, lässt der DEB Uhrzeit und Halle
+  weg. `ergaenzt()` behält dann, was schon bekannt war – sonst stünde
+  jeden Abend eine „Verlegung“ da, die keine ist.
+* Wird ein Spiel verlegt, gilt eine frühere Antwort nicht mehr
+  (`ueberholt()` in `portal.js`): sie zählt nicht als „kann“ und die
+  Person wird noch einmal gefragt.
+* Die Ligennamen aus `deb_liga()` müssen `debStufe()` (`mitglieder.js`)
+  und `altersklasse()` (`portal.js`) verstehen – der Test prüft beides.
 * Verband und esrw.de haben keine gemeinsame Nummer. `zuordnen()` in
   `portal.js` bringt sie über Tag, Altersklasse und Vereinswörter
   zusammen; ein Fall, der einmal falsch lag, gehört in den

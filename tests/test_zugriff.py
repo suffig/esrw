@@ -24,7 +24,7 @@ KONTEN = {  # Name -> (Kennung, admin, freigeschaltet, Rechte)
     "Kollege": ("00000000-0000-0000-0000-000000000004", False, True, []),
     "Wartend": ("00000000-0000-0000-0000-000000000005", False, False, ["portal"]),
 }
-TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen")
+TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen", "portal_aenderungen")
 
 
 def pruefe(ok, was, mehr=""):
@@ -44,7 +44,7 @@ def main():
         for a in sp.anweisungen(sp.PLATZHALTER):
             db.execute(a)
         sp.einspielen(db, schema)
-        print("Schema v83 laeuft fehlerfrei, auch beim zweiten Mal")
+        print("Schema ab v83 laeuft fehlerfrei, auch beim zweiten Mal")
         v83 = schema[schema.index("-- v83:"):]
         for lauf in ("erneut", "noch einmal"):
             fehler = sp.einspielen(db, v83)
@@ -65,7 +65,9 @@ def main():
                        (uid, name.lower(), name, admin, frei, rechte))
         db.execute("insert into public.portal_spiele (id, liste, liga, beginn, heim) values "
                    "('s1', '/l/', 'U15 RLB', now() + interval '3 days', 'EC Probe'), ('s2', '/l/', 'U15 RLB', now() + interval '4 days', 'EV Muster')")
-        db.execute("insert into public.portal_lauf (id, spiele) values (1, 2)")
+        db.execute("insert into public.portal_spiele (id, liste, liga, beginn, heim, quelle) values ('d1', '/d/', 'DNL III Nord', now() + interval '4 days', 'EV Probe', 'deb')")
+        db.execute("insert into public.portal_lauf (id, spiele) values (1, 2), (2, 1)")
+        db.execute("insert into public.portal_aenderungen (spiel, art, am, quelle) values ('s1', 'neu', now(), 'ehv'), ('d1', 'neu', now(), 'deb')")
         kollege = KONTEN["Kollege"][0]
         db.execute("insert into public.portal_tage (user_id, datum, slug, status) values (%s, current_date + 3, 'kollege', 'kann')", (kollege,))
         db.execute("insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's1', 'kollege', 'kann')", (kollege,))
@@ -91,14 +93,17 @@ def main():
             return aus
 
         melden = "insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's2', %s, 'kann')"
-        for an in (False, True):
+        for an, deb in ((False, False), (False, True), (True, False), (True, True)):
             db.execute("update public.funktionen set aktiv = %s where schluessel = 'portal'", (an,))
-            print("\nPortal " + ("eingeschaltet" if an else "abgeschaltet"))
-            soll = {"Betreiber": [2, 1, 1, 1], "Obmann": [2, 1, 1, 1] if an else [0, 0, 0, 0],
-                    "Mitglied": [2, 1, 0, 0] if an else [0, 0, 0, 0],
+            db.execute("update public.funktionen set aktiv = %s where schluessel = 'portal_deb'", (deb,))
+            print("\nPortal %s, DEB-Spiele %s" % tuple("an" if x else "aus" for x in (an, deb)))
+            # Spiele, Laeufe, Aenderungen: je eins mehr, wer auch den DEB sieht
+            sp_, lf, ae = ((3, 2, 2) if deb else (2, 1, 1)) if an else (0, 0, 0)
+            soll = {"Betreiber": [3, 2, 1, 1, 2], "Obmann": [sp_, lf, 1 if an else 0, 1 if an else 0, ae],
+                    "Mitglied": [sp_, lf, 0, 0, ae],
                     # Eigene Antworten bleiben lesbar, sonst liessen sie sich nicht zuruecknehmen
-                    "Kollege": [2, 1, 1, 1] if an else [0, 0, 1, 1],
-                    "Wartend": [0, 0, 0, 0], None: [0, 0, 0, 0]}
+                    "Kollege": [sp_, lf, 1, 1, ae],
+                    "Wartend": [0] * 5, None: [0] * 5}
             for wer, zahlen in soll.items():
                 pruefe(sieht(wer) == zahlen, "%s sieht %s" % (wer or "Ohne Konto", zahlen), sieht(wer))
             uid = KONTEN["Mitglied"][0]
@@ -106,6 +111,10 @@ def main():
             pruefe((r == 1) if an else bool(f), "ein Mitglied meldet sich " + ("frei" if an else "nicht"), (r, f))
             r, f = als("Betreiber", melden, (KONTEN["Betreiber"][0], "betreiber"))
             pruefe(r == 1, "der Betreiber probiert es aus", (r, f))
+            r, f = als("Mitglied", melden.replace("'s2'", "'d1'"), (uid, "mitglied"))
+            pruefe((r == 1) if an and deb else bool(f), "fuer ein DEB-Spiel " + ("auch" if an and deb else "nicht"), (r, f))
+            r, f = als("Betreiber", melden.replace("'s2'", "'d1'"), (KONTEN["Betreiber"][0], "betreiber"))
+            pruefe(r == 1, "der Betreiber auch dort", (r, f))
             r, f = als("Wartend", melden, (KONTEN["Wartend"][0], "wartend"))
             pruefe(bool(f), "ein nicht freigeschaltetes Konto kann nichts melden", r)
             r, f = als("Mitglied", melden, (kollege, "kollege"))
@@ -120,8 +129,11 @@ def main():
             for wer in ("Mitglied", "Obmann", "Betreiber"):
                 r, f = als(wer, "insert into public.portal_spiele (id, liste, liga, heim) values ('x', '/', 'U9', 'X')")
                 pruefe(bool(f), "%s schreibt nicht in den Spielplan" % wer, r)
-            r, f = als("Obmann", "update public.funktionen set aktiv = not aktiv where schluessel = 'portal'")
-            pruefe(r == 0, "das Portal schaltet nur der Betreiber", (r, f))
+                r, f = als(wer, "insert into public.portal_aenderungen (spiel, art, am, quelle) values ('s2', 'neu', now(), 'ehv')")
+                pruefe(bool(f), "%s erfindet keine Aenderung" % wer, r)
+            for schalter in ("portal", "portal_deb"):
+                r, f = als("Obmann", "update public.funktionen set aktiv = not aktiv where schluessel = '%s'" % schalter)
+                pruefe(r == 0, "%s schaltet nur der Betreiber" % schalter, (r, f))
             r, f = als("Obmann", "update public.funktionen set aktiv = aktiv where schluessel = 'tausch'")
             pruefe(r == 1, "andere Funktionen schaltet auch, wer das Recht hat", (r, f))
             r, f = als("Betreiber", "update public.funktionen set aktiv = aktiv where schluessel = 'portal'")

@@ -1622,6 +1622,44 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
     .sort(Q.ordnen).map(function (x) { return x.heim; }).join(""), "CAB", "Portal: ohne Uhrzeit ans Ende des Tages, ohne Termin ganz ans Ende");
 })();
 
+// Fassung 360: DEB-Spiele, und was mit einer Antwort passiert, wenn das
+// Spiel danach verlegt wird
+(function () {
+  var Q = window.Portal.pruefstand;
+  function v(liga, beginn, heim, gast) { return { id: "x", liga: liga, beginn: beginn + ":00+01:00", heim: heim, gast: gast || "", ort: "Köln, A" }; }
+  function e(liga, beginn, paarung) { return { liga: liga, beginn: beginn + ":00+01:00", paarung: paarung, besetzung: [] }; }
+  pruefe(Q.passung(v("DNL III Nord", "2026-12-12T16:00", "EV Duisburg", "Crocodiles im FTV HH"), e("DNL III", "2026-12-12T16:00", "EV Duisburg - Crocodiles Hamburg")) > 0, "DEB: DNL III, Gast heißt anders");
+  pruefe(Q.passung(v("U17 I Meisterrunde", "2026-12-12T16:30", "Kölner Junghaie", "ESV Kaufbeuren"), e("U17 I", "2026-12-12T16:30", "Kölner Junghaie - ESV Kaufbeuren")) > 0, "DEB: U17 I");
+  gleich(Q.passung(v("DNL I Top", "2026-12-12T17:00", "Krefelder EV 81", "EV Landshut"), e("U17 I", "2026-12-12T16:30", "Krefelder EV - EV Landshut")), 0, "DEB: DNL ist U20, nicht U17");
+  gleich(["DNL II", "Oberliga Nord", "DFEL", "U17 II Quali Nord", "Nationalteam U19", "Deutschland Cup"].map(Q.gruppeVon).join(), "U20,Senioren,Frauen,U17,U19,Andere", "DEB: Altersklassen");
+
+  var antwort = { slug: "anna", status: "kann", notiz: "", geaendert: "2026-12-10T10:00:00Z" };
+  function verlegt(vorher, am, offen) { return { x: [{ art: offen === null ? "angesetzt" : "verlegt", am: am || "2026-12-11T10:00:00Z", vorher_beginn: vorher, vorher_offen: !!offen, vorher_ort: "" }] }; }
+  var s = v("U15 RLB", "2026-12-12T18:00", "EC Probe", "EV Muster");
+  gleich(Q.ueberholt(antwort, s, {}), false, "Antwort gilt: nichts verlegt");
+  gleich(Q.ueberholt(antwort, s, verlegt("2026-12-13T17:00:00+00:00")), true, "Antwort überholt: anderer Tag");
+  gleich(Q.ueberholt(antwort, s, verlegt("2026-12-12T16:30:00+00:00")), false, "Antwort gilt: nur eine halbe Stunde");
+  gleich(Q.ueberholt(antwort, s, verlegt("2026-12-12T10:00:00+00:00")), true, "Antwort überholt: morgens statt abends");
+  gleich(Q.ueberholt(antwort, s, verlegt("2026-12-13T17:00:00+00:00", "2026-12-09T10:00:00Z")), false, "Antwort gilt: kam nach der Verlegung");
+  gleich(Q.ueberholt(antwort, s, verlegt("2026-12-11T23:00:00+00:00", "", true)), false, "Antwort gilt: nur die Uhrzeit kam dazu");
+  gleich(Q.ueberholt(antwort, s, verlegt(null, "", null)), true, "Antwort überholt: hatte noch keinen Termin");
+  var zwei = { x: verlegt("2026-12-12T17:00:00+00:00", "2026-12-11T10:00:00Z").x.concat(verlegt("2026-12-19T17:00:00+00:00", "2026-12-11T15:00:00Z").x) };
+  gleich(Q.ueberholt(antwort, s, zwei), false, "Antwort gilt: hin und wieder zurück");
+
+  var weg = verlegt("2026-12-13T17:00:00+00:00"), tag = {}; tag["2026-12-12"] = [{ slug: "anna", status: "nicht", notiz: "" }];
+  var wer = Q.antworten(s, {}, { x: [antwort, { slug: "bert", status: "kann", notiz: "", geaendert: "2026-12-11T12:00:00Z" }] }, {}, null, weg);
+  gleich(wer.map(function (a) { return a.slug + (a.alt ? "?" : ""); }).join(), "bert,anna?", "wer vor der Verlegung zusagte, steht hinten mit Vermerk");
+  gleich(Q.antworten(s, tag, { x: [antwort] }, {}, null, weg)[0].status, "nicht", "die Antwort zum neuen Tag schlägt die überholte");
+
+  function text(liste, spiel) { return Q.aenderungsText(liste, spiel || s); }
+  gleich(text(weg.x), "Verlegt, vorher So. 13.12. 18:00", "Änderung: verlegt");
+  gleich(text(zwei.x), "Verlegt und wieder zurück", "Änderung: zurückverlegt");
+  gleich(text(verlegt("2026-12-11T23:00:00+00:00", "", null).x.map(function (x) { x.vorher_offen = true; return x; })), "Jetzt mit Uhrzeit", "Änderung: Uhrzeit steht fest");
+  gleich(text([{ art: "neu" }].concat(weg.x)), "Neu im Plan", "Änderung: neu geht vor");
+  gleich(text([{ art: "halle", vorher_ort: "Köln, B" }]), "Andere Halle, vorher Köln, B", "Änderung: Halle");
+  gleich(text([{ art: "abgesagt", vorher_ort: "" }]), "", "Änderung: abgesagt steht schon als Marke da");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

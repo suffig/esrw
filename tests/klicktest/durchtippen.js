@@ -76,6 +76,9 @@
   // Knoepfe ausserhalb des Bildes
   function ansehen() {
     var doc = rahmen.contentDocument, w = rahmen.contentWindow;
+    // Die Spielseite gleitet herein. Mitten darin gemessen, steht alles ein
+    // paar Pixel zu weit rechts (Fassung 360: "Zurueck endet bei 383 px").
+    doc.getAnimations().forEach(function (x) { try { x.finish(); } catch (e) { /* laeuft endlos */ } });
     var toast = doc.getElementById("toast");
     if (toast && /^Fehler/.test(toast.textContent)) { fund("Meldung: " + toast.textContent); toast.textContent = ""; }
     var mist = (doc.body.innerText || "").match(/.{0,40}(\bundefined\b|\bNaN\b|\[object |Invalid Date).{0,40}/);

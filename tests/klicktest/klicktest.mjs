@@ -26,7 +26,7 @@ const ORDNER = path.resolve(process.argv[2] || "");
 const ZIELE = ["#start", "#spielplan", "#kollegen", "#statistik", "#archiv", "#aenderungen", "#karte",
   "#karte/meine", "#mitglieder/abrechnung", "#mitglieder/info", "#mitglieder/notizen", "#mehr",
   "#einstellungen", "#mitfahren", "#regeln", "#rechner", "#spiel/s0", "#spiel/s10",
-  "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#mitglieder/admin", "#start"];
+  "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#mitglieder/admin", "#start"];
 const SCHLIMM = /Uncaught|ReferenceError|TypeError|is not defined|is not a function|Cannot read prop/;
 if (!fs.existsSync(path.join(ORDNER, "index.html"))) {
   console.error("Aufruf: node tests/klicktest/klicktest.mjs <Kopie von docs/, vorbereitet mit attrappe.py>");
@@ -38,7 +38,7 @@ if (!fs.existsSync(path.join(ORDNER, "index.html"))) {
 const APP = fs.readFileSync(path.join(ORDNER, "app.js"), "utf8");
 function schluessel(liste) {
   const block = APP.split(`var ${liste} = [`)[1]; if (!block) throw new Error(`${liste} steht nicht mehr in app.js`);
-  return [...block.split(/\n {2}\];/)[0].matchAll(/^\s*\["([a-z]+)"/gm)].map((m) => m[1]);
+  return [...block.split(/\n {2}\];/)[0].matchAll(/^\s*\["([a-z_]+)"/gm)].map((m) => m[1]);
 }
 const EXTRAS = schluessel("EXTRAS"), FUNKTIONEN = schluessel("FUNKTIONEN");
 const MITGLIED = { name: "Mitglied", konto: true, admin: false, extras: [], funktionen: [] };
@@ -54,7 +54,7 @@ const LAEUFE = [
   [BETREIBER, ["#spielplan", "#archiv", "#aenderungen", "#mitfahren"]],
   [BETREIBER, ["#mitglieder/tausch", "#mitglieder/info", "#mitglieder/notizen", "#mitglieder/profil"]],
   [BETREIBER, ["#mitglieder/frei", "#rechnung/s4", "#halle/sporthalle-nord", "#karte/pucks"]],
-  [BETREIBER, ["#portal"]],
+  [BETREIBER, ["#portal", "#portal/deb"]],
   [BETREIBER, ["#regeln", "#rechner", "#mehr", "#mitteilungen", "#jahr", "#kollege-zwei"]],
   [MITGLIED, ["", "#mitglieder/abrechnung", "#mehr"]],
   [MITGLIED, ["#einstellungen", "#statistik", "#spiel/s10"]],
@@ -112,14 +112,18 @@ async function oeffnen(rolle, opt) {
     // Portal: eins von esrw.de wiedererkannt (s10), eins mit anderer Uhrzeit
     // (s11), ein Turnier, eins ohne Termin, eins abgesagt
     const heute = (stunden) => { const d = new Date(); d.setMinutes(0, 0, 0); return new Date(d.getTime() + stunden * 3600000).toISOString(); };
-    const spiel = (id, stunden, liga, heim, gast, rest) => Object.assign({ id, liste: "/l/", liga, liga_lang: liga, art: "spiel", beginn: stunden === null ? null : heute(stunden), zeit_offen: false,
+    const spiel = (id, stunden, liga, heim, gast, rest) => Object.assign({ id, quelle: "ehv", region: true, liste: "/l/", liga, liga_lang: liga, art: "spiel", beginn: stunden === null ? null : heute(stunden), zeit_offen: false,
       heim, gast, teams: "", ort: "Probestadt, Sporthalle Nord", abgesagt: false, weg: false }, rest);
     const spiele = [spiel("p1", 3, "DNL Division 1", "ESV Beispiel", "EHC Vorlage"), spiel("p2", 218, "U17 Oberliga", "SV Ost", "TuS West"), spiel("p3", 218, "U15 RLB", "EC Probe", "EV Muster"),
       spiel("p4", 220, "U11 LL Lila", "GSC Moers", "", { art: "turnier", teams: "EC Probe, EV Muster" }), spiel("p5", null, "U13 RLB", "EC Alt", "EV Neu"), spiel("p6", 221, "U13 RLB", "EC Alt", "EV Neu", { abgesagt: true })];
     for (let i = 0; i < 70; i++) spiele.push(spiel("q" + i, 240 + i * 8, "U15 LL", "EC Nord " + i, "EV Sued " + i));
+    // DEB: eins bei uns, eins weit weg
+    spiele.push(spiel("d1", 218, "DNL III Nord", "EV Probe", "EC Fern", { quelle: "deb" }), spiel("d2", 219, "Oberliga Süd", "EC Fern", "EV Weit", { quelle: "deb", region: false }));
+    const geaendert = (spiel, quelle, art, stunden) => ({ spiel, quelle, art, am: heute(-3), vorher_beginn: stunden === undefined ? null : heute(stunden), vorher_offen: false, vorher_ort: "Altstadt, Halle 1" });
+    localStorage.setItem("mock_portal_aenderungen", JSON.stringify([geaendert("p3", "ehv", "verlegt", 100), geaendert("p3", "ehv", "halle"), geaendert("q1", "ehv", "neu"), geaendert("d1", "deb", "verlegt", 100)]));
     localStorage.setItem("mock_portal_spiele", JSON.stringify(spiele));
-    localStorage.setItem("mock_portal_lauf", JSON.stringify([{ id: 1, geholt: heute(-5), spiele: spiele.length, listen: 12, leer: ["U15 Turnier"] }]));
-    localStorage.setItem("mock_portal_meldungen", JSON.stringify([{ user_id: "u2", slug: "kollege-zwei", spiel: "p3", status: "kann", notiz: "ab 14 Uhr" }, { user_id: "u3", slug: "dritte-person", spiel: "p3", status: "nicht", notiz: "" }]));
+    localStorage.setItem("mock_portal_lauf", JSON.stringify([{ id: 1, geholt: heute(-5), spiele: spiele.length, listen: 12, leer: ["U15 Turnier"] }, { id: 2, geholt: heute(-60), spiele: 2, listen: 5, leer: [] }]));
+    localStorage.setItem("mock_portal_meldungen", JSON.stringify([{ user_id: "u2", slug: "kollege-zwei", spiel: "p3", status: "kann", notiz: "ab 14 Uhr", geaendert: heute(-48) }, { user_id: "u3", slug: "dritte-person", spiel: "p3", status: "nicht", notiz: "" }]));
     localStorage.setItem("mock_portal_tage", JSON.stringify([{ user_id: "u3", slug: "dritte-person", datum: spiele[1].beginn.slice(0, 10), status: "kann", notiz: "" }]));
     localStorage.setItem("mock_spiel_korrekturen", JSON.stringify([{ kennung: "s2", abgesagt: true }]));
   }, rolle);

@@ -4203,3 +4203,81 @@ create policy "Portal Meldungen loeschen" on public.portal_meldungen for delete 
   using (user_id = auth.uid());
 
 select public.schema_stand_setzen(83);
+
+-- ======================================================================
+-- v84: Portal - DEB-Spiele und was sich geaendert hat
+-- ======================================================================
+--
+-- Der Spielplan kommt jetzt mehrmals am Tag von selbst, aus zwei Quellen:
+-- "ehv" (ehv-nrw.de) und "deb" (deb-online.live). Jeder Lauf vergleicht
+-- mit dem letzten Stand und legt ab, was neu, verlegt oder abgesagt ist.
+--
+-- Die DEB-Spiele haben einen eigenen Schalter: "portal_deb" unter Admin ->
+-- Funktionen. Bis er an ist, sieht sie nur der Betreiber, auch wenn das
+-- Portal selbst schon fuer alle offen ist.
+insert into public.funktionen (schluessel, aktiv) values ('portal_deb', false)
+  on conflict (schluessel) do nothing;
+
+create or replace function public.portal_deb_sichtbar()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.ist_admin() or (public.portal_sichtbar()
+    and coalesce((select aktiv from public.funktionen where schluessel = 'portal_deb'), false));
+$$;
+revoke all on function public.portal_deb_sichtbar() from public, anon;
+grant execute on function public.portal_deb_sichtbar() to authenticated;
+
+-- Wie in v83, jetzt fuer beide Schalter des Portals
+drop policy if exists "Admin schaltet" on public.funktionen;
+drop policy if exists "Admin legt an"  on public.funktionen;
+create policy "Admin schaltet" on public.funktionen for update to authenticated
+  using (public.ist_admin() or (public.darf_recht('funktionen') and schluessel not in ('portal','portal_deb')))
+  with check (public.ist_admin() or (public.darf_recht('funktionen') and schluessel not in ('portal','portal_deb')));
+create policy "Admin legt an"  on public.funktionen for insert to authenticated
+  with check (public.ist_admin() or (public.darf_recht('funktionen') and schluessel not in ('portal','portal_deb')));
+
+alter table public.portal_spiele add column if not exists quelle text not null default 'ehv'
+  check (quelle in ('ehv','deb'));
+-- Der DEB spielt in ganz Deutschland: region heisst, die Halle liegt bei uns
+alter table public.portal_spiele add column if not exists region boolean not null default true;
+create index if not exists portal_spiele_quelle on public.portal_spiele (quelle, beginn);
+drop policy if exists "Portal Spiele lesen" on public.portal_spiele;
+create policy "Portal Spiele lesen" on public.portal_spiele for select to authenticated
+  using ((select public.portal_sichtbar()) and (quelle <> 'deb' or (select public.portal_deb_sichtbar())));
+
+-- Zeile 1: EHV, Zeile 2: DEB
+alter table public.portal_lauf drop constraint if exists portal_lauf_id_check;
+alter table public.portal_lauf add constraint portal_lauf_id_check check (id in (1, 2));
+drop policy if exists "Portal Lauf lesen" on public.portal_lauf;
+create policy "Portal Lauf lesen" on public.portal_lauf for select to authenticated
+  using ((select public.portal_sichtbar()) and (id <> 2 or (select public.portal_deb_sichtbar())));
+
+-- Schreiben darf auch hier nur der Workflow. vorher_*: wie es bis dahin
+-- im Plan stand; wie es jetzt ist, steht am Spiel.
+create table if not exists public.portal_aenderungen (
+  spiel          text not null references public.portal_spiele (id) on delete cascade,
+  art            text not null check (art in ('neu','angesetzt','verlegt','halle','abgesagt','wieder','weg')),
+  am             timestamptz not null,
+  quelle         text not null check (quelle in ('ehv','deb')),
+  vorher_beginn  timestamptz,
+  vorher_offen   boolean not null default false,
+  vorher_ort     text not null default '',
+  primary key (spiel, art, am)
+);
+create index if not exists portal_aenderungen_am on public.portal_aenderungen (quelle, am);
+alter table public.portal_aenderungen enable row level security;
+drop policy if exists "Portal Aenderungen lesen" on public.portal_aenderungen;
+create policy "Portal Aenderungen lesen" on public.portal_aenderungen for select to authenticated
+  using ((select public.portal_sichtbar()) and (quelle <> 'deb' or (select public.portal_deb_sichtbar())));
+
+-- Melden kann man sich nur fuer ein Spiel, das man auch sieht
+drop policy if exists "Portal Meldungen setzen"   on public.portal_meldungen;
+drop policy if exists "Portal Meldungen aendern"  on public.portal_meldungen;
+create policy "Portal Meldungen setzen" on public.portal_meldungen for insert to authenticated
+  with check (user_id = auth.uid() and slug = public.mein_slug() and public.portal_sichtbar()
+    and exists (select 1 from public.portal_spiele s where s.id = portal_meldungen.spiel));
+create policy "Portal Meldungen aendern" on public.portal_meldungen for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and slug = public.mein_slug() and public.portal_sichtbar()
+    and exists (select 1 from public.portal_spiele s where s.id = portal_meldungen.spiel));
+
+select public.schema_stand_setzen(84);

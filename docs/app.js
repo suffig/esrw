@@ -76,7 +76,8 @@
     ["abzeichen", "Abzeichen", "kleine Auszeichnungen aus der Statistik, drei davon im Profil ausstellen. Jeder schaltet sie selbst ein", true],
     // Abgeschaltet sehen es die Admins trotzdem (portalRolle() in
     // mitglieder.js) - sonst liesse es sich vorher nicht ausprobieren
-    ["portal", "Portal", "Alle Spiele des Verbands, Kollegen melden, wann sie können. Solange es aus ist, sehen es nur Admins", false]
+    ["portal", "Portal", "Alle Spiele des Verbands, Kollegen melden, wann sie können. Solange es aus ist, sehen es nur Admins", false],
+    ["portal_deb", "Portal: DEB-Spiele", "Im Portal zwischen EHV und DEB umschalten. Wirkt nur, wenn „Portal“ an ist. Bis dahin sehen es nur Admins", false]
   ];
   // Fassung 329: duenne Ladeleiste oben, solange Daten unterwegs sind -
   // erst nach 300 ms, damit schnelle Antworten nicht flackern. Alles, was
@@ -8140,7 +8141,7 @@
     }
     return portalGeladen;
   }
-  function zeigePortal() {
+  function zeigePortal(verband) {
     if (!sitzungVorhanden()) { location.replace("#mehr"); return; }
     ansicht("portal"); aktuell = null; window.scrollTo(0, 0);
     var ziel = el("portal-inhalt"), lauf = ziel._lauf = {}; ziel.innerHTML = "";
@@ -8151,13 +8152,13 @@
         if (ziel._lauf !== lauf || letzteAnsicht !== "portal") return;
         if (!zugang) { location.replace("#mehr"); return; }
         return ladePortal().then(function (P) {
-          if (ziel._lauf === lauf) return P.zeige(ziel, mitgliederKontext(), zugang);
+          if (ziel._lauf === lauf) return P.zeige(ziel, mitgliederKontext(), zugang, verband);
         });
       }).catch(function (e) {
         if (ziel._lauf !== lauf) return;
         ziel.innerHTML = "";
         ziel.appendChild(leerZustand(navigator.onLine ? "Das Portal lässt sich gerade nicht laden." : "Das Portal braucht eine Internetverbindung.",
-          { label: "Noch einmal versuchen", fn: zeigePortal }));
+          { label: "Noch einmal versuchen", fn: function () { zeigePortal(verband); } }));
         if (navigator.onLine) console.error(e);
       });
   }
@@ -10094,7 +10095,7 @@
     }
     if (slug.indexOf("abrechnen/") === 0) { var kz = decodeURIComponent(slug.slice(10)); ladeMitglieder().then(function (M) { M.abrechnungSprung(kz); }).catch(function () {}); location.hash = "mitglieder/abrechnung"; return; }
     if (slug === "mitfahren") { if (!funktion("mitfahren")) { location.hash = "mehr"; return; } zeigeMitfahren(); return; }
-    if (slug === "portal") { zeigePortal(); return; }
+    if (slug === "portal" || slug.indexOf("portal/") === 0) { zeigePortal(slug.split("/")[1]); return; }
     if (slug === "anleitung") { location.hash = "mehr"; tourOeffnen("alles"); return; }
     if (slug === "suche") { zeigeAuswahl("suche"); return; }
     if (slug === "karte") { zeigeKarte(); return; }

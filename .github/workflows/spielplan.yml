@@ -1,16 +1,17 @@
 name: Spielplan holen
 
-# Alle Spiele von ehv-nrw.de fuer das Portal in der App (Fassung 359).
-# Von Hand: "Run workflow". Von allein jede Nacht, aber nur, solange das
-# Portal unter Admin -> Funktionen eingeschaltet ist - das entscheidet der
-# erste Schritt (spielplan_portal.py --pruefen). Ein Besuch dauert ein paar
-# Minuten, oefter als einmal am Tag muss der Verband das nicht aushalten.
+# Alle Spiele von ehv-nrw.de und deb-online.live fuer das Portal in der App
+# (Fassung 359, DEB und Aenderungen seit 360). Viermal am Tag von allein,
+# sonst mit "Run workflow". Beide Seiten werden geoeffnet wie von einem
+# Besucher, mit Pausen; oefter als viermal muss das niemand aushalten.
+# Anhalten: auf dieser Seite oben rechts "..." -> Disable workflow.
 #
-# Kommt gar nichts an, wird der Lauf rot und GitHub schickt eine E-Mail;
-# die Spiele vom letzten Mal bleiben stehen.
+# Solange schema.sql (v84) nicht eingespielt ist, tut der Zeitplan nichts.
+# Kommt von einer Quelle gar nichts an, wird nur ihr Lauf rot und GitHub
+# schickt eine E-Mail; die Spiele vom letzten Mal bleiben stehen.
 on:
   schedule:
-    - cron: "23 3 * * *"
+    - cron: "23 4,9,14,19 * * *"     # UTC: frueh, mittags, nachmittags, abends
   workflow_dispatch:
 
 permissions:
@@ -24,6 +25,12 @@ jobs:
   holen:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        quelle: [ehv, deb]
+    name: ${{ matrix.quelle }}
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
@@ -34,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Ist das Portal eingeschaltet?
+      - name: Sind die Tabellen da?
         id: portal
         run: python spielplan_portal.py --pruefen "${{ github.event_name }}"
 
@@ -55,7 +62,7 @@ jobs:
         env:
           SUPABASE_URL: ""
           SUPABASE_SERVICE_KEY: ""
-        run: node spielplan_holen.mjs portal_roh.json
+        run: node spielplan_holen.mjs portal_roh.json ${{ matrix.quelle }}
 
       - name: Speichern
         if: steps.portal.outputs.laufen == 'ja'

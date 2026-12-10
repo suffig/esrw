@@ -405,7 +405,8 @@ window.Mitglieder = (function () {
   function portalZugang() {
     return ladeProfil().then(function () {
       var rolle = session ? portalRolle() : "";
-      return !rolle ? null : { rolle: rolle, an: !portalAus(), admin: istAdminAn(), sb: sb, uid: session.user.id, slug: (profil && profil.slug) || "",
+      var debAn = !!ctx.funktionGlobal("portal_deb");   // wie portal_deb_sichtbar() in v84
+      return !rolle ? null : { rolle: rolle, an: !portalAus(), debAn: debAn, deb: debAn || istAdminAn(), admin: istAdminAn(), sb: sb, uid: session.user.id, slug: (profil && profil.slug) || "",
         h: h, skelett: skelett, fehlerText: fehlerText, tabelleFehlt: tabelleFehlt };
     });
   }
@@ -12177,7 +12178,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 83;
+  var SCHEMA_SOLL = 84;
   var REPO_URL = "https://github.com/suffig/esrw";
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
@@ -14813,7 +14814,7 @@ window.Mitglieder = (function () {
       liste.forEach(function (f) {
         // Das Portal schaltet nur der Betreiber (v83), auch nicht, wer sonst
         // Funktionen schalten darf
-        if (f[0] === "portal" && !istAdminAn()) return;
+        if (/^portal/.test(f[0]) && !istAdminAn()) return;
         var c = h("input", { type: "checkbox" }); c.checked = aktiv(f[0]);
         c.addEventListener("change", function () {
           c.disabled = true;

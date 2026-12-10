@@ -2578,9 +2578,53 @@ def test_portal():
             setattr(E, n, f)
         shutil.rmtree(ordner, ignore_errors=True)
 
+    # Fassung 360: der DEB. Links der Pfad, dann der Name der Auswahl ueber
+    # dem Spielplan, rechts wie esrw.de die Liga nennt (dahinter die Runde)
+    for pfad, name, titel, soll, stufe in (
+            ("/liga/herren/oberliga-nord/?divisionId=21610", "Oberliga Nord", "Oberliga Nord", "Oberliga Nord", "oberliga"),
+            ("/liga/herren/oberliga-playoffs/?divisionId=20582", "Playoffs", "", "Oberliga Playoffs", "oberliga_playoffs"),
+            ("/liga/herren/u20-dnl/?divisionId=22653", "TOP Division", "DEB U20 DNL", "DNL I Top", "dnl1"),
+            ("/liga/herren/u20-dnl/?divisionId=22654", "Qualifikationsrunde 1", "DEB U20 DNL", "DNL I Quali 1", "dnl1"),
+            ("/liga/herren/u20-dnl/?divisionId=21358", "Division 2", "DEB U20 DNL", "DNL II", "dnl2"),
+            ("/liga/herren/u20-dnl/?divisionId=21359", "Division 3 Nord", "DEB U20 DNL", "DNL III Nord", "dnl3"),
+            ("/liga/herren/u17/?divisionId=22655", "DIV1 Meisterrunde", "DEB U17", "U17 I Meisterrunde", "u17_meisterrunde"),
+            ("/liga/herren/u17/?divisionId=21351", "DIV1 Süd Gruppe A", "DEB U17", "U17 I Süd A", "u17"),
+            ("/liga/herren/u17/?divisionId=22667", "Qualifikation DIV2 Nord", "DEB U17", "U17 II Quali Nord", "u17"),
+            ("/liga/herren/u15/?divisionId=20971", "U15 Endturnier", "DEB U15", "U15 Endturnier", "u15_endturnier"),
+            ("/liga/damen/bundesliga/?divisionId=21621", "Hauptrunde", "", "DFEL", "dfel"),
+            ("/liga/herren/nat/u17/", "Nationalteam U17", "", "Nationalteam U17", None)):
+        ist = sp.deb_liga(pfad, name, titel)
+        pruefe(ist == soll, "DEB %s" % soll, ist)
+        pruefe(E.deb_stufe(ist.upper()) == stufe, "  rechnet als %s" % stufe, str(E.deb_stufe(ist.upper())))
+    pruefe(all(sp.in_region(o) for o in ("Duisburg, Alleato Arena", "Essen-West, Halle", "Bergisch-Gladbach", "Köln, Kölnarena 2", "Neuwied, IceHouse")), "Hallen bei uns")
+    pruefe(not any(sp.in_region(o) for o in ("Hamburg, Eisland Farmsen", "Berlin, Wellblechpalast", "Halle, Sparkassen-Eisdom", "")), "Hamburg ist nicht Hamm")
+
+    # Was hat sich getan? Datenbank antwortet in UTC, der Plan rechnet Berlin
+    def zeile(nr, beginn, **mehr):
+        return dict({"id": nr, "beginn": beginn, "zeit_offen": False, "ort": "Köln, A", "abgesagt": False, "weg": False, "liste": "/l/", "region": True}, **mehr)
+    vorher = [zeile("gleich", "2026-12-12T17:00:00+00:00"), zeile("verlegt", "2026-12-12T17:00:00+00:00"), zeile("halle", "2026-12-12T17:00:00+00:00"),
+              zeile("ohne", None, zeit_offen=True), zeile("uhrzeit", "2026-12-12T23:00:00+00:00", zeit_offen=True), zeile("ab", "2026-12-12T17:00:00+00:00"),
+              zeile("doch", "2026-12-12T17:00:00+00:00", abgesagt=True), zeile("alt", "2026-12-05T17:00:00+00:00"), zeile("heute", "2026-12-10T09:00:00+00:00"), zeile("raus", "2026-12-13T09:00:00+00:00")]
+    nachher = [zeile("gleich", "2026-12-12T18:00:00+01:00"), zeile("verlegt", "2026-12-16T20:00:00+01:00"), zeile("halle", "2026-12-12T18:00:00+01:00", ort="Köln, B"),
+               zeile("ohne", "2026-12-20T18:00:00+01:00"), zeile("uhrzeit", "2026-12-13T18:00:00+01:00"), zeile("ab", "2026-12-12T18:00:00+01:00", abgesagt=True),
+               zeile("doch", "2026-12-12T18:00:00+01:00"), zeile("alt", "2026-12-05T19:00:00+01:00"), zeile("heute", "2026-12-10T00:00:00+01:00", zeit_offen=True, ort="", region=False),
+               zeile("frisch", "2026-12-19T18:00:00+01:00")]
+    sp.ergaenzt(nachher, vorher, jetzt)
+    pruefe(nachher[8] == zeile("heute", "2026-12-10T10:00:00+01:00"), "abgepfiffen: Uhrzeit und Halle bleiben stehen", str(nachher[8]))
+    was = sp.aenderungen(vorher, nachher, [dict(vorher[-1], weg=True)], "deb", jetzt, "2026-12-10T11:00:00Z")
+    pruefe([(x["spiel"], x["art"]) for x in was] == [("verlegt", "verlegt"), ("halle", "halle"), ("ohne", "angesetzt"), ("uhrzeit", "angesetzt"),
+                                                    ("ab", "abgesagt"), ("doch", "wieder"), ("frisch", "neu"), ("raus", "weg")], "jede Aenderung einmal, sonst nichts", str([(x["spiel"], x["art"]) for x in was]))
+    pruefe(was[0]["vorher_beginn"] == "2026-12-12T17:00:00+00:00" and was[1]["vorher_ort"] == "Köln, A", "der alte Stand steht dabei")
+    pruefe(sp.aenderungen([], nachher, [], "deb", jetzt, "x") == [], "beim ersten Lauf ist nicht alles neu")
+    weg = [dict(z, gesehen="2026-12-01T12:00:00+00:00") for z in (zeile("a", "2026-12-12T17:00:00+00:00"), zeile("b", "2026-12-05T17:00:00+00:00"))]
+    pruefe([z["id"] for z in sp.verwaist(weg, {"/andere/"}, jetzt)] == ["a"] and not sp.verwaist(weg, {"/l/"}, jetzt)
+           and not sp.verwaist([dict(weg[0], gesehen="2026-12-09T12:00:00+00:00")], {"/andere/"}, jetzt), "eine Liste, die es nicht mehr gibt, streicht erst nach drei Tagen")
+
     # Abgeschaltet heisst: niemand ausser dem Betreiber - in der Datenbank
     with open(os.path.join(os.path.dirname(HIER), "supabase", "schema.sql"), encoding="utf-8") as f:
-        v83 = f.read().split("-- v83:")[1]
+        v83, v84 = f.read().split("-- v83:")[1].split("-- v84:")
+    pruefe("values ('portal_deb', false)" in v84, "die DEB-Spiele starten abgeschaltet")
+    pruefe("to anon" not in v84 and "using (true)" not in v84 and v84.count("enable row level security") == 1, "auch die Aenderungen haben RLS")
     pruefe("values ('portal', false)" in v83, "das Portal startet abgeschaltet")
     pruefe(v83.count("enable row level security") == 4, "alle vier Tabellen haben RLS", str(v83.count("enable row level security")))
     pruefe("to anon" not in v83 and "using (true)" not in v83, "ohne Konto gibt es nichts zu sehen")

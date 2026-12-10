@@ -6031,7 +6031,19 @@
   .pt-leute small { margin:-8px 0 8px; color:var(--dim); font-size:var(--s-m); overflow-wrap:anywhere; }
   .pt-mehr { display:inline-flex; align-items:center; min-height:44px; margin:0 14px 6px 68px; }
   .pt-weiter { display:block; width:100%; min-height:44px; margin:12px 0; }
-  .pt-stand { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; margin-top:14px; } .pt-stand a { display:inline-flex; align-items:center; min-height:44px; }
+  /* Fassung 360: EHV/DEB und was neu ist */
+  #portal .pt-quelle { display:flex; margin:0 0 8px; } #portal .pt-quelle button { flex:1; min-height:44px; }
+  #portal .pt-quelle button.aktiv { background:var(--akzent-hell); color:var(--akzent); }
+  #portal .archiv-filter input[type="search"] { padding-left:14px; }
+  #portal .pt-drei select:first-child { grid-column:1 / -1; }
+  @media (min-width:700px) { #portal .pt-drei { grid-template-columns:repeat(3, 1fr); } #portal .pt-drei select:first-child { grid-column:auto; } }
+  .pt-text .pt-neu { color:var(--akzent); font-weight:700; }
+  .pt-neues { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin:10px 0 0; padding:10px 14px; box-sizing:border-box; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+  .pt-neues svg.i { flex:none; width:20px; height:20px; color:var(--akzent); } .pt-neues > span { display:flex; flex-direction:column; flex:1; min-width:0; }
+  .pt-neues b { font-size:var(--s-l); } .pt-neues small { color:var(--dim); font-size:var(--s-m); } .pt-neues .pt-zeigen { flex:none; color:var(--dim); font-size:var(--s-m); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+  .pt-leute li.alt a, .pt-leute li.alt > svg.i { color:var(--dim); }
+  /* #portal, weil .meta:not(:has(> svg.i)) > a sonst gewinnt */
+  #portal .pt-stand { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; margin-top:14px; } #portal .pt-stand a { display:inline-flex; align-items:center; min-height:44px; }
 </style>
 </head>
 <body>
@@ -6516,6 +6528,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=359"></script>
+<script src="app.js?v=360"></script>
 </body>
 </html>
