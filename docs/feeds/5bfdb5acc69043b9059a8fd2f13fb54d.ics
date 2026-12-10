@@ -101,5 +101,11 @@ TRIGGER:-PT1H
 DESCRIPTION:In einer Stunde an der Halle - 🟥 U20 RL: Ratinger Ice Aliens
   – Herforder EV
 END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT2H
+DESCRIPTION:In zwei Stunden an der Halle - 🟥 U20 RL: Ratinger Ice Aliens
+  – Herforder EV
+END:VALARM
 END:VEVENT
 END:VCALENDAR
