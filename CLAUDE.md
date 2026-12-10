@@ -10,7 +10,9 @@ GitHub Actions läuft.
 |---|---|---|
 | Oberfläche | `docs/index.html` | Markup **und das ganze CSS** (Schichten, siehe unten) |
 | Öffentliche Logik | `docs/app.js` | Start, Spielplan, Spielseite, Archiv, Änderungen, Karte |
-| Mitgliederbereich | `docs/mitglieder.js` | Konto, Abrechnung, Rechnung, Info, Notizen, Admin |
+| Mitgliederbereich | `docs/mitglieder.js` | Konto, Abrechnung, Rechnung, Info, Notizen |
+| Adminbereich | `docs/admin.js` | Alles unter „Pflege“ (seit 363) – lädt nur, wer Admin ist oder Rechte hat. Bekommt über `adminKern()` in `mitglieder.js`, was es von dort braucht |
+| Attrappe | `docs/attrappe.js` | Nachgestelltes Supabase, nur bei `"mock": true` geladen |
 | Rechnung | `docs/rechnung.js` | PDF der Gebührenabrechnung (eigener PDF-Schreiber) |
 | Scanner | `docs/scanner.js` | Dokumentenscanner (Kamera, Ecken, Entzerren, Filter), erst beim ersten Scan geladen |
 | Portal | `docs/portal.js` | Alle Spiele von EHV und DEB, Kollegen geben sich frei (seit 359, DEB seit 360, **startet abgeschaltet, nur Admins**) – erst beim Öffnen von `#portal` geladen |
@@ -204,6 +206,11 @@ Fensterbreite.
   wochenlang keine einzige Rechnung – nach dem Einspielen des Schemas
   standen alle auf einmal als offen da. Neue Spalten erst mit, bei Fehler
   ohne sie fragen (`holen(mit).catch(function () { return holen(ohne); })`).
+* **Wer eine Zeile streicht, sucht, wer ihre Variablen noch liest.** Mit dem
+  Gesamtkalender fiel in `esrw_ical.py` auch die Menge `gesehen` weg, aus der
+  weiter unten die Anzahl der Spiele kommt. Die Tests waren grün, der
+  stündliche Lauf brach ab. `main()` läuft in keinem Test: nach jeder Änderung
+  dort einmal `python esrw_ical.py` in einer Kopie des Ordners.
 * **Zwei Funktionen gleichen Namens: die zweite gewinnt überall.**
   `offeneRechnungen` stand bis Fassung 284 zweimal in `mitglieder.js`
   (Liste → Summe, Slug → Startseite); die Rechnungsübersicht bekam ein
@@ -211,7 +218,7 @@ Fensterbreite.
   Freigeben:
 
   ```bash
-  grep -oE "^  function [A-Za-z0-9_]+" docs/mitglieder.js | sort | uniq -d
+  grep -oE "^  function [A-Za-z0-9_]+" docs/mitglieder.js | sort | uniq -d   # ebenso app.js, admin.js, portal.js
   ```
 * **Zugriffsregeln fragt man die Datenbank, nicht den Text.**
   `tests/test_zugriff.py` (Workflow `zugriffsregeln.yml`, seit Fassung
@@ -252,7 +259,8 @@ Fensterbreite.
 
 ## Veröffentlichen
 
-`/freigeben` – oder von Hand: Attrappe zurücksetzen, `app.js?v=N` in
+`/freigeben` – oder von Hand (auch wenn nur `admin.js` oder `portal.js`
+geändert ist, beide hängen an derselben Nummer): Attrappe zurücksetzen, `app.js?v=N` in
 `docs/index.html` und `VERSION` in `docs/sw.js` hochzählen, prüfen,
 committen, `git pull --rebase && git push`, dann warten, bis
 www.esrw.app die neue Fassung ausliefert (`curl -sL`, ohne `-L` kommt
@@ -301,6 +309,19 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   ergänzt sie in `PLATZHALTER`.
 * `docs/supabase.json` enthält die öffentliche anon-Kennung. Das ist
   Absicht; was sie darf, steht in `supabase/schema.sql`.
+* Die **abonnierten Kalender** liegen seit Fassung 363 im Supabase-Speicher,
+  Ablage `kalender` (`kalender_ablegen()` in `esrw_ical.py`, legt sie selbst
+  an). Sie ist öffentlich lesbar, weil sich ein Kalenderabo nicht anmelden
+  kann – geschützt ist sie nur dadurch, dass niemand die Dateinamen auflisten
+  kann. Deshalb **nie eine Regel auf `storage.objects` ohne `bucket_id`** und
+  keine für `kalender`, und Kalenderadressen nie ins Protokoll oder ins
+  Repository. Den Namen rechnen `kalender_datei()` und `feedMarke()`
+  (`app.js`) gleich; die Prüfwerte stehen in beiden Tests.
+* Einen Kalender mit den Spielen aller gibt es nicht mehr (Vorgabe des
+  Betreibers). In `docs/feeds/` liegen nur noch Übergangskalender für alte
+  Abos: bis 27.12.2026 mit Spielen, aber ohne Namen, danach nur der Hinweis,
+  ab 01.04.2027 löscht der Lauf sie. Dann können `umzugs_kalender()`,
+  `feed_schreiben()` und `zeigeUmzug()` weg.
 * Schutz entsteht in den RLS-Regeln, nicht in der App. Jede neue Tabelle
   braucht `enable row level security` und eine Regel, die sagt, wer
   lesen darf: nur ich / nur freigeschaltet / (selten) anon.

@@ -50,15 +50,16 @@ docs/
   archiv.json           Spiele je Person aus dem Archiv, alle Saisons
   mitglieder.js         Mitgliederbereich (Konto, Abrechnung, Tauschboerse,
                         Verfuegbarkeit, Push), laedt bei Bedarf
+  admin.js              Adminbereich, laedt nur, wer hineindarf
+  attrappe.js           nachgestelltes Supabase zum Ausprobieren
   push.json             oeffentlicher VAPID-Schluessel fuer Web Push
   supabase.json         Zugang zum Backend, leer = Mitgliederbereich aus
   gebuehren.json        ESRW-Gebührenordnung, Basis der Vergütungsvorschläge
   manifest.webmanifest  macht die Seite als App installierbar
   sw.js                 Service Worker, damit sie offline funktioniert
-  feeds/
-    garbsch-rene.ics    ein Kalender je Person
-    …
-    alle.ics            Gesamtkalender aller Spiele
+  feeds/                Kalender fuer alte Abos, bis Ende Maerz 2027. Die
+                        abonnierten Kalender liegen im Supabase-Speicher,
+                        ohne Schluessel (DATEN_SCHLUESSEL) weiter hier
 historie.json           dauerhaftes Archiv aller je gesehenen Spiele
 state.json              letzter Stand, um Änderungen zu erkennen
 supabase/schema.sql     Tabellen und Zugriffsregeln für den Mitgliederbereich
@@ -419,9 +420,9 @@ Archiv, Statistik, Änderungen, Zusammen fahren, Hallenkarte und der
 Mitgliederbereich führen auf eine Seite, die zur Anmeldung leitet; in den
 Menüs stehen sie gar nicht. Geschützt sind die Daten aber durch die
 RLS-Regeln in `supabase/schema.sql` (anon liest nur, was ohnehin auf esrw.de
-steht; ohne Freischaltung nur eigene Zeilen) – die Dateien in `docs/`
-(daten.json, archiv.json, protokoll.json, feeds/) bleiben öffentlich, weil
-Spielplan, Startseite und Kalender-Abo ohne Konto laufen sollen.
+steht; ohne Freischaltung nur eigene Zeilen). Die Dateien in `docs/`
+(daten.json, archiv.json, protokoll.json) liegen verschlüsselt, die Kalender
+unter unratbarer Adresse im Supabase-Speicher.
 
 **Gebührenabrechnung als PDF (Schema v19)**: Abrechnung → Rechnung füllt das
 Blanko-Formular des EHV NRW aus – eigene Daten einmal im Konto, Vereins-
@@ -485,7 +486,8 @@ Tauschoptionen liegen ebenfalls hinter dem Login; Anzeigen, Spielplan und
 Kalender bleiben offen.
 
 Die Logik liegt in `docs/mitglieder.js` und wird erst geladen, wenn jemand
-den Reiter öffnet. Mit `"mock": true` läuft eine Attrappe im Browser, um die
+den Reiter öffnet; der Adminbereich steht in `docs/admin.js`. Mit `"mock": true`
+läuft eine Attrappe (`docs/attrappe.js`) im Browser, um die
 Oberfläche ohne Supabase auszuprobieren.
 
 ## Benachrichtigungen in der App

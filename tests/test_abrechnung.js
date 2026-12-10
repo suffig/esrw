@@ -9,7 +9,8 @@
  * einer Browser-Attrappe in Node geladen und ueber window.Mitglieder.
  * pruefstand angesprochen. Die Gebuehrensaetze kommen aus der echten
  * docs/gebuehren.json - aendert der ESRW etwas und die Datei wird
- * angepasst, fallen die Erwartungen hier mit auf.
+ * angepasst, fallen die Erwartungen hier mit auf. Was der Adminbereich
+ * rechnet, kommt seit Fassung 363 aus docs/admin.js dazu.
  *
  * Hier steht Geld. Jeder Fall, der einmal falsch gerechnet hat, gehoert
  * danach als Zeile hierher.
@@ -24,8 +25,14 @@ var WURZEL = path.dirname(HIER);
 
 require(path.join(HIER, "attrappe_browser.js"));
 require(path.join(WURZEL, "docs", "mitglieder.js"));
+require(path.join(WURZEL, "docs", "admin.js"));
 
 var P = window.Mitglieder.pruefstand;
+var ADMIN = window.AdminTeil(P.adminKern()).pruefstand;
+Object.keys(ADMIN).forEach(function (k) {
+  if (P[k]) throw new Error("doppelt im Pruefstand: " + k);
+  P[k] = ADMIN[k];
+});
 var GEBUEHREN = JSON.parse(fs.readFileSync(path.join(WURZEL, "docs", "gebuehren.json"), "utf-8"));
 
 var fehler = [];

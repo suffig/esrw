@@ -41,7 +41,7 @@ except Exception:  # pragma: no cover
     sys.stderr.write("Warnung: zoneinfo fehlt (unter Windows 'pip install tzdata'). "
                      "Von Hand eingetragene Spiele bekommen UTC-Zeiten.\n")
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 BASIS = os.path.dirname(os.path.abspath(__file__))
 UA = "Mozilla/5.0 (kompatibel; esrw-ical/2.1; privater Kalender-Export)"
@@ -1837,6 +1837,15 @@ def kalender_ablegen(dateien):
     return geaendert, len(weg)
 
 
+def kalender_lesbar(name):
+    """Holt einen Kalender so, wie ihn ein Handy holt: ohne Anmeldung. Steht
+    die Ablage versehentlich auf privat, merkt es sonst nur, wer wartet."""
+    url = os.environ["SUPABASE_URL"].strip().rstrip("/")
+    with urllib.request.urlopen("%s/storage/v1/object/public/%s/%s" % (url, KALENDER_ABLAGE, name), timeout=30) as a:
+        if not a.read(40).startswith(b"BEGIN:VCALENDAR"):
+            raise ValueError("Stichprobe ist kein Kalender")
+
+
 def kalender_veroeffentlichen(dateien):
     """Wie kalender_ablegen(), aber ohne den Lauf abzubrechen: App und Push
     sollen weiterlaufen. Ein Kalender, der still stehenbleibt, schickt
@@ -1844,6 +1853,8 @@ def kalender_veroeffentlichen(dateien):
     kalender_alarm.txt, aus der der Workflow ein Issue macht."""
     try:
         ergebnis = kalender_ablegen(dateien)
+        if ergebnis is not None:
+            kalender_lesbar(sorted(dateien)[0])
     except Exception as e:
         grund = str(e)[:160]
         if isinstance(e, urllib.error.HTTPError):
@@ -1862,6 +1873,42 @@ def kalender_veroeffentlichen(dateien):
     text = "%d Kalender in der Ablage, %d geaendert, %d entfernt" % (len(dateien), ergebnis[0], ergebnis[1])
     print(("::notice title=Kalender::" if os.environ.get("GITHUB_ACTIONS") else "") + text)
     return True
+
+
+# Wer vor Fassung 363 abonniert hat, haengt noch an docs/feeds/. Ein Abo laesst
+# sich nicht umleiten, und einfach stehenbleiben darf es nicht: dann faehrt
+# jemand zur alten Zeit. Also bis UMZUG_BIS weiter mit aktuellen Spielen, aber
+# ohne Namen, danach nur noch mit dem Hinweis, nach UMZUG_AUS sind die Dateien
+# weg. Der Hinweis ist eine feste Serie - waere er jeden Tag ein neuer Termin,
+# gaebe es jeden Tag 248 geaenderte Dateien. Nach UMZUG_AUS kann das alles weg.
+UMZUG_BIS = date(2026, 12, 27)
+UMZUG_AUS = date(2027, 3, 31)
+
+
+def umzugs_kalender(termine, familie, cfg, stand, einst=None):
+    noch = []
+    if stand.date() <= UMZUG_BIS:
+        for t in termine:
+            k = dict(t)
+            if not familie:
+                k["gespann_roh"] = None
+                # Der Text nennt, wer dazukam und wer wegfiel
+                k["aenderung"] = "Näheres in der App" if t.get("aenderung") else None
+                k["beschreibung"] = "Treffpunkt %s Uhr, Anstoß %s Uhr. Das Gespann steht in der App: www.esrw.app" % (
+                    t["treffpunkt"].strftime("%H:%M"), t["anstoss"].strftime("%H:%M"))
+            noch.append(k)
+    text = ("Dieser Kalender ist umgezogen. " + (
+        "Lass dir den neuen Link schicken und lösche dieses Abo." if familie else
+        "Öffne www.esrw.app, abonniere dort neu und lösche dieses Abo.")
+        + " Spiele stehen hier nur noch bis zum %s." % UMZUG_BIS.strftime("%d.%m.%Y"))
+    hinweis = ["BEGIN:VEVENT", "UID:kalender-umzug%s@esrw.app" % ("-familie" if familie else ""),
+               "DTSTAMP:20261211T000000Z", "DTSTART;VALUE=DATE:20261211", "DTEND;VALUE=DATE:20261212",
+               "RRULE:FREQ=DAILY;UNTIL=%s" % UMZUG_AUS.strftime("%Y%m%d"),
+               "SUMMARY:" + escape("Kalender umgezogen: " + ("neuen Link holen" if familie else "in der ESRW App neu abonnieren")),
+               "DESCRIPTION:" + escape(text), "URL:https://www.esrw.app/", "TRANSP:TRANSPARENT", "END:VEVENT"]
+    ende = "END:VCALENDAR\r\n"
+    roh = baue_ics(noch, "Einteilungen (umgezogen)", cfg, stand, einst)
+    return roh[:-len(ende)] + "\r\n".join(falte(z) for z in hinweis) + "\r\n" + ende
 
 
 # --------------------------------------------------- Kennungs-Registratur
@@ -3181,18 +3228,28 @@ def main():
     # Kalender fuer Leute stehen, die gar nicht mehr eingeteilt werden.
     gewollt = ({feed_name(p["slug"], p["slug"]) for p in personen}
                | {feed_name("familie:" + p["slug"], p["slug"] + "-familie") for p in personen})
+    # Mit Schluessel stehen hier nur noch die Uebergangskalender
+    if SCHLUESSEL and stand.date() > UMZUG_AUS:
+        gewollt = set()
+
+    def feed_schreiben(zweck, slug, inhalt):
+        name = feed_name(zweck, slug)
+        if name in gewollt:
+            with open(os.path.join(feeds, name), "w", encoding="utf-8", newline="") as f:
+                f.write(inhalt)
+
     for datei in os.listdir(feeds):
         if datei.endswith(".ics") and datei not in gewollt:
             os.remove(os.path.join(feeds, datei))
 
-    muster = cfg.get("kalender_name_muster", "Einteilungen – {name}")
+    muster = cfg.get("kalender_name_muster", "ESRW – {name}")
     wuensche = kalender_einstellungen(cfg)
     ablage = {}
     for p in personen:
         eigener = baue_ics(p["termine"], muster.format(name=p["name"]), cfg, stand, wuensche.get(p["slug"]))
-        with open(os.path.join(feeds, feed_name(p["slug"], p["slug"])), "w",
-                  encoding="utf-8", newline="") as f:
-            f.write(eigener)
+        feed_schreiben(p["slug"], p["slug"], eigener if not SCHLUESSEL else
+                       umzugs_kalender(p["termine"], False, cfg, stand,
+                                       dict(wuensche.get(p["slug"]) or KALENDER_STANDARD, gespann=False)))
         # Fuer die Familie (Fassung 324): nur wann und wo - keine Liga,
         # keine Paarung, kein Gespann, keine Aenderungstexte (die nennen
         # Namen), keine Erinnerungen. Eigene UIDs, damit ein Kalender, der
@@ -3209,11 +3266,10 @@ def main():
                 (" in " + t["halle_name"]) if t.get("halle_name") else "")
             familie.append(k)
         vorname = (p["name"].split(",")[1] if "," in p["name"] else p["name"]).strip().split(" ")[0]
-        fuer_familie = baue_ics(familie, "Schiri-Termine von %s" % vorname, cfg, stand,
-                                dict(KALENDER_STANDARD, alarme=[], beginn="treffpunkt"))
-        with open(os.path.join(feeds, feed_name("familie:" + p["slug"], p["slug"] + "-familie")), "w",
-                  encoding="utf-8", newline="") as f:
-            f.write(fuer_familie)
+        ohne_wecker = dict(KALENDER_STANDARD, alarme=[], beginn="treffpunkt")
+        fuer_familie = baue_ics(familie, "Eishockey-Termine von %s" % vorname, cfg, stand, ohne_wecker)
+        feed_schreiben("familie:" + p["slug"], p["slug"] + "-familie", fuer_familie if not SCHLUESSEL else
+                       umzugs_kalender(familie, True, cfg, stand, ohne_wecker))
         if SCHLUESSEL:
             ablage[kalender_datei(p["slug"])] = eigener
             ablage[kalender_datei("familie:" + p["slug"])] = fuer_familie

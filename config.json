@@ -13,7 +13,7 @@
       "text": "In einer Stunde an der Halle"
     }
   ],
-  "kalender_name_muster": "Einteilungen – {name}",
+  "kalender_name_muster": "ESRW – {name}",
   "ausgabe_verzeichnis": "docs",
   "eigene_namen": [
     "Melchert, Philip"

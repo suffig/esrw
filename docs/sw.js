@@ -5,14 +5,14 @@
  * Parkhaus, Zug - kommt die zuletzt gespeicherte Fassung zum Zug.
  */
 
-const VERSION = "v353";
+const VERSION = "v354";
 const CACHE = "einteilungen-" + VERSION;
 
 // Wird beim ersten Besuch gespeichert, damit die App auch dann startet,
 // wenn sie offline geoeffnet wird.
+// Was nur manche brauchen, steht nicht hier: portal.js, admin.js, extras.js
+// und attrappe.js landen im Speicher, sobald sie jemand benutzt.
 const GRUNDGERUEST = [
-  "./",
-  "./index.html",
   // Die Daten liegen verschluesselt (Tresor); die Klartext-Namen bleiben
   // fuer den Fall, dass noch kein Schluessel eingerichtet ist.
   "./daten.json.bin",
@@ -20,13 +20,8 @@ const GRUNDGERUEST = [
   "./daten.json",
   "./archiv.json",
   "./stand.json",
-  "./start.js",
-  "./app.js",
-  "./mitglieder.js",
   "./rechnung.js",
   "./scanner.js",
-  "./extras.js",
-  "./portal.js",
   "./abrechnung/vorlage.json",
   "./abrechnung/blanko.pdf",
   "./supabase.json",
@@ -37,18 +32,35 @@ const GRUNDGERUEST = [
   "./push.json",
   "./manifest.webmanifest",
   "./icon-192.png",
-  "./icon-512.png",
   "./apple-touch-icon.png",
   "./logo-96.png",
   "./logo-256.png",
 ];
 
+// Die Seite und ihre Skripte. Geholt wird jedes unter genau der Adresse, die
+// auch die Seite benutzt (app.js?v=363): dann kommt es aus dem
+// Zwischenspeicher des Browsers. Ohne ?v= lud bis Fassung 362 jedes Geraet
+// nach jeder neuen Fassung beide grossen Dateien zweimal - und konnte von der
+// Auslieferung noch die vorige bekommen. Abgelegt wird ohne ?v=, wie unten.
+function seiteAblegen(c) {
+  return fetch("./", { cache: "no-cache" }).then((r) => {
+    if (!r.ok) throw new Error(String(r.status));
+    return r.clone().text().then((html) => {
+      const v = (html.match(/app\.js\?v=\d+/) || ["app.js"])[0].slice("app.js".length);
+      const start = (html.match(/start\.js\?v=\d+/) || ["start.js"])[0];
+      const skripte = [start, "app.js" + v, "mitglieder.js" + v].map((n) => fetch("./" + n)
+        .then((a) => (a.ok ? c.put("./" + n.split("?")[0], a) : null)).catch(() => null));
+      return Promise.all([c.put("./index.html", r.clone()), c.put("./", r)].concat(skripte));
+    });
+  });
+}
+
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
       // Einzeln, damit eine fehlende Datei nicht die ganze Installation kippt
-      .then((c) => Promise.all(GRUNDGERUEST.map(
-        (p) => c.add(p).catch(() => null))))
+      .then((c) => Promise.all([seiteAblegen(c).catch(() => null)].concat(GRUNDGERUEST.map(
+        (p) => c.add(p).catch(() => null)))))
       .then(() => self.skipWaiting())
   );
 });

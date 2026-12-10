@@ -1687,6 +1687,13 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(kurz(Q.sieben(leute, "U11 LL", null)), "anna,bert,dora,emil,frida||0", "Am Spiel: ohne die Tabellen wie bisher");
 })();
 
+// Fassung 363: die App und der stuendliche Lauf muessen denselben Namen fuer
+// die Kalenderdatei ausrechnen. Dieselben Werte stehen in test_esrw.py.
+(async function () {
+  await P.schluesselSetzen("UFJPQkUtU0NITFVFU1NFTC0zMi1CWVRFUy1MQU5HISE=");
+  gleich(await P.feedMarke("probe-person"), "24e510a1c0cc0f35f5ed4f31e4afce22", "Name der Kalenderdatei");
+  gleich(await P.feedMarke("familie:probe-person"), "26e65bd417960b8cbdea2b45e7a1642f", "Name des Familienkalenders");
+})().catch(function (e) { gleich(String(e), "", "Name der Kalenderdatei laesst sich rechnen"); }).then(function () {
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was
@@ -1701,3 +1708,4 @@ console.log("Alle Pruefungen bestanden.");
 // app.js laesst Zeitgeber laufen (Standzeile, Wetter). Ohne das hier
 // haengt Node, bis sie von selbst aufhoeren - und das tun sie nicht.
 process.exit(0);
+});

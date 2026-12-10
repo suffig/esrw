@@ -859,7 +859,10 @@ def test_csp():
     for d in dateien:
         name = d.lstrip("./")
         pruefe(os.path.exists(os.path.join(wurzel, "docs", name)), "%s liegt in docs/" % name)
-        pruefe('"./%s"' % name in worker, "%s steht im Offline-Vorrat" % name)
+        # Seit Fassung 363 holt seiteAblegen() die Skripte der Seite, die
+        # uebrigen Dateien stehen mit "./" in GRUNDGERUEST
+        ablegen = worker.split("function seiteAblegen")[1].split("self.addEventListener")[0]
+        pruefe('"./%s"' % name in worker or '"%s"' % name in ablegen, "%s steht im Offline-Vorrat" % name)
 
 
 def test_rechnungsvorlage():
@@ -1196,8 +1199,10 @@ def test_obmann_rechte():
     wurzel = os.path.dirname(HIER)
     with open(os.path.join(wurzel, "supabase", "schema.sql"), encoding="utf-8") as f:
         schema = f.read()
-    with open(os.path.join(wurzel, "docs", "mitglieder.js"), encoding="utf-8") as f:
-        mg = f.read()
+    mg = ""
+    for name in ("mitglieder.js", "admin.js"):
+        with open(os.path.join(wurzel, "docs", name), encoding="utf-8") as f:
+            mg += f.read()
     with open(os.path.join(wurzel, "docs", "app.js"), encoding="utf-8") as f:
         app = f.read()
 
@@ -2058,7 +2063,7 @@ def test_spielschluessel():
     )
 
     gefunden, verdaechtig = 0, []
-    for name in ("app.js", "mitglieder.js"):
+    for name in ("app.js", "mitglieder.js", "admin.js"):
         pfad = os.path.join(wurzel, "docs", name)
         if not os.path.exists(pfad):
             continue
@@ -2512,7 +2517,28 @@ def test_kalender_ablage():
             os.environ.pop(k, None)
             if w is not None:
                 os.environ[k] = w
+
+    # Der Uebergang: bis zum Stichtag Spiele ohne Namen, danach nur der Hinweis
+    an = datetime(2026, 12, 19, 18, 0, tzinfo=timezone.utc)
+    termin = {"uid": "a@esrw.de", "kennung": "x", "titel": "x", "paarung": "Köln – Essen", "liga": "U13", "rolle": "HSR",
+              "gespann_roh": [["Geheim, Gerda", "HSR", ""]], "aenderung": "Geheim neu dabei", "beschreibung": "Gespann: Geheim, Gerda",
+              "treffpunkt": an, "anstoss": an, "ende": an + timedelta(hours=2), "ort": "Köln", "halle_name": "Köln", "vergangen": False}
+    cfg, alles = {"quelle": "https://www.esrw.de/"}, dict(E.KALENDER_STANDARD, gespann=True)
+
+    def alt(*tag):
+        return E.umzugs_kalender([termin], False, cfg, datetime(*tag, tzinfo=timezone.utc), dict(alles, gespann=False))
+    frueh, spaet = alt(2026, 12, 27, 20), alt(2026, 12, 28, 6)
+    pruefe("Geheim" in E.baue_ics([termin], "x", cfg, an, alles), "die Probe nennt im neuen Kalender das Gespann")
+    pruefe("Geheim" not in frueh and "Essen" in frueh, "alte Adresse: Spiele bis zum Stichtag, aber ohne Namen")
+    pruefe("Essen" not in spaet and spaet.count("BEGIN:VEVENT") == 1 and "umgezogen" in spaet, "alte Adresse: danach nur noch der Hinweis")
+    pruefe(spaet == alt(2027, 2, 1), "der Hinweis aendert sich nicht von Tag zu Tag")
+    pruefe(all(len(z.encode("utf-8")) <= 75 for z in frueh.split("\r\n")) and frueh.endswith("END:VEVENT\r\nEND:VCALENDAR\r\n"),
+           "alte Adresse: gueltige Kalenderdatei")
+
     wurzel = os.path.dirname(HIER)
+    with open(os.path.join(wurzel, "docs", "app.js"), encoding="utf-8") as f:
+        app = f.read()
+    pruefe(E.UMZUG_BIS.isoformat() == "2026-12-27" and "new Date(2026, 11, 28)" in app and "27. Dezember" in app, "die App nennt denselben Stichtag")
     with open(os.path.join(wurzel, "supabase", "schema.sql"), encoding="utf-8") as f:
         regeln = re.findall(r"create policy [^;]*on storage\.objects[^;]*;", f.read())
     pruefe(len(regeln) >= 9 and all(re.search(r"bucket_id = '(belege|dokumente|rueckmeldungen)'", r) for r in regeln),

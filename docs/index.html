@@ -6060,6 +6060,15 @@
   .pt-chip small { color:inherit; opacity:.7; font-size:var(--s-s); } .pt-chip.offen { border-style:dashed; } .pt-chip.an { border-color:var(--gut); background:var(--gut-bg); color:var(--gut); }
   /* #portal, weil .meta:not(:has(> svg.i)) > a sonst gewinnt */
   #portal .pt-stand { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; margin-top:14px; } #portal .pt-stand a { display:inline-flex; align-items:center; min-height:44px; }
+  /* Fassung 363: der Kalender ist umgezogen */
+  .umzug { margin-bottom:14px; padding:14px; border-left:4px solid var(--akzent); }
+  .umzug h4 { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:var(--s-xl); } .umzug h4 svg.i { flex:none; color:var(--akzent); }
+  .umzug p { margin:0 0 10px; line-height:1.45; } .umzug p:last-child { margin:10px 0 0; }
+  .umzug-knoepfe { display:flex; flex-wrap:wrap; gap:8px; } .umzug-knoepfe > * { flex:1 1 auto; min-height:44px; margin:0; padding:12px 14px; box-sizing:border-box; white-space:nowrap; }
+  .umzug .textknopf { margin-left:-2px; }
+  /* Kommende Spiele im Archiv waren so blass, dass man sie hell kaum lesen
+     konnte (Kontrast 2,3). Das Schild "kommt" daneben sagt es ohnehin. */
+  #archiv .archiv-liste .zeile.kommt { opacity:1; }
 </style>
 </head>
 <body>
@@ -6228,6 +6237,7 @@
     <div id="gruss" class="gruss versteckt"></div>
     <div id="held"></div>
     <div id="heute"></div>
+    <div id="kalender-umzug" class="karte umzug versteckt"></div>
     <div id="schnellzugriff" class="schnellzugriff versteckt"></div>
     <div id="einrichtung" class="versteckt"></div>
     <div id="uebersicht" class="uebersicht"></div>
@@ -6507,8 +6517,7 @@
   <footer>
     <p class="hilfe-zeile"><a id="hilfe-seite" class="hilfe-seite" href="tutorial/"><span class="hilfe-zeichen" aria-hidden="true">?</span>Hilfe zu dieser Seite</a></p>
     <p id="fuss"></p>
-    <p>Alle Spiele als Kalender: <a id="alle" href="feeds/alle.ics">alle.ics</a><br>
-       Daten von <a id="quelle" href="https://www.esrw.de/einteilungen.html" target="_blank" rel="noopener">esrw.de</a>. Dort steht, was gilt.</p>
+    <p>Daten von <a id="quelle" href="https://www.esrw.de/einteilungen.html" target="_blank" rel="noopener">esrw.de</a>. Dort steht, was gilt.</p>
   </footer>
 </main>
 
@@ -6544,6 +6553,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=362"></script>
+<script src="app.js?v=363"></script>
 </body>
 </html>

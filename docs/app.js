@@ -8,11 +8,11 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-10b", punkte: [
+  var NEUIGKEITEN = { version: "2026-12-11", punkte: [
+    "Dein Kalender ist umgezogen und liegt jetzt besser geschützt. Bitte einmal neu abonnieren, auf Start steht wie",
     "Rechnung zu einem abgesagten Spiel: „Entfällt“ legt sie weg, ohne dass sie als bezahlt zählt",
     "Acht Extras zum Einschalten, neu dabei: Kabinentür fürs Gespann und Strichliste in der Statistik, unter Einstellungen",
-    "Wird ein Spiel verlegt, siehst du auf der Spielseite, welche Kollegen die neue Zeit schon gesehen haben",
-    "An der Spielkarte in der Abrechnung steht die Rechnungsnummer, ein Tipp öffnet die Rechnung"
+    "Wird ein Spiel verlegt, siehst du auf der Spielseite, welche Kollegen die neue Zeit schon gesehen haben"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -861,14 +861,20 @@
     if (isNaN(d.getTime())) return "aus dem Archiv";
     return "seit " + d.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
   }
+  // Seit Fassung 363 liegen die Kalender bei Supabase statt in docs/feeds/:
+  // dort gibt es keine Dateiliste, im oeffentlichen Repository schon.
+  // feedBereit() setzt den Ort. Ohne Schluessel bleibt es bei feeds/.
+  var kalenderOrt = null;
   function feedUrl(slug, protokoll) {
-    var name = tresorMarken[slug] || slug;
+    if (tresorMarken[slug] && kalenderOrt) {
+      return (protokoll === "webcal:" ? "webcal:" : "https:") + "//" + kalenderOrt + tresorMarken[slug] + ".ics";
+    }
     // Ohne "www.": esrw.app leitet von www auf sich selbst um (301,
     // gemessen), und diese Adresse gibt man an einen Kalenderdienst
     // weiter, der sie monatelang behaelt. Eine Weiterleitung weniger
     // ist eine Stelle weniger, an der es klemmt.
     var ort = basis.replace(/^https?:\/\//, "").replace(/^www\./, "");
-    return protokoll + "//" + ort + "feeds/" + name + ".ics";
+    return protokoll + "//" + ort + "feeds/" + slug + ".ics";
   }
   // Was auf diesem Geraet gilt. Die Saetze standen an fuenf Stellen
   // und sprachen ueberall vom iPhone - auf Android war die Haelfte
@@ -1035,13 +1041,75 @@
     // zwei Wege zum selben Ziel braucht niemand.
     if (!box._gesetzt) { box.open = !abo && !einrichtungSichtbar(meins); box._gesetzt = true; }
     var lage = ("Notification" in window) ? Notification.permission : "";
-    el("kalender-stand").textContent = (abo ? "abonniert ✓" : "noch nicht abonniert") + (lage === "granted" ? " · Mitteilungen an" : "");
+    el("kalender-stand").textContent = (abo ? (lesen("abo-umzug") ? "abonniert ✓" : "umgezogen, bitte neu abonnieren") : "noch nicht abonniert") + (lage === "granted" ? " · Mitteilungen an" : "");
     // aktuell zur Zeit des Aufklappens, nicht beim Einhaengen: das
     // toggle-Ereignis kommt verzoegert, und wer inzwischen nach "Zusammen
     // fahren" gewechselt hat, hat keine Person mehr (Fassung 284).
     if (aktuell && !box._pruefung) box.addEventListener("toggle", function () { if (box.open && aktuell) feedPruefen(aktuell); });
     box._pruefung = true;
     if (box.open && aktuell) feedPruefen(aktuell);
+  }
+  // ---- Kalender-Umzug (Fassung 363)
+  //
+  // Wer vorher abonniert hat, haengt an der alten Adresse. Die zeigt bis zum
+  // 27.12.2026 noch Spiele, danach nur den Hinweis, ab April 2027 nichts mehr
+  // (umzugs_kalender() in esrw_ical.py). "abo-umzug": leer = alte Adresse,
+  // "neu" = neu abonniert, das alte Abo steht noch daneben, "fertig" = erledigt.
+  function aboGeklickt() {
+    var vorher = lesen("abo-geklickt") === "1";
+    if (lesen("abo-umzug") !== "fertig") schreiben("abo-umzug", vorher ? "neu" : "fertig");
+    schreiben("abo-geklickt", "1");
+    setTimeout(function () {
+      var meins = !!(profil && aktuell && profil.slug === aktuell.slug);
+      kalenderBoxStand(meins); onboardingStand(); if (aktuell) zeigeUmzug(aktuell, meins);
+    }, 500);
+  }
+  function zeigeUmzug(p, meins) {
+    var box = el("kalender-umzug"), stand = lesen("abo-umzug");
+    box.innerHTML = "";
+    var da = meins && lesen("abo-geklickt") === "1" && stand !== "fertig";
+    box.classList.toggle("versteckt", !da);
+    if (!da) return;
+    var kopf = document.createElement("h4"); kopf.appendChild(ikone("i-cal"));
+    kopf.appendChild(document.createTextNode(stand === "neu" ? "Noch das alte Abo löschen" : "Dein Kalender ist umgezogen")); box.appendChild(kopf);
+    var t = document.createElement("p"); box.appendChild(t);
+    if (stand === "neu") {
+      t.textContent = "Sonst stehen deine Spiele doppelt im Kalender. Das alte heißt „Einteilungen – …“, das neue „ESRW – …“.";
+      var weg = document.createElement("p"); weg.className = "meta";
+      weg.textContent = istAndroid()
+        ? "calendar.google.com am Computer öffnen, links neben dem alten Kalender auf ⋮, dann „Einstellungen“ und „Abbestellen“."
+        : "Kalender-App öffnen, unten auf „Kalender“, beim alten auf das ⓘ, ganz unten löschen.";
+      box.appendChild(weg);
+    } else {
+      t.textContent = (new Date() < new Date(2026, 11, 28)
+        ? "Er liegt jetzt besser geschützt. Die alte Adresse zeigt deine Spiele nur noch bis zum 27. Dezember."
+        : "Die alte Adresse zeigt keine Spiele mehr.") + " Bitte einmal neu abonnieren, danach das alte Abo löschen.";
+    }
+    var reihe = document.createElement("div"); reihe.className = "umzug-knoepfe";
+    if (stand !== "neu") {
+      var abo = document.createElement("a"); abo.className = "abo"; abo.href = "#"; abo.textContent = "Neu abonnieren";
+      abo.addEventListener("click", aboGeklickt);
+      feedBereit(p.slug).then(function () { abo.href = aboAdresse(p.slug); });
+      reihe.appendChild(abo);
+    }
+    var fertig = document.createElement("button"); fertig.type = "button"; fertig.className = "mg-neben";
+    fertig.textContent = stand === "neu" ? "Ist gelöscht" : "Habe ich schon";
+    fertig.addEventListener("click", function () { schreiben("abo-umzug", "fertig"); zeigeUmzug(p, meins); kalenderBoxStand(meins); });
+    reihe.appendChild(fertig); box.appendChild(reihe);
+    var fam = document.createElement("p"); fam.className = "meta";
+    fam.appendChild(document.createTextNode("Nutzt deine Familie deinen Kalender? Dann braucht sie den neuen Link. "));
+    var fk = document.createElement("button"); fk.type = "button"; fk.className = "textknopf"; fk.textContent = "Familien-Link schicken";
+    fk.addEventListener("click", familieTeilen); fam.appendChild(fk); box.appendChild(fam);
+  }
+  // Frueher fuehrte der Knopf auf die Datei selbst. Von einer fremden Adresse
+  // oeffnet das iPhone sie in einem Browserfenster ueber der App.
+  function kalenderEinmal(p) {
+    feedBereit(p.slug).then(function () { return fetch(feedUrl(p.slug, location.protocol)); })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (t) {
+        icsHerunterladen([t.replace(/\s+$/, "")], "einteilungen.ics");
+        toast("Kalenderdatei erzeugt, öffnen und in den Kalender übernehmen.", "gut");
+      }).catch(function () { toast("Der Kalender ist gerade nicht erreichbar. Später noch einmal versuchen.", "warn"); });
   }
   // Ob der Feed erreichbar und aktuell ist. Was das Handy daraus macht, sieht
   // die Seite nicht - das steht nur im Kalender-Konto des Geraets.
@@ -1110,7 +1178,7 @@
     if (["tafel", "eis", "zeichen", "lampe", "tuer", "striche"].some(extraAn)) ladeExtras().catch(function () {});
     if (nurAnwenden) return;
     el("stand").style.cursor = "pointer"; el("stand").title = "Antippen: neu laden";
-    el("abo").addEventListener("click", function () { schreiben("abo-geklickt", "1"); setTimeout(function () { kalenderBoxStand(!!(profil && aktuell && profil.slug === aktuell.slug)); onboardingStand(); }, 500); });
+    el("abo").addEventListener("click", aboGeklickt);
   }
 
   // Eingeklappt: eine Zeile "Neu in der App - 4 Neuerungen". Aufgeklappt
@@ -5603,10 +5671,11 @@
     // Die Adresse der Kalenderdatei haengt am Schluessel - erst ausrechnen
     feedBereit(p.slug).then(function () {
       el("abo").href = aboAdresse(p.slug);
-      el("laden").onclick = function () { location.href = feedUrl(p.slug, location.protocol); };
+      el("laden").onclick = function () { kalenderEinmal(p); };
     });
     zeigeHeld(p);
     zeigeSchnellzugriff(p, meins);
+    zeigeUmzug(p, meins);
     zeigeEinrichtung(p, meins);
     zeigeUebersicht(p);
     zeigeNachtrag(p);
@@ -6524,7 +6593,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -10915,9 +10984,12 @@
   el("melde-knopf").addEventListener("click", meldeAnfragen);
   el("kopieren").addEventListener("click", function () {
     if (!aktuell) return;
-    var url = feedUrl(aktuell.slug, location.protocol), knopf = el("kopieren");
+    var slug = aktuell.slug, knopf = el("kopieren");
     var fertig = function () { toast("Link kopiert ✓", "gut"); knopf.textContent = "Kopiert ✓"; setTimeout(function () { knopf.textContent = "Link kopieren"; }, 2000); };
-    if (navigator.clipboard) navigator.clipboard.writeText(url).then(fertig, function () { kopierBlatt("Link", url); }); else kopierBlatt("Link", url);
+    feedBereit(slug).then(function () {
+      var url = feedUrl(slug, location.protocol);
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(fertig, function () { kopierBlatt("Link", url); }); else kopierBlatt("Link", url);
+    });
   });
   // Wie auf dem iPhone ueblich: ein zweiter Tipp auf den Platz, auf dem man
   // schon steht, scrollt die Seite nach oben.
@@ -10959,11 +11031,11 @@
   // Kalender fuer die Familie (Fassung 324): ein eigenes Abo nur mit
   // Uhrzeit und Ort - ohne Liga, Paarung, Gespann und Erinnerungen. Die
   // Adresse ist so unratbar wie die eigene (HMAC ueber "familie:<slug>").
-  if (el("familie-kalender")) el("familie-kalender").addEventListener("click", function () {
+  function familieTeilen() {
     if (!profil || !profil.slug) return;
     var zweck = "familie:" + profil.slug;
     feedBereit(zweck).then(function () {
-      var url = feedUrl(zweck, "https:");
+      var url = feedUrl(zweck, location.protocol);
       var text = "Meine Schiedsrichter-Termine zum Abonnieren, nur Uhrzeit und Ort. "
         + "iPhone: Einstellungen → Kalender → Accounts → Account hinzufügen → Andere → Kalenderabo. "
         + "Google Kalender: „Andere Kalender“ → „Per URL“.";
@@ -10973,7 +11045,8 @@
         navigator.clipboard.writeText(url).then(function () { toast("Familien-Link kopiert ✓", "gut"); }, function () { kopierBlatt("Link", url); });
       } else kopierBlatt("Link", url);
     });
-  });
+  }
+  el("familie-kalender").addEventListener("click", familieTeilen);
   el("ziel").addEventListener("change", function (e) { var v = parseInt(e.target.value, 10); schreiben("ziel", v > 0 ? String(v) : null); toast(v > 0 ? "Saisonziel: " + v + " Spiele" : "Saisonziel entfernt", "gut"); einstellungenSync(); });
   el("halle-zurueck").addEventListener("click", function () { seiteZurueck(""); });
   el("tab-meine").addEventListener("click", function () { if (location.hash === "" || location.hash === "#") ausHash(); else location.hash = ""; });
@@ -11689,18 +11762,24 @@
     } while (!letzter);
     return aus.subarray(0, n);
   }
-  // Name der Kalenderdatei: derselbe HMAC wie in tresor.py
+  // Name der Kalenderdatei: derselbe HMAC wie kalender_datei() in esrw_ical.py
   function feedMarke(zweck) {
     if (tresorMarken[zweck]) return Promise.resolve(tresorMarken[zweck]);
     if (!tresorHmac) return Promise.resolve(null);
-    return crypto.subtle.sign("HMAC", tresorHmac, new TextEncoder().encode("feed:" + zweck))
+    return crypto.subtle.sign("HMAC", tresorHmac, new TextEncoder().encode("kalender:" + zweck))
       .then(function (sig) {
         var hex = Array.prototype.map.call(new Uint8Array(sig), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
         tresorMarken[zweck] = hex.slice(0, 32);
         return tresorMarken[zweck];
       });
   }
-  function feedBereit(slug) { return tresorAufschliessen().then(function () { return feedMarke(slug); }); }
+  function feedBereit(slug) {
+    return Promise.all([tresorAufschliessen(), holeCfg().catch(function () { return null; })]).then(function (r) {
+      var c = r[1];
+      if (c && c.url && !c.mock) kalenderOrt = c.url.replace(/^https?:\/\//, "").replace(/\/+$/, "") + "/storage/v1/object/public/kalender/";
+      return feedMarke(slug);
+    });
+  }
 
   var letzterLauf = null;
   function standAnzeigen(d, lauf) {
@@ -11917,8 +11996,6 @@
           if (!el("auswahl").classList.contains("versteckt")) location.hash = "plan";
         }).catch(function () {});
   }
-  // Fusszeile: der Gesamtkalender heisst mit Schluessel anders
-  feedBereit("alle").then(function (m) { if (m && el("alle")) { el("alle").href = "feeds/" + m + ".ics"; el("alle").textContent = "Kalender aller Spiele"; } });
   if (sitzungVorhanden()) startLaden(); else anmeldeschirm();
   // An- und Abmelden: einmal sauber neu aufbauen, statt halbe Zustaende zu flicken
   // Nur ein echter Wechsel (an -> aus oder aus -> an) baut die App neu auf.
@@ -12147,7 +12224,7 @@
       aendZerlegen: aendZerlegen, aendArt: aendArt, tourAngebote: tourAngebote,
       titelDoppelt: titelDoppelt, einrichtungSichtbar: einrichtungSichtbar, ligaKurz: ligaKurz, pausenLage: pausenLage,
       laufendeSaison: laufendeSaison, saisonAuswahl: saisonAuswahl, saisonZahl: saisonZahl,
-      naechstesEigenes: naechstesEigenes, saisonKennung: saisonKennung, regelnFuerSpiel: regelnFuerSpiel, wocheDaten: wocheDaten, grussText: grussText, gemeinsamGepfiffen: gemeinsamGepfiffen, autoText: autoText, kalenderwoche: kalenderwoche, mitText: mitText, gunzip: gunzip, markeAus: markeAus, adresseMit: adresseMit
+      naechstesEigenes: naechstesEigenes, saisonKennung: saisonKennung, regelnFuerSpiel: regelnFuerSpiel, wocheDaten: wocheDaten, grussText: grussText, gemeinsamGepfiffen: gemeinsamGepfiffen, autoText: autoText, kalenderwoche: kalenderwoche, mitText: mitText, gunzip: gunzip, markeAus: markeAus, adresseMit: adresseMit, schluesselSetzen: schluesselSetzen, feedMarke: feedMarke
     }
   };
 

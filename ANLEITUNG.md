@@ -25,7 +25,7 @@ Ausgabe sollte ungefähr so aussehen:
 69 Spiele gefunden (43 aktuell, 26 aus den letzten 30 Tagen).
 60 Personen.
 Archiv: 69 Spiele insgesamt (0 neu), Saison 2026/27.
-61 Feeds geschrieben nach docs/feeds/.
+60 Feeds geschrieben nach docs/feeds/.
 ```
 
 Die Seite anschauen:
@@ -1501,10 +1501,10 @@ bleibt ohne Konto leer, der vierte heißt dann „Anmelden“.
 **Was die Anzeige nicht kann.** Ein Riegel in der App ist bequem, aber kein
 Schloss: Die Seite liegt auf GitHub Pages, und die Dateien, aus denen sie
 sich bedient, kann jeder abrufen, der die Adresse kennt –
-`daten.json` (alle Spiele, Namen, Hallen), `archiv.json`, `protokoll.json`
-und die Kalenderdateien unter `feeds/`. Das muss so sein, solange Spielplan,
-Startseite und Kalender-Abo ohne Konto funktionieren sollen: dieselben
-Dateien speisen beides.
+`daten.json` (alle Spiele, Namen, Hallen), `archiv.json` und
+`protokoll.json`. Deshalb liegen sie verschlüsselt. Die Kalender lassen sich
+nicht verschlüsseln, sie haben stattdessen eine Adresse, die niemand erraten
+oder auflisten kann.
 
 Wirklich geschützt ist alles, was in **Supabase** liegt – Abrechnung,
 Notizen, Belege, Kontakte, Telefonliste, Gespann-Notizen, Mitfahrten,
@@ -1548,10 +1548,21 @@ merkt ihn sich auf dem Gerät und entschlüsselt damit im Browser. Beim
 Abmelden wird er wieder gelöscht.
 
 **4. Die Kalenderdateien bekommen unratbare Namen.** Ein Kalender kann nicht
-entschlüsseln, also heißt die Datei nicht mehr `feeds/melchert-philip.ics`,
-sondern `feeds/3b9bd9a6….ics` – abgeleitet aus dem Schlüssel (HMAC), wie die
+entschlüsseln, also heißt die Datei nicht nach dir, sondern
+`3b9bd9a6….ics` – abgeleitet aus dem Schlüssel (HMAC), wie die
 privaten Kalenderadressen bei Google. Die App rechnet denselben Namen aus
 und zeigt ihn beim Abonnieren an.
+
+Seit Fassung 363 liegen diese Dateien im **Speicher von Supabase** (Ablage
+`kalender`), nicht mehr im Repository: dort standen alle Dateinamen öffentlich
+in der Liste. Der stündliche Lauf legt die Ablage selbst an und braucht dafür
+nur `SUPABASE_URL` und `SUPABASE_SERVICE_KEY`, die es schon gibt. Im Dashboard
+unter Storage → Policies darf für `kalender` **keine Regel** stehen – sonst
+ließen sich die Namen wieder auflisten. Klappt das Ablegen einmal nicht,
+entsteht ein Issue „Kalender lassen sich nicht ablegen“.
+
+Die alten Adressen laufen aus: bis zum 27.12.2026 zeigen sie noch Spiele (ohne
+Namen), danach nur noch „Kalender umgezogen“, Ende März 2027 verschwinden sie.
 
 #### Was du einmal tun musst
 
@@ -1585,6 +1596,8 @@ die App kommt mit beidem zurecht. Es ist dann nur nichts geschützt.
   (`git filter-repo --invert-paths --path docs/daten.json …` und
   `git push --force`) oder das Repository neu aufsetzen. Das ist ein
   Eingriff, der Forks und Zwischenspeicher nicht erreicht.
+* **Alte Kalenderstände** bis Fassung 362 (mit Namen) stehen ebenso noch in
+  der Git-Historie; `docs/feeds` gehört beim Bereinigen also dazu.
 * **Die Kalenderdateien** sind Klartext – sie müssen es sein. Geschützt sind
   sie nur durch die unratbare Adresse. Wer sie weitergibt, gibt den
   Kalender weiter.

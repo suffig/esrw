@@ -7,7 +7,7 @@ Aufruf (Workflow klicktest.yml):  python tests/klicktest/attrappe.py <ziel>
 supabase.json auf "mock" gestellt und daten.json, archiv.json,
 protokoll.json und eine Saisondatei im Klartext abgelegt - so, wie
 esrw_ical.py sie erzeugt, mit erfundenen Namen. Die App laeuft dann ganz
-ohne Supabase gegen die Attrappe in mitglieder.js.
+ohne Supabase gegen docs/attrappe.js.
 """
 import datetime
 import io

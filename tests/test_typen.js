@@ -28,7 +28,7 @@ var cp = require("child_process");
 var path = require("path");
 
 var WURZEL = path.join(__dirname, "..");
-var DATEIEN = ["docs/app.js", "docs/mitglieder.js", "docs/rechnung.js"];
+var DATEIEN = ["docs/app.js", "docs/mitglieder.js", "docs/admin.js", "docs/rechnung.js"];
 
 // Nur diese Codes zählen. Jeder steht für einen Fehler, den man sonst
 // erst im Browser sieht - der Rest (Typen von DOM-Knoten, fehlende
