@@ -3,7 +3,7 @@ VERSION:2.0
 PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
-X-WR-CALNAME:Einteilungen – Henkels\, André
+X-WR-CALNAME:Einteilungen (umgezogen)
 X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
@@ -15,11 +15,8 @@ LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T151500Z
 DTEND:20261204T184500Z
 SUMMARY:▦ U13 LL: EC Bergisch Land – EHC Essen Ruhr
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:15 Uhr\nTreffpunkt:
-  16:15 Uhr (60 Min vor Spielbeginn)\nLiga: U13 LL\nHalle: Eissporthalle So
- lingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Stockensch
- neider\, Lars\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.esrw.
- de/einteilungen.html
+DESCRIPTION:Treffpunkt 16:15 Uhr\, Anstoß 17:15 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -37,11 +34,8 @@ LAST-MODIFIED:20261123T193045Z
 DTSTART:20261204T181500Z
 DTEND:20261204T214500Z
 SUMMARY:▦ Senioren LL: EC Bergisch Land – Eisadler Dortmund 1b
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 20:15 Uhr\nTreffpunkt:
-  19:15 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren LL\nHalle: Eissporthal
- le Solingen\nAdresse: Brühler Straße 20\, 42657 Solingen\nGespann: Stock
- enschneider\, Lars\nVergütung lt. Ordnung: 120 €\n\nQuelle: https://www
- .esrw.de/einteilungen.html
+DESCRIPTION:Treffpunkt 19:15 Uhr\, Anstoß 20:15 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -59,11 +53,8 @@ LAST-MODIFIED:20261124T193041Z
 DTSTART:20261211T181500Z
 DTEND:20261211T214500Z
 SUMMARY:▦ U20 RL: EHC Troisdorf – Dinslakener Kobras
-DESCRIPTION:Rolle: Linienrichter (LSR)\nSpielbeginn: 20:15 Uhr\nTreffpunkt:
-  19:15 Uhr (60 Min vor Spielbeginn)\nLiga: U20 RL\nHalle: ICEDOME Troisdor
- f\nAdresse: Uckendorfer Straße 135\, 53844 Troisdorf\nGespann: Kyei-Nimak
- o\, Denis (HSR) / Kremer\, Igor (LSR)\nVergütung lt. Ordnung: 80 €\n\nQ
- uelle: https://www.esrw.de/einteilungen.html
+DESCRIPTION:Treffpunkt 19:15 Uhr\, Anstoß 20:15 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -88,11 +79,8 @@ DTSTART:20261212T073000Z
 DTEND:20261212T110000Z
 SUMMARY:▦ U13 BZL Gr.A: SpG EHC Gelsenkirchen / Herner EV 1b – Eisadler
   Dortmund 1b
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 09:30 Uhr\nTreffpunkt:
-  08:30 Uhr (60 Min vor Spielbeginn)\nLiga: U13 BZL Gr.A\nHalle: Emscher-Li
- ppe-Halle Gelsenkirchen\nAdresse: Adenauerallee 118\, 45891 Gelsenkirchen\
- nGespann: Victor\, Tobias (N)\nVergütung lt. Ordnung: 80 €\n\nQuelle: h
- ttps://www.esrw.de/einteilungen.html
+DESCRIPTION:Treffpunkt 08:30 Uhr\, Anstoß 09:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -108,5 +96,18 @@ TRIGGER:-PT1H
 DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: SpG EHC Gelsen
  kirchen / Herner EV 1b – Eisadler Dortmund 1b
 END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:kalender-umzug@esrw.app
+DTSTAMP:20261211T000000Z
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+RRULE:FREQ=DAILY;UNTIL=20270331
+SUMMARY:Kalender umgezogen: in der ESRW App neu abonnieren
+DESCRIPTION:Dieser Kalender ist umgezogen. Öffne www.esrw.app\, abonniere 
+ dort neu und lösche dieses Abo. Spiele stehen hier nur noch bis zum 27.12
+ .2026.
+URL:https://www.esrw.app/
+TRANSP:TRANSPARENT
 END:VEVENT
 END:VCALENDAR

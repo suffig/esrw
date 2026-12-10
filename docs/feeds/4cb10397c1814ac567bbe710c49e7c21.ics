@@ -3,7 +3,7 @@ VERSION:2.0
 PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
-X-WR-CALNAME:Schiri-Termine von Matthias
+X-WR-CALNAME:Einteilungen (umgezogen)
 X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
@@ -63,5 +63,17 @@ GEO:50.947034;7.5553
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Wiehl, Mühl
  enstraße 23, 51674 Wiehl";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Wiehl
  ":geo:50.947034,7.5553
+END:VEVENT
+BEGIN:VEVENT
+UID:kalender-umzug-familie@esrw.app
+DTSTAMP:20261211T000000Z
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+RRULE:FREQ=DAILY;UNTIL=20270331
+SUMMARY:Kalender umgezogen: neuen Link holen
+DESCRIPTION:Dieser Kalender ist umgezogen. Lass dir den neuen Link schicken
+  und lösche dieses Abo. Spiele stehen hier nur noch bis zum 27.12.2026.
+URL:https://www.esrw.app/
+TRANSP:TRANSPARENT
 END:VEVENT
 END:VCALENDAR

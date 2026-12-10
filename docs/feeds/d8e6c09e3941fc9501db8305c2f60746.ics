@@ -3,7 +3,7 @@ VERSION:2.0
 PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
-X-WR-CALNAME:Einteilungen – Galeske\, Jonas
+X-WR-CALNAME:Einteilungen (umgezogen)
 X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
@@ -16,11 +16,8 @@ DTSTART:20261205T083000Z
 DTEND:20261205T120000Z
 SUMMARY:▦ U15 LL: Lippe Hockey Hamm – SpG ESV Grizzlys Bergkamen / ESC 
  Rheine Young Cats
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 10:30 Uhr\nTreffpunkt:
-  09:30 Uhr (60 Min vor Spielbeginn)\nLiga: U15 LL\nHalle: beta FINANZ Eiss
- portarena Hamm\nAdresse: Karl-Koßmann-Straße 1\, 59071 Hamm\nGespann: Ro
- sier\, Cedric (N)\nVergütung lt. Ordnung: 80 €\n\nQuelle: https://www.e
- srw.de/einteilungen.html
+DESCRIPTION:Treffpunkt 09:30 Uhr\, Anstoß 10:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -40,11 +37,8 @@ DTSTART:20261212T091500Z
 DTEND:20261212T124500Z
 SUMMARY:⚠ ▦ U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC M
  oers
-DESCRIPTION:Geändert: Angaben angepasst\n\nRolle: Schiedsrichter (SR)\nSpi
- elbeginn: 11:15 Uhr\nTreffpunkt: 10:15 Uhr (60 Min vor Spielbeginn)\nLiga:
-  U13 BZL Gr.A\nHalle: Eissportzentrum Möhnesee\nAdresse: Teigelhof 4\, 59
- 519 Möhnesee\nGespann: Warnke\, Christoph\nVergütung lt. Ordnung: 80 €
- \n\nQuelle: https://www.esrw.de/einteilungen.html
+DESCRIPTION:Geändert: Näheres in der App\n\nTreffpunkt 10:15 Uhr\, Ansto
+ ß 11:15 Uhr. Das Gespann steht in der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -59,5 +53,18 @@ TRIGGER:-PT1H
 DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U13 BZL Gr.A: SpG Krista
  ll Lippstadt / Soester EG – GSC Moers
 END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:kalender-umzug@esrw.app
+DTSTAMP:20261211T000000Z
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+RRULE:FREQ=DAILY;UNTIL=20270331
+SUMMARY:Kalender umgezogen: in der ESRW App neu abonnieren
+DESCRIPTION:Dieser Kalender ist umgezogen. Öffne www.esrw.app\, abonniere 
+ dort neu und lösche dieses Abo. Spiele stehen hier nur noch bis zum 27.12
+ .2026.
+URL:https://www.esrw.app/
+TRANSP:TRANSPARENT
 END:VEVENT
 END:VCALENDAR

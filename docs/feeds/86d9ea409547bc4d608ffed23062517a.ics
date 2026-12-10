@@ -3,7 +3,7 @@ VERSION:2.0
 PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
-X-WR-CALNAME:Einteilungen – Warnke\, Christoph
+X-WR-CALNAME:Einteilungen (umgezogen)
 X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
@@ -15,11 +15,8 @@ LAST-MODIFIED:20261128T140255Z
 DTSTART:20261205T090000Z
 DTEND:20261205T123000Z
 SUMMARY:▦ U9 LL Rot: Iserlohner EC 1b
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 11:00 Uhr\nTreffpunkt:
-  10:00 Uhr (60 Min vor Spielbeginn)\nLiga: U9 LL Rot\nHalle: Eissporthalle
-  am Seilersee\nAdresse: Seeuferstraße 25\, 58636 Iserlohn\nGespann: Kalis
- chke\, Christian (N)\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://ww
- w.esrw.de/einteilungen.html
+DESCRIPTION:Treffpunkt 10:00 Uhr\, Anstoß 11:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -37,11 +34,8 @@ LAST-MODIFIED:20261127T000057Z
 DTSTART:20261206T160000Z
 DTEND:20261206T193000Z
 SUMMARY:▦ Senioren BZL: ESC Kristall Lippstadt – Grefrather EG 1b
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 18:00 Uhr\nTreffpunkt:
-  17:00 Uhr (60 Min vor Spielbeginn)\nLiga: Senioren BZL\nHalle: Der Eissch
- uppen Lippstadt\nAdresse: Grasweg 5\, 59557 Lippstadt\nGespann: Müller\, 
- Lars\nVergütung lt. Ordnung: 100 €\n\nQuelle: https://www.esrw.de/einte
- ilungen.html
+DESCRIPTION:Treffpunkt 17:00 Uhr\, Anstoß 18:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -60,11 +54,8 @@ DTSTART:20261212T091500Z
 DTEND:20261212T124500Z
 SUMMARY:⚠ ▦ U13 BZL Gr.A: SpG Kristall Lippstadt / Soester EG – GSC M
  oers
-DESCRIPTION:Geändert: Angaben angepasst\n\nRolle: Schiedsrichter (SR)\nSpi
- elbeginn: 11:15 Uhr\nTreffpunkt: 10:15 Uhr (60 Min vor Spielbeginn)\nLiga:
-  U13 BZL Gr.A\nHalle: Eissportzentrum Möhnesee\nAdresse: Teigelhof 4\, 59
- 519 Möhnesee\nGespann: Galeske\, Jonas\nVergütung lt. Ordnung: 80 €\n\
- nQuelle: https://www.esrw.de/einteilungen.html
+DESCRIPTION:Geändert: Näheres in der App\n\nTreffpunkt 10:15 Uhr\, Ansto
+ ß 11:15 Uhr. Das Gespann steht in der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -79,5 +70,18 @@ TRIGGER:-PT1H
 DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U13 BZL Gr.A: SpG Krista
  ll Lippstadt / Soester EG – GSC Moers
 END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:kalender-umzug@esrw.app
+DTSTAMP:20261211T000000Z
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+RRULE:FREQ=DAILY;UNTIL=20270331
+SUMMARY:Kalender umgezogen: in der ESRW App neu abonnieren
+DESCRIPTION:Dieser Kalender ist umgezogen. Öffne www.esrw.app\, abonniere 
+ dort neu und lösche dieses Abo. Spiele stehen hier nur noch bis zum 27.12
+ .2026.
+URL:https://www.esrw.app/
+TRANSP:TRANSPARENT
 END:VEVENT
 END:VCALENDAR

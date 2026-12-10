@@ -3,7 +3,7 @@ VERSION:2.0
 PRODID:-//esrw-ical//Schiedsrichter-Einteilungen//DE
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
-X-WR-CALNAME:Einteilungen – Schlüchter\, Isabell (N)
+X-WR-CALNAME:Einteilungen (umgezogen)
 X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
@@ -15,11 +15,8 @@ LAST-MODIFIED:20261123T193045Z
 DTSTART:20261205T113000Z
 DTEND:20261205T150000Z
 SUMMARY:▦ U9 LL Blau: Eisadler Dortmund · Eissportzentrum Westfalen
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 13:30 Uhr\nTreffpunkt:
-  12:30 Uhr (60 Min vor Spielbeginn)\nLiga: U9 LL Blau\nHalle: Eissportzent
- rum Westfalen\nAdresse: Strobelallee 33\, 44139 Dortmund\nGespann: Heu\, A
- lexander\nVergütung lt. Ordnung: 85 €\n\nQuelle: https://www.esrw.de/ei
- nteilungen.html
+DESCRIPTION:Treffpunkt 12:30 Uhr\, Anstoß 13:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -38,11 +35,8 @@ DTSTART:20261212T153000Z
 DTEND:20261212T190000Z
 SUMMARY:▦ Frauen BZL: ESV Grizzlys Bergkamen – TSVE Bielefeld · Eisspo
  rthalle Bergkamen
-DESCRIPTION:Rolle: Schiedsrichter (SR)\nSpielbeginn: 17:30 Uhr\nTreffpunkt:
-  16:30 Uhr (60 Min vor Spielbeginn)\nLiga: Frauen BZL\nHalle: Eissporthall
- e Bergkamen\nAdresse: Häupenweg 29\, 59192 Bergkamen\nGespann: Zynda\, Ja
- yden\nVergütung lt. Ordnung: 95 €\n\nQuelle: https://www.esrw.de/eintei
- lungen.html
+DESCRIPTION:Treffpunkt 16:30 Uhr\, Anstoß 17:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -63,5 +57,18 @@ TRIGGER:-P1D
 DESCRIPTION:Morgen Spiel - ▦ Frauen BZL: ESV Grizzlys Bergkamen – TSVE 
  Bielefeld · Eissporthalle Bergkamen
 END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:kalender-umzug@esrw.app
+DTSTAMP:20261211T000000Z
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+RRULE:FREQ=DAILY;UNTIL=20270331
+SUMMARY:Kalender umgezogen: in der ESRW App neu abonnieren
+DESCRIPTION:Dieser Kalender ist umgezogen. Öffne www.esrw.app\, abonniere 
+ dort neu und lösche dieses Abo. Spiele stehen hier nur noch bis zum 27.12
+ .2026.
+URL:https://www.esrw.app/
+TRANSP:TRANSPARENT
 END:VEVENT
 END:VCALENDAR
