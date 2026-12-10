@@ -1,6 +1,7 @@
-/* Extras (Fassung 356): Anzeigetafel, Eismaschine und Handzeichen.
+/* Extras (seit Fassung 356): Anzeigetafel, Eismaschine und Handzeichen,
+ * seit 357 dazu Torlampe und Stempelheft.
  *
- * Alle drei sind von Haus aus aus und einzeln unter Einstellungen ->
+ * Alle sind von Haus aus aus und einzeln unter Einstellungen ->
  * Extras einzuschalten. Diese Datei holt app.js erst, wenn eines davon an
  * ist (ladeExtras) - wer keines will, laedt auch nichts. Das Aussehen
  * steht wie alles andere in index.html. Die Ticketabrisse im Archiv
@@ -377,6 +378,183 @@
     return svg;
   }
 
-  window.Extras = { tafel: tafel, eis: eis, zeichenBild: zeichenBild, zeichenFuer: zeichenFuer,
-                    pruefstand: { tafelStand: tafelStand, zeichenFuer: zeichenFuer } };
+  // ------------------------------------------------------------ Torlampe
+  //
+  // Sitzt anstelle des Symbols im Banner "Neues Spiel" und dreht sich
+  // einmal. Start zeichnet das Banner mehrmals neu (Daten, Profil, Konto);
+  // deshalb merkt sich "laeuft", bis wann sie noch dreht - sonst bliebe
+  // sie beim zweiten Zeichnen stehen oder finge von vorn an.
+  var LAMPE_DAUER = 4600, lampeLaeuft = null;
+  function lampenBild() {
+    return s("svg", { "class": "lampe", viewBox: "0 0 34 34", "aria-hidden": "true" }, [
+      s("path", { "class": "lampe-glas", d: "M8 24V16a9 9 0 0 1 18 0v8z" }),
+      s("g", { "class": "lampe-spiegel" }, [s("path", { d: "M12.5 23v-7.5a4.5 4.5 0 0 1 9 0V23z" })]),
+      s("path", { "class": "lampe-glanz", d: "M11.5 20v-4.5a5.6 5.6 0 0 1 3-5" }),
+      s("rect", { "class": "lampe-fuss", x: 5, y: 24, width: 24, height: 5.5, rx: 1.8 }),
+      s("path", { "class": "lampe-rille", d: "M5.5 26.2h23" })
+    ]);
+  }
+  // o: { schluessel, frisch, gezeigt(), aus() }
+  function lampe(karte, platz, o) {
+    platz.textContent = ""; platz.appendChild(lampenBild());
+    platz.classList.add("ist-lampe");
+    var jetzt = Date.now();
+    if (o.frisch && !(lampeLaeuft && lampeLaeuft.schluessel === o.schluessel)) {
+      lampeLaeuft = { schluessel: o.schluessel, bis: jetzt + LAMPE_DAUER };
+      if (o.gezeigt) o.gezeigt();
+    }
+    if (!lampeLaeuft || lampeLaeuft.schluessel !== o.schluessel || lampeLaeuft.bis <= jetzt) return;
+    var licht = d("span", "lampe-licht"); licht.setAttribute("aria-hidden", "true");
+    karte.insertBefore(licht, karte.firstChild);
+    karte.classList.add("lampe-an"); if (ruhig()) karte.classList.add("lampe-still");
+    setTimeout(function () {
+      karte.classList.remove("lampe-an", "lampe-still");
+      if (licht.parentNode) licht.parentNode.removeChild(licht);
+      if (o.aus) o.aus();
+    }, lampeLaeuft.bis - jetzt);
+  }
+
+  // --------------------------------------------------------- Stempelheft
+  //
+  // Form, Farbe, Zeichen und Schraeglage kommen aus dem Hallennamen: jede
+  // Halle hat immer denselben Stempel, auf jedem Geraet.
+  function wuerfel(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
+    return h >>> 0;
+  }
+  function ortAus(adresse) {
+    var m = /\b\d{5}\s+([^,]+?)\s*$/.exec(String(adresse || ""));
+    return m ? m[1] : "";
+  }
+  // Das Wort auf dem Stempel: der Ort aus der Adresse, sonst das laengste
+  // Wort des Hallennamens, das nicht bloss "Halle" heisst
+  function stempelOrt(name, adresse) {
+    var ort = ortAus(adresse);
+    if (ort) return ort;
+    var w = String(name || "").split(/[\s-]+/).filter(function (x) { return x.length > 2 && !/halle|stadion|zentrum|center|arena/i.test(x); })
+      .sort(function (a, b) { return b.length - a.length; });
+    return w[0] || String(name || "");
+  }
+  // Erst die Stempel in der Reihenfolge, in der man sie bekam, dann die
+  // leeren Felder: zuerst Hallen, in denen schon ein Spiel ansteht
+  function stempelListe(spiele, hallen, adressen, jetzt) {
+    var je = {};
+    function halle(n) { return je[n] || (je[n] = { name: n, ort: stempelOrt(n, (adressen || {})[n]), n: 0, erste: null, naechstes: null, bekannt: false }); }
+    (hallen || []).forEach(function (n) { halle(n).bekannt = true; });
+    (spiele || []).forEach(function (sp) {
+      if (!sp.halle || !sp.beginn) return;
+      var x = halle(sp.halle), t = new Date(sp.beginn).getTime();
+      if (isNaN(t)) return;
+      if (t < jetzt) { x.n++; if (x.erste === null || t < x.erste) x.erste = t; }
+      else if (x.naechstes === null || t < x.naechstes) x.naechstes = t;
+    });
+    return Object.keys(je).map(function (n) { return je[n]; }).sort(function (a, b) {
+      if (!a.n !== !b.n) return a.n ? -1 : 1;
+      if (a.n) return a.erste - b.erste;
+      if ((a.naechstes === null) !== (b.naechstes === null)) return a.naechstes === null ? 1 : -1;
+      if (a.naechstes !== null) return a.naechstes - b.naechstes;
+      return a.ort.localeCompare(b.ort, "de") || a.name.localeCompare(b.name, "de");
+    });
+  }
+  function tagMonat(t) { var x = new Date(t); return zwei(x.getDate()) + "." + zwei(x.getMonth() + 1) + "."; }
+  var stempelNr = 0;
+  function txt(attr, text) { var t = s("text", attr); t.textContent = text; return t; }
+  var STEMPEL_ZEICHEN = [
+    // Puck, gekreuzte Schlaeger, Pfeife, Schneeflocke
+    "M-8 -1.5a8 3 0 0 1 16 0v3a8 3 0 0 1 -16 0zM-8 -1.5a8 3 0 0 0 16 0",
+    "M-8 -6L4 5h5M8 -6L-4 5h-5",
+    "M-9 -4H2a5.2 5.2 0 1 1 -5.2 5.2V0H-9zM3.6 1.2a1.6 1.6 0 1 1 -3.2 0a1.6 1.6 0 1 1 3.2 0",
+    "M0 -6.5V6.5M-5.6 -3.2L5.6 3.2M-5.6 3.2L5.6 -3.2M-2 -6L0 -4L2 -6M-2 6L0 4L2 6"
+  ];
+  function stempelBild(x) {
+    var z = wuerfel(x.name), form = z % 4, ort = x.ort.toUpperCase(), lang = ort.length;
+    var svg = s("svg", { "class": "stempel tinte-" + ((z >>> 3) % 4), viewBox: "0 0 100 100", "aria-hidden": "true" });
+    var g = s("g", { transform: "rotate(" + (((z >>> 6) % 19) - 9) + " 50 50)" }); svg.appendChild(g);
+    var datum = tagMonat(x.erste), jahr = String(new Date(x.erste).getFullYear()), zeichen = STEMPEL_ZEICHEN[(z >>> 11) % 4];
+    if (form === 0) {
+      // Rund: der Ort laeuft im Ring
+      var id = "stempel-bogen-" + (++stempelNr), gr = Math.min(11, 138 / Math.max(lang, 1));
+      g.appendChild(s("circle", { cx: 50, cy: 50, r: 45, "class": "dick" }));
+      g.appendChild(s("circle", { cx: 50, cy: 50, r: 29 }));
+      g.appendChild(s("path", { id: id, d: "M15.5 50a34.5 34.5 0 1 1 69 0", "class": "bahn" }));
+      var tp = s("textPath", { href: "#" + id, startOffset: "50%" }); tp.textContent = ort;
+      g.appendChild(s("text", { "font-size": gr, "text-anchor": "middle", "class": "weit" }, [tp]));
+      g.appendChild(s("path", { d: "M20.5 64l3.2 1.6-1.6 3.2zM79.5 64l-3.2 1.6 1.6 3.2z", "class": "voll" }));
+      g.appendChild(txt({ x: 50, y: 89, "font-size": 7.5, "text-anchor": "middle", "class": "weit" }, "ESRW"));
+      g.appendChild(s("path", { d: zeichen, transform: "translate(50 34.5) scale(.75)" }));
+      g.appendChild(txt({ x: 50, y: 54.5, "font-size": 15, "text-anchor": "middle" }, datum));
+      g.appendChild(txt({ x: 50, y: 66.5, "font-size": 9.5, "text-anchor": "middle" }, jahr));
+      return svg;
+    }
+    if (form === 1) {
+      g.appendChild(s("rect", { x: 4, y: 20, width: 92, height: 60, rx: 7, "class": "dick" }));
+      g.appendChild(s("rect", { x: 8.5, y: 24.5, width: 83, height: 51, rx: 4 }));
+    } else if (form === 2) {
+      g.appendChild(s("ellipse", { cx: 50, cy: 50, rx: 47, ry: 35, "class": "dick" }));
+      g.appendChild(s("ellipse", { cx: 50, cy: 50, rx: 42.5, ry: 30.5 }));
+    } else {
+      g.appendChild(s("path", { d: "M25 12h50l22 38-22 38H25L3 50z", "class": "dick" }));
+      g.appendChild(s("path", { d: "M27.5 16.5h45L92 50 72.5 83.5h-45L8 50z" }));
+    }
+    var breit = form === 1 ? 78 : 74;
+    g.appendChild(s("path", { d: zeichen, transform: "translate(50 " + (form === 1 ? 33 : form === 2 ? 30 : 29) + ") scale(.8)" }));
+    g.appendChild(txt({ x: 50, y: 50.5, "font-size": Math.min(13, breit / (Math.max(lang, 1) * 0.8)), "text-anchor": "middle", "class": "weit" }, ort));
+    g.appendChild(s("path", { d: "M22 54.5h56", "class": "duenn" }));
+    g.appendChild(txt({ x: 50, y: form === 1 ? 68 : 67, "font-size": 12.5, "text-anchor": "middle" }, datum + jahr.slice(2)));
+    return svg;
+  }
+  // Wo die Farbe nicht ganz aufs Papier kam - nur am Rand, in der Mitte
+  // frass es die Ziffern an
+  function abrieb(svg, name) {
+    var z = wuerfel(name + "#");
+    for (var i = 0; i < 9; i++) {
+      z = Math.imul(z ^ (z >>> 13), 1597334677) >>> 0;
+      var w = (z % 360) * Math.PI / 180, weg = 36 + ((z >>> 9) % 12);
+      svg.appendChild(s("circle", { "class": "papier", cx: 50 + Math.cos(w) * weg, cy: 50 + Math.sin(w) * weg * 0.86, r: 0.5 + ((z >>> 16) % 10) / 8 }));
+    }
+    return svg;
+  }
+  // o: { liste, frisch: [name], ziel(name) }
+  function stempelheft(o) {
+    var da = o.liste.filter(function (x) { return x.n; }), leer = o.liste.filter(function (x) { return !x.n; });
+    var box = d("div", "karte stempel-seite"), kopf = d("div", "stempel-kopf");
+    kopf.appendChild(d("b", null, da.length + " von " + o.liste.length + " Hallen"));
+    var neu = da[da.length - 1];
+    kopf.appendChild(d("small", null, "zuletzt neu: " + neu.name + " am " + tagMonat(neu.erste) + new Date(neu.erste).getFullYear()));
+    var balken = d("span", "stempel-balken"), b = d("i"); balken.setAttribute("aria-hidden", "true");
+    b.style.width = Math.round(da.length / o.liste.length * 100) + "%"; balken.appendChild(b); kopf.appendChild(balken);
+    box.appendChild(kopf);
+    var feld = d("div", "stempel-feld"); box.appendChild(feld);
+    function zelle(x) {
+      var a = d(x.bekannt ? "a" : "span", "stempel-zelle" + (x.n ? "" : " ohne-stempel")); if (x.bekannt) a.href = o.ziel(x.name);
+      var unter = x.n ? x.n + (x.n === 1 ? " Spiel" : " Spiele") : x.naechstes ? "am " + tagMonat(x.naechstes) : "noch frei";
+      a.setAttribute("aria-label", x.name + ": " + (x.n ? unter + ", zum ersten Mal am " + tagMonat(x.erste) + new Date(x.erste).getFullYear() : x.naechstes ? "dein erstes Spiel dort " + unter : "noch kein Stempel"));
+      if (x.n) a.appendChild(abrieb(stempelBild(x), x.name));
+      else a.appendChild(d("span", "stempel-leer", x.ort));
+      a.appendChild(d("b", null, x.name)); a.appendChild(d("small", null, unter));
+      var i = o.frisch.indexOf(x.name);
+      if (x.n && i >= 0 && i < 6 && !ruhig()) { a.classList.add("frisch"); a.style.setProperty("--ab", (0.35 + i * 0.45) + "s"); }
+      return a;
+    }
+    da.forEach(function (x) { feld.appendChild(zelle(x)); });
+    // Leere Felder: die mit Spiel immer, dazu so viele, dass die Reihe
+    // voll wird und man sieht, dass es weitergeht
+    var mit = leer.filter(function (x) { return x.naechstes; }).length;
+    var zeigen = Math.max(mit, 3); while ((da.length + zeigen) % 3) zeigen++;
+    if (leer.length - zeigen < 3) zeigen = leer.length;
+    leer.slice(0, zeigen).forEach(function (x) { feld.appendChild(zelle(x)); });
+    var rest = leer.slice(zeigen);
+    if (rest.length) {
+      var k = d("button", "textknopf stempel-mehr", "Noch " + rest.length + " Hallen ohne Stempel zeigen"); k.type = "button";
+      k.addEventListener("click", function () { rest.forEach(function (x) { feld.appendChild(zelle(x)); }); k.parentNode.removeChild(k); });
+      box.appendChild(k);
+    }
+    return box;
+  }
+
+  window.Extras = { tafel: tafel, eis: eis, zeichenBild: zeichenBild, zeichenFuer: zeichenFuer, lampe: lampe,
+                    stempelListe: stempelListe, stempelheft: stempelheft,
+                    pruefstand: { tafelStand: tafelStand, zeichenFuer: zeichenFuer, stempelListe: stempelListe, stempelOrt: stempelOrt } };
 })();

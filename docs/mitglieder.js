@@ -1559,6 +1559,9 @@ window.Mitglieder = (function () {
   }
 
   function zeigeReiter(name) {
+    // Aus den Einstellungen gerufen, bevor es den Mitgliederbereich gibt:
+    // dorthin gehen statt in eine Huelle zeichnen, die noch fehlt
+    if (!inhalt && !wurzel) { location.hash = "#mitglieder/" + name; return; }
     reiter = name;
     if (!inhalt) rahmen();
     // Adresse mitfuehren, damit Zurueck und die Leiste unten stimmen
@@ -3183,20 +3186,25 @@ window.Mitglieder = (function () {
   // Abschaltbar je Person (einstellungen.rechnung_auto).
   function autoBezahltAn() { return ((profil && profil.einstellungen) || {}).rechnung_auto !== false; }
   // Welche Rechnungen jetzt faellig sind, und mit welchem Tag. "beginnVon"
-  // liefert den Anstoss zu einer Kennung (oder null, wenn das Spiel gerade
-  // nicht geladen ist - dann zaehlt das Rechnungsdatum, und erst am Tag
-  // danach). Drei Stunden nach dem Anstoss ist das Spiel vorbei.
+  // liefert den Anstoss zu einer Kennung, oder null: abgesagt, nicht mehr
+  // im Plan oder gerade nicht geladen. Dann bleibt die Rechnung offen, bis
+  // man sie selbst abhakt. Bis Fassung 356 zaehlte dort das Rechnungsdatum
+  // - eine vorab geschriebene Rechnung fuer ein gestrichenes Spiel galt am
+  // naechsten Tag als bezahlt. Das Datum entscheidet nur noch, wenn die
+  // Rechnung gar kein Spiel nennt. Drei Stunden nach dem Anstoss ist das
+  // Spiel vorbei.
   function nachDemSpiel(liste, beginnVon, jetzt) {
     var heute = isoTag(jetzt), aus = [];
     (liste || []).forEach(function (rg) {
       if (!rg || rg.gezahlt_am || !("gezahlt_am" in rg) || (rg.felder && rg.felder.offen_gehalten)) return;
-      var spaet = null;
-      (rg.kennungen || []).forEach(function (k) {
+      var ks = rg.kennungen || [], spaet = null, fehlt = false;
+      ks.forEach(function (k) {
         var b = beginnVon(k);
-        if (b && !isNaN(b) && (!spaet || b > spaet)) spaet = b;
+        if (!b || isNaN(b)) fehlt = true;
+        else if (!spaet || b > spaet) spaet = b;
       });
-      if (spaet) {
-        if (jetzt - spaet >= 3 * 3600000) aus.push({ rg: rg, datum: isoTag(spaet) });
+      if (ks.length) {
+        if (!fehlt && jetzt - spaet >= 3 * 3600000) aus.push({ rg: rg, datum: isoTag(spaet) });
       } else if (rg.datum && String(rg.datum).slice(0, 10) < heute) {
         aus.push({ rg: rg, datum: String(rg.datum).slice(0, 10) });
       }
@@ -3208,16 +3216,32 @@ window.Mitglieder = (function () {
   // wieder an, waehrend er noch laeuft. Hier wird die geladene Liste
   // selbst nachgefuehrt und am Ende einmal neu gezeichnet.
   var nachSpielLaeuft = false;
+  // Abgesagt und nicht vor Ort ausgefallen: dafuer gibt es kein Geld
+  function spielEntfaellt(k) {
+    return !!(ctx && ctx.istAbgesagt && ctx.istAbgesagt(k) && !(einsaetze[k] || {}).ausgefallen);
+  }
+  function anstossSucher() {
+    var karte = {};
+    alleSpiele().forEach(function (sp) { karte[sp.kennung] = sp; });
+    return function (k) {
+      var sp = karte[k] || karte[echteKennung(k)];
+      return sp && !spielEntfaellt(sp.kennung) ? new Date(sp.beginn) : null;
+    };
+  }
+  // Warum eine offene Rechnung nicht von selbst abgehakt wird. Erst wenn
+  // Archiv und Rechnungen da sind - vorher fehlt jedes Spiel.
+  function offenWeil(rg) {
+    if (!autoBezahltAn() || !aufRechnung || !dbArchiv || !dbArchiv.length) return "";
+    var ks = rg.kennungen || []; if (!ks.length) return "";
+    if (ks.some(function (k) { return spielEntfaellt(echteKennung(k)); })) return "Spiel abgesagt";
+    var von = anstossSucher();
+    return ks.some(function (k) { return !von(k); }) ? "Spiel nicht mehr in deinem Plan" : "";
+  }
   function nachSpielBezahlen(liste) {
     // Ohne geladenes Profil ist die Einstellung unbekannt - nicht raten,
     // sonst hakte ein frueher Start ab, was jemand abgeschaltet hat.
     if (nachSpielLaeuft || !sb || !session || !profil || !autoBezahltAn() || !Object.keys(einsaetze || {}).length) return;
-    var karte = {};
-    alleSpiele().forEach(function (sp) { karte[sp.kennung] = sp; });
-    var faellig = nachDemSpiel(liste, function (k) {
-      var sp = karte[k] || karte[echteKennung(k)];
-      return sp ? new Date(sp.beginn) : null;
-    }, new Date());
+    var faellig = nachDemSpiel(liste, anstossSucher(), new Date());
     if (!faellig.length) return;
     nachSpielLaeuft = true;
     var n = 0, ids = [];
@@ -4085,7 +4109,7 @@ window.Mitglieder = (function () {
     });
     var jahrWahl = h("select", { class: "mg-select rg-jahr", "aria-label": "Jahr" });
     jahrWahl.addEventListener("change", function () { rgFilter.jahr = jahrWahl.value; zeichnen(); });
-    var suche = h("input", { type: "search", class: "mg-feld rg-suche", placeholder: "Nummer oder Verein …" });
+    var suche = h("input", { type: "search", class: "mg-feld rg-suche", placeholder: "Nr. oder Verein …" });
     suche.value = rgFilter.wort;
     suche.addEventListener("input", function () { rgFilter.wort = suche.value; zeichnen(); });
     box.appendChild(h("div", { class: "rg-filter" }, [statusLeiste, h("div", { class: "rg-filter-zeile" }, [jahrWahl, suche])]));
@@ -4330,6 +4354,8 @@ window.Mitglieder = (function () {
         bez ? h("span", { class: "rg-stempel" + (frischGestempelt && frischGestempelt === rg.id ? " frisch" : ""), "aria-hidden": "true",
           text: "Bezahlt" + (gz ? " " + gz.getDate() + "." + (gz.getMonth() + 1) + "." : "") }) : null].filter(Boolean)));
       zeile.appendChild(h("div", { class: "rg-kopf" }, kopf));
+      var weil = bez || gehalten ? "" : offenWeil(rg);
+      if (weil) zeile.appendChild(h("p", { class: "meta rg-weil", text: weil + ". Die Rechnung bleibt offen, bis du „Bezahlt“ tippst." }));
       var pdf = h("button", { type: "button", class: "rg-knopf", title: "Diese Rechnung noch einmal als PDF laden" },
         [ikone("i-laden"), " PDF"]);
       pdf.addEventListener("click", function () { rechnungNochmal(rg); });
@@ -5747,8 +5773,16 @@ window.Mitglieder = (function () {
     return (profil.abrechnung_ok_fassung || 0) >= ABRECHNUNG_FASSUNG;
   }
 
+  // Zum Nachlesen oeffnet der Hinweis dort, wo der Knopf steht. Die
+  // Kontokarte liegt auch in den Einstellungen - wer sie frisch oeffnet,
+  // hat noch keinen Mitgliederbereich: bis Fassung 356 rief der Knopf
+  // zeigeReiter("abrechnung") und lief in "el.firstChild" von null. War der
+  // Bereich schon da, landete der Hinweis darin, also unsichtbar.
   function abrechnungTor(nurLesen) {
-    leeren(inhalt);
+    var imKonto = !!(nurLesen && kontoZiel && kontoZiel.isConnected && kontoZiel.offsetParent);
+    var ziel = imKonto ? kontoZiel : inhalt;
+    if (!ziel) { location.hash = "#mitglieder/abrechnung"; return; }
+    leeren(ziel);
     var box = h("div", { class: "melde karte abrechnung-tor" });
     box.appendChild(h("h4", {}, [ikone("i-euro"), nurLesen ? " Hinweis zur Abrechnung" : " Bevor es losgeht"]));
     box.appendChild(h("p", { style: "margin:0 0 10px", text:
@@ -5779,8 +5813,10 @@ window.Mitglieder = (function () {
         ? "Bestätigt am " + new Date(profil.abrechnung_ok).toLocaleDateString("de-DE") + "."
         : "Noch nicht bestätigt." }));
       box.appendChild(h("button", { type: "button", class: "mg-neben", style: "width:100%;margin-top:10px",
-        text: "Zurück", onclick: function () { zeigeReiter("konto"); } }));
-      inhalt.appendChild(box);
+        text: "Zurück", onclick: function () { if (imKonto) kontoNeu(); else zeigeReiter("konto"); } }));
+      ziel.appendChild(box);
+      // Der Knopf steht unten in der Karte, der Hinweis faengt oben an
+      if (box.scrollIntoView) box.scrollIntoView({ block: "start" });
       return;
     }
     var haken = h("input", { type: "checkbox" });
@@ -6527,6 +6563,9 @@ window.Mitglieder = (function () {
   function hatLuecke(sp) {
     var e = einsaetze[sp.kennung];
     if (new Date(sp.beginn) >= new Date()) return false;
+    // Ein abgesagtes Spiel steht hier nur noch, weil eine Rechnung daran
+    // haengt. Es gehoert zu "Geld" - einen Betrag traegt niemand mehr ein.
+    if (spielEntfaellt(sp.kennung)) return false;
     // km zaehlt nur als "fehlt", wenn eine Heimatadresse da ist - sonst waere jedes Spiel unvollstaendig
     return !e || e.verguetung == null || (e.km == null && profil.heimat_lat != null);
   }
@@ -6632,7 +6671,7 @@ window.Mitglieder = (function () {
   // Betraege. Beides haelt ein Spiel von der Rechnung ab.
   function zuPruefen(sp) {
     var e = einsaetze[sp.kennung];
-    if (e && e.bezahlt) return false;
+    if ((e && e.bezahlt) || spielEntfaellt(sp.kennung)) return false;
     return hatLuecke(sp) || !!abweichung(sp);
   }
   // Nicht jedes Spiel bekommt eine Rechnung: bar in der Halle bezahlt,
@@ -9229,7 +9268,7 @@ window.Mitglieder = (function () {
       box.appendChild(liste);
       box.appendChild(aboZeile());
       if (fn("abrechnung")) box.appendChild(h("button", { type: "button", class: "textknopf", style: "margin-top:8px",
-        text: "Hinweis zur Abrechnung nachlesen", onclick: function () { zeigeReiter("abrechnung"); setTimeout(function () { abrechnungTor(true); }, 0); } }));
+        text: "Hinweis zur Abrechnung nachlesen", onclick: function () { abrechnungTor(true); } }));
     }
     rendern();
     sb.from("push_abos").select("id,geraet,angelegt,endpoint").eq("user_id", session.user.id).then(function (r) {
@@ -12234,6 +12273,44 @@ window.Mitglieder = (function () {
       + (e && e.email ? "Nimm bitte die Adresse " + e.email + (e.freischalten ? ", dann bist du sofort dabei." : ".")
                       : "Wähl dort deinen Namen aus der Liste, danach schalte ich dich frei.") + anleitung;
   }
+  // Extra "Angeschrieben am": wem der Betreiber schon geschrieben hat, als
+  // { slug: { am, art } } in seinen eigenen Einstellungen. Ein Vermerk gilt
+  // fuer den Grund, aus dem er entstand: wer wegen des Kontos angeschrieben
+  // wurde und jetzt nur noch keinen Push hat, bekommt eine neue Nachricht.
+  var ANGESCHRIEBEN_RUHE = 14 * 86400000;
+  function angeschriebenAm(vermerke, z) {
+    var v = vermerke && vermerke[z.slug];
+    return v && v.art === z.art && v.am ? v.am : 0;
+  }
+  // Frisch Angeschriebene nach hinten, nach zwei Wochen wieder an ihren
+  // Platz - dann darf man noch einmal fragen
+  function fehltOrdnen(liste, vermerke, jetzt) {
+    function ruht(z) { var am = angeschriebenAm(vermerke, z); return am && jetzt - am < ANGESCHRIEBEN_RUHE ? 1 : 0; }
+    return liste.map(function (z, i) { return { z: z, i: i, r: ruht(z) }; })
+      .sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (x) { return x.z; });
+  }
+  // Wer erreichbar ist, braucht keinen Vermerk mehr; wer gerade keine
+  // Spiele hat, behaelt ihn ein halbes Jahr
+  function angeschriebenAufraeumen(vermerke, liste, jetzt) {
+    var je = {}, neu = {}; liste.forEach(function (z) { je[z.slug] = z; });
+    Object.keys(vermerke || {}).forEach(function (s) {
+      var v = vermerke[s];
+      if (!v || !v.am || jetzt - v.am > 183 * 86400000) return;
+      if (je[s] && je[s].art !== v.art) return;
+      neu[s] = v;
+    });
+    return neu;
+  }
+  function angeschriebenAn() { return !!(ctx && ctx.extraAn && ctx.extraAn("geschrieben")); }
+  function angeschriebenLesen() {
+    try { return JSON.parse(ctx.lesen("angeschrieben") || "{}") || {}; } catch (e) { return {}; }
+  }
+  function angeschriebenSetzen(z, am, liste) {
+    var v = angeschriebenAufraeumen(angeschriebenLesen(), liste, Date.now());
+    if (am) v[z.slug] = { am: am, art: z.art }; else delete v[z.slug];
+    ctx.schreiben("angeschrieben", Object.keys(v).length ? JSON.stringify(v) : null);
+    if (ctx.einstellungenSync) ctx.einstellungenSync();
+  }
   var FEHLT_ARTEN = [["konto", "Ohne Konto", "kein Konto"], ["eingeladen", "Eingeladen", "eingeladen"],
     ["wartet", "Wartet", "wartet auf dich"], ["push", "Ohne Push", "ohne Push"]];
   var fehltFilter = "";
@@ -12291,7 +12368,12 @@ window.Mitglieder = (function () {
           return h("button", { type: "button", class: "filterknopf" + (fehltFilter === a[0] ? " aktiv" : ""),
             onclick: function () { fehltFilter = a[0]; zeichnen(); } }, [a[1], h("i", { text: String(n) })]);
         }).filter(Boolean)));
-        fehlen.filter(function (z) { return !fehltFilter || z.art === fehltFilter; }).forEach(function (z) {
+        var merken = angeschriebenAn(), vermerke = merken ? angeschriebenLesen() : {};
+        fehltOrdnen(fehlen.filter(function (z) { return !fehltFilter || z.art === fehltFilter; }), vermerke, Date.now()).forEach(function (z) {
+          var am = angeschriebenAm(vermerke, z);
+          // Erst nach dem Tipp neu zeichnen: ein ersetzter Link geht auf dem
+          // iPhone nicht mehr auf
+          function gemerkt() { if (merken) setTimeout(function () { angeschriebenSetzen(z, Date.now(), d.liste); if (box.isConnected) zeichnen(); }, 600); }
           var marke = FEHLT_ARTEN.filter(function (a) { return a[0] === z.art; })[0][2], text = fehltText(z), nr = nummern[z.slug];
           var tag = new Date(z.naechstes);
           box.appendChild(h("div", { class: "konto-zeile" }, [
@@ -12306,9 +12388,13 @@ window.Mitglieder = (function () {
               // Verschickt wird nichts: WhatsApp oeffnet sich mit dem Text,
               // senden tut der Betreiber
               : [h("a", { class: "anfrage", target: "_blank", rel: "noopener", href: (nr ? nr.wa : "https://wa.me/") + "?text=" + encodeURIComponent(text),
-                  text: nr ? "WhatsApp" : "WhatsApp, Kontakt wählen" }),
-                 h("button", { type: "button", class: "textknopf", text: "Text kopieren", onclick: function () { kopieren(text, "Nachricht"); } })])
-          ]));
+                  onclick: gemerkt, text: nr ? "WhatsApp" : "WhatsApp, Kontakt wählen" }),
+                 h("button", { type: "button", class: "textknopf", text: "Text kopieren", onclick: function () { kopieren(text, "Nachricht"); gemerkt(); } })]),
+            am && z.art !== "wartet" ? h("span", { class: "fehlt-vermerk" }, [ikone("i-check"),
+              h("span", { text: "angeschrieben am " + WT[new Date(am).getDay()] + " " + new Date(am).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) }),
+              h("button", { type: "button", class: "textknopf", text: "doch nicht", "aria-label": "Vermerk löschen: " + (z.name || z.slug),
+                onclick: function () { angeschriebenSetzen(z, 0, d.liste); zeichnen(); } })]) : null
+          ].filter(Boolean)));
         });
         box.appendChild(h("p", { class: "meta", style: "margin:12px 0 0", text: "Aufgeführt ist, wer noch Spiele vor sich hat. Von den Geräten siehst du nur, ob es eines mit Push gibt." }));
       }
@@ -12681,7 +12767,9 @@ window.Mitglieder = (function () {
       var fl = r[11] && r[11].liste;
       if (fl && fl.length) {
         var flN = fl.filter(function (z) { return z.art; }).length;
-        zeile(flN, "Wer fehlt noch?", flN ? fehltSatz(fl) : "alle mit kommenden Spielen sind erreichbar", "fehlt", "auskunft");
+        var flV = angeschriebenAn() ? angeschriebenLesen() : {};
+        var flA = fl.filter(function (z) { return z.art && z.art !== "wartet" && angeschriebenAm(flV, z); }).length;
+        zeile(flN, "Wer fehlt noch?", flN ? fehltSatz(fl) + (flA ? " · " + flA + " angeschrieben" : "") : "alle mit kommenden Spielen sind erreichbar", "fehlt", "auskunft");
       }
 
       if (meldungen) {
@@ -16494,6 +16582,7 @@ window.Mitglieder = (function () {
     haeufigster: haeufigster, kmVorschlag: kmVorschlag,
     rechnungSuchtext: rechnungSuchtext,
     fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz,
+    fehltOrdnen: fehltOrdnen, angeschriebenAm: angeschriebenAm, angeschriebenAufraeumen: angeschriebenAufraeumen,
     datenbankBefund: datenbankBefund, probeBefund: probeBefund, rechnungMonate: rechnungMonate, rechnungMonatAuf: rechnungMonatAuf,
     ligaEinordnen: ligaEinordnen, grundgebuehr: grundgebuehr,
     sollBetrag: sollBetrag, regelBetrag: regelBetrag, regelKm: regelKm,

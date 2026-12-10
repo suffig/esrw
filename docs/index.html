@@ -5847,6 +5847,90 @@
   .handzeichen-block > span > b, .handzeichen-block > span > span { display:block; }
   .handzeichen-block > span > span { margin-top:2px; }
   .handzeichen-block small { display:block; margin-top:6px; color:var(--dim); }
+
+  /* ---- Fassung 357 ---- */
+  /* Im dunklen Thema sind --warn und --gut hell: weisse Schrift darauf kam
+     auf 2,1:1, eine Fehlermeldung war kaum zu lesen */
+  :root[data-theme="dark"] .toast.warn, :root[data-theme="dark"] .toast.gut { color:#14110c; }
+  :root[data-theme="dark"] .toast.warn button, :root[data-theme="dark"] .toast.gut button { color:#14110c; background:rgba(0,0,0,.12); border-color:rgba(0,0,0,.35); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .toast.warn, :root:not([data-theme="light"]) .toast.gut { color:#14110c; }
+    :root:not([data-theme="light"]) .toast.warn button, :root:not([data-theme="light"]) .toast.gut button { color:#14110c; background:rgba(0,0,0,.12); border-color:rgba(0,0,0,.35); }
+  }
+  .rg-weil { margin:6px 0 0; }
+  /* Rechnungsliste: die Regel "auf dem Handy volle Breite" (313) traf auch
+     Felder, die nebeneinander stehen. Das Jahr nahm die ganze Zeile, das
+     Suchfeld begann bei 350 von 375 px - also ausserhalb. */
+  :root[data-design="neu"] main .rg-filter-zeile .such-feld > input.rg-suche.mg-feld { padding-left:14px; }
+  :root[data-design="neu"] main .rg-filter-zeile .such-feld:not(.hat-text) > input.rg-suche.mg-feld { padding-right:10px; }
+  :root[data-design="neu"] .rg-stufen > button { flex:1 1 0; }
+  @media (max-width: 700px) {
+    :root[data-design="neu"] main .rg-filter-zeile > select.rg-jahr { flex:0 0 auto; width:auto; }
+    :root[data-design="neu"] .rg-aktionen > .rg-knopf { flex:1 1 96px; width:auto; }
+  }
+  .abrechnung-tor { scroll-margin-top:calc(var(--mini-h, 46px) + 14px + env(safe-area-inset-top)); }
+  .fehlt-vermerk { display:flex; align-items:center; gap:6px; margin-top:4px; color:var(--gut); font-size:var(--s-m); font-weight:700; }
+  .fehlt-vermerk .i { flex:none; width:16px; height:16px; }
+  .fehlt-vermerk .textknopf { min-height:44px; margin-left:auto; padding:0 4px; }
+
+  /* Extra: Torlampe */
+  .aend-ikone.ist-lampe, #held .aend-banner .aend-ikone.ist-lampe { flex:none; width:34px; height:34px; display:inline-flex; background:none; border-radius:0; }
+  .lampe { width:34px; height:34px; display:block; overflow:visible; }
+  .lampe-glas { fill:#7d1a1c; stroke:#4c0d0f; stroke-width:1; }
+  .lampe-spiegel path { fill:#a52a2c; }
+  .lampe-glanz { fill:none; stroke:#fff; stroke-opacity:.45; stroke-width:1.5; stroke-linecap:round; }
+  .lampe-fuss { fill:#4b5058; } .lampe-rille { stroke:#8a9099; stroke-width:1; }
+  .lampe-an { position:relative; isolation:isolate; overflow:hidden; }
+  .lampe-an > * { position:relative; z-index:1; }
+  .lampe-an > .lampe-licht { position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; border-radius:inherit; animation:lampe-auf 4.6s linear both; }
+  .lampe-licht::before { content:""; position:absolute; left:31px; top:50%; width:1200px; height:1200px; margin:-600px 0 0 -600px;
+    background:radial-gradient(circle, rgba(255,30,30,.55) 0 26px, transparent 60px),
+      conic-gradient(rgba(255,38,38,.5) 0deg, rgba(255,38,38,.10) 34deg, transparent 60deg 120deg, rgba(255,38,38,.10) 146deg, rgba(255,38,38,.5) 180deg,
+        rgba(255,38,38,.10) 214deg, transparent 240deg 300deg, rgba(255,38,38,.10) 326deg, rgba(255,38,38,.5) 360deg);
+    animation:lampe-dreht 1.5s linear infinite; }
+  .lampe-an .lampe { filter:drop-shadow(0 0 6px rgba(255,40,40,.9)); }
+  .lampe-an .lampe-glas { fill:#e3191c; stroke:#8d0f12; }
+  .lampe-an .lampe-spiegel { transform-box:fill-box; transform-origin:center; animation:lampe-spiegel 1.5s linear infinite; }
+  .lampe-an .lampe-spiegel path { fill:#ffd9c9; }
+  .lampe-still .lampe-licht::before, .lampe-still .lampe-spiegel { animation:none !important; }
+  .lampe-still .lampe-licht::before { background:radial-gradient(circle, rgba(255,38,38,.45) 0 60px, rgba(255,38,38,.14) 260px, transparent 520px); }
+  @keyframes lampe-dreht { to { transform:rotate(360deg); } }
+  @keyframes lampe-spiegel { 0%, 50%, 100% { transform:scaleX(1); } 25%, 75% { transform:scaleX(.12); } }
+  @keyframes lampe-auf { 0% { opacity:0; } 6%, 86% { opacity:1; } 100% { opacity:0; } }
+  /* Probe in den Einstellungen: dieselbe Lampe in der Schalterzeile */
+  .einstellungen-liste label.lampe-an { margin:0 -10px; padding-left:10px; padding-right:10px; border-radius:var(--radius-m); }
+
+  /* Extra: Stempelheft */
+  #karte.nur-stempel > #karte-div, #karte.nur-stempel > .meta, #karte.nur-stempel > .karten-legende { display:none; }
+  .karten-reiter.vier a { flex:1 1 auto; padding:0 8px; } .karten-reiter.vier .reiter-puck { display:none; }
+  .stempel-seite { padding:16px 14px; }
+  .stempel-kopf { padding-bottom:14px; }
+  .stempel-kopf b { display:block; font-size:var(--s-xl); } .stempel-kopf small { display:block; margin-top:2px; color:var(--dim); }
+  .stempel-balken { display:block; height:8px; margin-top:10px; border-radius:4px; background:var(--linie); overflow:hidden; }
+  .stempel-balken i { display:block; height:100%; border-radius:4px; background:var(--akzent); }
+  .stempel-feld { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:18px 10px; }
+  .stempel-zelle { display:flex; flex-direction:column; align-items:center; min-width:0; text-align:center; color:var(--text); text-decoration:none; }
+  .stempel-zelle b { margin-top:6px; font-size:var(--s-s); line-height:1.25; font-weight:700; overflow-wrap:anywhere; hyphens:auto; }
+  .stempel-zelle small { margin-top:1px; font-size:var(--s-s); color:var(--dim); }
+  .stempel-zelle.ohne-stempel b { color:var(--dim); font-weight:600; }
+  .stempel { width:100%; max-width:118px; aspect-ratio:1; display:block; overflow:visible; opacity:.9; --tinte:#1c4f96; }
+  .stempel.tinte-1 { --tinte:#b0262b; } .stempel.tinte-2 { --tinte:#1f6b45; } .stempel.tinte-3 { --tinte:#5d3a8e; }
+  :root[data-theme="dark"] .stempel { --tinte:#8ab8f2; } :root[data-theme="dark"] .stempel.tinte-1 { --tinte:#f2928f; }
+  :root[data-theme="dark"] .stempel.tinte-2 { --tinte:#86d3a6; } :root[data-theme="dark"] .stempel.tinte-3 { --tinte:#c3a5ee; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .stempel { --tinte:#8ab8f2; } :root:not([data-theme="light"]) .stempel.tinte-1 { --tinte:#f2928f; }
+    :root:not([data-theme="light"]) .stempel.tinte-2 { --tinte:#86d3a6; } :root:not([data-theme="light"]) .stempel.tinte-3 { --tinte:#c3a5ee; }
+  }
+  .stempel circle, .stempel rect, .stempel ellipse, .stempel path { fill:none; stroke:var(--tinte); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  .stempel .dick { stroke-width:3.4; } .stempel .duenn { stroke-width:1; } .stempel .bahn { stroke:none; }
+  .stempel .voll { fill:var(--tinte); stroke:none; } .stempel .papier { fill:var(--karte); stroke:none; }
+  .stempel text { fill:var(--tinte); font-family:inherit; font-weight:800; } .stempel .weit { letter-spacing:.06em; }
+  .stempel-leer { display:grid; place-items:center; width:100%; max-width:118px; aspect-ratio:1; box-sizing:border-box; padding:10px; border:2px dashed var(--linie);
+    border-radius:50%; background:var(--karte); color:var(--dim); font-size:var(--s-s); font-weight:700; overflow-wrap:anywhere; hyphens:auto; }
+  .stempel-mehr { display:block; width:100%; min-height:44px; margin-top:14px; }
+  .stempel-zelle.frisch .stempel { animation:stempel-druck .42s cubic-bezier(.3,1.5,.6,1) var(--ab, .3s) both; }
+  @keyframes stempel-druck { from { transform:scale(1.9) rotate(7deg); opacity:0; } 60% { opacity:1; } to { transform:none; opacity:.9; } }
+  @media (min-width: 700px) { .stempel-feld { grid-template-columns:repeat(6, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>
@@ -6322,6 +6406,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=356"></script>
+<script src="app.js?v=357"></script>
 </body>
 </html>

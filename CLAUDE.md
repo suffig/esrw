@@ -135,6 +135,18 @@ Fensterbreite.
   `namen_alias`-Tabelle lief. Wer einen Pfad einbaut, der an eine
   Bedingung hängt, stellt die Bedingung in der Attrappe her – sonst
   prüft der Durchgang alles ausser der neuen Zeile.
+* **Knöpfe auch auf einer frisch geladenen Seite antippen.** Die
+  Kontokarte steht im Mitgliederbereich *und* in den Einstellungen. Der
+  Knopf „Hinweis zur Abrechnung nachlesen“ rief `zeigeReiter()` – wer
+  die App direkt in den Einstellungen öffnete, hatte den Bereich noch
+  nicht, und `leeren(null)` warf (bis Fassung 356, gemeldet mit
+  Bildschirmfoto). Wer vorher in der Abrechnung war, sah den Fehler
+  nicht. Also je Seite neu laden, dann tippen; und wer etwas zeichnet,
+  nimmt den Behälter, in dem der Knopf steht.
+* **Im Pane hängt der Seitenübergang.** Liegt es im Hintergrund,
+  zeichnet es keine Bilder, und `startViewTransition` ruft seinen
+  Rückruf nie auf: die Adresse wechselt, die alte Seite bleibt stehen.
+  Vor einem Durchlauf `document.startViewTransition = undefined`.
 * **Zähler und Liste kommen aus derselben Funktion.** In Fassung 276
   zählte die Leiste `zuPruefen` (Lücken *und* falsche Beträge), die
   Liste darunter filterte weiter `hatLuecke`. Am Knopf stand „Prüfen –

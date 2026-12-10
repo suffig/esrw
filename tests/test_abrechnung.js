@@ -416,6 +416,14 @@ pruefe(P.hatLuecke(dnlAlt), "ohne Betrag fehlt weiter etwas");
 pruefe(!P.zuPruefen(dnlAlt), "abgehakt ohne Rechnung: nicht mehr in Prüfen");
 P.setze({ einsaetze: {} });
 pruefe(P.zuPruefen(dnlAlt), "nicht abgehakt: bleibt in Prüfen");
+// Fassung 357: abgesagt, aber auf einer Rechnung - stand unter "Prüfen:
+// Betrag fehlt" und unter "Geld" zugleich.
+P.setze({ ctx: { istAbgesagt: function (k) { return k === dnlAlt.kennung; } } });
+pruefe(!P.zuPruefen(dnlAlt) && !P.hatLuecke(dnlAlt), "abgesagt: nichts mehr zu prüfen");
+var ausVorOrt = {}; ausVorOrt[dnlAlt.kennung] = { ausgefallen: true };
+P.setze({ einsaetze: ausVorOrt });
+pruefe(P.zuPruefen(dnlAlt), "vor Ort ausgefallen: halbe Gebühr, also prüfen");
+P.setze({ ctx: null, einsaetze: {} });
 
 // Ein von Hand eingetragener Betrag (kein Herkunftsvermerk) zaehlt.
 P.setze({ einsaetze: { g1: { verguetung: 95, km: 42 } } });
@@ -1060,12 +1068,17 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
     { id: 6, gezahlt_am: null, datum: "2026-12-01", kennungen: ["x"], felder: {} },          // Spiel nicht geladen
     { id: 7, gezahlt_am: null, datum: "2026-12-09", kennungen: ["y"], felder: {} },          // nicht geladen, heute
     { id: 8, datum: "2026-12-01", kennungen: ["a"], felder: {} },                            // ohne Spalte (vor v54)
-    { id: 9, gezahlt_am: null, datum: "2026-12-07", kennungen: ["a", "d"], felder: null }    // spaetestes Spiel zaehlt
+    { id: 9, gezahlt_am: null, datum: "2026-12-07", kennungen: ["a", "d"], felder: null },   // spaetestes Spiel zaehlt
+    { id: 10, gezahlt_am: null, datum: "2026-12-01", kennungen: ["a", "x"], felder: {} },    // eines von zweien fehlt
+    { id: 11, gezahlt_am: null, datum: "2026-12-01", kennungen: [], felder: {} },            // nennt kein Spiel
+    { id: 12, gezahlt_am: null, datum: "2026-12-09", felder: {} }                            // nennt kein Spiel, heute
   ], von, jetzt);
-  gleich(f.map(function (x) { return x.rg.id; }).join(","), "1,6,9", "nur vorbei, nicht zurueckgestellt, Spalte da");
+  // Bis Fassung 356 stand die 6 mit in der Liste: ein gestrichenes Spiel
+  // machte die vorab geschriebene Rechnung am naechsten Tag "bezahlt"
+  gleich(f.map(function (x) { return x.rg.id; }).join(","), "1,9,11", "nur vorbei, nicht zurueckgestellt, Spiel bekannt");
   gleich(f[0].datum, "2026-12-06", "Tag des Spiels");
-  gleich(f[1].datum, "2026-12-01", "ohne geladenes Spiel: Rechnungsdatum");
-  gleich(f[2].datum, "2026-12-07", "mehrere Spiele: das letzte");
+  gleich(f[1].datum, "2026-12-07", "mehrere Spiele: das letzte");
+  gleich(f[2].datum, "2026-12-01", "Rechnung ohne Spiel: Rechnungsdatum");
   pruefe(!P.rgBaubar({ felder: { offen_gehalten: true } }), "nur die Marke ist keine baubare Rechnung");
   pruefe(P.rgBaubar({ felder: { name: "EV", zeilen: [] } }), "mit Feldern baubar");
 })();
@@ -1124,6 +1137,19 @@ grundstellung({ einsaetze: { a: { bezahlt: "2026-10-01T10:00:00Z" }, b: { bezahl
     pruefe(/^Hallo Anna,\n/.test(P.fehltText(l[5])) && P.fehltText(l[5]).indexOf("anna@beispiel.de, dann bist du sofort dabei") > 0, "Einladung nennt die Adresse", P.fehltText(l[5]));
     pruefe(/Push einschalten/.test(P.fehltText(l[0])) && !/Konto anlegen/.test(P.fehltText(l[0])), "ohne Push: anderer Text");
     pruefe(/Wähl dort deinen Namen/.test(P.fehltText(l[1])), "ohne Konto: Namen waehlen");
+
+    // Fassung 357: angeschrieben am
+    var tag = 86400000, fehlen = l.filter(function (z) { return z.art; });
+    function reihe(v) { return P.fehltOrdnen(fehlen, v, jetzt2).map(function (z) { return z.slug; }).join(""); }
+    gleich(reihe({}), "dbca", "ohne Vermerk wie bisher");
+    gleich(reihe({ d: { am: jetzt2 - tag, art: "push" } }), "bcad", "frisch angeschrieben nach hinten");
+    gleich(reihe({ d: { am: jetzt2 - 15 * tag, art: "push" } }), "dbca", "nach zwei Wochen wieder an seinem Platz");
+    gleich(reihe({ d: { am: jetzt2 - tag, art: "konto" } }), "dbca", "anderer Grund: Vermerk gilt nicht");
+    gleich(P.angeschriebenAm({ d: { am: 5, art: "push" } }, fehlen[0]), 5, "Vermerk gefunden");
+    gleich(Object.keys(P.angeschriebenAufraeumen({
+      d: { am: jetzt2 - tag, art: "push" }, g: { am: jetzt2 - tag, art: "konto" }, e: { am: jetzt2 - tag, art: "konto" },
+      b: { am: jetzt2 - 200 * tag, art: "konto" }, a: null }, l, jetzt2)).join(), "d,e",
+      "aufgeraeumt: erreichbar, uralt und leer weg; ohne kommende Spiele bleibt");
   })();
 
   console.log("\nRechnungen nach Monat");

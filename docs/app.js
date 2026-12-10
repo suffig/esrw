@@ -8,10 +8,10 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-09", punkte: [
+  var NEUIGKEITEN = { version: "2026-12-10", punkte: [
     "Wird ein Spiel verlegt, siehst du auf der Spielseite, welche Kollegen die neue Zeit schon gesehen haben",
-    "Vier Extras zum Einschalten: Anzeigetafel, Eismaschine, Ticketabrisse und Handzeichen, unter Einstellungen",
-    "Statistik und Archiv sind neu geordnet, mit Bestenliste für Ligen, Hallen und Kollegen",
+    "Sechs Extras zum Einschalten, neu dabei: Torlampe und Stempelheft der Hallen, unter Einstellungen",
+    "Rechnungen bleiben offen, wenn ihr Spiel abgesagt ist oder nicht mehr im Plan steht",
     "An der Spielkarte in der Abrechnung steht die Rechnungsnummer, ein Tipp öffnet die Rechnung"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
@@ -1103,7 +1103,7 @@
     verkehrLaden(nurAnwenden);
     el("ziel").value = lesen("ziel") || "";
     startBausteineRendern(); extrasRendern();
-    if (extraAn("tafel") || extraAn("eis") || extraAn("zeichen")) ladeExtras().catch(function () {});
+    if (extraAn("tafel") || extraAn("eis") || extraAn("zeichen") || extraAn("lampe")) ladeExtras().catch(function () {});
     if (nurAnwenden) return;
     el("stand").style.cursor = "pointer"; el("stand").title = "Antippen: neu laden";
     el("abo").addEventListener("click", function () { schreiben("abo-geklickt", "1"); setTimeout(function () { kalenderBoxStand(!!(profil && aktuell && profil.slug === aktuell.slug)); onboardingStand(); }, 500); });
@@ -1321,7 +1321,7 @@
       ev.preventDefault(); ev.stopPropagation();
       var text = spielText(s);
       if (navigator.share) navigator.share({ text: text }).catch(function () {});
-      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spiel kopiert ✓", "gut"); });
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spiel kopiert ✓", "gut"); }, function () { kopierBlatt("Spiel", text); });
       else kopierBlatt("Spiel", text);
     });
     return b;
@@ -1336,7 +1336,10 @@
     // der Fehlertext steht schon im Feld; Seite, Fassung und Geraet haengt
     // das Formular selbst an. Ohne Konto bleibt es beim Kopieren.
     var melden = sitzungVorhanden();
-    toast("Fehler: " + text.slice(0, 80) + (melden ? " · antippen zum Melden" : " · antippen zum Kopieren"), "warn");
+    // Der Dateiname steht im Bericht; hier riss er mitten im Wort ab
+    // ("... (mitglieder.js?v=3 · antippen")
+    var kurz = text.replace(/\s*\([^()\s]*\.js[^()]*\)\s*$/, "");
+    toast("Fehler: " + (kurz.length > 90 ? kurz.slice(0, 89).trim() + "…" : kurz) + (melden ? " · antippen zum Melden" : " · antippen zum Kopieren"), "warn");
     t.onclick = function () {
       if (melden) {
         t.onclick = null; toastZu(t);
@@ -1345,7 +1348,8 @@
         return;
       }
       var voll = diagnoseText() + "\n\nFehler:\n" + text;
-      if (navigator.clipboard) navigator.clipboard.writeText(voll).then(function () { toast("Fehlerbericht kopiert ✓", "gut"); });
+      if (navigator.clipboard) navigator.clipboard.writeText(voll).then(function () { toast("Fehlerbericht kopiert ✓", "gut"); }, function () { kopierBlatt("Fehlerbericht", voll); });
+      else kopierBlatt("Fehlerbericht", voll);
       t.onclick = null;
     };
   }
@@ -3148,7 +3152,7 @@
       ev.preventDefault(); ev.stopPropagation();
       var text = spielText(s);
       if (navigator.share) navigator.share({ text: text }).catch(function () {});
-      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spiel kopiert ✓", "gut"); });
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spiel kopiert ✓", "gut"); }, function () { kopierBlatt("Spiel", text); });
     });
     ak.appendChild(tl);
     h.appendChild(ak);
@@ -5935,7 +5939,7 @@
     var text = wocheText();
     if (!text) { toast("In den nächsten sieben Tagen steht nichts an.", "warn"); return; }
     if (navigator.share) navigator.share({ text: text }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Woche kopiert ✓", "gut"); });
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Woche kopiert ✓", "gut"); }, function () { kopierBlatt("Woche", text); });
     else toast("Teilen geht auf diesem Gerät nicht.", "warn");
   }
 
@@ -6519,7 +6523,10 @@
       var r = document.createElement("a"); r.href = kartenLink(name + ", " + adresse); r.target = "_blank"; r.rel = "noopener";
       r.appendChild(ikone("i-route")); r.appendChild(document.createTextNode("Route")); kn.appendChild(r);
       var k = document.createElement("button"); k.type = "button"; k.textContent = "Adresse kopieren";
-      k.addEventListener("click", function () { if (navigator.clipboard) navigator.clipboard.writeText(name + ", " + adresse).then(function () { toast("Adresse kopiert ✓", "gut"); }); });
+      k.addEventListener("click", function () {
+        var zeigen = function () { kopierBlatt("Adresse", name + ", " + adresse); };
+        if (navigator.clipboard) navigator.clipboard.writeText(name + ", " + adresse).then(function () { toast("Adresse kopiert ✓", "gut"); }, zeigen); else zeigen();
+      });
       kn.appendChild(k);
       var kk = document.createElement("a"); kk.href = "#karte"; kk.appendChild(ikone("i-pin")); kk.appendChild(document.createTextNode("Karte")); kn.appendChild(kk);
     }
@@ -6891,15 +6898,10 @@
     bleibt.forEach(function (s) { behalten[s.kennung] = 1; });
     Object.keys(karte).forEach(function (k) { if (!behalten[k]) delete karte[k]; });
   }
-  function zeigeArchiv(modus) {
-    ansicht("archiv"); aktuell = null; window.scrollTo(0, 0);
-    // Doppelt gesichert: auch der Schalter darf "alle" nur mit dem Recht
-    var slug = profil && profil.slug, alle = modus === "alle" && fremdeErlaubt;
-    var liste = el("archiv-liste"); liste.innerHTML = ""; liste.appendChild(skelettKarte(120)); el("archiv-zahlen").innerHTML = "";
-    el("archiv-alle").checked = alle; el("archiv-person").classList.toggle("versteckt", !alle);
-    el("archiv-unter").textContent = alle ? "alle Spiele aller Kollegen" : slug ? "alle deine Spiele, alle Saisons" : "erst deinen Namen wählen";
-    if (!slug && !alle) { liste.innerHTML = ""; liste.appendChild(leerZustand("Wähle zuerst deinen Namen, dann stehen hier alle deine Spiele.", { label: "Namen wählen", fn: function () { zeigeAuswahl(false); location.hash = ""; } })); return; }
-    var lauf = archivStand.lauf = {};
+  // Alle Spiele einer Person (oder aller) aus jeder Quelle, jedes einmal,
+  // neueste zuerst. Bis Fassung 356 stand das in zeigeArchiv(); das
+  // Stempelheft braucht dieselbe Liste, nicht eine zweite Fassung davon.
+  function archivSpiele(slug, alle) {
     var karte = {};
     function merge(e) { archivMerge(karte, e); }
     // 1) Datenfenster
@@ -6942,14 +6944,27 @@
     // 4) Datenbank (angemeldet)
     if (sitzungVorhanden()) laeufe.push(ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.archivAusDb(alle) : null; })
       .then(function (zeilen) { (zeilen || []).forEach(function (z) { merge({ kennung: z.kennung, beginn: z.beginn, liga: z.liga, paarung: z.paarung, halle: z.halle, system: z.system, besetzung: z.besetzung || [], saison: z.saison, manuell: z.manuell }); }); }).catch(function () {}));
+    return Promise.all(laeufe).then(function () {
+      archivKorrigieren(karte, slug, alle);
+      return Object.keys(karte).map(function (k) { return karte[k]; }).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; });
+    });
+  }
+  function zeigeArchiv(modus) {
+    ansicht("archiv"); aktuell = null; window.scrollTo(0, 0);
+    // Doppelt gesichert: auch der Schalter darf "alle" nur mit dem Recht
+    var slug = profil && profil.slug, alle = modus === "alle" && fremdeErlaubt;
+    var liste = el("archiv-liste"); liste.innerHTML = ""; liste.appendChild(skelettKarte(120)); el("archiv-zahlen").innerHTML = "";
+    el("archiv-alle").checked = alle; el("archiv-person").classList.toggle("versteckt", !alle);
+    el("archiv-unter").textContent = alle ? "alle Spiele aller Kollegen" : slug ? "alle deine Spiele, alle Saisons" : "erst deinen Namen wählen";
+    if (!slug && !alle) { liste.innerHTML = ""; liste.appendChild(leerZustand("Wähle zuerst deinen Namen, dann stehen hier alle deine Spiele.", { label: "Namen wählen", fn: function () { zeigeAuswahl(false); location.hash = ""; } })); return; }
+    var lauf = archivStand.lauf = {};
     // Der Schalter "alle Kollegen" ist fuer Betreiber und Obmaenner
     if (sitzungVorhanden()) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.darfAlleSpiele ? window.Mitglieder.darfAlleSpiele() : false; })
       .then(function (ja) { el("archiv-admin").classList.toggle("versteckt", !ja); }).catch(function () {});
     else el("archiv-admin").classList.add("versteckt");
-    Promise.all(laeufe).then(function () {
+    archivSpiele(slug, alle).then(function (spiele) {
       if (archivStand.lauf !== lauf) return;
-      archivKorrigieren(karte, slug, alle);
-      archivStand.spiele = Object.keys(karte).map(function (k) { return karte[k]; }).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; });
+      archivStand.spiele = spiele;
       archivStand.modus = modus;
       archivStand.geladen = true;
       // Filterlisten fuellen
@@ -6983,7 +6998,7 @@
     var text = treffer.slice().reverse().map(function (s) { var d = new Date(s.beginn), ich = wer ? s.besetzung.filter(function (b) { return b.slug === wer; })[0] : null; return datumKurz(d) + " " + uhr(d) + " " + (s.liga ? s.liga + ": " : "") + s.paarung + (s.halle ? " · " + s.halle : "") + (ich ? " (" + ich.rolle + ")" : ""); }).join("\n");
     var titel = treffer.length + " Spiele" + (wer && personMit(wer) ? " · " + personMit(wer).name : "");
     if (navigator.share) navigator.share({ title: titel, text: titel + "\n" + text }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(titel + "\n" + text).then(function () { toast("Liste kopiert.", "gut"); }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(titel + "\n" + text).then(function () { toast("Liste kopiert ✓", "gut"); }, function () { kopierBlatt("Liste", titel + "\n" + text); });
   }
   // Ein leeres Archiv und eine zu enge Filterung sehen gleich aus, sind
   // aber verschiedene Lagen: einmal hilft nur Warten, einmal ein Griff.
@@ -7413,7 +7428,7 @@
     }).join("\n");
     var titel = liste.length + (liste.length === 1 ? " Änderung" : " Änderungen");
     if (navigator.share) navigator.share({ title: titel, text: titel + "\n" + text }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(titel + "\n" + text).then(function () { toast("Liste kopiert ✓", "gut"); }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(titel + "\n" + text).then(function () { toast("Liste kopiert ✓", "gut"); }, function () { kopierBlatt("Liste", titel + "\n" + text); });
   }
   function aendZahlen() {
     var kopf = el("aenderungen-kopf"); if (!kopf) return;
@@ -7773,6 +7788,15 @@
       });
       a.appendChild(zu);
       platz.appendChild(a);
+      // Extra "Torlampe": eine neue Einteilung schaltet sie ein, einmal.
+      // Danach bleibt sie dunkel am Banner, bis es weggetippt ist.
+      var neue = meine.filter(function (x) { return x.art === "neu" || x.art === "angelegt"; });
+      if (neue.length) mitExtra("lampe", function (E) {
+        if (!a.isConnected) return;
+        var st = Math.max.apply(null, neue.map(function (x) { return new Date(x.stand).getTime(); }));
+        E.lampe(a, ik, { schluessel: String(st), frisch: st > (parseInt(lesen("lampe-gezeigt") || "0", 10) || 0),
+          gezeigt: function () { schreiben("lampe-gezeigt", String(st)); } });
+      });
     }).catch(function () {});
   }
   // Fassung 349: Abstand eines kommenden Spiels als kurze Pille - bis
@@ -9403,8 +9427,13 @@
     var reiter = [["#karte", "Alle Hallen", !modus]];
     if (st && (st.hallen_alle || st.hallen)) reiter.push(["#karte/meine", "Meine", modus === "meine"]);
     if (sitzungVorhanden() && funktion("hallen")) reiter.push(["#karte/pucks", "Bestenliste", modus === "pucks"]);
+    if (extraAn("stempel") && ich) {
+      // Vier Reiter passen bei 375 px nur mit kurzem ersten Namen
+      if (reiter.length > 2) reiter[0][1] = "Alle";
+      reiter.push(["#karte/stempel", "Stempel", modus === "stempel"]);
+    }
     if (reiter.length < 2) return;
-    var nav = document.createElement("div"); nav.className = "karten-reiter"; nav.setAttribute("role", "tablist");
+    var nav = document.createElement("div"); nav.className = "karten-reiter" + (reiter.length > 3 ? " vier" : ""); nav.setAttribute("role", "tablist");
     reiter.forEach(function (r) {
       var a = document.createElement("a"); a.href = r[0]; a.setAttribute("role", "tab");
       a.setAttribute("aria-selected", r[2] ? "true" : "false");
@@ -9419,10 +9448,38 @@
     var kopf = el("karte").querySelector(".profilzeile");
     kopf.parentNode.insertBefore(nav, kopf.nextSibling);
   }
+  // Extra "Stempelheft": je Halle, in der man gepfiffen hat, ein Stempel.
+  // Was drinsteht, rechnet Extras.stempelListe aus derselben Liste wie das
+  // Archiv; hier steht nur, woher sie kommt und was schon gesehen ist.
+  function zeigeStempelheft() {
+    var sek = el("karte"), slug = profil.slug;
+    el("karte-unter").textContent = "deine Hallen als Stempel";
+    var box = document.createElement("div"); box.className = "stempelheft"; box.appendChild(skelettKarte(220));
+    sek.insertBefore(box, el("karte-div"));
+    Promise.all([archivSpiele(slug, false), ladeExtras()]).then(function (r) {
+      if (!box.isConnected) return;
+      var liste = r[1].stempelListe(r[0], Object.keys(daten.hallen || {}), daten.adressen || {}, Date.now());
+      var da = liste.filter(function (x) { return x.n; }), gesehen = null;
+      try { gesehen = JSON.parse(lesen("stempel-gesehen") || "null"); } catch (e) {}
+      // Beim ersten Mal faellt nur der juengste Stempel, sonst haemmert das
+      // ganze Heft auf einmal
+      var frisch = (gesehen ? da.filter(function (x) { return gesehen.indexOf(x.name) < 0; }) : da.slice(-1)).map(function (x) { return x.name; });
+      box.innerHTML = "";
+      box.appendChild(da.length ? r[1].stempelheft({ liste: liste, frisch: frisch, ziel: function (n) { return "#halle/" + hallenSlug(n); } })
+        : leerZustand("Noch kein Stempel. Den ersten gibt es nach deinem ersten Spiel im Archiv.", null));
+      schreiben("stempel-gesehen", JSON.stringify(da.map(function (x) { return x.name; })));
+    }).catch(function () {
+      if (!box.isConnected) return;
+      box.innerHTML = ""; box.appendChild(leerZustand("Das Stempelheft ließ sich gerade nicht laden.", { label: "Noch einmal", fn: function () { zeigeKarte("stempel"); } }));
+    });
+  }
   function zeigeKarte(modus) {
     ansicht("karte"); aktuell = null; window.scrollTo(0, 0);
     kartenReiter(modus);
     var altRang = el("karte").querySelector(".karten-rang"); if (altRang) altRang.remove();
+    var altHeft = el("karte").querySelector(".stempelheft"); if (altHeft) altHeft.remove();
+    el("karte").classList.toggle("nur-stempel", modus === "stempel");
+    if (modus === "stempel") { zeigeStempelheft(); return; }
     var wertungHolen = modus === "pucks" && sitzungVorhanden() && funktion("hallen")
       ? ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
           .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.hallenWertungen ? window.Mitglieder.hallenWertungen() : null; })
@@ -9902,7 +9959,7 @@
       location.replace(naechstes ? "#spiel/" + encodeURIComponent(kennungVon(naechstes)) : "#start");
       return;
     }
-    var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "karte/meine": "hallen", "karte/pucks": "hallen", "statistik": "statistik" };
+    var gesperrt = { "mitglieder/tausch": "tausch", "mitglieder/frei": "frei", "mitglieder/abrechnung": "abrechnung", "mitglieder/info": "info", "mitglieder/notizen": "notizen", "karte": "hallen", "karte/meine": "hallen", "karte/pucks": "hallen", "karte/stempel": "hallen", "statistik": "statistik" };
     var schl = gesperrt[slug] || (slug.indexOf("statistik/") === 0 ? "statistik" : null) || (slug.indexOf("mitglieder/notizen/") === 0 ? "notizen" : null);
     if (schl && !funktion(schl)) { toast("Zurzeit abgeschaltet: " + FUNKTIONEN.filter(function (f) { return f[0] === schl; })[0][1] + ".", "warn"); location.hash = slug.indexOf("mitglieder") === 0 ? "mitglieder" : "mehr"; return; }
     if (gesperrtFuerMich(slug)) { zeigeSperre(slug); return; }
@@ -9973,6 +10030,10 @@
     if (slug === "karte") { zeigeKarte(); return; }
     if (slug === "karte/meine") { zeigeKarte("meine"); return; }
     if (slug === "karte/pucks") { zeigeKarte("pucks"); return; }
+    if (slug === "karte/stempel") {
+      if (extraAn("stempel") && profil && personMit(profil.slug)) zeigeKarte("stempel"); else location.replace("#karte");
+      return;
+    }
     if (slug === "regeln") { if (!funktion("regeln")) { location.hash = "mehr"; return; } zeigeRegeln(); return; }
     if (slug === "rechner") { if (!funktion("rechner")) { location.hash = "mehr"; return; } zeigeRechner(); return; }
     if (slug.indexOf("spiel/") === 0) { zeigeSpiel(decodeURIComponent(slug.slice(6))); return; }
@@ -10097,8 +10158,14 @@
     ["tafel", "Anzeigetafel", "Dein nächstes Spiel steht auf Start wie auf dem Hallenwürfel, mit Leuchtziffern bis zum Treffpunkt", null, "auf Start"],
     ["eis", "Eismaschine", "Sind alle gespielten Spiele abgerechnet, zieht sie oben in der Abrechnung einmal das Eis glatt", "abrechnung", "in der Abrechnung"],
     ["tickets", "Ticketabrisse", "Gepfiffene Spiele liegen im Archiv als entwertete Eintrittskarten in der Ligafarbe", "archiv", "im Archiv"],
-    ["zeichen", "Handzeichen", "Unter Regeln steht an jeder Strafe eine Zeichnung, wie du sie anzeigst", "regeln", "unter Regeln"]
+    ["zeichen", "Handzeichen", "Unter Regeln steht an jeder Strafe eine Zeichnung, wie du sie anzeigst", "regeln", "unter Regeln"],
+    ["lampe", "Torlampe", "Kommt eine neue Einteilung, geht auf Start das rote Licht an und dreht sich ein paar Sekunden", "aenderungen", "bei deiner nächsten neuen Einteilung"],
+    ["stempel", "Stempelheft", "In der Hallenkarte bekommt jede Halle, in der du gepfiffen hast, ihren Stempel, die anderen warten als leeres Feld", "hallen", "unter Mehr → Hallenkarte"],
+    // Der sechste Wert: nur fuer Admins, die anderen haben die Seite nicht
+    ["geschrieben", "„Angeschrieben am …“", "„Wer fehlt noch?“ merkt sich, wem du wann geschrieben hast, und stellt die anderen nach oben", null, "unter Admin → Wer fehlt noch?", true]
   ];
+  // Welche Extras eigene Zeichnungen aus extras.js brauchen
+  var EXTRAS_OHNE_DATEI = ["tickets", "geschrieben"];
   function extraAn(k) { return lesen("extra-" + k) === "1"; }
   var extrasGeladen = null;
   function ladeExtras() {
@@ -10128,12 +10195,24 @@
     EXTRAS.forEach(function (x) {
       if (x[3] && !funktion(x[3])) return;
       var l = document.createElement("label"), t = document.createElement("span");
+      if (x[5]) {
+        l.className = "versteckt";
+        if (sitzungVorhanden()) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+          .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.istAdmin ? window.Mitglieder.istAdmin() : false; })
+          .then(function (ja) { if (ja) l.classList.remove("versteckt"); }).catch(function () {});
+      }
       var b = document.createElement("b"); b.textContent = x[1]; t.appendChild(b);
       var sm = document.createElement("small"); sm.textContent = x[2]; t.appendChild(sm);
       var c = document.createElement("input"); c.type = "checkbox"; c.checked = extraAn(x[0]);
       c.addEventListener("change", function () {
         schreiben("extra-" + x[0], c.checked ? "1" : null); einstellungenSync();
-        if (c.checked && x[0] !== "tickets") ladeExtras().catch(function () {});
+        if (c.checked && EXTRAS_OHNE_DATEI.indexOf(x[0]) < 0) ladeExtras().then(function (E) {
+          // Die Lampe zeigt sich gleich einmal: bis zur naechsten neuen
+          // Einteilung saehe man sonst nicht, was man eingeschaltet hat
+          if (x[0] !== "lampe" || !l.isConnected || l.querySelector(".lampe-probe")) return;
+          var probe = document.createElement("span"); probe.className = "aend-ikone lampe-probe"; l.insertBefore(probe, t);
+          E.lampe(l, probe, { schluessel: "probe" + Date.now(), frisch: true, aus: function () { probe.remove(); } });
+        }).catch(function () {});
         toast(x[1] + (c.checked ? " an, zu sehen " + x[4] : " aus"), c.checked ? "gut" : "");
       });
       l.appendChild(t); l.appendChild(c); box.appendChild(l);
@@ -10158,7 +10237,7 @@
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
     "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen"];
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-geschrieben"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -10308,7 +10387,9 @@
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
     "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen",
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-geschrieben",
+    // Admin -> "Wer fehlt noch?": wem man schon geschrieben hat
+    "angeschrieben",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
     // gilt fuer alle Geraete desselben Kontos, sonst steht beides nach jedem
     // Abmelden wieder da.
@@ -10586,7 +10667,7 @@
       if ((lesen(k) || null) === (e[k] || null)) return;
       schreiben(k, e[k] || null); geaendert = true;
       // Dass die Anleitung schon lief, ist keine Meldung wert
-      if (k.indexOf("tour-") !== 0 && k !== "einrichtung-weg") sichtbar = true;
+      if (k.indexOf("tour-") !== 0 && k !== "einrichtung-weg" && k !== "angeschrieben") sichtbar = true;
     });
     if (geaendert) { einstellungenLaden(true); themaAnwenden(); tabsAnwenden(); funktionenAnwenden(funktionenLesen()); if (sichtbar) toast("Einstellungen vom Konto übernommen", ""); if (aktuell && !el("detail").classList.contains("versteckt")) zeigePerson(aktuell, true); }
   }
@@ -10758,22 +10839,32 @@
     });
   }
   tabTipp(el("tab-plan"), function () { location.hash = el("tab-plan")._ziel || "plan"; });
-  el("gesperrt-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = ""; });
-  el("aenderungen-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = "mehr"; });
-  el("regeln-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = "mehr"; });
-  el("rechner-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = "mehr"; });
-  el("archiv-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = "mehr"; });
+  // Wer die App ueber einen Link in einem Tab oeffnet, der schon etwas
+  // anderes gezeigt hat, verliess sie mit "Zurueck" ganz: history.length
+  // zaehlt auch die Seiten davor. Wo der Browser es weiss (Navigation
+  // API), fragen wir ihn; sonst zaehlt, was seit dem Start dazukam.
+  var verlaufAnfang = history.length;
+  function seiteZurueck(ersatz) {
+    var n = window.navigation;
+    var geht = n && typeof n.canGoBack === "boolean" ? n.canGoBack : history.length > verlaufAnfang;
+    if (geht) history.back(); else location.hash = ersatz;
+  }
+  el("gesperrt-zurueck").addEventListener("click", function () { seiteZurueck(""); });
+  el("aenderungen-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
+  el("regeln-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
+  el("rechner-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
+  el("archiv-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
   ["archiv-suche", "archiv-saison", "archiv-liga", "archiv-rolle", "archiv-halle", "archiv-person"].forEach(function (id) { el(id).addEventListener(id === "archiv-suche" ? "input" : "change", function () { archivRendern(); }); });
   el("archiv-suche").addEventListener("change", function () { archivSucheMerken(el("archiv-suche").value); });
   el("archiv-alle").addEventListener("change", function () { el("archiv-person").classList.toggle("versteckt", !el("archiv-alle").checked); zeigeArchiv(el("archiv-alle").checked ? "alle" : ""); });
-  el("mitfahren-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = "mehr"; });
+  el("mitfahren-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
   tabTipp(el("tab-tausch"), function () { location.hash = el("tab-tausch")._ziel || "mitglieder/tausch"; });
   tabTipp(el("tab-abrechnung"), function () { location.hash = el("tab-abrechnung")._ziel || "mitglieder/abrechnung"; });
   tabTipp(el("tab-mitglieder"), function () { location.hash = "mehr"; });
-  el("spiel-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = ""; });
+  el("spiel-zurueck").addEventListener("click", function () { seiteZurueck(""); });
   el("einstellungen-zurueck").addEventListener("click", function () { location.hash = "mehr"; });
-  el("stat-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = ""; });
-  el("karte-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = "mehr"; });
+  el("stat-zurueck").addEventListener("click", function () { seiteZurueck(""); });
+  el("karte-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
   el("abfahrt-ics").addEventListener("click", function () { if (aktuell) abfahrtIcs(aktuell); });
   // Kalender fuer die Familie (Fassung 324): ein eigenes Abo nur mit
   // Uhrzeit und Ort - ohne Liga, Paarung, Gespann und Erinnerungen. Die
@@ -10794,7 +10885,7 @@
     });
   });
   el("ziel").addEventListener("change", function (e) { var v = parseInt(e.target.value, 10); schreiben("ziel", v > 0 ? String(v) : null); toast(v > 0 ? "Saisonziel: " + v + " Spiele" : "Saisonziel entfernt", "gut"); einstellungenSync(); });
-  el("halle-zurueck").addEventListener("click", function () { if (history.length > 1) history.back(); else location.hash = ""; });
+  el("halle-zurueck").addEventListener("click", function () { seiteZurueck(""); });
   el("tab-meine").addEventListener("click", function () { if (location.hash === "" || location.hash === "#") ausHash(); else location.hash = ""; });
   el("plan-filter").addEventListener("input", zeigePlan);
   el("plan-vergangene").addEventListener("change", zeigePlan);
@@ -10853,7 +10944,7 @@
     var sek = el("einstellungen"), sprung = el("einstellungen-sprung"); if (!sek || !sprung || !sprung.parentNode) return;
     var box = document.createElement("div"); box.className = "einst-suche";
     var feld = document.createElement("input"); feld.type = "search"; feld.autocomplete = "off";
-    feld.placeholder = "Einstellung suchen: Push, Kalender, Farbe …";
+    feld.placeholder = "Suchen: Push, Kalender, Farbe";
     feld.setAttribute("aria-label", "Einstellungen durchsuchen");
     box.appendChild(feld);
     var leer = document.createElement("p"); leer.className = "meta einst-leer versteckt"; leer.textContent = "Keine Einstellung gefunden.";
@@ -11018,7 +11109,7 @@
     });
     var text = "Spielplan" + (filterAktiv() ? " (gefiltert)" : "") + ":" + zeilen.join("\n") + "\n\n" + basis + "#plan";
     if (navigator.share) navigator.share({ text: text }).catch(function () {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spielplan kopiert ✓", "gut"); });
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spielplan kopiert ✓", "gut"); }, function () { kopierBlatt("Spielplan", text); });
     else kopierBlatt("Spielplan", text);
   });
   // Der Knopf sass im Filter-Blatt und war damit genau dort versteckt, wo

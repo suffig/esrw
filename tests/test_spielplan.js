@@ -1554,6 +1554,20 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(namen.filter(function (n) { return !E.zeichenFuer(n); }).join(), "", "Handzeichen: zu jeder Strafe eine Auskunft");
   gleich(namen.filter(function (n) { return !E.zeichenFuer(n).zeichen; }).join(), "Kleine Bankstrafe,Kopfstoß,Treten,Slew-Footing", "Handzeichen: ohne eigenes Zeichen laut Regelbuch");
   gleich(E.zeichenFuer("Gibt es nicht"), null, "Handzeichen: unbekannte Strafe");
+
+  // Fassung 357: Stempelheft
+  gleich(E.stempelOrt("Eissporthalle Essen-West", "Curtiusstr. 2, 45144 Essen"), "Essen", "Stempel: Ort aus der Adresse");
+  gleich(E.stempelOrt("Eissporthalle Bergisch Gladbach", "Saaler Mühle 100, 51429 Bergisch Gladbach"), "Bergisch Gladbach", "Stempel: Ort aus zwei Woertern");
+  gleich(E.stempelOrt("Eissporthalle Wiehl", ""), "Wiehl", "Stempel: ohne Adresse das Wort aus dem Namen");
+  gleich(E.stempelOrt("Eishalle", null), "Eishalle", "Stempel: gar kein Ort");
+  var h = 3600000, jetzt = Date.parse("2026-12-10T12:00:00Z");
+  function sp(halle, stunden) { return { halle: halle, beginn: new Date(jetzt + stunden * h).toISOString() }; }
+  var heft = E.stempelListe([sp("B", -50), sp("A", -20), sp("B", -900), sp("B", 30), sp("D", 90), sp("C", 40), sp("", -5), { halle: "A" }, sp("Fremd", -700)],
+    ["A", "B", "C", "D", "Z", "E"], { Z: "Weg 1, 12345 Aachen", E: "Weg 2, 12345 Unna" }, jetzt);
+  gleich(heft.map(function (x) { return x.name + x.n; }).join(" "), "B2 Fremd1 A1 C0 D0 Z0 E0",
+    "Stempelheft: nach dem ersten Spiel, dann mit kommendem Spiel, dann nach Ort");
+  gleich(heft[0].erste, jetzt - 900 * h, "Stempelheft: das erste Spiel zaehlt");
+  gleich(heft.filter(function (x) { return !x.bekannt; }).map(function (x) { return x.name; }).join(), "Fremd", "Stempelheft: Halle ohne eigene Seite");
 })();
 
 console.log("Alle Pruefungen bestanden.");
