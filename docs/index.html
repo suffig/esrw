@@ -6042,6 +6042,23 @@
   .pt-neues svg.i { flex:none; width:20px; height:20px; color:var(--akzent); } .pt-neues > span { display:flex; flex-direction:column; flex:1; min-width:0; }
   .pt-neues b { font-size:var(--s-l); } .pt-neues small { color:var(--dim); font-size:var(--s-m); } .pt-neues .pt-zeigen { flex:none; color:var(--dim); font-size:var(--s-m); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
   .pt-leute li.alt a, .pt-leute li.alt > svg.i { color:var(--dim); }
+  /* Fassung 361: wer kommt fuer welche Liga infrage */
+  .pt-zahl.still { background:none; color:var(--dim); }
+  .pt-fragen { margin:0; padding:0 14px 8px 68px; color:var(--dim); font-size:var(--s-m); line-height:1.45; overflow-wrap:anywhere; } .pt-fragen b { color:var(--text); } .pt-fragen.pt-warn { color:var(--warn); }
+  .pt-wege { display:flex; flex-wrap:wrap; gap:0 16px; padding:0 14px 6px 68px; } #portal .pt-wege .pt-mehr { margin:0; }
+  .pt-nicht { margin:10px 2px 0; }
+  .pt-ligen > .pt-quelle, .pt-ligen > input[type="search"] { margin:0 0 10px; } #portal .pt-ligen input[type="search"] { width:100%; box-sizing:border-box; padding-left:14px; }
+  .pt-ligen > .meta { margin:0 2px 10px; }
+  #portal .pt-liga { margin:8px 0 0; } #portal .pt-liga > summary { gap:4px 10px; min-height:52px; padding:6px 0; box-sizing:border-box; }
+  .pt-liga > summary > b { font-size:var(--s-l); overflow-wrap:anywhere; } .pt-wieviel { min-width:0; overflow:hidden; color:var(--dim); font-size:var(--s-m); text-overflow:ellipsis; white-space:nowrap; }
+  .pt-stufe { margin-left:auto; flex:none; color:var(--dim); font-size:var(--s-m); font-weight:650; text-align:right; } .pt-stufe.an { color:var(--gut); } .pt-stufe.warn { color:var(--warn); }
+  .pt-innen { display:flex; flex-direction:column; gap:10px; padding:4px 0 14px; } .pt-innen > * { margin:0 !important; } .pt-innen select { width:100%; min-height:44px; padding:8px 10px; box-sizing:border-box; border:1px solid var(--linie); border-radius:var(--radius-s); background:var(--karte); color:var(--text); font-size:var(--s-l); }
+  #portal .pt-alle { min-height:44px; border:1.5px solid var(--linie); background:var(--karte); color:var(--text); box-shadow:none; white-space:normal; }
+  .pt-wer label { display:flex; align-items:center; gap:10px; min-height:44px; border-top:1px solid var(--linie); font-size:var(--s-l); cursor:pointer; } .pt-wer label:first-child { border-top:0; }
+  .pt-wer input { flex:none; width:22px; height:22px; margin:0; accent-color:var(--akzent); } .pt-wer span { flex:1; min-width:0; overflow-wrap:anywhere; } .pt-wer small { flex:none; color:var(--dim); font-size:var(--s-m); }
+  .pt-chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .pt-chip { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 12px; box-sizing:border-box; border:1.5px solid var(--linie); border-radius:var(--radius-klein); background:var(--karte); color:var(--text); font:inherit; font-size:var(--s-m); font-weight:650; cursor:pointer; }
+  .pt-chip small { color:inherit; opacity:.7; font-size:var(--s-s); } .pt-chip.offen { border-style:dashed; } .pt-chip.an { border-color:var(--gut); background:var(--gut-bg); color:var(--gut); }
   /* #portal, weil .meta:not(:has(> svg.i)) > a sonst gewinnt */
   #portal .pt-stand { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; margin-top:14px; } #portal .pt-stand a { display:inline-flex; align-items:center; min-height:44px; }
 </style>
@@ -6528,6 +6545,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=360"></script>
+<script src="app.js?v=361"></script>
 </body>
 </html>

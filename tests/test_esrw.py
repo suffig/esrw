@@ -2623,6 +2623,8 @@ def test_portal():
     # Abgeschaltet heisst: niemand ausser dem Betreiber - in der Datenbank
     with open(os.path.join(os.path.dirname(HIER), "supabase", "schema.sql"), encoding="utf-8") as f:
         v83, v84 = f.read().split("-- v83:")[1].split("-- v84:")
+    v84, v85 = v84.split("-- v85:")
+    pruefe("to anon" not in v85 and "using (true)" not in v85 and v85.count("enable row level security") == 2, "die Auswahl je Liga hat RLS")
     pruefe("values ('portal_deb', false)" in v84, "die DEB-Spiele starten abgeschaltet")
     pruefe("to anon" not in v84 and "using (true)" not in v84 and v84.count("enable row level security") == 1, "auch die Aenderungen haben RLS")
     pruefe("values ('portal', false)" in v83, "das Portal startet abgeschaltet")

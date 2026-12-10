@@ -305,7 +305,7 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   braucht `enable row level security` und eine Regel, die sagt, wer
   lesen darf: nur ich / nur freigeschaltet / (selten) anon.
 
-## Portal (Fassung 359/360)
+## Portal (Fassung 359 bis 361)
 
 * Schalter `portal` in `funktionen`, von Haus aus aus. Aus heißt: nur
   `ist_admin()` liest die Tabellen `portal_*`, auch wer das Recht
@@ -326,6 +326,13 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
 * Wird ein Spiel verlegt, gilt eine frühere Antwort nicht mehr
   (`ueberholt()` in `portal.js`): sie zählt nicht als „kann“ und die
   Person wird noch einmal gefragt.
+* Wer für welche Liga infrage kommt, wählt der Obmann unter „Ligen“
+  (seit 361, `portal_ligen` und `portal_liga_sr`, v85). Es zählt erst,
+  wenn die Liga auf „Nur ausgewählte“ steht (`begrenzt`); vorher kommen
+  alle infrage. Es ist eine Auswahl, kein Schutz: die Antworten selbst
+  liest der Obmann weiter alle. Gespeichert wird der Name ohne Staffel und
+  Runde aus `ligaKern()` – wer daran etwas ändert, hängt gespeicherte
+  Auswahlen ab. Übersicht, Zähler und Filter fragen alle `kandidaten()`.
 * Die Ligennamen aus `deb_liga()` müssen `debStufe()` (`mitglieder.js`)
   und `altersklasse()` (`portal.js`) verstehen – der Test prüft beides.
 * Verband und esrw.de haben keine gemeinsame Nummer. `zuordnen()` in

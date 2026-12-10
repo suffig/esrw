@@ -26,7 +26,7 @@ const ORDNER = path.resolve(process.argv[2] || "");
 const ZIELE = ["#start", "#spielplan", "#kollegen", "#statistik", "#archiv", "#aenderungen", "#karte",
   "#karte/meine", "#mitglieder/abrechnung", "#mitglieder/info", "#mitglieder/notizen", "#mehr",
   "#einstellungen", "#mitfahren", "#regeln", "#rechner", "#spiel/s0", "#spiel/s10",
-  "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#mitglieder/admin", "#start"];
+  "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#portal/ligen", "#mitglieder/admin", "#start"];
 const SCHLIMM = /Uncaught|ReferenceError|TypeError|is not defined|is not a function|Cannot read prop/;
 if (!fs.existsSync(path.join(ORDNER, "index.html"))) {
   console.error("Aufruf: node tests/klicktest/klicktest.mjs <Kopie von docs/, vorbereitet mit attrappe.py>");
@@ -54,7 +54,7 @@ const LAEUFE = [
   [BETREIBER, ["#spielplan", "#archiv", "#aenderungen", "#mitfahren"]],
   [BETREIBER, ["#mitglieder/tausch", "#mitglieder/info", "#mitglieder/notizen", "#mitglieder/profil"]],
   [BETREIBER, ["#mitglieder/frei", "#rechnung/s4", "#halle/sporthalle-nord", "#karte/pucks"]],
-  [BETREIBER, ["#portal", "#portal/deb"]],
+  [BETREIBER, ["#portal", "#portal/deb", "#portal/ligen"]],
   [BETREIBER, ["#regeln", "#rechner", "#mehr", "#mitteilungen", "#jahr", "#kollege-zwei"]],
   [MITGLIED, ["", "#mitglieder/abrechnung", "#mehr"]],
   [MITGLIED, ["#einstellungen", "#statistik", "#spiel/s10"]],
@@ -124,6 +124,11 @@ async function oeffnen(rolle, opt) {
     localStorage.setItem("mock_portal_spiele", JSON.stringify(spiele));
     localStorage.setItem("mock_portal_lauf", JSON.stringify([{ id: 1, geholt: heute(-5), spiele: spiele.length, listen: 12, leer: ["U15 Turnier"] }, { id: 2, geholt: heute(-60), spiele: 2, listen: 5, leer: [] }]));
     localStorage.setItem("mock_portal_meldungen", JSON.stringify([{ user_id: "u2", slug: "kollege-zwei", spiel: "p3", status: "kann", notiz: "ab 14 Uhr", geaendert: heute(-48) }, { user_id: "u3", slug: "dritte-person", spiel: "p3", status: "nicht", notiz: "" }]));
+    // Eine Liga begrenzt, eine ausgewaehlt und offen; im Archiv steht, wer sie schon gepfiffen hat
+    localStorage.setItem("mock_portal_ligen", JSON.stringify([{ liga: "U15 RLB", quelle: "ehv", begrenzt: true }, { liga: "U13 RLB", quelle: "ehv", begrenzt: false }, { liga: "U20 RL", quelle: "ehv", begrenzt: true }]));
+    localStorage.setItem("mock_portal_liga_sr", JSON.stringify([{ liga: "U15 RLB", slug: "kollege-zwei" }, { liga: "U15 RLB", slug: "probe-person" }, { liga: "U13 RLB", slug: "vierte-kraft" }]));
+    if (!localStorage.getItem("mock_spiele_archiv")) localStorage.setItem("mock_spiele_archiv", JSON.stringify(["U15 RLB", "U15 LL", "U11 LL Rot"].map((liga, i) => ({ kennung: "alt" + i, saison: "2026/27", beginn: heute(-400 - i),
+      liga, paarung: "EC Alt - EV Neu", halle: "Halle Ost", system: 2, slugs: ["dritte-person", "vierte-kraft"], besetzung: [{ name: "Person, Dritte", slug: "dritte-person", rolle: "SR" }, { name: "Kraft, Vierte", slug: "vierte-kraft", rolle: "SR" }] }))));
     localStorage.setItem("mock_portal_tage", JSON.stringify([{ user_id: "u3", slug: "dritte-person", datum: spiele[1].beginn.slice(0, 10), status: "kann", notiz: "" }]));
     localStorage.setItem("mock_spiel_korrekturen", JSON.stringify([{ kennung: "s2", abgesagt: true }]));
   }, rolle);

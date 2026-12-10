@@ -1660,6 +1660,33 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(text([{ art: "abgesagt", vorher_ort: "" }]), "", "Änderung: abgesagt steht schon als Marke da");
 })();
 
+// Fassung 361: wer kommt fuer welche Liga infrage? Links stehen alle
+// Namen, die beide Verbaende und esrw.de in dieser Saison benutzen.
+(function () {
+  var Q = window.Portal.pruefstand;
+  var NAMEN = { "U11 LL": "U11 LL Blau|U11 LL Grün|U11 LL Grau|U11 LL Lila|U11 LL Rot|U11 LL Gelb", "U9 LL": "U9 LL Blau|U9 LL Grün", "U9 RL": "U9 RL", "U7": "U7 RL Blau|U7 RL Rot|U7 Blau|U7 Rot|U7 RL",
+    "U13 BZL": "U13 BZL Gr.A|U13 BZL Gr.B", "U13 BZL Mädchen": "U13 BZL Mädchen", "U13 RLA": "U13 RLA", "U13 RLB": "U13 RLB", "U15 RLA": "U15 RLA Verzahnung|U15 RLA", "U15 FS": "U15 FS", "U17 RL": "U17 RL",
+    "Frauen Pokal": "Frauen Pokal Gr.A|Frauen Pokal Gr.B|Frauen Pokal Gr. C|Frauen Pokal Gruppe A", "DFEL2": "DFEL2 Nord|DEFL 2 FS", "DFEL": "DFEL", "Frauen LL": "Frauen LL",
+    "Senioren RLW": "Senioren RLW|RL FS", "Senioren LL": "Senioren LL|LL FS", "Senioren BZL": "Senioren BZL|BL FS|BZ FS", "Senioren Pokal": "Senioren Pokal", "DA FS": "DA FS",
+    "DNL I": "DNL I Top|DNL I Quali 1", "DNL II": "DNL II", "DNL III": "DNL III Nord|DNL III Süd|DNL III", "Oberliga": "Oberliga Nord|Oberliga Süd|Oberliga Playoffs",
+    "U17 I": "U17 I Meisterrunde|U17 I Süd A|U17 I", "U17 II": "U17 II Quali Nord|U17 II Quali Süd", "DEB-Pokal Frauen": "DEB-Pokal Frauen", "U15 Sichtung": "U15 Sichtung", "Nationalteam U19": "Nationalteam U19" };
+  Object.keys(NAMEN).forEach(function (k) {
+    gleich(NAMEN[k].split("|").map(Q.ligaKern).filter(function (x) { return x !== k; }).join("|"), "", "Liga ohne Staffel: " + k);
+  });
+  gleich(Q.ligaKern(""), "", "Liga ohne Staffel: leer bleibt leer");
+
+  var R = { begrenzt: { "U11 LL": 1, "DNL I": 1 }, sr: { "U11 LL": { anna: 1, carl: 1 }, "U13 LL": { anna: 1 } } };
+  gleich([["U11 LL Rot", "anna"], ["U11 LL Rot", "bert"], ["U13 LL", "bert"], ["DNL I Top", "anna"]].map(function (x) { return Q.kommtInfrage(x[0], x[1], R); }).join(), "true,false,true,false", "Infrage: nur wer ausgewählt ist, sonst alle");
+  gleich(Q.kommtInfrage("U11 LL Rot", "bert", null), true, "Infrage: ohne die Tabellen kommt jeder infrage");
+  function a(slug, status, rest) { return Object.assign({ slug: slug, status: status, pfeift: [] }, rest); }
+  var leute = [a("anna", "kann"), a("bert", "kann"), a("dora", "nicht"), a("emil", "kann", { dabei: true }), a("frida", "kann", { alt: true })];
+  function kurz(x) { return x.da.map(function (y) { return y.slug; }).join() + "|" + x.fragen.join() + "|" + x.sonst; }
+  gleich(kurz(Q.sieben(leute, "U11 LL Blau", R)), "anna,emil|carl|1", "Am Spiel: ausgewählt oder schon eingeteilt, wer noch zu fragen ist, wer sonst könnte");
+  gleich(kurz(Q.sieben(leute, "U13 LL", R)), "anna,bert,dora,emil,frida||0", "Am Spiel: offene Liga zeigt alle und fragt niemanden");
+  gleich(kurz(Q.sieben(leute, "DNL I Quali 1", R)), "emil||2", "Am Spiel: niemand ausgewählt, also nur wer eingeteilt ist");
+  gleich(kurz(Q.sieben(leute, "U11 LL", null)), "anna,bert,dora,emil,frida||0", "Am Spiel: ohne die Tabellen wie bisher");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

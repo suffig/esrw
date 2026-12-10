@@ -4281,3 +4281,52 @@ create policy "Portal Meldungen aendern" on public.portal_meldungen for update t
     and exists (select 1 from public.portal_spiele s where s.id = portal_meldungen.spiel));
 
 select public.schema_stand_setzen(84);
+
+-- ======================================================================
+-- v85: Portal - wer fuer welche Liga infrage kommt
+-- ======================================================================
+--
+-- Der Obmann waehlt je Liga aus, welche Kollegen er dafuer einteilen
+-- wuerde. Ist eine Liga begrenzt, tauchen am Spiel nur diese auf. Solange
+-- sie es nicht ist, kommen alle infrage - sonst waere nach dem Einspielen
+-- jedes Spiel leer.
+--
+-- liga ist der Name ohne Staffel, Gruppe und Runde ("U11 LL" statt "U11 LL
+-- Blau"), so wie ligaKern() in docs/portal.js ihn bildet. Der Name einer
+-- Person genuegt, ein Konto braucht sie nicht.
+--
+-- Das ist eine Auswahl, kein Schutz: die Antworten selbst sieht, wer das
+-- Portal fuehrt, weiterhin alle (v83).
+create table if not exists public.portal_ligen (
+  liga       text primary key check (length(liga) between 1 and 80),
+  quelle     text not null default 'ehv' check (quelle in ('ehv','deb')),
+  begrenzt   boolean not null default false,
+  geaendert  timestamptz not null default now()
+);
+create table if not exists public.portal_liga_sr (
+  liga       text not null references public.portal_ligen (liga) on delete cascade,
+  slug       text not null check (length(slug) between 1 and 120),
+  geaendert  timestamptz not null default now(),
+  primary key (liga, slug)
+);
+create index if not exists portal_liga_sr_slug on public.portal_liga_sr (slug);
+alter table public.portal_ligen   enable row level security;
+alter table public.portal_liga_sr enable row level security;
+
+-- Welche Liga begrenzt ist, sieht jeder im Portal: sonst wuesste die App
+-- nicht, welche Spiele sie jemandem nicht anbieten soll. Wer ausgewaehlt
+-- ist, sieht nur, wer das Portal fuehrt - und jeder sich selbst.
+drop policy if exists "Portal Ligen lesen"  on public.portal_ligen;
+drop policy if exists "Portal Ligen fuehren" on public.portal_ligen;
+create policy "Portal Ligen lesen" on public.portal_ligen for select to authenticated
+  using ((select public.portal_sichtbar()));
+create policy "Portal Ligen fuehren" on public.portal_ligen for all to authenticated
+  using ((select public.portal_fuehren())) with check ((select public.portal_fuehren()));
+drop policy if exists "Portal Auswahl lesen"  on public.portal_liga_sr;
+drop policy if exists "Portal Auswahl fuehren" on public.portal_liga_sr;
+create policy "Portal Auswahl lesen" on public.portal_liga_sr for select to authenticated
+  using ((select public.portal_sichtbar()) and slug = (select public.mein_slug()));
+create policy "Portal Auswahl fuehren" on public.portal_liga_sr for all to authenticated
+  using ((select public.portal_fuehren())) with check ((select public.portal_fuehren()));
+
+select public.schema_stand_setzen(85);

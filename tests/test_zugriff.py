@@ -24,7 +24,8 @@ KONTEN = {  # Name -> (Kennung, admin, freigeschaltet, Rechte)
     "Kollege": ("00000000-0000-0000-0000-000000000004", False, True, []),
     "Wartend": ("00000000-0000-0000-0000-000000000005", False, False, ["portal"]),
 }
-TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen", "portal_aenderungen")
+TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen", "portal_aenderungen",
+            "portal_ligen", "portal_liga_sr")
 
 
 def pruefe(ok, was, mehr=""):
@@ -68,6 +69,8 @@ def main():
         db.execute("insert into public.portal_spiele (id, liste, liga, beginn, heim, quelle) values ('d1', '/d/', 'DNL III Nord', now() + interval '4 days', 'EV Probe', 'deb')")
         db.execute("insert into public.portal_lauf (id, spiele) values (1, 2), (2, 1)")
         db.execute("insert into public.portal_aenderungen (spiel, art, am, quelle) values ('s1', 'neu', now(), 'ehv'), ('d1', 'neu', now(), 'deb')")
+        db.execute("insert into public.portal_ligen (liga, begrenzt) values ('U15 RLB', true)")
+        db.execute("insert into public.portal_liga_sr (liga, slug) values ('U15 RLB', 'kollege'), ('U15 RLB', 'ohne-konto')")
         kollege = KONTEN["Kollege"][0]
         db.execute("insert into public.portal_tage (user_id, datum, slug, status) values (%s, current_date + 3, 'kollege', 'kann')", (kollege,))
         db.execute("insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's1', 'kollege', 'kann')", (kollege,))
@@ -99,11 +102,14 @@ def main():
             print("\nPortal %s, DEB-Spiele %s" % tuple("an" if x else "aus" for x in (an, deb)))
             # Spiele, Laeufe, Aenderungen: je eins mehr, wer auch den DEB sieht
             sp_, lf, ae = ((3, 2, 2) if deb else (2, 1, 1)) if an else (0, 0, 0)
-            soll = {"Betreiber": [3, 2, 1, 1, 2], "Obmann": [sp_, lf, 1 if an else 0, 1 if an else 0, ae],
-                    "Mitglied": [sp_, lf, 0, 0, ae],
+            # Welche Liga begrenzt ist, sehen alle im Portal; wer ausgewaehlt
+            # ist, nur der Obmann und jeder sich selbst
+            ja = 1 if an else 0
+            soll = {"Betreiber": [3, 2, 1, 1, 2, 1, 2], "Obmann": [sp_, lf, ja, ja, ae, ja, 2 * ja],
+                    "Mitglied": [sp_, lf, 0, 0, ae, ja, 0],
                     # Eigene Antworten bleiben lesbar, sonst liessen sie sich nicht zuruecknehmen
-                    "Kollege": [sp_, lf, 1, 1, ae],
-                    "Wartend": [0] * 5, None: [0] * 5}
+                    "Kollege": [sp_, lf, 1, 1, ae, ja, ja],
+                    "Wartend": [0] * 7, None: [0] * 7}
             for wer, zahlen in soll.items():
                 pruefe(sieht(wer) == zahlen, "%s sieht %s" % (wer or "Ohne Konto", zahlen), sieht(wer))
             uid = KONTEN["Mitglied"][0]
@@ -131,6 +137,16 @@ def main():
                 pruefe(bool(f), "%s schreibt nicht in den Spielplan" % wer, r)
                 r, f = als(wer, "insert into public.portal_aenderungen (spiel, art, am, quelle) values ('s2', 'neu', now(), 'ehv')")
                 pruefe(bool(f), "%s erfindet keine Aenderung" % wer, r)
+            for wer, darf in (("Betreiber", True), ("Obmann", an), ("Mitglied", False), ("Kollege", False), ("Wartend", False), (None, False)):
+                wie = "%s waehlt%s aus" % (wer or "Ohne Konto", "" if darf else " nicht")
+                r, f = als(wer, "insert into public.portal_liga_sr (liga, slug) values ('U15 RLB', 'mitglied') on conflict (liga, slug) do update set slug = excluded.slug")
+                pruefe((r == 1) if darf else bool(f), wie, (r, f))
+                r, f = als(wer, "insert into public.portal_ligen (liga, begrenzt) values ('U9 LL', true)")
+                pruefe((r == 1) if darf else bool(f), wie + " (neue Liga)", (r, f))
+                r, f = als(wer, "update public.portal_ligen set begrenzt = false")
+                pruefe(r == (1 if darf else 0), wie + " (oeffnen)", (r, f))
+                r, f = als(wer, "delete from public.portal_liga_sr")
+                pruefe(r == (2 if darf else 0), wie + " (streichen)", (r, f))
             for schalter in ("portal", "portal_deb"):
                 r, f = als("Obmann", "update public.funktionen set aktiv = not aktiv where schluessel = '%s'" % schalter)
                 pruefe(r == 0, "%s schaltet nur der Betreiber" % schalter, (r, f))

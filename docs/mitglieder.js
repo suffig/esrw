@@ -364,7 +364,7 @@ window.Mitglieder = (function () {
       "#mitglieder/admin", "Hier unter „Freischaltung“"],
     ["funktionen", "Funktionen schalten", "Bereiche der App für alle an- und ausschalten",
       "#mitglieder/admin", "Hier unter „Funktionen“"],
-    ["portal", "Portal führen", "Alle Spiele des Verbands sehen, und welche Kollegen sich dafür gemeldet haben",
+    ["portal", "Portal führen", "Alle Spiele der Verbände sehen, welche Kollegen sich gemeldet haben, und festlegen, wer für welche Liga infrage kommt",
       "#portal", "Mehr → Portal"]
   ];
   // Solange das Portal aus ist, gibt es auch das Recht dazu nur fuer den
@@ -406,7 +406,7 @@ window.Mitglieder = (function () {
     return ladeProfil().then(function () {
       var rolle = session ? portalRolle() : "";
       var debAn = !!ctx.funktionGlobal("portal_deb");   // wie portal_deb_sichtbar() in v84
-      return !rolle ? null : { rolle: rolle, an: !portalAus(), debAn: debAn, deb: debAn || istAdminAn(), admin: istAdminAn(), sb: sb, uid: session.user.id, slug: (profil && profil.slug) || "",
+      return !rolle ? null : { rolle: rolle, an: !portalAus(), debAn: debAn, deb: debAn || istAdminAn(), admin: istAdminAn(), archiv: darf("archiv"), sb: sb, uid: session.user.id, slug: (profil && profil.slug) || "",
         h: h, skelett: skelett, fehlerText: fehlerText, tabelleFehlt: tabelleFehlt };
     });
   }
@@ -12178,7 +12178,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 84;
+  var SCHEMA_SOLL = 85;
   var REPO_URL = "https://github.com/suffig/esrw";
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
@@ -15220,12 +15220,12 @@ window.Mitglieder = (function () {
     var uid = session.user.id;
     kurzMeldung("Sammle deine Daten …", "");
     var tabellen = [["einsaetze", "user_id"], ["spielnotizen", "user_id"], ["gesuche", "user_id"], ["angebote", "user_id"],
-                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["spielkommentare", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"]];
+                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["spielkommentare", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"], ["portal_liga_sr", "slug"]];
     var aus = { exportiert: new Date().toISOString(), email: session.user.email, profil: profil };
     var dateien = [], fehlerTab = [], belegFehler = 0;
     function text(name, inhalt) { dateien.push({ name: name, bytes: new TextEncoder().encode(inhalt) }); }
     return Promise.all(tabellen.map(function (t) {
-      return sb.from(t[0]).select("*").eq(t[1], uid).then(function (r) {
+      return sb.from(t[0]).select("*").eq(t[1], t[1] === "slug" ? profil.slug || "" : uid).then(function (r) {
         // Gibt es die Tabelle noch nicht, fehlt auch nichts
         if (r.error && !tabelleFehlt(r.error)) fehlerTab.push(t[0]);
         aus[t[0]] = r.error ? { fehler: r.error.message } : r.data;
@@ -15288,10 +15288,10 @@ window.Mitglieder = (function () {
   function datenExport() {
     var uid = session.user.id;
     var tabellen = [["einsaetze", "user_id"], ["spielnotizen", "user_id"], ["gesuche", "user_id"], ["angebote", "user_id"],
-                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"]];
+                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"], ["portal_liga_sr", "slug"]];
     var aus = { exportiert: new Date().toISOString(), email: session.user.email, profil: profil };
     Promise.all(tabellen.map(function (t) {
-      return sb.from(t[0]).select("*").eq(t[1], uid).then(function (r) { aus[t[0]] = r.error ? { fehler: r.error.message } : r.data; });
+      return sb.from(t[0]).select("*").eq(t[1], t[1] === "slug" ? profil.slug || "" : uid).then(function (r) { aus[t[0]] = r.error ? { fehler: r.error.message } : r.data; });
     })).then(function () {
       var blob = new Blob([JSON.stringify(aus, null, 2)], { type: "application/json" });
       var a = document.createElement("a");
