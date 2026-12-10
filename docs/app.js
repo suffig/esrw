@@ -11,7 +11,7 @@
   var NEUIGKEITEN = { version: "2026-12-11", punkte: [
     "Dein Kalender ist umgezogen und liegt jetzt besser geschützt. Bitte einmal neu abonnieren, auf Start steht wie",
     "Rechnung zu einem abgesagten Spiel: „Entfällt“ legt sie weg, ohne dass sie als bezahlt zählt",
-    "Acht Extras zum Einschalten, neu dabei: Kabinentür fürs Gespann und Strichliste in der Statistik, unter Einstellungen",
+    "Neun Extras zum Einschalten, neu dabei: dein Saison-Rückblick als Spielbogen, unter Einstellungen",
     "Wird ein Spiel verlegt, siehst du auf der Spielseite, welche Kollegen die neue Zeit schon gesehen haben"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
@@ -4812,9 +4812,10 @@
   // Karten zum Durchwischen: Spiele, Rollen, staerkster Monat, Hallen,
   // Gespann, Abzeichen, zum Schluss das Bild zum Teilen. Ab April steht
   // auf der Startseite eine Karte dazu, sonst ueber die Statistikseite.
-  function rueckblickStory(p, saison) {
+  function rueckblickStory(p, saison, wischen) {
     var s = p.statistik; if (!s) return;
     saison = saison || laufendeSaison(new Date(), daten.saison, p.spiele, s.je_saison);
+    if (extraAn("bogen") && !wischen) { rueckblickBogen(p, saison); return; }
     var zahl = saisonZahl(s, saison);
     var alt = document.querySelector(".rb-story"); if (alt) alt.remove();
     var huelle = document.createElement("div"); huelle.className = "rb-story"; huelle.setAttribute("role", "dialog");
@@ -4831,7 +4832,7 @@
     var vorn = p.name.split(",").reverse().join(" ").trim().split(" ")[0];
     // Der Vergleich "zur gleichen Zeit der Vorsaison" gilt nur fuer die
     // Saison, die die Pipeline gerade zaehlt
-    var vor = saison === daten.saison ? s.vorsaison_bis_heute : null;
+    var vor = saison === daten.saison ? vorsaisonBisHeute(s, daten.saison) : null;
     folie("blau", "Saison " + (saison || ""), zahl + (zahl === 1 ? " Spiel" : " Spiele"),
       (vor != null ? (zahl > vor ? zahl - vor + " mehr als zur gleichen Zeit der Vorsaison. " : zahl < vor ? vor - zahl + " weniger als zur gleichen Zeit der Vorsaison. " : "") : "")
       + "Stark, " + vorn + ".");
@@ -4858,7 +4859,8 @@
     var punkte = document.createElement("div"); punkte.className = "rb-punkte";
     folien.forEach(function () { punkte.appendChild(document.createElement("i")); });
     var zu = document.createElement("button"); zu.type = "button"; zu.className = "rb-zu"; zu.setAttribute("aria-label", "Schließen"); zu.textContent = "✕";
-    function schliessen() { huelle.remove(); document.removeEventListener("keydown", taste); }
+    function schliessen() { huelle.remove(); document.removeEventListener("keydown", taste); window.removeEventListener("hashchange", schliessen); }
+    window.addEventListener("hashchange", schliessen);
     function taste(e) {
       if (e.key === "Escape") schliessen();
       if (e.key === "ArrowRight") spur.scrollBy({ left: spur.clientWidth, behavior: "smooth" });
@@ -4881,6 +4883,39 @@
     document.body.appendChild(huelle);
     stand();
     schreiben("rueckblick-gesehen", saison || "");
+  }
+  // Extra "Spielbogen": derselbe Rueckblick als ausgefuellter
+  // Spielberichtsbogen (extras.js). Laesst er sich nicht zeichnen - keine
+  // Verbindung, noch kein Spiel gepfiffen -, kommt der gewohnte.
+  function rueckblickBogen(p, saison) {
+    var alt = document.querySelector(".rb-story"); if (alt) alt.remove();
+    var vorher = document.activeElement;
+    var huelle = document.createElement("div"); huelle.className = "rb-story bogen-huelle";
+    huelle.setAttribute("role", "dialog"); huelle.setAttribute("aria-modal", "true"); huelle.setAttribute("aria-label", "Saison-Rückblick als Spielbogen");
+    var kopf = document.createElement("div"); kopf.className = "bogen-leiste"; kopf.textContent = "Saison-Rückblick";
+    var zu = document.createElement("button"); zu.type = "button"; zu.className = "rb-zu"; zu.setAttribute("aria-label", "Schließen"); zu.textContent = "✕";
+    var roll = document.createElement("div"); roll.className = "bogen-roll"; roll.appendChild(skelettKarte(420));
+    function schliessen() {
+      huelle.remove(); document.removeEventListener("keydown", taste); window.removeEventListener("hashchange", schliessen);
+      if (vorher && vorher.isConnected && vorher.focus) vorher.focus({ preventScroll: true });
+    }
+    function taste(e) { if (e.key === "Escape") schliessen(); }
+    function wischen() { schliessen(); rueckblickStory(p, saison, true); }
+    zu.addEventListener("click", schliessen); document.addEventListener("keydown", taste); window.addEventListener("hashchange", schliessen);
+    huelle.appendChild(kopf); huelle.appendChild(zu); huelle.appendChild(roll); document.body.appendChild(huelle);
+    zu.focus({ preventScroll: true });
+    Promise.all([archivSpiele(p.slug, false), ladeExtras()]).then(function (r) {
+      if (!huelle.isConnected) return;
+      var b = r[1].bogenDaten({ spiele: r[0], saison: saison, slug: p.slug, jetzt: Date.now() });
+      if (!b.n) { wischen(); return; }
+      b.name = p.name.split(",").reverse().join(" ").trim(); b.jetzt = Date.now();
+      var reihe = document.createElement("div"); reihe.className = "bogen-knoepfe";
+      var w = document.createElement("button"); w.type = "button"; w.textContent = "Zum Durchwischen"; w.addEventListener("click", wischen);
+      var t = document.createElement("button"); t.type = "button"; t.textContent = "Als Bild teilen"; t.addEventListener("click", function () { rueckblickBild(p, t, saison); });
+      reihe.appendChild(w); reihe.appendChild(t);
+      roll.innerHTML = ""; roll.appendChild(r[1].spielbogen(b)); roll.appendChild(reihe);
+      schreiben("rueckblick-gesehen", saison || "");
+    }).catch(function () { if (huelle.isConnected) wischen(); });
   }
   // Ab April eine Karte auf der eigenen Startseite, bis man den
   // Rueckblick einmal angesehen oder die Karte weggetippt hat.
@@ -5395,7 +5430,7 @@
     // Fassung 320: die vierte Kachel war "als HSR" - die Rollen stehen
     // jetzt zusammen in einer eigenen Karte. Dafuer der Vergleich mit der
     // Vorsaison am selben Saisontag und die Zahl der Gespannpartner.
-    var vor = s.vorsaison_bis_heute, saisonWoher = "aus dem Archiv";
+    var vor = vorsaisonBisHeute(s, daten.saison), saisonWoher = "aus dem Archiv";
     if (vor != null && (vor || s.saison)) {
       var diff = s.saison - vor;
       saisonWoher = diff > 0 ? "▲ " + diff + " mehr als Vorsaison" : diff < 0 ? "▼ " + (-diff) + " weniger als Vorsaison"
@@ -6901,6 +6936,12 @@
     var n = 0;
     (s.je_saison || []).forEach(function (z) { if (z[0] === saison) n = z[1]; });
     return n;
+  }
+  // Vergleichen laesst sich nur mit einer Saison, die im Archiv steht. Es
+  // beginnt mit 2026/27: die Null der Saison davor heisst dort "wissen wir
+  // nicht", und bis Fassung 363 las jeder "mehr als Vorsaison".
+  function vorsaisonBisHeute(s, saison) {
+    return ((s && s.je_saison) || []).some(function (z) { return z[1] && z[0] < saison; }) ? s.vorsaison_bis_heute : null;
   }
   // Je Schluessel (Liga, Altersklasse) die Zeile der neuesten Saison bis
   // zur gegebenen - Spielzeiten und Einsatzklassen tragen seit v75 eine
@@ -10313,6 +10354,7 @@
     ["stempel", "Stempelheft", "In der Hallenkarte bekommt jede Halle, in der du gepfiffen hast, ihren Stempel, die anderen warten als leeres Feld", "hallen", "unter Mehr → Hallenkarte"],
     ["tuer", "Kabinentür", "Auf der Spielseite steht das Gespann auf Klebeband an der Tür der Schiedsrichterkabine", null, "auf jeder Spielseite"],
     ["striche", "Strichliste", "Die Spiele dieser Saison stehen Monat für Monat als Kreidestriche an der Tafel", "statistik", "unter Mehr → Statistik"],
+    ["bogen", "Spielbogen", "Dein Saison-Rückblick ist ein ausgefüllter Spielberichtsbogen, mit Ergebnis je Drittel, Aufstellung und Strafen", "statistik", "unter Mehr → Statistik → Saison-Rückblick"],
     // Der sechste Wert: nur fuer Admins, die anderen haben die Seite nicht
     ["geschrieben", "„Angeschrieben am …“", "„Wer fehlt noch?“ merkt sich, wem du wann geschrieben hast, und stellt die anderen nach oben", null, "unter Admin → Wer fehlt noch?", true]
   ];
@@ -10389,7 +10431,7 @@
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
     "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-geschrieben"];
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-geschrieben"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -10539,7 +10581,7 @@
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
     "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-geschrieben",
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-geschrieben",
     // Admin -> "Wer fehlt noch?": wem man schon geschrieben hat
     "angeschrieben",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
@@ -12223,7 +12265,7 @@
       spieltagErlaubt: spieltagErlaubt, spieltagOffen: spieltagOffen, startEinstellung: startEinstellung,
       aendZerlegen: aendZerlegen, aendArt: aendArt, tourAngebote: tourAngebote,
       titelDoppelt: titelDoppelt, einrichtungSichtbar: einrichtungSichtbar, ligaKurz: ligaKurz, pausenLage: pausenLage,
-      laufendeSaison: laufendeSaison, saisonAuswahl: saisonAuswahl, saisonZahl: saisonZahl,
+      laufendeSaison: laufendeSaison, saisonAuswahl: saisonAuswahl, saisonZahl: saisonZahl, vorsaisonBisHeute: vorsaisonBisHeute,
       naechstesEigenes: naechstesEigenes, saisonKennung: saisonKennung, regelnFuerSpiel: regelnFuerSpiel, wocheDaten: wocheDaten, grussText: grussText, gemeinsamGepfiffen: gemeinsamGepfiffen, autoText: autoText, kalenderwoche: kalenderwoche, mitText: mitText, gunzip: gunzip, markeAus: markeAus, adresseMit: adresseMit, schluesselSetzen: schluesselSetzen, feedMarke: feedMarke
     }
   };

@@ -1469,6 +1469,8 @@ gleich(P.laufendeSaison(new Date(2027, 7, 20), "2027/28", [], JS.concat([["2027/
 gleich(P.laufendeSaison(new Date(2027, 11, 2), "2027/28", [], JS), "2027/28", "Dezember: immer die Saison nach Datum");
 gleich(P.laufendeSaison(new Date(2027, 6, 20), "2027/28", [], []), "2027/28", "ganz ohne Spiele: nach Datum");
 gleich(P.saisonZahl({ saison: 0, je_saison: JS }, "2026/27"), 14, "Zahl aus je_saison");
+gleich(P.vorsaisonBisHeute({ je_saison: [["2026/27", 14]], vorsaison_bis_heute: 0 }, "2026/27"), null, "Vorsaison: steht nicht im Archiv, also kein Vergleich");
+gleich(P.vorsaisonBisHeute({ je_saison: [["2025/26", 9], ["2026/27", 14]], vorsaison_bis_heute: 4 }, "2026/27"), 4, "Vorsaison: bis zum selben Tag");
 gleich(P.saisonAuswahl([{ liga: "RLW", saison: "2026/27", v: 1 }, { liga: "RLW", saison: "2027/28", v: 2 }, { liga: "LL", saison: "2026/27", v: 3 },
   { liga: "BL", saison: "2028/29", v: 4 }], "liga", "2027/28").map(function (z) { return z.v; }).join(), "2,3", "neueste bis zur laufenden, Zukunft noch nicht");
 gleich(P.saisonAuswahl([{ liga: "RLW", v: 1 }], "liga", "2027/28").length, 1, "Zeilen ohne Saison gelten");
@@ -1579,6 +1581,30 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(tafelZeilen([0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0], null, 8), "7:2 8:1", "Strichliste: Juli nur, wenn dort gepfiffen wurde");
   gleich(tafelZeilen([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], letzte, 9), "", "Strichliste: noch kein Spiel, keine Tafel");
   gleich(tafelZeilen(undefined, letzte, 9), "", "Strichliste: alte Daten ohne Monate der Saison");
+
+  // Fassung 364: Spielbogen. Zeiten ohne Zone, gerechnet wird in Ortszeit.
+  function bs(beginn, halle, liga, rolle, leute) {
+    var d = new Date(beginn), j = d.getFullYear(), s = d.getMonth() > 5 ? j + "/" + String(j + 1).slice(2) : (j - 1) + "/" + String(j).slice(2);
+    return { beginn: beginn, saison: s, halle: halle, liga: liga, besetzung: [{ slug: "ich", name: "Ich, Bin", rolle: rolle }].concat(leute || []) };
+  }
+  var an = { slug: "anna", name: "Adler, Anna", rolle: "LSR" }, ohne = { slug: null, name: "Ohne, Konto", rolle: "SR" };
+  var bsp = [bs("2026-12-20T18:00", "A", "U13", "HSR", [an]), bs("2026-09-05T08:30", "A", "U9", "SR", [ohne]), bs("2026-09-05T11:00", "A", "U9", "SR", [ohne]), bs("2026-09-06T20:00", "B", "DNL", "HSR", [an]),
+    bs("2026-11-14T18:00", "A", "U13", "LSR", [an, ohne]), bs("2026-11-22T18:00", "A", "U13", "HSR", [an]), bs("2026-11-29T18:00", "A", "U13", "HSR"),
+    bs("2025-09-10T18:00", "C", "U13", "SR"), bs("2025-12-09T18:00", "C", "U13", "SR"), bs("2025-12-15T18:00", "C", "U13", "SR"), bs("2026-03-01T18:00", "C", "U13", "SR")];
+  function bogen(spiele, saison, jetzt) { return E.bogenDaten({ spiele: spiele, saison: saison, slug: "ich", jetzt: new Date(jetzt).getTime() }); }
+  function ergebnis(b) { return b.n + " = " + b.drittel.map(function (x) { return x.n + ":" + x.vor; }).join(" ") + " / " + b.vor; }
+  var bo = bogen(bsp, "2026/27", "2026-12-10T12:00");
+  gleich(ergebnis(bo), "6 = 3:1 3:1 null:null / 2", "Spielbogen: Drittel, Vorsaison nur bis zum selben Tag, was noch kommt bleibt leer");
+  gleich([bo.kommt, bo.laeuft, bo.erstes, bo.letztes].join(" "), "1 true 2026-09-05T08:30 2026-11-29T18:00", "Spielbogen: angesetzte Spiele zaehlen nicht mit");
+  gleich([bo.rollen.HSR, bo.rollen.LSR, bo.rollen.SR].join(), "3,1,2", "Spielbogen: eigene Rollen");
+  gleich(bo.leute.map(function (p) { return p.name + p.n + p.rolle; }).join(" | "), "Adler, Anna3LSR | Ohne, Konto3SR", "Spielbogen: Gespann ohne einen selbst, auch ohne Konto");
+  gleich(bo.strafen.map(function (x) { return x.was + " " + x.n + " " + x.min; }).join(" | ") + " = " + bo.minuten,
+    "Unsportliche Uhrzeit 1 2 | Spielverzögerung 1 2 | Zu viele Spiele auf dem Eis 1 2 | Halten 1 2 = 8", "Spielbogen: Strafen");
+  gleich(bo.vorfaelle.join(" | "), "Stärkster Monat: November, 3 Spiele | Vollstes Wochenende: 05./06.09., 3 Spiele", "Spielbogen: besondere Vorkommnisse");
+  gleich(ergebnis(bogen(bsp, "2025/26", "2026-12-10T12:00")), "4 = 1:null 2:null 1:null / null", "Spielbogen: alte Saison, davor steht nichts im Archiv");
+  gleich(bogen(bsp, "2025/26", "2026-12-10T12:00").laeuft, false, "Spielbogen: alte Saison ist zu Ende");
+  gleich(bogen([], "2026/27", "2026-12-10T12:00").n, 0, "Spielbogen: noch kein Spiel");
+  gleich(schrift("05./06.09., 3: (1b)"), "05./06.09., 3: (1B)", "Handschrift: Satzzeichen");
 })();
 
 // Fassung 359: Portal. Die Paarungen stehen so auf esrw.de und beim

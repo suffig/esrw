@@ -1,6 +1,6 @@
 /* Extras (seit Fassung 356): Anzeigetafel, Eismaschine und Handzeichen,
  * seit 357 dazu Torlampe und Stempelheft, seit 358 Kabinentuer und
- * Strichliste.
+ * Strichliste, seit 364 Spielbogen.
  *
  * Alle sind von Haus aus aus und einzeln unter Einstellungen ->
  * Extras einzuschalten. Diese Datei holt app.js erst, wenn eines davon an
@@ -579,7 +579,8 @@
     9: [7.8, "M7.7 5Q6.8 8 3.6 8 0 8 0 4.1 0 0 3.8 0 7.8 0 7.8 4.6 7.8 11.4 1.2 13.6"],
     // Diese drei zerlegt normalize() nicht in Buchstabe und Zeichen
     "Ł": [6.6, "M0 0V14H6.6M-2 8.8 3.6 5.2"], "Ø": [10, "M5 0Q0 .2 0 7 0 13.8 5 14 10 13.8 10 7 10 .2 5 0ZM-.4 15 10.4-1"], "Đ": [9, "M0 0V14M0 0H3.5Q9 .8 9 7 9 13.2 3.5 14H0M-2.4 7H3.6"],
-    "-": [5, "M0 7.4H5"], "/": [5, "M0 14.6 5-.6"], ".": [0, "M0 13.7V14"], "'": [0, "M0 0V3"]
+    "-": [5, "M0 7.4H5"], "/": [5, "M0 14.6 5-.6"], ".": [0, "M0 13.7V14"], "'": [0, "M0 0V3"],
+    ",": [1, "M1 13.4 0 16.2"], ":": [0, "M0 5V5.3M0 12.7V13"], "(": [2.4, "M2.4-1Q-2.2 7 2.4 15"], ")": [2.4, "M0-1Q4.6 7 0 15"]
   };
   // Zeichen ueber und unter dem Buchstaben, um seine Mitte gezeichnet. Ein
   // Name ohne seinen Haken ist ein anderer Name.
@@ -730,8 +731,148 @@
     return box;
   }
 
+  // --------------------------------------------------------- Spielbogen
+  //
+  // Der Saison-Rueckblick als ausgefuellter Spielberichtsbogen. Gerechnet
+  // wird aus derselben Liste wie das Archiv, und nur was gepfiffen ist. Was
+  // noch ansteht, bekommt ein eigenes Feld: die Kachel der Statistik zaehlt
+  // beides, und ohne das Feld passten die Zahlen nicht zusammen.
+  function drittelVon(t) { var m = new Date(t).getMonth(); return m > 5 && m < 10 ? 0 : m > 9 || !m ? 1 : 2; }
+  function haeufig(zaehler) {
+    return Object.keys(zaehler).map(function (k) { return [k, zaehler[k]]; }).sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0], "de"); });
+  }
+  // o: { spiele (aus archivSpiele), saison "2026/27", slug, jetzt }
+  function bogenDaten(o) {
+    var ab = parseInt(o.saison, 10), davor = (ab - 1) + "/" + String(ab).slice(2), jetzt = o.jetzt;
+    var ligen = {}, hallen = {}, rollen = {}, monate = {}, tage = {}, enden = {}, leute = {}, frueh = 0, spaet = 0;
+    function mehr(z, k) { if (k) z[k] = (z[k] || 0) + 1; }
+    var alle = o.spiele.filter(function (x) { return x.saison === o.saison; });
+    var da = alle.filter(function (x) { return Date.parse(x.beginn) <= jetzt; }).sort(function (a, b) { return Date.parse(a.beginn) - Date.parse(b.beginn); });
+    // Verglichen wird bis zum selben Tag der Vorsaison, sonst laege man bis
+    // zum letzten Spieltag immer zurueck
+    var vorher = o.spiele.filter(function (x) { return x.saison === davor; }), mitVor = vorher.length > 0;
+    vorher = vorher.filter(function (x) { var t = new Date(x.beginn); t.setFullYear(t.getFullYear() + 1); return t.getTime() <= jetzt; });
+    var drittel = [new Date(ab, 6, 1), new Date(ab, 10, 1), new Date(ab + 1, 1, 1)].map(function (start, i) {
+      function zahl(l) { return start.getTime() > jetzt ? null : l.filter(function (x) { return drittelVon(x.beginn) === i; }).length; }
+      return { n: zahl(da), vor: mitVor ? zahl(vorher) : null };
+    });
+    da.forEach(function (x) {
+      var t = new Date(x.beginn), h = t.getHours(), tag = t.getDay();
+      mehr(ligen, x.liga); mehr(hallen, x.halle); mehr(monate, t.getMonth()); mehr(tage, t.getFullYear() + "-" + t.getMonth() + "-" + t.getDate());
+      // Ein Wochenende heisst nach seinem Samstag
+      if (!tag || tag === 6) mehr(enden, new Date(t.getFullYear(), t.getMonth(), t.getDate() - (tag ? 0 : 1)).getTime());
+      if (h < 9) frueh++;
+      if (h >= 20) spaet++;
+      (x.besetzung || []).forEach(function (b) {
+        if (b.slug === o.slug) { mehr(rollen, b.rolle); return; }
+        var k = b.slug || b.name; if (!k) return;
+        var p = leute[k] = leute[k] || { name: b.name, n: 0, rollen: {} }; p.n++; mehr(p.rollen, b.rolle);
+      });
+    });
+    hallen = haeufig(hallen);
+    var strafen = [], doppelt = Object.keys(tage).filter(function (k) { return tage[k] > 1; }).length;
+    function strafe(was, warum, n) { if (n) strafen.push({ was: was, warum: warum, n: n, min: 2 * n }); }
+    strafe("Unsportliche Uhrzeit", "Anstoß vor 9 Uhr", frueh);
+    strafe("Spielverzögerung", "Anstoß ab 20 Uhr", spaet);
+    strafe("Zu viele Spiele auf dem Eis", "mehrere an einem Tag", doppelt);
+    if (hallen.length && hallen[0][1] > 4) strafe("Halten", hallen[0][1] + "-mal in derselben Halle", 1);
+    var vorfaelle = [], monat = haeufig(monate)[0], ende = haeufig(enden)[0];
+    if (monat && monat[1] > 1) vorfaelle.push("Stärkster Monat: " + M_LANG[monat[0]] + ", " + monat[1] + " Spiele");
+    if (ende && ende[1] > 2) {
+      var sa = new Date(+ende[0]), so = new Date(sa.getFullYear(), sa.getMonth(), sa.getDate() + 1);
+      vorfaelle.push("Vollstes Wochenende: " + (sa.getMonth() === so.getMonth() ? zwei(sa.getDate()) + "." : tagMonat(sa)) + "/" + tagMonat(so) + ", " + ende[1] + " Spiele");
+    }
+    return { saison: o.saison, n: da.length, kommt: alle.length - da.length, laeuft: alle.length > da.length || jetzt < new Date(ab + 1, 4, 1).getTime(),
+      erstes: da.length ? da[0].beginn : null, letztes: da.length ? da[da.length - 1].beginn : null,
+      drittel: drittel, mitVor: mitVor, vor: mitVor ? vorher.length : null, rollen: rollen, ligen: haeufig(ligen), hallen: hallen,
+      leute: Object.keys(leute).map(function (k) { var p = leute[k]; return { name: p.name, n: p.n, rolle: (haeufig(p.rollen)[0] || [""])[0] }; })
+        .sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name, "de"); }),
+      strafen: strafen, minuten: strafen.reduce(function (a, x) { return a + x.min; }, 0), vorfaelle: vorfaelle };
+  }
+  // Mit Kugelschreiber ausgefuellt. Die Zeichnung kann niemand vorlesen,
+  // deshalb steht der Text noch einmal unsichtbar daneben.
+  function hand(text, klasse) {
+    text = String(text);
+    var e = d("span", "bogen-hand" + (klasse ? " " + klasse : "")), z = schriftzug(text, "", text.length * 3 + text.charCodeAt(0)); e.appendChild(z);
+    if (z.namespaceURI === NS) e.appendChild(d("span", "nur-vorlesen", text));
+    return e;
+  }
+  // zeilen: je Zeile eine Liste aus Text (wird geschrieben) oder Element.
+  // Ab der zweiten Spalte sind es Zahlen.
+  function bogenTafel(titel, klasse, koepfe, zeilen) {
+    var teil = d("section", "bogen-teil " + klasse), t = d("table"), kopf = d("tr");
+    teil.appendChild(d("h3", "bogen-titel", titel));
+    koepfe.forEach(function (k) { var th = d("th", "", k); th.scope = "col"; kopf.appendChild(th); }); t.appendChild(kopf);
+    zeilen.forEach(function (z) {
+      var tr = d("tr");
+      z.forEach(function (w) { var td = d("td"); td.appendChild(w && w.nodeType ? w : hand(w)); tr.appendChild(td); });
+      t.appendChild(tr);
+    });
+    teil.appendChild(t); return teil;
+  }
+  function bogenListe(titel, klasse, kopf, liste, grenze) {
+    var rest = liste.length > grenze + 1 ? liste.slice(grenze) : [];
+    var zeilen = (rest.length ? liste.slice(0, grenze) : liste).map(function (x) { return [x[0], x[1]]; });
+    if (rest.length) zeilen.push(["und " + rest.length + " weitere", rest.reduce(function (a, x) { return a + x[1]; }, 0)]);
+    return bogenTafel(titel, klasse, [kopf, "Spiele"], zeilen);
+  }
+  function datumLang(t) { var x = new Date(t); return tagMonat(t) + x.getFullYear(); }
+  // b: aus bogenDaten(), dazu name ("Vorname Nachname") und jetzt
+  function spielbogen(b) {
+    var box = d("article", "bogen"), kopf = d("div", "bogen-kopf"), links = d("div");
+    links.appendChild(d("h2", "", "Spielbericht")); links.appendChild(d("p", "", "Saison " + b.saison)); kopf.appendChild(links);
+    var nr = d("div", "bogen-nr"); nr.appendChild(d("b", "", String(b.n))); nr.appendChild(d("small", "", b.n === 1 ? "Spiel gepfiffen" : "Spiele gepfiffen")); kopf.appendChild(nr);
+    box.appendChild(kopf);
+
+    var felder = d("div", "bogen-felder");
+    function feld(name, wert, klasse) { var f = d("div", "bogen-feld" + (klasse ? " " + klasse : "")); f.appendChild(d("small", "", name)); f.appendChild(hand(wert)); felder.appendChild(f); }
+    feld("Schiedsrichter", b.name, "breit");
+    feld("Beginn", datumLang(b.erstes)); feld("Ende", b.laeuft ? "läuft noch" : datumLang(b.letztes));
+    ["HSR", "LSR", "SR"].forEach(function (r) { feld("als " + r, b.rollen[r] || 0, "drittel"); });
+    if (b.kommt) feld("Noch angesetzt", b.kommt + (b.kommt === 1 ? " Spiel" : " Spiele"), "ganz");
+    box.appendChild(felder);
+
+    function zahl(n) { return n === null ? "-" : n; }
+    var ergebnis = [["Spiele"].concat(b.drittel.map(function (x) { return zahl(x.n); }), [hand(b.n, "dick")])];
+    if (b.mitVor) ergebnis.push(["Vorsaison"].concat(b.drittel.map(function (x) { return zahl(x.vor); }), [b.vor]));
+    ergebnis.forEach(function (z) { z[0] = d("span", "", z[0]); });
+    var erg = bogenTafel("Ergebnis", "ergebnis", ["", "1. Drittel", "2. Drittel", "3. Drittel", "Gesamt"], ergebnis);
+    ["bis Okt", "Nov–Jan", "ab Feb"].forEach(function (t, i) { erg.querySelectorAll("th")[i + 1].appendChild(d("small", "", t)); });
+    if (b.mitVor && b.laeuft) erg.appendChild(d("p", "bogen-fuss", "Vorsaison bis zum selben Tag"));
+    box.appendChild(erg);
+
+    if (b.leute.length) {
+      var rest = b.leute.length > 7 ? b.leute.length - 6 : 0;
+      var leute = (rest ? b.leute.slice(0, 6) : b.leute).map(function (p) {
+        var name = String(p.name).split(",").reverse().join(" ").trim(), wer = d("span");
+        // In der schmalen Spalte waere ein langer Name sonst winzig
+        (name.length > 20 ? zweiZeilen(name) : [name]).forEach(function (t) { wer.appendChild(hand(t)); });
+        return [wer, p.rolle || "-", p.n];
+      });
+      if (rest) leute.push(["und " + rest + " weitere", d("span"), d("span")]);
+      box.appendChild(bogenTafel("Aufstellung", "leute", ["Im Gespann mit", "meist", "Spiele"], leute));
+    }
+    var strafen = b.strafen.map(function (x) {
+      var was = d("span"); was.appendChild(hand(x.was)); was.appendChild(d("small", "", x.warum)); return [was, x.n, x.min];
+    });
+    strafen.push(strafen.length ? [d("b", "", "Strafminuten"), d("span"), hand(b.minuten, "dick")] : [hand("keine, faires Spiel"), d("span"), 0]);
+    box.appendChild(bogenTafel("Strafen gegen den Schiedsrichter", "strafen", ["Vergehen", "Zahl", "Min."], strafen));
+    if (b.hallen.length) box.appendChild(bogenListe("Spielorte", "orte", "Halle", b.hallen, 5));
+    if (b.ligen.length) box.appendChild(bogenListe("Spielklassen", "klassen", "Liga", b.ligen, 5));
+
+    var vor = d("section", "bogen-teil bogen-vorfaelle"); vor.appendChild(d("h3", "bogen-titel", "Besondere Vorkommnisse"));
+    (b.vorfaelle.length ? b.vorfaelle : ["keine"]).forEach(function (t) { var p = d("p"); p.appendChild(hand(t)); vor.appendChild(p); });
+    box.appendChild(vor);
+    var unter = d("div", "bogen-unter"), wer = d("div"), wann = d("div");
+    wer.appendChild(hand(b.name, "unterschrift")); wer.appendChild(d("small", "", "Unterschrift Schiedsrichter"));
+    wann.appendChild(hand(datumLang(b.jetzt))); wann.appendChild(d("small", "", "Stand"));
+    unter.appendChild(wer); unter.appendChild(wann); box.appendChild(unter);
+    return box;
+  }
+
   window.Extras = { tafel: tafel, eis: eis, zeichenBild: zeichenBild, zeichenFuer: zeichenFuer, lampe: lampe,
                     stempelListe: stempelListe, stempelheft: stempelheft, tuer: tuer, strichMonate: strichMonate, strichliste: strichliste,
+                    bogenDaten: bogenDaten, spielbogen: spielbogen,
                     pruefstand: { tafelStand: tafelStand, zeichenFuer: zeichenFuer, stempelListe: stempelListe, stempelOrt: stempelOrt,
-                                  buchstaben: buchstaben, zweiZeilen: zweiZeilen, strichMonate: strichMonate } };
+                                  buchstaben: buchstaben, zweiZeilen: zweiZeilen, strichMonate: strichMonate, bogenDaten: bogenDaten } };
 })();
