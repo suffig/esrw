@@ -363,8 +363,14 @@ window.Mitglieder = (function () {
     ["freischalten", "Konten freischalten", "Neue Anmeldungen freischalten und Einladungen anlegen. Rechte vergeben kann weiterhin nur der Betreiber.",
       "#mitglieder/admin", "Hier unter „Freischaltung“"],
     ["funktionen", "Funktionen schalten", "Bereiche der App für alle an- und ausschalten",
-      "#mitglieder/admin", "Hier unter „Funktionen“"]
+      "#mitglieder/admin", "Hier unter „Funktionen“"],
+    ["portal", "Portal führen", "Alle Spiele des Verbands sehen, und welche Kollegen sich dafür gemeldet haben",
+      "#portal", "Mehr → Portal"]
   ];
+  // Solange das Portal aus ist, gibt es auch das Recht dazu nur fuer den
+  // Betreiber: es stand sonst unter "Was du nicht darfst"
+  function portalAus() { return !(ctx && ctx.funktionGlobal && ctx.funktionGlobal("portal")); }
+  function rechteListe() { return RECHTE.filter(function (r) { return r[0] !== "portal" || istAdminAn() || !portalAus(); }); }
 
   // Testmodus: der Betreiber sieht die App als jemand anderes. Rein in
   // der Oberflaeche - die Datenbank laesst ihn weiter alles, das steht
@@ -378,7 +384,7 @@ window.Mitglieder = (function () {
   // Der Betreiber darf immer alles - sonst muesste er sich selbst
   // Haekchen setzen. Im Admin-Modus "aus" zaehlt auch fuer ihn nichts.
   function darf(recht) {
-    if (!profil) return false;
+    if (!profil || (recht === "portal" && portalAus() && !istAdminAn())) return false;
     if (profil.admin && testAn()) {
       return testRolle() === "rechte" && testRechte().indexOf(recht) >= 0;
     }
@@ -388,6 +394,21 @@ window.Mitglieder = (function () {
   }
   // Hat jemand ueberhaupt etwas ueber das Uebliche hinaus?
   function hatRechte() { return RECHTE.some(function (r) { return darf(r[0]); }); }
+  // Fassung 359: "fuehren" sieht alle Freigaben, "frei" gibt sich selbst
+  // frei. Dieselbe Frage beantworten portal_sichtbar() und portal_fuehren()
+  // in schema.sql v83 - dort steht der Schutz, hier nur die Anzeige.
+  function portalRolle() {
+    if (istAdminAn()) return "fuehren";
+    if (portalAus() || !fn("portal") || !frei()) return "";
+    return darf("portal") ? "fuehren" : "frei";
+  }
+  function portalZugang() {
+    return ladeProfil().then(function () {
+      var rolle = session ? portalRolle() : "";
+      return !rolle ? null : { rolle: rolle, an: !portalAus(), admin: istAdminAn(), sb: sb, uid: session.user.id, slug: (profil && profil.slug) || "",
+        h: h, skelett: skelett, fehlerText: fehlerText, tabelleFehlt: tabelleFehlt };
+    });
+  }
   // Alles, was den Betreiberbereich oeffnet
   function darfBereich() { return istAdminAn() || hatRechte(); }
   // Funktion vom Betreiber eingeschaltet? (Schalter kommen aus app.js)
@@ -654,7 +675,7 @@ window.Mitglieder = (function () {
         }
         if (name !== "konto_loeschen") return Promise.resolve({ error: { message: "unbekannt" } });
         var s = sitzung(); if (!s) return Promise.resolve({ error: { message: "nicht angemeldet" } });
-        ["profile", "einsaetze", "gesuche", "angebote", "sperren", "push_abos", "hallen_notizen", "kontakte", "mitfahrten", "spielnotizen"].forEach(function (t) {
+        ["profile", "einsaetze", "gesuche", "angebote", "sperren", "push_abos", "hallen_notizen", "kontakte", "mitfahrten", "spielnotizen", "portal_tage", "portal_meldungen"].forEach(function (t) {
           schreib(t, lies(t, []).filter(function (z) { return (z.user_id || z.id) !== s.user.id; }));
         });
         var nutzer = lies("users", {}); delete nutzer[s.user.email]; schreib("users", nutzer);
@@ -11025,7 +11046,7 @@ window.Mitglieder = (function () {
           h("small", { class: "obmann-weg", text: r[4] })]),
         h("span", { class: "pfeil", text: "\u203a" })]));
     });
-    var fehlt = RECHTE.filter(function (r) { return !darf(r[0]); });
+    var fehlt = rechteListe().filter(function (r) { return !darf(r[0]); });
     if (fehlt.length) {
       var det = h("details", { class: "tausch", style: "margin-top:10px" },
         [h("summary", { text: "Was du nicht darfst" })]);
@@ -12156,7 +12177,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 82;
+  var SCHEMA_SOLL = 83;
   var REPO_URL = "https://github.com/suffig/esrw";
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
@@ -14790,6 +14811,9 @@ window.Mitglieder = (function () {
       box.appendChild(h("h4", {}, [ikone("i-check"), " Funktionen"]));
       box.appendChild(h("p", { class: "meta", text: "Gilt für alle Mitglieder, sofort nach dem Umschalten. Abgeschaltete Bereiche verschwinden aus Leiste, „Mehr“ und den Spielseiten; eingetragene Daten bleiben erhalten." }));
       liste.forEach(function (f) {
+        // Das Portal schaltet nur der Betreiber (v83), auch nicht, wer sonst
+        // Funktionen schalten darf
+        if (f[0] === "portal" && !istAdminAn()) return;
         var c = h("input", { type: "checkbox" }); c.checked = aktiv(f[0]);
         c.addEventListener("change", function () {
           c.disabled = true;
@@ -14825,7 +14849,7 @@ window.Mitglieder = (function () {
       // "offen" sind Aenderungen, die noch nicht beim Server sind. Sie
       // stehen bisher nur im Banner auf der Abrechnungsseite - wer die App
       // zumacht, erfaehrt sonst nirgends, dass Geldeintraege haengen.
-      var z = { angemeldet: true, gesuche: 0, wartend: 0, info: 0, offen: warteZahl(), admin: darfBereich(), nurObmann: !istAdminAn() && hatRechte(), obmann: !!(profil && profil.obmann), adminRecht: !!(profil && profil.admin) };
+      var z = { angemeldet: true, gesuche: 0, wartend: 0, info: 0, offen: warteZahl(), admin: darfBereich(), nurObmann: !istAdminAn() && hatRechte(), portal: portalRolle(), obmann: !!(profil && profil.obmann), adminRecht: !!(profil && profil.admin) };
       var laeufe = [];
       if (frei() && fn("tausch")) laeufe.push(sb.from("gesuche").select("id,user_id").eq("status", "offen").gte("beginn", new Date(Date.now() - 6 * 3600000).toISOString())
         .then(function (r) { z.gesuche = (r.data || []).filter(function (g) { return g.user_id !== session.user.id; }).length; }));
@@ -15195,13 +15219,14 @@ window.Mitglieder = (function () {
     var uid = session.user.id;
     kurzMeldung("Sammle deine Daten …", "");
     var tabellen = [["einsaetze", "user_id"], ["spielnotizen", "user_id"], ["gesuche", "user_id"], ["angebote", "user_id"],
-                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["spielkommentare", "user_id"]];
+                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["spielkommentare", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"]];
     var aus = { exportiert: new Date().toISOString(), email: session.user.email, profil: profil };
     var dateien = [], fehlerTab = [], belegFehler = 0;
     function text(name, inhalt) { dateien.push({ name: name, bytes: new TextEncoder().encode(inhalt) }); }
     return Promise.all(tabellen.map(function (t) {
       return sb.from(t[0]).select("*").eq(t[1], uid).then(function (r) {
-        if (r.error) fehlerTab.push(t[0]);
+        // Gibt es die Tabelle noch nicht, fehlt auch nichts
+        if (r.error && !tabelleFehlt(r.error)) fehlerTab.push(t[0]);
         aus[t[0]] = r.error ? { fehler: r.error.message } : r.data;
       }).catch(function (e) { fehlerTab.push(t[0]); aus[t[0]] = { fehler: fehlerText(e) }; });
     })).then(function () {
@@ -15262,7 +15287,7 @@ window.Mitglieder = (function () {
   function datenExport() {
     var uid = session.user.id;
     var tabellen = [["einsaetze", "user_id"], ["spielnotizen", "user_id"], ["gesuche", "user_id"], ["angebote", "user_id"],
-                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"]];
+                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"]];
     var aus = { exportiert: new Date().toISOString(), email: session.user.email, profil: profil };
     Promise.all(tabellen.map(function (t) {
       return sb.from(t[0]).select("*").eq(t[1], uid).then(function (r) { aus[t[0]] = r.error ? { fehler: r.error.message } : r.data; });
@@ -16679,7 +16704,7 @@ window.Mitglieder = (function () {
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
            kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
-           darfAlleSpiele: darfAlleSpiele, funktionSetzen: funktionSetzen,
+           darfAlleSpiele: darfAlleSpiele, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
            // die Abrechnungskarte kein Weg mehr.
            ausfallZeile: ausfallZeile, dokumenteZeile: dokumenteZeile };

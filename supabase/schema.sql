@@ -4055,3 +4055,151 @@ revoke all on function public.push_geraete_je_konto() from public, anon;
 grant execute on function public.push_geraete_je_konto() to authenticated;
 
 select public.schema_stand_setzen(82);
+
+
+-- ======================================================================
+-- v83: Portal - alle Spiele des Verbands, Kollegen geben sich frei
+-- ======================================================================
+--
+-- Der Workflow "Spielplan holen" liest die Ligaseiten von ehv-nrw.de und
+-- legt jedes Spiel hier ab. Kollegen melden je Spiel oder je Tag "Ich
+-- kann" oder "Kann nicht", Obmaenner und Betreiber sehen die Antworten am
+-- Spiel.
+--
+-- Startet abgeschaltet. Solange "portal" unter Admin -> Funktionen aus
+-- ist, liest hier niemand etwas ausser dem Betreiber - auch ein Obmann
+-- mit dem Recht "portal" nicht. Das steht in den beiden Funktionen unten
+-- und nicht nur in der App.
+insert into public.funktionen (schluessel, aktiv) values ('portal', false)
+  on conflict (schluessel) do nothing;
+
+create or replace function public.portal_an()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select aktiv from public.funktionen where schluessel = 'portal'), false);
+$$;
+-- Wer den Spielplan sieht und sich freigeben kann
+create or replace function public.portal_sichtbar()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.ist_admin() or (public.portal_an() and public.ist_freigeschaltet());
+$$;
+-- Wer sieht, welche Kollegen sich gemeldet haben
+create or replace function public.portal_fuehren()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.ist_admin() or (public.portal_an() and public.darf_recht('portal'));
+$$;
+revoke all on function public.portal_an() from public, anon;
+revoke all on function public.portal_sichtbar() from public, anon;
+revoke all on function public.portal_fuehren() from public, anon;
+grant execute on function public.portal_an() to authenticated;
+grant execute on function public.portal_sichtbar() to authenticated;
+grant execute on function public.portal_fuehren() to authenticated;
+
+comment on column public.profile.rechte is
+  'Zusatzrechte: korrekturen, spiele, ankuendigungen, stammdaten, archiv, freischalten, funktionen, portal';
+
+-- Wer "Funktionen schalten" darf, schaltet alles ausser dem Portal: damit
+-- werden Freigaben und Spielplan fuer andere sichtbar, das entscheidet der
+-- Betreiber selbst.
+drop policy if exists "Admin schaltet" on public.funktionen;
+drop policy if exists "Admin legt an"  on public.funktionen;
+create policy "Admin schaltet" on public.funktionen for update to authenticated
+  using (public.ist_admin() or (public.darf_recht('funktionen') and schluessel <> 'portal'))
+  with check (public.ist_admin() or (public.darf_recht('funktionen') and schluessel <> 'portal'));
+create policy "Admin legt an"  on public.funktionen for insert to authenticated
+  with check (public.ist_admin() or (public.darf_recht('funktionen') and schluessel <> 'portal'));
+
+-- Schreiben darf nur der Workflow (Service-Schluessel), deshalb gibt es
+-- fuer insert, update und delete keine Regel.
+-- Das (select ...) um die Funktionen laesst Postgres sie einmal je Abfrage
+-- rechnen statt einmal je Zeile.
+create table if not exists public.portal_spiele (
+  id          text primary key,              -- Spielnummer des Verbands, bei Turnieren t-<liste>-<tag>-<heim>
+  liste       text not null,                 -- Pfad der Ligaseite
+  liga        text not null,                 -- Kurzname wie auf esrw.de
+  liga_lang   text not null default '',
+  art         text not null default 'spiel' check (art in ('spiel','turnier')),
+  beginn      timestamptz,                   -- null: noch nicht angesetzt
+  zeit_offen  boolean not null default false,
+  heim        text not null,
+  gast        text not null default '',
+  teams       text not null default '',
+  ort         text not null default '',
+  abgesagt    boolean not null default false,
+  weg         boolean not null default false, -- steht nicht mehr im Plan des Verbands
+  gesehen     timestamptz not null default now()
+);
+create index if not exists portal_spiele_beginn on public.portal_spiele (beginn);
+alter table public.portal_spiele enable row level security;
+drop policy if exists "Portal Spiele lesen" on public.portal_spiele;
+create policy "Portal Spiele lesen" on public.portal_spiele for select to authenticated
+  using ((select public.portal_sichtbar()));
+
+create table if not exists public.portal_lauf (
+  id      int primary key default 1 check (id = 1),
+  geholt  timestamptz not null default now(),
+  spiele  int not null default 0,
+  listen  int not null default 0,
+  leer    text[] not null default '{}'       -- Listen, die ohne Spiele ankamen
+);
+alter table public.portal_lauf enable row level security;
+drop policy if exists "Portal Lauf lesen" on public.portal_lauf;
+create policy "Portal Lauf lesen" on public.portal_lauf for select to authenticated
+  using ((select public.portal_sichtbar()));
+
+-- Wann jemand Zeit hat, geht die anderen Kollegen nichts an: lesen darf
+-- man nur die eigenen Zeilen, alle nur wer das Portal fuehrt. Zuruecknehmen
+-- geht immer, auch wenn das Portal wieder abgeschaltet ist. Der Workflow
+-- raeumt nach 30 Tagen auf.
+create table if not exists public.portal_tage (
+  user_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  datum     date not null,
+  slug      text not null,
+  status    text not null check (status in ('kann','nicht')),
+  notiz     text not null default '' check (length(notiz) <= 200),
+  geaendert timestamptz not null default now(),
+  primary key (user_id, datum)
+);
+create index if not exists portal_tage_datum on public.portal_tage (datum);
+
+create table if not exists public.portal_meldungen (
+  user_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  spiel     text not null references public.portal_spiele (id) on delete cascade,
+  slug      text not null,
+  status    text not null check (status in ('kann','nicht')),
+  notiz     text not null default '' check (length(notiz) <= 200),
+  geaendert timestamptz not null default now(),
+  primary key (user_id, spiel)
+);
+create index if not exists portal_meldungen_spiel on public.portal_meldungen (spiel);
+
+alter table public.portal_tage enable row level security;
+alter table public.portal_meldungen enable row level security;
+drop policy if exists "Portal Tage lesen"    on public.portal_tage;
+drop policy if exists "Portal Tage setzen"   on public.portal_tage;
+drop policy if exists "Portal Tage aendern"  on public.portal_tage;
+drop policy if exists "Portal Tage loeschen" on public.portal_tage;
+create policy "Portal Tage lesen" on public.portal_tage for select to authenticated
+  using (user_id = auth.uid() or (select public.portal_fuehren()));
+create policy "Portal Tage setzen" on public.portal_tage for insert to authenticated
+  with check (user_id = auth.uid() and slug = public.mein_slug() and public.portal_sichtbar());
+create policy "Portal Tage aendern" on public.portal_tage for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and slug = public.mein_slug() and public.portal_sichtbar());
+create policy "Portal Tage loeschen" on public.portal_tage for delete to authenticated
+  using (user_id = auth.uid());
+
+drop policy if exists "Portal Meldungen lesen"    on public.portal_meldungen;
+drop policy if exists "Portal Meldungen setzen"   on public.portal_meldungen;
+drop policy if exists "Portal Meldungen aendern"  on public.portal_meldungen;
+drop policy if exists "Portal Meldungen loeschen" on public.portal_meldungen;
+create policy "Portal Meldungen lesen" on public.portal_meldungen for select to authenticated
+  using (user_id = auth.uid() or (select public.portal_fuehren()));
+create policy "Portal Meldungen setzen" on public.portal_meldungen for insert to authenticated
+  with check (user_id = auth.uid() and slug = public.mein_slug() and public.portal_sichtbar());
+create policy "Portal Meldungen aendern" on public.portal_meldungen for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and slug = public.mein_slug() and public.portal_sichtbar());
+create policy "Portal Meldungen loeschen" on public.portal_meldungen for delete to authenticated
+  using (user_id = auth.uid());
+
+select public.schema_stand_setzen(83);

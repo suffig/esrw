@@ -5997,6 +5997,41 @@
   .schiefer.wartet .zuletzt .kreide-buendel path { stroke-dasharray:1; stroke-dashoffset:1; stroke-opacity:0; }
   .schiefer.schreibt .zuletzt .kreide-buendel path { stroke-dasharray:1; animation:kreide .22s ease-out calc(var(--i) * .24s + .2s) both; }
   @keyframes kreide { from { stroke-dashoffset:1; stroke-opacity:0; } 10% { stroke-opacity:1; } to { stroke-dashoffset:0; stroke-opacity:1; } }
+
+  /* ---- Nachtrag Fassung 359: Portal ---- */
+  #portal .pt-reiter { display:flex; margin:0 0 10px; } #portal .pt-reiter button { flex:1; min-height:44px; }
+  .pt-aus { margin:0 0 10px; } .pt-erklaert { margin:0 2px 10px; }
+  .pt-tag { margin-top:10px; padding:0; overflow:hidden; }
+  .pt-tagkopf { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:14px 14px 10px; }
+  .pt-tagkopf h3 { margin:0; font-size:var(--s-xl, 1.05rem); } .pt-tagkopf small { color:var(--dim); font-size:var(--s-m); }
+  .pt-ganz { margin:0; padding:0 14px 10px; font-size:var(--s-m); line-height:1.45; overflow-wrap:anywhere; }
+  .pt-tag > .pt-notiz { margin:0 14px 6px; }
+  .pt-spiel { display:grid; grid-template-columns:44px minmax(0, 1fr) auto; align-items:start; gap:0 10px; padding:11px 14px; border-top:1px solid var(--linie); }
+  .pt-zeit { padding-top:1px; font-size:var(--s-l); font-weight:750; font-variant-numeric:tabular-nums; }
+  .pt-text { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; }
+  .pt-text > b { font-size:var(--s-l); line-height:1.3; overflow-wrap:anywhere; hyphens:auto; } .pt-text small { color:var(--dim); font-size:var(--s-m); line-height:1.35; overflow-wrap:anywhere; }
+  .pt-text.weg > b { color:var(--dim); text-decoration:line-through; }
+  .pt-kopf { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-bottom:2px; }
+  .pt-marke { color:var(--warn); font-size:var(--s-s); font-style:normal; font-weight:700; } .pt-marke.still { color:var(--dim); }
+  .pt-text .pt-gespann { color:var(--text); } .pt-text .pt-warn, .pt-text .pt-ohne { color:var(--warn); } .pt-text .pt-ich { color:var(--gut); font-weight:700; }
+  #portal .pt-notiz, #portal .pt-mehr, #portal .pt-stand a { max-width:100%; padding:0; color:var(--dim); font-size:var(--s-m); font-weight:650; text-align:left; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
+  .pt-notiz { min-height:44px; }
+  .pt-wahl { display:inline-flex; gap:6px; }
+  .pt-knopf { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:44px; min-height:44px; padding:0 10px; box-sizing:border-box; border:1.5px solid var(--linie); border-radius:var(--radius-klein);
+    background:var(--karte); color:var(--dim); font:inherit; font-size:var(--s-m); font-weight:700; cursor:pointer; }
+  .pt-knopf svg.i { width:18px; height:18px; }
+  .pt-knopf.kann.erbt { border-color:var(--gut); color:var(--gut); } .pt-knopf.nicht.erbt { border-color:var(--warn); color:var(--warn); }
+  .pt-knopf.kann.an { border-color:var(--gut); background:var(--gut-bg); color:var(--gut); } .pt-knopf.nicht.an { border-color:var(--warn); background:var(--warn-bg); color:var(--warn); }
+  .pt-zahl { display:flex; flex-direction:column; align-items:center; min-width:44px; padding:5px 4px; box-sizing:border-box; border-radius:var(--radius-klein); background:var(--gut-bg); color:var(--gut); line-height:1.15; }
+  .pt-zahl b { font-size:1.05rem; } .pt-zahl small { font-size:var(--s-xs); font-weight:700; } .pt-zahl.null { background:var(--warn-bg); color:var(--warn); }
+  .pt-auf > summary.pt-spiel { display:grid; align-items:start; cursor:pointer; list-style:none; } .pt-auf > summary::-webkit-details-marker { display:none; } .pt-auf > summary::before, .pt-auf > summary::after { content:none; }
+  .pt-leute { margin:0; padding:0 14px 6px 68px; list-style:none; }
+  .pt-leute li { display:flex; align-items:flex-start; gap:8px; } .pt-leute li > svg.i { flex:none; width:16px; height:16px; margin-top:14px; color:var(--gut); } .pt-leute li.nicht > svg.i { color:var(--warn); }
+  .pt-leute li > span { display:flex; flex-direction:column; min-width:0; } .pt-leute a { display:flex; align-items:center; min-height:44px; color:inherit; font-size:var(--s-l); font-weight:650; text-decoration:none; }
+  .pt-leute small { margin:-8px 0 8px; color:var(--dim); font-size:var(--s-m); overflow-wrap:anywhere; }
+  .pt-mehr { display:inline-flex; align-items:center; min-height:44px; margin:0 14px 6px 68px; }
+  .pt-weiter { display:block; width:100%; min-height:44px; margin:12px 0; }
+  .pt-stand { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; margin-top:14px; } .pt-stand a { display:inline-flex; align-items:center; min-height:44px; }
 </style>
 </head>
 <body>
@@ -6350,6 +6385,15 @@
     <div id="mitfahren-liste"></div>
   </section>
 
+  <!-- Portal: alle Spiele des Verbands und wer sie pfeifen kann (portal.js) -->
+  <section id="portal" class="versteckt">
+    <div class="profilzeile karte">
+      <span><span class="kopf-i"><svg class="i"><use href="#i-list"/></svg></span><span><b>Portal</b><small>Alle Spiele, und wer sie pfeifen kann</small></span></span>
+      <button class="textknopf zurueck" id="portal-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
+    </div>
+    <div id="portal-inhalt"></div>
+  </section>
+
   <!-- Archiv: alle Spiele einer Person, filterbar -->
   <section id="archiv" class="versteckt">
     <div class="profilzeile karte">
@@ -6472,6 +6516,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=358"></script>
+<script src="app.js?v=359"></script>
 </body>
 </html>

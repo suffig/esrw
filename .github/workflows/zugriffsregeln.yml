@@ -1,0 +1,50 @@
+name: Zugriffsregeln pruefen
+
+# Spielt supabase/schema.sql in eine leere Wegwerf-Postgres und fragt dann
+# als Betreiber, Obmann, Mitglied und ohne Konto nach den Tabellen des
+# Portals (tests/test_zugriff.py, Fassung 359). Ohne Secrets, die laufende
+# Datenbank wird nicht angefasst. Wird er rot, gehoert schema.sql noch
+# nicht in den SQL-Editor.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/schema.sql"
+      - "sicherung_probe.py"
+      - "tests/test_zugriff.py"
+      - ".github/workflows/zugriffsregeln.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: probe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Pakete
+        run: pip install --quiet cryptography "psycopg[binary]"
+
+      - name: Schema einspielen und Regeln abfragen
+        env:
+          PROBE_DB: postgresql://postgres:probe@localhost:5432/postgres
+        run: python tests/test_zugriff.py

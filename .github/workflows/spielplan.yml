@@ -1,0 +1,62 @@
+name: Spielplan holen
+
+# Alle Spiele von ehv-nrw.de fuer das Portal in der App (Fassung 359).
+# Von Hand: "Run workflow". Von allein jede Nacht, aber nur, solange das
+# Portal unter Admin -> Funktionen eingeschaltet ist - das entscheidet der
+# erste Schritt (spielplan_portal.py --pruefen). Ein Besuch dauert ein paar
+# Minuten, oefter als einmal am Tag muss der Verband das nicht aushalten.
+#
+# Kommt gar nichts an, wird der Lauf rot und GitHub schickt eine E-Mail;
+# die Spiele vom letzten Mal bleiben stehen.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spielplan
+  cancel-in-progress: false
+
+jobs:
+  holen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Ist das Portal eingeschaltet?
+        id: portal
+        run: python spielplan_portal.py --pruefen "${{ github.event_name }}"
+
+      - uses: actions/setup-node@v4
+        if: steps.portal.outputs.laufen == 'ja'
+        with:
+          node-version: "20"
+
+      - name: Browser einrichten
+        if: steps.portal.outputs.laufen == 'ja'
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.47.2
+          npx playwright install --with-deps chromium
+
+      # Ohne die Supabase-Schluessel: hier laeuft fremder Seitencode
+      - name: Spielplan lesen
+        if: steps.portal.outputs.laufen == 'ja'
+        env:
+          SUPABASE_URL: ""
+          SUPABASE_SERVICE_KEY: ""
+        run: node spielplan_holen.mjs portal_roh.json
+
+      - name: Speichern
+        if: steps.portal.outputs.laufen == 'ja'
+        run: python spielplan_portal.py portal_roh.json

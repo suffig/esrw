@@ -14,3 +14,6 @@ sicherung_alarm.txt
 srumpf.txt
 wochenbericht.txt
 wrumpf.txt
+
+# Roher Spielplan des Verbands (Workflow "Spielplan holen")
+portal_roh.json

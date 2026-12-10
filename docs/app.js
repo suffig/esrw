@@ -73,7 +73,10 @@
     ["obmann", "Obmann per E-Mail", "Obmann-Adresse im Profil, Absage und Fragen von der Spielseite, Mail bei einem Tausch", true],
     ["bild", "Profilbilder", "eigenes Bild hochladen und Bilder der Kollegen sehen", true],
     ["aenderungen", "Änderungen", "was sich an den Einteilungen getan hat, mit Vorher/Nachher", true],
-    ["abzeichen", "Abzeichen", "kleine Auszeichnungen aus der Statistik, drei davon im Profil ausstellen. Jeder schaltet sie selbst ein", true]
+    ["abzeichen", "Abzeichen", "kleine Auszeichnungen aus der Statistik, drei davon im Profil ausstellen. Jeder schaltet sie selbst ein", true],
+    // Abgeschaltet sehen es die Admins trotzdem (portalRolle() in
+    // mitglieder.js) - sonst liesse es sich vorher nicht ausprobieren
+    ["portal", "Portal", "Alle Spiele des Verbands, Kollegen melden, wann sie können. Solange es aus ist, sehen es nur Admins", false]
   ];
   // Fassung 329: duenne Ladeleiste oben, solange Daten unterwegs sind -
   // erst nach 300 ms, damit schnelle Antworten nicht flackern. Alles, was
@@ -572,7 +575,7 @@
     archiv: "Archiv", einstellungen: "Einstellungen", karte: "Karte",
     regeln: "Regeln", rechner: "Strafrechner", status: "Diagnose",
     aenderungen: "Änderungen", mitfahren: "Mitfahren", halle: "Halle",
-    gesperrt: "Nur für Mitglieder",
+    gesperrt: "Nur für Mitglieder", portal: "Portal",
     "mitglieder/abrechnung": "Abrechnung", "mitglieder/info": "Info",
     "mitglieder/tausch": "Tausch", "mitglieder/frei": "Verfügbarkeit",
     "mitglieder/notizen": "Spielmappe", "mitglieder/kollegen": "Kollegen",
@@ -6406,7 +6409,7 @@
     // Dokument, und jede Stilberechnung (Thema, Schrift) laeuft mit.
     // zeigePlan() baut sie beim naechsten Besuch ohnehin neu.
     if (vorher === "plan" && name !== "plan") { planLauf++; planRest = null; planModusEinmal = null; el("plan-liste").innerHTML = ""; }
-    ["auswahl", "detail", "plan", "mitglieder", "halle", "status", "spiel", "mehr", "einstellungen", "karte", "statseite", "aenderungen", "mitfahren", "archiv", "regeln", "rechner", "gesperrt"].forEach(function (id) { el(id).classList.toggle("versteckt", name !== id); });
+    ["auswahl", "detail", "plan", "mitglieder", "halle", "status", "spiel", "mehr", "einstellungen", "karte", "statseite", "aenderungen", "mitfahren", "archiv", "regeln", "rechner", "portal", "gesperrt"].forEach(function (id) { el(id).classList.toggle("versteckt", name !== id); });
     // Fassung 323: ein kurzes Einblenden beim Seitenwechsel - nur bei
     // einem echten Wechsel, sonst flackerte jedes Neuzeichnen.
     if (name !== vorher && el(name) && !document.hidden && !uebergangLaeuft) {
@@ -6432,7 +6435,7 @@
       if (an) einer = true;
     });
     el("tab-mitglieder").classList.toggle("aktiv", !einer && (fuerLeiste === "mehr" || fuerLeiste === "einstellungen"
-      || fuerLeiste === "karte" || fuerLeiste === "status" || fuerLeiste === "regeln" || fuerLeiste === "rechner" || fuerLeiste === "mitglieder"));
+      || fuerLeiste === "karte" || fuerLeiste === "status" || fuerLeiste === "regeln" || fuerLeiste === "rechner" || fuerLeiste === "portal" || fuerLeiste === "mitglieder"));
     Array.prototype.forEach.call(document.querySelectorAll(".leiste button"), function (b) {
       if (b.classList.contains("aktiv")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -6520,7 +6523,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -8121,6 +8124,44 @@
     window.scrollTo(0, 0);
   }
 
+  // Fassung 359: das Portal (portal.js, schema.sql v83). portalRolle kommt
+  // mit den Zaehlern: "fuehren", "frei" oder "" fuer gar nicht.
+  var portalRolle = "", portalGeladen = null;
+  function ladePortal() {
+    if (window.Portal) return Promise.resolve(window.Portal);
+    if (!portalGeladen) {
+      portalGeladen = new Promise(function (ok, nein) {
+        var s = document.createElement("script"); s.src = "portal.js?v=" + APP_VERSION;
+        s.onload = function () { window.Portal ? ok(window.Portal) : nein(new Error("portal.js leer")); };
+        s.onerror = function () { nein(new Error("portal.js nicht ladbar")); };
+        document.head.appendChild(s);
+      });
+      portalGeladen.catch(function () { portalGeladen = null; });
+    }
+    return portalGeladen;
+  }
+  function zeigePortal() {
+    if (!sitzungVorhanden()) { location.replace("#mehr"); return; }
+    ansicht("portal"); aktuell = null; window.scrollTo(0, 0);
+    var ziel = el("portal-inhalt"), lauf = ziel._lauf = {}; ziel.innerHTML = "";
+    ziel.appendChild(skelettKarte(140));
+    ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+      .then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.portalZugang() : null; })
+      .then(function (zugang) {
+        if (ziel._lauf !== lauf || letzteAnsicht !== "portal") return;
+        if (!zugang) { location.replace("#mehr"); return; }
+        return ladePortal().then(function (P) {
+          if (ziel._lauf === lauf) return P.zeige(ziel, mitgliederKontext(), zugang);
+        });
+      }).catch(function (e) {
+        if (ziel._lauf !== lauf) return;
+        ziel.innerHTML = "";
+        ziel.appendChild(leerZustand(navigator.onLine ? "Das Portal lässt sich gerade nicht laden." : "Das Portal braucht eine Internetverbindung.",
+          { label: "Noch einmal versuchen", fn: zeigePortal }));
+        if (navigator.onLine) console.error(e);
+      });
+  }
+
   // Selten gebraucht: steht in der einfachen Ansicht zugeklappt am Ende.
   // Der Terminkalender im ESRW-Portal: dort traegt man ein, wann man
   // eingeteilt werden kann. Eine Schnittstelle gibt es nicht (geprueft
@@ -8129,7 +8170,7 @@
   var FREISCHALTUNG_URL = "https://www.esrw.de/portal/index.php?path=content&ccid=12";
   var MEHR_FARBEN = { "#archiv": "blau", "#statistik": "lila", "#aenderungen": "orange", "#mitglieder/notizen": "gelb",
     "#rechnung": "gruen", "#regeln": "tuerkis", "#rechner": "lila", "#mitfahren": "tuerkis", "#mitglieder/kollegen": "blau",
-    "#mitglieder/info": "orange", "#mitglieder/tausch": "gruen", "#mitglieder/frei": "pink", "#karte": "rot", "#einstellungen": "grau",
+    "#mitglieder/info": "orange", "#mitglieder/tausch": "gruen", "#mitglieder/frei": "pink", "#portal": "blau", "#karte": "rot", "#einstellungen": "grau",
     "#mitglieder/admin": "grau", "#mitglieder/melden": "rot", "#neu-laden": "grau", "#anleitung": "gelb", "tutorial/": "gelb", "#status": "grau", "#mitglieder": "blau" };
   MEHR_FARBEN[FREISCHALTUNG_URL] = "orange";
   // Leer seit Fassung 308 (Nutzer): "Selten gebraucht" klappte Statistik,
@@ -8160,6 +8201,9 @@
       funktion("telefon") ? ["#mitglieder/kollegen", "i-users", "Kollegen", "Telefonliste: anrufen, WhatsApp, kopieren"] : null,
       funktion("info") ? ["#mitglieder/info", "i-info", "Info", "Ank\u00fcndigungen und Termine", "info"] : null,
       funktion("frei") ? ["#mitglieder/frei", "i-cal", "Verf\u00fcgbarkeit", "Wann du nicht kannst oder gern pfeifst"] : null,
+      // Erst wenn feststeht, dass man es sehen darf - auch die Suche liest
+      // diese Liste, eine versteckte Kachel haette sie gefunden
+      portalRolle && sitzungVorhanden() ? ["#portal", "i-list", "Portal", funktionGlobal("portal") ? "Alle Spiele, und wer sie pfeifen kann" : "Noch aus, nur Admins sehen es"] : null,
       [FREISCHALTUNG_URL, "i-cal", "Freischaltung bei esrw.de", "Zeiten im ESRW-Portal eintragen, mit deinem esrw.de-Login"],
       funktion("hallen") ? ["#karte", "i-pin", "Hallenkarte", sitzungVorhanden() ? "Karte und Bestenliste der Hallen" : "Alle Hallen auf der Karte"] : null,
       ["Konto und App"],
@@ -10050,6 +10094,7 @@
     }
     if (slug.indexOf("abrechnen/") === 0) { var kz = decodeURIComponent(slug.slice(10)); ladeMitglieder().then(function (M) { M.abrechnungSprung(kz); }).catch(function () {}); location.hash = "mitglieder/abrechnung"; return; }
     if (slug === "mitfahren") { if (!funktion("mitfahren")) { location.hash = "mehr"; return; } zeigeMitfahren(); return; }
+    if (slug === "portal") { zeigePortal(); return; }
     if (slug === "anleitung") { location.hash = "mehr"; tourOeffnen("alles"); return; }
     if (slug === "suche") { zeigeAuswahl("suche"); return; }
     if (slug === "karte") { zeigeKarte(); return; }
@@ -10756,7 +10801,13 @@
     profilSchreiben(); schreiben("person", null); avatarKopf(); meineVorgabe();
     toast("„Start“ zeigt jetzt " + p.name, "gut");
   });
-  document.addEventListener("mg-zaehler", function (e) { leisteZaehler(e.detail || {}); });
+  document.addEventListener("mg-zaehler", function (e) {
+    leisteZaehler(e.detail || {});
+    var rolle = (e.detail || {}).portal || "";
+    if (rolle === portalRolle) return;
+    portalRolle = rolle;
+    if (letzteAnsicht === "mehr") zeigeMehr();
+  });
   document.addEventListener("mg-reiter", function () { if (!el("mitglieder").classList.contains("versteckt")) ansicht("mitglieder"); });
 
   // Punkt/Zahl am Reiter "Mitglieder": angemeldet, offene Gesuche, wartende Konten
@@ -10885,6 +10936,7 @@
   el("archiv-suche").addEventListener("change", function () { archivSucheMerken(el("archiv-suche").value); });
   el("archiv-alle").addEventListener("change", function () { el("archiv-person").classList.toggle("versteckt", !el("archiv-alle").checked); zeigeArchiv(el("archiv-alle").checked ? "alle" : ""); });
   el("mitfahren-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
+  el("portal-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
   tabTipp(el("tab-tausch"), function () { location.hash = el("tab-tausch")._ziel || "mitglieder/tausch"; });
   tabTipp(el("tab-abrechnung"), function () { location.hash = el("tab-abrechnung")._ziel || "mitglieder/abrechnung"; });
   tabTipp(el("tab-mitglieder"), function () { location.hash = "mehr"; });

@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Wer darf im Portal was? Gefragt wird eine echte Postgres.
+
+Aufruf (Workflow zugriffsregeln.yml):
+    PROBE_DB=postgresql://... python tests/test_zugriff.py
+
+Nur gegen eine leere Wegwerf-Datenbank: hier werden Konten angelegt und
+Regeln umgangen. Der Textvergleich in test_esrw.py sieht, dass es Regeln
+gibt; ob sie greifen, weiss nur die Datenbank.
+"""
+import io
+import os
+import sys
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HIER))
+import sicherung_probe as sp  # noqa: E402
+
+FEHLER = []
+KONTEN = {  # Name -> (Kennung, admin, freigeschaltet, Rechte)
+    "Betreiber": ("00000000-0000-0000-0000-000000000001", True, True, []),
+    "Obmann": ("00000000-0000-0000-0000-000000000002", False, True, ["portal", "funktionen"]),
+    "Mitglied": ("00000000-0000-0000-0000-000000000003", False, True, []),
+    "Kollege": ("00000000-0000-0000-0000-000000000004", False, True, []),
+    "Wartend": ("00000000-0000-0000-0000-000000000005", False, False, ["portal"]),
+}
+TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen")
+
+
+def pruefe(ok, was, mehr=""):
+    print("  %s %s%s" % ("ok  " if ok else "FEHL", was, "" if ok or not mehr else " - " + str(mehr)))
+    if not ok:
+        FEHLER.append(was)
+
+
+def main():
+    dsn = os.environ.get("PROBE_DB", "")
+    if "localhost" not in dsn and "127.0.0.1" not in dsn:
+        raise SystemExit("PROBE_DB muss auf eine Wegwerf-Datenbank auf diesem Rechner zeigen.")
+    import psycopg
+    with io.open(sp.SCHEMA, encoding="utf-8") as f:
+        schema = f.read()
+    with psycopg.connect(dsn, autocommit=True) as db:
+        for a in sp.anweisungen(sp.PLATZHALTER):
+            db.execute(a)
+        sp.einspielen(db, schema)
+        print("Schema v83 laeuft fehlerfrei, auch beim zweiten Mal")
+        v83 = schema[schema.index("-- v83:"):]
+        for lauf in ("erneut", "noch einmal"):
+            fehler = sp.einspielen(db, v83)
+            pruefe(not fehler, lauf, fehler)
+
+        # Wie bei Supabase: die Rollen duerfen an die Tabellen, den Rest
+        # regelt RLS. Wer fragt, steht in probe.uid.
+        for a in ("grant usage on schema public, auth to anon, authenticated",
+                  "grant select, insert, update, delete on all tables in schema public to anon, authenticated",
+                  "create or replace function auth.uid() returns uuid language sql stable as "
+                  "$f$ select nullif(current_setting('probe.uid', true), '')::uuid $f$",
+                  "grant execute on function auth.uid() to anon, authenticated",
+                  "set session_replication_role = replica"):
+            db.execute(a)
+        for name, (uid, admin, frei, rechte) in KONTEN.items():
+            db.execute("insert into auth.users (id, email) values (%s, %s)", (uid, name.lower() + "@example.test"))
+            db.execute("insert into public.profile (id, slug, name, admin, freigeschaltet, rechte) values (%s,%s,%s,%s,%s,%s)",
+                       (uid, name.lower(), name, admin, frei, rechte))
+        db.execute("insert into public.portal_spiele (id, liste, liga, beginn, heim) values "
+                   "('s1', '/l/', 'U15 RLB', now() + interval '3 days', 'EC Probe'), ('s2', '/l/', 'U15 RLB', now() + interval '4 days', 'EV Muster')")
+        db.execute("insert into public.portal_lauf (id, spiele) values (1, 2)")
+        kollege = KONTEN["Kollege"][0]
+        db.execute("insert into public.portal_tage (user_id, datum, slug, status) values (%s, current_date + 3, 'kollege', 'kann')", (kollege,))
+        db.execute("insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's1', 'kollege', 'kann')", (kollege,))
+        db.execute("set session_replication_role = origin")
+
+        def als(wer, sql, werte=()):
+            """(Zeilen oder Anzahl, Fehlerklasse) - danach ist alles wie vorher"""
+            with db.transaction(force_rollback=True):
+                db.execute("select set_config('probe.uid', %s, true)", (KONTEN[wer][0] if wer else "",))
+                db.execute("set local role " + ("authenticated" if wer else "anon"))
+                try:
+                    with db.transaction():
+                        c = db.execute(sql, werte)
+                        return (c.fetchall() if c.description else c.rowcount), ""
+                except psycopg.Error as e:
+                    return None, type(e).__name__
+
+        def sieht(wer):
+            aus = []
+            for t in TABELLEN:
+                r, f = als(wer, "select * from public." + t)
+                aus.append(0 if f else len(r))
+            return aus
+
+        melden = "insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's2', %s, 'kann')"
+        for an in (False, True):
+            db.execute("update public.funktionen set aktiv = %s where schluessel = 'portal'", (an,))
+            print("\nPortal " + ("eingeschaltet" if an else "abgeschaltet"))
+            soll = {"Betreiber": [2, 1, 1, 1], "Obmann": [2, 1, 1, 1] if an else [0, 0, 0, 0],
+                    "Mitglied": [2, 1, 0, 0] if an else [0, 0, 0, 0],
+                    # Eigene Antworten bleiben lesbar, sonst liessen sie sich nicht zuruecknehmen
+                    "Kollege": [2, 1, 1, 1] if an else [0, 0, 1, 1],
+                    "Wartend": [0, 0, 0, 0], None: [0, 0, 0, 0]}
+            for wer, zahlen in soll.items():
+                pruefe(sieht(wer) == zahlen, "%s sieht %s" % (wer or "Ohne Konto", zahlen), sieht(wer))
+            uid = KONTEN["Mitglied"][0]
+            r, f = als("Mitglied", melden, (uid, "mitglied"))
+            pruefe((r == 1) if an else bool(f), "ein Mitglied meldet sich " + ("frei" if an else "nicht"), (r, f))
+            r, f = als("Betreiber", melden, (KONTEN["Betreiber"][0], "betreiber"))
+            pruefe(r == 1, "der Betreiber probiert es aus", (r, f))
+            r, f = als("Wartend", melden, (KONTEN["Wartend"][0], "wartend"))
+            pruefe(bool(f), "ein nicht freigeschaltetes Konto kann nichts melden", r)
+            r, f = als("Mitglied", melden, (kollege, "kollege"))
+            pruefe(bool(f), "niemand meldet einen anderen", r)
+            r, f = als("Mitglied", melden, (uid, "kollege"))
+            pruefe(bool(f), "niemand meldet sich unter fremdem Namen", r)
+            r, f = als("Kollege", "delete from public.portal_meldungen")
+            pruefe(r == 1, "zuruecknehmen geht immer", (r, f))
+            for sql in ("delete from public.portal_meldungen", "update public.portal_tage set status = 'nicht'"):
+                r, f = als("Mitglied", sql)
+                pruefe(r == 0, "fremde Antworten bleiben stehen", (r, f))
+            for wer in ("Mitglied", "Obmann", "Betreiber"):
+                r, f = als(wer, "insert into public.portal_spiele (id, liste, liga, heim) values ('x', '/', 'U9', 'X')")
+                pruefe(bool(f), "%s schreibt nicht in den Spielplan" % wer, r)
+            r, f = als("Obmann", "update public.funktionen set aktiv = not aktiv where schluessel = 'portal'")
+            pruefe(r == 0, "das Portal schaltet nur der Betreiber", (r, f))
+            r, f = als("Obmann", "update public.funktionen set aktiv = aktiv where schluessel = 'tausch'")
+            pruefe(r == 1, "andere Funktionen schaltet auch, wer das Recht hat", (r, f))
+            r, f = als("Betreiber", "update public.funktionen set aktiv = aktiv where schluessel = 'portal'")
+            pruefe(r == 1, "der Betreiber schaltet es", (r, f))
+
+    print("\n%s" % ("%d Pruefung(en) fehlgeschlagen." % len(FEHLER) if FEHLER else "Alle Zugriffsregeln greifen."))
+    return 1 if FEHLER else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

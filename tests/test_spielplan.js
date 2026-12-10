@@ -1473,14 +1473,6 @@ gleich(P.saisonAuswahl([{ liga: "RLW", saison: "2026/27", v: 1 }, { liga: "RLW",
   { liga: "BL", saison: "2028/29", v: 4 }], "liga", "2027/28").map(function (z) { return z.v; }).join(), "2,3", "neueste bis zur laufenden, Zukunft noch nicht");
 gleich(P.saisonAuswahl([{ liga: "RLW", v: 1 }], "liga", "2027/28").length, 1, "Zeilen ohne Saison gelten");
 
-// ------------------------------------------------------------- Ergebnis
-
-console.log("\n----------------------------------------------------------");
-if (fehler.length) {
-  console.log(fehler.length + " Pruefung" + (fehler.length === 1 ? "" : "en") + " fehlgeschlagen:");
-  fehler.forEach(function (f) { console.log("  - " + f); });
-  process.exit(1);
-}
 // ------------------------------------------------- Saison-Motiv (344)
 gleich(P.saisonMotiv(new Date(2026, 8, 1)).art, "start", "1. September: Saisonstart");
 gleich(P.saisonMotiv(new Date(2026, 9, 15)).schluessel, "start-2026", "15. Oktober noch Saisonstart");
@@ -1589,6 +1581,57 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(tafelZeilen(undefined, letzte, 9), "", "Strichliste: alte Daten ohne Monate der Saison");
 })();
 
+// Fassung 359: Portal. Die Paarungen stehen so auf esrw.de und beim
+// Verband - beide schreiben Vereine und Ligen verschieden.
+(function () {
+  require(path.join(WURZEL, "docs", "portal.js"));
+  var Q = window.Portal.pruefstand, nr = 0;
+  function v(liga, beginn, heim, gast) { return { id: "v" + (nr++), liga: liga, beginn: beginn + ":00+01:00", heim: heim, gast: gast || "" }; }
+  function e(liga, beginn, paarung) { return { id: "e" + (nr++), liga: liga, beginn: beginn + ":00+01:00", paarung: paarung, besetzung: [] }; }
+  function zusammen(a, b, was) { pruefe(Q.passung(a, b) > 0, was); }
+  function fremd(a, b, was) { gleich(Q.passung(a, b), 0, was); }
+
+  zusammen(v("U15 LL", "2026-12-05T09:00", "Lippe-Hockey-Hamm", "SpG ESV Grizzlys Bergkamen / ESC Rheine Young Cats"),
+    e("U15 LL", "2026-12-05T10:30", "Lippe Hockey Hamm - SpG ESV Grizzlys Bergkamen / ESC Rheine Young Cats"), "Portal: dieselbe Paarung, andere Uhrzeit");
+  zusammen(v("U11 RL", "2026-12-06T17:15", 'Kölner EC "Die Haie" e.V.'), e("U11 RL", "2026-12-06T17:15", "Kölner Junghaie -"), "Portal: Turnier, Verein heißt anders");
+  zusammen(v("U9 LL Lila", "2026-12-13T09:30", "SpG Moers 1b/Aachen"), e("U9 LL Lila", "2026-12-13T09:30", "SpG GSC Moers 1b - Aachener EC - in Herne !!!"), "Portal: Zusatz in der Paarung");
+  zusammen(v("U7 RL Gelb", "2026-12-13T08:00", "Düsseldorfer EG"), e("U7 Gelb", "2026-12-13T08:00", "Düsseldorfer EG 1c -"), "Portal: Liga anders geschrieben");
+  zusammen(v("U13 LL Mädchen", "2026-12-05T10:30", "ESV Grizzlys Bergkamen", "NRW Mädchen W.I.N.1"), e("U13 LL", "2026-12-05T10:30", "ESV Grizzlys Bergkamen - Mädchen W.I.N. 1"), "Portal: Ergänzungsrunde");
+  fremd(v("U17 RL", "2026-12-06T20:00", "Ratinger Ice Aliens", "TuS Wiehl"), e("U17 RL", "2026-12-13T20:00", "Ratinger Ice Aliens - TuS Wiehl"), "Portal: anderer Tag ist ein anderes Spiel");
+  fremd(v("U13 LL", "2026-12-11T17:15", "EC Bergisch Land", "Neusser EV"), e("U15 LL", "2026-12-11T17:15", "EC Bergisch Land - Neusser EV"), "Portal: andere Altersklasse");
+  fremd(v("U13 LL", "2026-12-11T17:15", "EC Bergisch Land", "Neusser EV"), e("U13 LL", "2026-12-11T19:00", "ESV Bergkamen - EHC Neuwied"), "Portal: ähnlicher Anfang reicht nicht");
+  fremd({ id: "o", liga: "U15 RLB", beginn: null, heim: "EC Probe", gast: "" }, e("U15 RLB", "2026-12-11T17:15", "EC Probe - EV Muster"), "Portal: ohne Termin gibt es nichts zuzuordnen");
+
+  // Erste und zweite Mannschaft am selben Tag: jede bekommt ihr Spiel
+  var plan = [v("U11 LL Blau", "2026-12-05T10:00", "EV Duisburg 1b"), v("U11 RL", "2026-12-05T10:00", "EV Duisburg")];
+  var ein = [e("U11 RL", "2026-12-05T10:00", "EV Duisburg -"), e("U11 LL Blau", "2026-12-05T10:00", "EV Duisburg 1b -"), e("DNL III", "2026-12-05T16:00", "EV Duisburg - Crocodiles Hamburg")];
+  var z = Q.zuordnen(plan, ein);
+  gleich(z.zu[plan[0].id].id + z.zu[plan[1].id].id, ein[1].id + ein[0].id, "Portal: 1b und erste nicht vertauscht");
+  gleich(z.rest.map(function (x) { return x.liga; }).join(), "DNL III", "Portal: DEB-Spiel bleibt übrig");
+
+  // Wer kann? Die Antwort zum Spiel geht vor der zum Tag
+  var s = v("U15 RLB", "2026-12-12T14:30", "EC Probe", "EV Muster"), eig = { paarung: "EC Probe - EV Muster", beginn: s.beginn, besetzung: [{ slug: "dora" }] };
+  var frueh = { paarung: "X - Y", beginn: "2026-12-12T10:00:00+01:00", besetzung: [{ slug: "anna" }] }, tag = Q.tagVon(s.beginn), je = {}, an = {}, pl = {};
+  je[tag] = [{ slug: "anna", status: "kann", notiz: "ab 14 Uhr" }, { slug: "bert", status: "kann", notiz: "" }, { slug: "cem", status: "kann", notiz: "" }, { slug: "dora", status: "kann", notiz: "" }];
+  an[s.id] = [{ slug: "cem", status: "nicht", notiz: "" }, { slug: "anna", status: "kann", notiz: "" }]; pl[tag] = [eig, frueh];
+  var wer = Q.antworten(s, je, an, pl, eig);
+  gleich(wer.map(function (a) { return a.slug + ":" + a.status; }).join(), "bert:kann,dora:kann,anna:kann,cem:nicht", "Portal: frei zuerst, dann wer schon pfeift, Absagen am Ende");
+  gleich(wer[2].notiz + "|" + wer[2].pfeift.length + "|" + wer[1].dabei + "|" + wer[1].pfeift.length, "ab 14 Uhr|1|true|0", "Portal: Notiz vom Tag gilt weiter, das eigene Spiel ist kein Konflikt");
+  gleich(Q.antworten({ id: "o", beginn: null }, je, {}, pl, null).length, 0, "Portal: ohne Termin keine Antwort vom Tag");
+  gleich([{ beginn: "2026-12-12T00:00:00+01:00", zeit_offen: true, liga: "U9", heim: "A" }, { beginn: null, liga: "U9", heim: "B" }, { beginn: "2026-12-12T18:00:00+01:00", liga: "U9", heim: "C" }]
+    .sort(Q.ordnen).map(function (x) { return x.heim; }).join(""), "CAB", "Portal: ohne Uhrzeit ans Ende des Tages, ohne Termin ganz ans Ende");
+})();
+
+// ------------------------------------------------------------- Ergebnis
+//
+// Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was
+// dort fehlschlug, blieb ohne Folgen.
+console.log("\n----------------------------------------------------------");
+if (fehler.length) {
+  console.log(fehler.length + " Pruefung" + (fehler.length === 1 ? "" : "en") + " fehlgeschlagen:");
+  fehler.forEach(function (f) { console.log("  - " + f); });
+  process.exit(1);
+}
 console.log("Alle Pruefungen bestanden.");
 // app.js laesst Zeitgeber laufen (Standzeile, Wetter). Ohne das hier
 // haengt Node, bis sie von selbst aufhoeren - und das tun sie nicht.

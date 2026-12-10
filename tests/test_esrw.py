@@ -2506,6 +2506,89 @@ def test_probe_zeile():
                 os.environ[k] = v
 
 
+def test_portal():
+    """Fassung 359: der Spielplan des Verbands wird zu portal_spiele."""
+    print("\nPortal: Spielplan des Verbands")
+    import shutil
+    import tempfile
+    import spielplan_portal as sp
+    for pfad, name, soll in (
+            ("/leagues/league/sen/rlw/81/", "Hauptrunde", "Senioren RLW"),
+            ("/leagues/league/dam/dfe/51/", "Hauptrunde", "DFEL2 Nord"),
+            ("/leagues/league/dam/pok/161/", "Gruppe A", "Frauen Pokal Gr.A"),
+            ("/leagues/league/u17/rlw/60/", "Hauptrunde", "U17 RL"),
+            ("/leagues/league/u15/rlb/77/", "Hauptrunde", "U15 RLB"),
+            ("/leagues/league/u13/bzl/105/", "Gruppe B", "U13 BZL Gr.B"),
+            ("/leagues/league/nw/fr/96/", "U13-U20 Freundschaftsspiele", "Nachwuchs Freundschaft"),
+            ("/leagues/league/nw/tr/151/", "U15 DEG Förderverein SommerCup", "U15 Turnier"),
+            ("/tournaments/list/u11/lln/14/", "Gruppe Lila", "U11 LL Lila")):
+        pruefe(sp.liga_kurz(pfad, name) == soll, "Liga %s" % soll, sp.liga_kurz(pfad, name))
+
+    pruefe(sp.zeitpunkt("19.12.2026", "14:30") == ("2026-12-19T14:30:00+01:00", False), "Anstoss im Winter", str(sp.zeitpunkt("19.12.2026", "14:30")))
+    pruefe(sp.zeitpunkt("Sonntag, 20.09.2026, 08:00") == ("2026-09-20T08:00:00+02:00", False), "Turniertermin im Sommer")
+    pruefe(sp.zeitpunkt("n.n.", "n.n.") == (None, True), "n.n. ist kein Termin")
+    pruefe(sp.zeitpunkt("31.05.2027", "00:00")[1] is True, "00:00 heisst: Uhrzeit offen")
+    pruefe(sp.ort_text("Dortmund - Eissportzentrum Westfalen") == "Dortmund, Eissportzentrum Westfalen", "Ort der Ligaseiten")
+
+    uuid = "f8c66b9b-975b-48d6-b7d4-10fb6bee5796"
+    spiel = {"id": uuid, "datum": "19.12.2026", "zeit": "14:30", "heim": "EC Probe", "gast": "EV Muster", "ort": "", "stand": "CANCELED"}
+    z = sp.zeilen_aus({"pfad": "/leagues/league/u15/rlb/77/", "name": "Hauptrunde", "titel": "", "spiele": [spiel, dict(spiel), dict(spiel, id="kopf")]})
+    pruefe(len(z) == 1 and z[0]["abgesagt"] and z[0]["id"] == uuid, "ein Spiel, doppelte und fremde Zeilen fallen weg", str(len(z)))
+    # U9 und U11 haben beide eine Liste 8: bis zum ersten Probelauf bekamen
+    # zwei Turniere dieselbe Kennung, und Postgres lehnt dann alles ab
+    turnier = {"datum": "Nicht terminiert", "ort": "Iserlohn, Eissporthalle", "heim": "Iserlohner EC", "teams": ["EC Probe", "EV Muster"]}
+    ids = [t["id"] for k in ("u11", "u9") for t in sp.zeilen_aus(
+        {"pfad": "/tournaments/list/%s/lln/8/" % k, "name": "Gruppe Rot", "titel": "", "spiele": [turnier, dict(turnier)]})]
+    pruefe(len(set(ids)) == 4, "vier Turniere, vier Kennungen", str(ids))
+
+    jetzt = datetime(2026, 12, 10, 12, 0, tzinfo=E.BERLIN)
+    alt = [{"id": str(i), "weg": False, "beginn": "2026-12-%02dT12:00:00+00:00" % (11 + i)} for i in range(6)]
+    pruefe([x["id"] for x in sp.verschwunden(alt, alt[1:], jetzt)] == ["0"], "ein gestrichenes Spiel faellt auf")
+    pruefe(sp.verschwunden(alt, [], jetzt) == [], "leere Liste streicht nichts")
+    pruefe(sp.verschwunden(alt, alt[4:], jetzt) == [], "halb geladene Liste streicht nichts")
+    pruefe(sp.verschwunden([dict(alt[0], beginn="2026-12-01T12:00:00+00:00")] + alt[1:], alt[1:], jetzt) == [], "Gespieltes gilt nicht als gestrichen")
+
+    # Was beim Server ankommt: jede Kennung je Schub einmal, und ein Spiel,
+    # das die Liste wechselt, ist nicht verschwunden
+    geschrieben, alte = [], {n: getattr(E, n) for n in ("tabelle_schreiben", "tabelle_loeschen", "tabelle_laden")}
+    morgen = (datetime.now(E.BERLIN) + timedelta(days=3)).strftime("%d.%m.%Y")
+    a = [dict(spiel, id="%08d-975b-48d6-b7d4-10fb6bee5796" % i, datum=morgen, stand="") for i in range(5)]
+    def liste(pfad, spiele):
+        return {"pfad": pfad, "name": "Hauptrunde", "titel": "", "spiele": spiele}
+    vorher = sp.zeilen_aus(liste("/leagues/league/u15/rlb/77/", a))
+    ordner = tempfile.mkdtemp()
+    roh = os.path.join(ordner, "roh.json")
+    try:
+        E.tabelle_schreiben = lambda pfad, zeilen: geschrieben.append((pfad, zeilen)) or True
+        E.tabelle_loeschen = lambda pfad: True
+        E.tabelle_laden = lambda cfg, pfad: vorher
+        with open(roh, "w", encoding="utf-8") as f:
+            json.dump({"geholt": "2026-12-10T12:00:00Z", "listen": [
+                liste("/leagues/league/u15/rlb/77/", a[:3]), liste("/leagues/league/u15/rla/63/", a[3:4])]}, f)
+        pruefe(sp.speichern(roh) == 0, "Speichern laeuft durch")
+        plan, fort = geschrieben[0][1], geschrieben[1][1]
+        pruefe(len(plan) == 4 and not any(x["weg"] for x in plan), "vier Spiele im Plan", str(len(plan)))
+        pruefe([x["id"] for x in fort] == [a[4]["id"]] and fort[0]["weg"], "nur das gestrichene gilt als weg", str(len(fort)))
+        geschrieben.clear()
+        with open(roh, "w", encoding="utf-8") as f:
+            json.dump({"geholt": "2026-12-10T12:00:00Z", "listen": [liste("/leagues/league/u15/rlb/77/", [])]}, f)
+        pruefe(sp.speichern(roh) == 1 and not geschrieben, "kommt nichts an, wird nichts geschrieben")
+    finally:
+        for n, f in alte.items():
+            setattr(E, n, f)
+        shutil.rmtree(ordner, ignore_errors=True)
+
+    # Abgeschaltet heisst: niemand ausser dem Betreiber - in der Datenbank
+    with open(os.path.join(os.path.dirname(HIER), "supabase", "schema.sql"), encoding="utf-8") as f:
+        v83 = f.read().split("-- v83:")[1]
+    pruefe("values ('portal', false)" in v83, "das Portal startet abgeschaltet")
+    pruefe(v83.count("enable row level security") == 4, "alle vier Tabellen haben RLS", str(v83.count("enable row level security")))
+    pruefe("to anon" not in v83 and "using (true)" not in v83, "ohne Konto gibt es nichts zu sehen")
+    for name in ("portal_sichtbar", "portal_fuehren"):
+        teil = v83[v83.index("function public.%s()" % name):]
+        pruefe("ist_admin() or (public.portal_an() and" in teil[:teil.index("$$;")], "%s haengt am Schalter" % name)
+
+
 def main():
     print("Regressionstest esrw_ical")
     for test in (test_parsen, test_hallen, test_namen, test_rollen, test_aliase,
@@ -2520,7 +2603,7 @@ def main():
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
                  test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
-                 test_schema_stand, test_probe_zeile):
+                 test_schema_stand, test_probe_zeile, test_portal):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

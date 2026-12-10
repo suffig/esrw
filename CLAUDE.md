@@ -13,9 +13,11 @@ GitHub Actions läuft.
 | Mitgliederbereich | `docs/mitglieder.js` | Konto, Abrechnung, Rechnung, Info, Notizen, Admin |
 | Rechnung | `docs/rechnung.js` | PDF der Gebührenabrechnung (eigener PDF-Schreiber) |
 | Scanner | `docs/scanner.js` | Dokumentenscanner (Kamera, Ecken, Entzerren, Filter), erst beim ersten Scan geladen |
+| Portal | `docs/portal.js` | Alle Spiele des Verbands, Kollegen geben sich frei (seit 359, **startet abgeschaltet, nur Admins**) – erst beim Öffnen von `#portal` geladen |
 | Offline | `docs/sw.js` | Service Worker, netz-zuerst |
 | Anleitung | `docs/tutorial/index.html` | www.esrw.app/tutorial – eigene Seite, Kapitel als `<section>`, Pflegehinweise im Kopf. Knopfnamen wie in der App: wer einen umbenennt, ändert ihn hier mit |
 | Einteilungen holen | `esrw_ical.py` | esrw.de auslesen, Feeds, `daten.json`, Protokoll |
+| Spielplan des Verbands | `spielplan_holen.mjs`, `spielplan_portal.py` | ehv-nrw.de ablesen (Workflow `spielplan.yml`), nach `portal_spiele` schreiben |
 | Push | `push_senden.py` | Web Push über den Workflow |
 | Tresor | `tresor.py` | AES-256-GCM für die Daten in `docs/` |
 | Datenbank | `supabase/schema.sql` | Tabellen und Zugriffsregeln, fortlaufend v1…vN |
@@ -211,6 +213,16 @@ Fensterbreite.
   ```bash
   grep -oE "^  function [A-Za-z0-9_]+" docs/mitglieder.js | sort | uniq -d
   ```
+* **Zugriffsregeln fragt man die Datenbank, nicht den Text.**
+  `tests/test_zugriff.py` (Workflow `zugriffsregeln.yml`, seit Fassung
+  359) spielt `schema.sql` in eine Wegwerf-Postgres und fragt als
+  Betreiber, Obmann, Mitglied und ohne Konto. Läuft bei jeder Änderung am
+  Schema; erst wenn er grün ist, gehört die Datei in den SQL-Editor. Neue
+  Tabellen bekommen dort ihre Zeilen.
+* **Die Auswertung steht am Ende der Testdatei.** In
+  `test_spielplan.js` stand `if (fehler.length) process.exit(1)` bis
+  Fassung 358 vor den Fällen ab 344 – was dort fehlschlug, blieb ohne
+  Folgen. Neue Fälle kommen vor „Ergebnis“.
 * Tippflächen: alles, was man antippt, ist 44 px hoch. Gemessen wird
   mit `elementFromPoint` um die Elementmitte, **nicht** nur mit
   `getBoundingClientRect` – das sieht ein `::after` nicht und meldet
@@ -292,6 +304,24 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
 * Schutz entsteht in den RLS-Regeln, nicht in der App. Jede neue Tabelle
   braucht `enable row level security` und eine Regel, die sagt, wer
   lesen darf: nur ich / nur freigeschaltet / (selten) anon.
+
+## Portal (Fassung 359)
+
+* Schalter `portal` in `funktionen`, von Haus aus aus. Aus heißt: nur
+  `ist_admin()` liest die vier Tabellen `portal_*`, auch wer das Recht
+  `portal` hat, sieht nichts. `portal_sichtbar()` und `portal_fuehren()`
+  (v83) entscheiden, `portalRolle()` in `mitglieder.js` zeigt nur an –
+  beide müssen dasselbe sagen. Schalten darf ihn nur der Betreiber.
+* Die Ligaseiten zeichnen den Spielplan im Browser mit einem Baustein von
+  hockeydata. Der Schlüssel dafür steht im Seitentext und gehört dem
+  Verband: **nicht selbst benutzen**, die Seiten werden geöffnet wie von
+  einem Besucher.
+* Leer ist nicht „keine Spiele“: eine leere oder halbe Liste streicht nie
+  etwas (`verschwunden()`).
+* Verband und esrw.de haben keine gemeinsame Nummer. `zuordnen()` in
+  `portal.js` bringt sie über Tag, Altersklasse und Vereinswörter
+  zusammen; ein Fall, der einmal falsch lag, gehört in den
+  Spielplantest.
 
 ## Schema
 
