@@ -402,6 +402,9 @@ window.Mitglieder = (function () {
     if (portalAus() || !fn("portal") || !frei()) return "";
     return darf("portal") ? "fuehren" : "frei";
   }
+  // Fuer die Auskunft "deine Daten". Wer das Portal nicht kennt, findet auch
+  // dort keine leere Liste mit diesem Namen.
+  function portalTabellen() { return portalRolle() ? [["portal_tage", "user_id"], ["portal_meldungen", "user_id"]] : []; }
   function portalZugang() {
     return ladeProfil().then(function () {
       var rolle = session ? portalRolle() : "";
@@ -12178,7 +12181,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 85;
+  var SCHEMA_SOLL = 86;
   var REPO_URL = "https://github.com/suffig/esrw";
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
@@ -15220,12 +15223,12 @@ window.Mitglieder = (function () {
     var uid = session.user.id;
     kurzMeldung("Sammle deine Daten …", "");
     var tabellen = [["einsaetze", "user_id"], ["spielnotizen", "user_id"], ["gesuche", "user_id"], ["angebote", "user_id"],
-                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["spielkommentare", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"], ["portal_liga_sr", "slug"]];
+                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["spielkommentare", "user_id"]].concat(portalTabellen());
     var aus = { exportiert: new Date().toISOString(), email: session.user.email, profil: profil };
     var dateien = [], fehlerTab = [], belegFehler = 0;
     function text(name, inhalt) { dateien.push({ name: name, bytes: new TextEncoder().encode(inhalt) }); }
     return Promise.all(tabellen.map(function (t) {
-      return sb.from(t[0]).select("*").eq(t[1], t[1] === "slug" ? profil.slug || "" : uid).then(function (r) {
+      return sb.from(t[0]).select("*").eq(t[1], uid).then(function (r) {
         // Gibt es die Tabelle noch nicht, fehlt auch nichts
         if (r.error && !tabelleFehlt(r.error)) fehlerTab.push(t[0]);
         aus[t[0]] = r.error ? { fehler: r.error.message } : r.data;
@@ -15288,10 +15291,10 @@ window.Mitglieder = (function () {
   function datenExport() {
     var uid = session.user.id;
     var tabellen = [["einsaetze", "user_id"], ["spielnotizen", "user_id"], ["gesuche", "user_id"], ["angebote", "user_id"],
-                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"], ["portal_tage", "user_id"], ["portal_meldungen", "user_id"], ["portal_liga_sr", "slug"]];
+                    ["sperren", "user_id"], ["hallen_notizen", "user_id"], ["kontakte", "user_id"], ["mitfahrten", "user_id"], ["push_abos", "user_id"]].concat(portalTabellen());
     var aus = { exportiert: new Date().toISOString(), email: session.user.email, profil: profil };
     Promise.all(tabellen.map(function (t) {
-      return sb.from(t[0]).select("*").eq(t[1], t[1] === "slug" ? profil.slug || "" : uid).then(function (r) { aus[t[0]] = r.error ? { fehler: r.error.message } : r.data; });
+      return sb.from(t[0]).select("*").eq(t[1], uid).then(function (r) { aus[t[0]] = r.error ? { fehler: r.error.message } : r.data; });
     })).then(function () {
       var blob = new Blob([JSON.stringify(aus, null, 2)], { type: "application/json" });
       var a = document.createElement("a");

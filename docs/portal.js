@@ -1,6 +1,7 @@
 /* Portal (Fassung 359): alle Spiele des Verbands, und wer sie pfeifen kann.
  * Seit Fassung 360 auch die des DEB, dazu was neu ist und was sich aendert.
- * Seit Fassung 361 waehlt der Obmann je Liga aus, wer infrage kommt.
+ * Seit Fassung 361 waehlt der Obmann je Liga aus, wer infrage kommt. Davon
+ * erfahren die Kollegen nichts: unter "Freigeben" stehen immer alle Spiele.
  *
  * Die Spiele kommen aus portal_spiele (Workflow "Spielplan holen"), die
  * Einteilungen wie ueberall aus daten.json. Beide kennen sich nicht: die
@@ -10,7 +11,7 @@
  * DEB-Spiel in der Regionalliga.
  *
  * app.js laedt diese Datei erst beim Oeffnen der Seite. Wer was sehen
- * darf, entscheiden die Regeln in schema.sql v83 bis v85, nicht diese Datei.
+ * darf, entscheiden die Regeln in schema.sql v83 bis v86, nicht diese Datei.
  */
 window.Portal = (function () {
   "use strict";
@@ -242,11 +243,12 @@ window.Portal = (function () {
     return je;
   }
   // Vor schema.sql v85 gibt es die Tabellen nicht. Dann kommt jeder infrage,
-  // so wie bis Fassung 360.
+  // so wie bis Fassung 360. Wer das Portal nicht fuehrt, fragt gar nicht erst.
   function regelnHolen() {
+    if (z.rolle !== "fuehren") return Promise.resolve(null);
     return Promise.all([
       alle(function () { return z.sb.from("portal_ligen").select("*").order("liga"); }),
-      alle(function () { var q = z.sb.from("portal_liga_sr").select("liga,slug"); return (z.rolle === "fuehren" ? q : q.eq("slug", z.slug)).order("liga").order("slug"); })
+      alle(function () { return z.sb.from("portal_liga_sr").select("liga,slug").order("liga").order("slug"); })
     ]).then(function (r) {
       var neu = { begrenzt: {}, quelle: {}, sr: {} };
       r[0].forEach(function (l) { neu.quelle[l.liga] = l.quelle; if (l.begrenzt) neu.begrenzt[l.liga] = 1; });
@@ -380,7 +382,6 @@ window.Portal = (function () {
     if (e && dabei(e, z.slug)) teile[1].appendChild(h("small", { class: "pt-ich", text: "Du bist eingeteilt" }));
     if (meine(meldungen, s.id) && !gueltig("spiel", s.id)) teile[1].appendChild(h("small", { class: "pt-warn",
       text: "Du hattest „" + (meine(meldungen, s.id).status === "kann" ? "Ich kann" : "Kann nicht") + "“ gesagt, bevor es verlegt wurde. Bitte noch einmal antworten." }));
-    if (!kommtInfrage(s.liga, z.slug, regeln)) teile[1].appendChild(h("small", { class: "pt-warn", text: "Für " + ligaKern(s.liga) + " bist du nicht mehr eingetragen" }));
     if (n) teile[1].appendChild(n);
     return h("div", { class: "pt-spiel" }, teile.concat([wahl("spiel", s.id, tag && tag.status, neu)]));
   }
@@ -583,7 +584,7 @@ window.Portal = (function () {
       return;
     }
     var ligen = ligenListe(), namen = ligen.map(function (l) { return l.liga; });
-    ziel.appendChild(h("p", { class: "meta pt-erklaert", text: "Lege fest, wer für eine Liga infrage kommt. In der Übersicht tauchen dann nur diese Kollegen auf, und allen anderen werden die Spiele nicht mehr angeboten." }));
+    ziel.appendChild(h("p", { class: "meta pt-erklaert", text: "Lege fest, wer für eine Liga infrage kommt. In der Übersicht tauchen dann nur diese Kollegen auf. Die Kollegen sehen davon nichts und können sich weiter für alle Spiele melden." }));
     ziel.appendChild(umschalter("pt-quelle", "Ordnen", achse, [["liga", "Nach Liga"], ["person", "Nach Kollege"]], function (w) { achse = w; offen = ""; ligenZeichnen(ziel); }));
     if (erfahrungFehlt) ziel.appendChild(h("p", { class: "meta", text: "Die bisherigen Spiele lassen sich gerade nicht laden. Deshalb fehlen hier die Vorschläge." }));
     if (!ligen.length) { ziel.appendChild(ctx.leerZustand("Hier stehen noch keine Ligen.", null, "i-cal")); return; }
@@ -656,7 +657,6 @@ window.Portal = (function () {
     // geht uns etwas an, auch wenn die Halle weit weg ist
     if (quelle === "deb" && umkreis === "region" && !s.region && !e && !gemeldet) return false;
     if (auswahl === "neu" && !frisch[s.id]) return false;
-    if (teil === "frei" && !kommtInfrage(s.liga, z.slug, regeln) && !meine(meldungen, s.id)) return false;
     if (gruppe && gruppeVon(s.liga) !== gruppe) return false;
     if (auswahl === "ohne" && e) return false;
     if (auswahl === "zeit" && !andereZeit(s)) return false;
@@ -677,11 +677,6 @@ window.Portal = (function () {
     if (neues) ziel.appendChild(h("button", { type: "button", class: "karte pt-neues", onclick: function () { auswahl = "neu"; zeigeBis = 60; zeichnen(); } }, [
       ctx.ikone("i-bell"), h("span", {}, [h("b", { text: anzahl(neues, "Spiel ist", "Spiele sind") + " neu oder geändert" }), h("small", { text: "In den letzten " + NEU_TAGE + " Tagen" })]),
       h("span", { class: "pt-zeigen", text: "Zeigen" })]));
-    // Sonst sucht jemand sein Spiel und findet es nicht
-    var ohneMich = {};
-    if (teil === "frei") spiele.forEach(function (s) { if (!kommtInfrage(s.liga, z.slug, regeln)) ohneMich[ligaKern(s.liga)] = 1; });
-    var hinweis = Object.keys(ohneMich).sort().join(", ");
-    if (hinweis) ziel.appendChild(h("p", { class: "meta pt-nicht", text: "Nicht dabei: " + hinweis + ". Dafür haben dich die Obleute nicht eingetragen." }));
     if (!treffer.length) {
       ziel.appendChild(ctx.leerZustand(spiele.length ? "Kein Spiel passt zu dieser Auswahl." : "Hier stehen noch keine Spiele.",
         spiele.length ? { label: "Alle Spiele zeigen", fn: function () { suche = gruppe = auswahl = umkreis = ""; zeichnen(); } } : null, "i-cal"));

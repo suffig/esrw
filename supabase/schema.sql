@@ -4330,3 +4330,16 @@ create policy "Portal Auswahl fuehren" on public.portal_liga_sr for all to authe
   using ((select public.portal_fuehren())) with check ((select public.portal_fuehren()));
 
 select public.schema_stand_setzen(85);
+
+-- ======================================================================
+-- v86: Portal - die Auswahl je Liga bleibt beim Obmann
+-- ======================================================================
+--
+-- Kollegen sollen nicht sehen, fuer welche Ligen sie eingeteilt wuerden
+-- (Vorgabe des Betreibers). v85 liess jeden die eigene Zeile und die Liste
+-- der begrenzten Ligen lesen. Beides faellt weg: lesen und schreiben darf
+-- nur noch, wer das Portal fuehrt ("... fuehren", for all).
+drop policy if exists "Portal Ligen lesen"   on public.portal_ligen;
+drop policy if exists "Portal Auswahl lesen" on public.portal_liga_sr;
+
+select public.schema_stand_setzen(86);

@@ -8141,21 +8141,31 @@
     }
     return portalGeladen;
   }
+  // Wer es nicht sehen darf, landet auf der Startseite wie bei jeder Adresse,
+  // die es nicht gibt. Die Seite selbst erscheint deshalb erst, wenn das
+  // feststeht - sonst stuende oben kurz "Portal".
   function zeigePortal(verband) {
-    if (!sitzungVorhanden()) { location.replace("#mehr"); return; }
-    ansicht("portal"); aktuell = null; window.scrollTo(0, 0);
-    var ziel = el("portal-inhalt"), lauf = ziel._lauf = {}; ziel.innerHTML = "";
-    ziel.appendChild(skelettKarte(140));
+    if (!sitzungVorhanden()) { location.replace("#start"); return; }
+    var ziel = el("portal-inhalt"), lauf = ziel._lauf = {};
+    function aufschlagen() {
+      ansicht("portal"); aktuell = null; window.scrollTo(0, 0);
+      ziel.innerHTML = ""; ziel.appendChild(skelettKarte(140));
+    }
+    function nochHier() { return ziel._lauf === lauf && /^#portal(\/|$)/.test(location.hash); }
+    if (portalRolle) aufschlagen();
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
       .then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.portalZugang() : null; })
       .then(function (zugang) {
-        if (ziel._lauf !== lauf || letzteAnsicht !== "portal") return;
-        if (!zugang) { location.replace("#mehr"); return; }
+        if (!nochHier()) return;
+        if (!zugang) { location.replace("#start"); return; }
+        if (letzteAnsicht !== "portal") aufschlagen();
         return ladePortal().then(function (P) {
-          if (ziel._lauf === lauf) return P.zeige(ziel, mitgliederKontext(), zugang, verband);
+          if (nochHier()) return P.zeige(ziel, mitgliederKontext(), zugang, verband);
         });
       }).catch(function (e) {
-        if (ziel._lauf !== lauf) return;
+        if (!nochHier()) return;
+        if (!portalRolle) { location.replace("#start"); return; }
+        if (letzteAnsicht !== "portal") aufschlagen();
         ziel.innerHTML = "";
         ziel.appendChild(leerZustand(navigator.onLine ? "Das Portal lässt sich gerade nicht laden." : "Das Portal braucht eine Internetverbindung.",
           { label: "Noch einmal versuchen", fn: function () { zeigePortal(verband); } }));

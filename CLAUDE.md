@@ -305,13 +305,17 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   braucht `enable row level security` und eine Regel, die sagt, wer
   lesen darf: nur ich / nur freigeschaltet / (selten) anon.
 
-## Portal (Fassung 359 bis 361)
+## Portal (Fassung 359 bis 362)
 
 * Schalter `portal` in `funktionen`, von Haus aus aus. Aus heißt: nur
   `ist_admin()` liest die Tabellen `portal_*`, auch wer das Recht
   `portal` hat, sieht nichts. `portal_sichtbar()` und `portal_fuehren()`
   (v83) entscheiden, `portalRolle()` in `mitglieder.js` zeigt nur an –
   beide müssen dasselbe sagen. Schalten darf ihn nur der Betreiber.
+* **Solange es aus ist, darf außer dem Betreiber niemand einen Unterschied
+  zu Fassung 358 sehen** – auch der Obmann mit allen Rechten nicht, auch
+  nicht im Datenexport oder über die Adresse `#portal`. Wer am Portal etwas
+  ändert, vergleicht die Seiten als Obmann und Mitglied mit 358.
 * Der DEB hat einen zweiten Schalter, `portal_deb` (v84,
   `portal_deb_sichtbar()`); er wirkt nur zusammen mit `portal`.
 * Die Ligaseiten zeichnen den Spielplan im Browser mit einem Baustein von
@@ -330,7 +334,9 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   (seit 361, `portal_ligen` und `portal_liga_sr`, v85). Es zählt erst,
   wenn die Liga auf „Nur ausgewählte“ steht (`begrenzt`); vorher kommen
   alle infrage. Es ist eine Auswahl, kein Schutz: die Antworten selbst
-  liest der Obmann weiter alle. Gespeichert wird der Name ohne Staffel und
+  liest der Obmann weiter alle. **Kollegen erfahren davon nichts** (v86,
+  Vorgabe des Nutzers): unter „Freigeben“ stehen immer alle Spiele, ohne
+  Hinweis und ohne Lücke, aus der man es ablesen könnte. Gespeichert wird der Name ohne Staffel und
   Runde aus `ligaKern()` – wer daran etwas ändert, hängt gespeicherte
   Auswahlen ab. Übersicht, Zähler und Filter fragen alle `kandidaten()`.
 * Die Ligennamen aus `deb_liga()` müssen `debStufe()` (`mitglieder.js`)

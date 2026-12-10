@@ -102,13 +102,13 @@ def main():
             print("\nPortal %s, DEB-Spiele %s" % tuple("an" if x else "aus" for x in (an, deb)))
             # Spiele, Laeufe, Aenderungen: je eins mehr, wer auch den DEB sieht
             sp_, lf, ae = ((3, 2, 2) if deb else (2, 1, 1)) if an else (0, 0, 0)
-            # Welche Liga begrenzt ist, sehen alle im Portal; wer ausgewaehlt
-            # ist, nur der Obmann und jeder sich selbst
+            # Die Auswahl je Liga sieht nur der Obmann, auch nicht jeder seine
+            # eigene Zeile (v86)
             ja = 1 if an else 0
             soll = {"Betreiber": [3, 2, 1, 1, 2, 1, 2], "Obmann": [sp_, lf, ja, ja, ae, ja, 2 * ja],
-                    "Mitglied": [sp_, lf, 0, 0, ae, ja, 0],
+                    "Mitglied": [sp_, lf, 0, 0, ae, 0, 0],
                     # Eigene Antworten bleiben lesbar, sonst liessen sie sich nicht zuruecknehmen
-                    "Kollege": [sp_, lf, 1, 1, ae, ja, ja],
+                    "Kollege": [sp_, lf, 1, 1, ae, 0, 0],
                     "Wartend": [0] * 7, None: [0] * 7}
             for wer, zahlen in soll.items():
                 pruefe(sieht(wer) == zahlen, "%s sieht %s" % (wer or "Ohne Konto", zahlen), sieht(wer))

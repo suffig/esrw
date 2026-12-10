@@ -2624,6 +2624,9 @@ def test_portal():
     with open(os.path.join(os.path.dirname(HIER), "supabase", "schema.sql"), encoding="utf-8") as f:
         v83, v84 = f.read().split("-- v83:")[1].split("-- v84:")
     v84, v85 = v84.split("-- v85:")
+    v85, v86 = v85.split("-- v86:")
+    pruefe(all('drop policy if exists "%s"' % n in v86 for n in ("Portal Ligen lesen", "Portal Auswahl lesen")) and "create policy" not in v86,
+           "fuer welche Liga jemand infrage kommt, liest nur der Obmann")
     pruefe("to anon" not in v85 and "using (true)" not in v85 and v85.count("enable row level security") == 2, "die Auswahl je Liga hat RLS")
     pruefe("values ('portal_deb', false)" in v84, "die DEB-Spiele starten abgeschaltet")
     pruefe("to anon" not in v84 and "using (true)" not in v84 and v84.count("enable row level security") == 1, "auch die Aenderungen haben RLS")
