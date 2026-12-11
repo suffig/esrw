@@ -1,5 +1,5 @@
 {
- "_hinweis": "Strafen, wie sie der ESRW in der eigenen Tabelle fuehrt. Im Zweifel gilt das Regelbuch.",
+ "_hinweis": "Strafen, wie sie der ESRW in der eigenen Tabelle führt. Im Zweifel gilt das Regelbuch.",
  "stand": "Strafentabelle ESRW",
  "spalten": [
   {
@@ -12,7 +12,7 @@
   },
   {
    "code": "5",
-   "name": "Grosse Strafe"
+   "name": "Große Strafe"
   },
   {
    "code": "SPD",
@@ -20,7 +20,7 @@
   },
   {
    "code": "5+SPD",
-   "name": "Grosse Strafe + Spieldauer"
+   "name": "Große Strafe + Spieldauer"
   },
   {
    "code": "MS",

@@ -222,6 +222,22 @@ def test_statistik_neu():
     pruefe(s["monate"][10] == 2 and s["monate"][2] == 1, "Monate gezaehlt")
     pruefe(s["monate_vor"][10] == 2 and s["monate_vor"][2] == 1 and not s["monate_jetzt"],
            "Monate der Vorsaison getrennt von der laufenden")
+    # Nach dem Saisonwechsel: bis Fassung 364 waren Rollen, Ligen, Hallen
+    # und "seit" mit der neuen Saison leer
+    hist["d"] = {"beginn": "2026-10-10T19:00:00", "paarung": "G - H", "liga": "RL", "halle": "Halle Z",
+                 "besetzung": {"HSR": ["Muster, Max"], "(L)SR": ["Test, Tim", "Probe, Paul"]}}
+    hist["a"]["halle"] = hist["b"]["halle"] = "Halle Y"
+    s = E.statistik_aus_historie(hist, datetime(2026, 11, 1, 12))[0][E.personen_schluessel("Muster, Max")]
+    pruefe(sum(s["rollen"].values()) == s["gesamt"] == 4 and s["rollen"]["HSR"] == 2,
+           "Rollen zaehlen ueber den Saisonwechsel", str(dict(s["rollen"])))
+    pruefe(s["hallen"]["Halle Y"] == 2 and s["ligen"]["LL"] == 2, "Hallen und Ligen der Vorsaison bleiben")
+    pruefe(s["erste"] == "2025-10-04" and s["letzte"] == "2026-10-10", "erstes und letztes Spiel ueber alle Saisons",
+           "%s %s" % (s["erste"], s["letzte"]))
+    je = s["saisons"]
+    pruefe(sorted(je) == ["2025/26", "2026/27"] and dict(je["2026/27"]["rollen"]) == {"HSR": 1}
+           and je["2025/26"]["monate"][10] == 2 and list(je["2026/27"]["hallen"]) == ["Halle Z"],
+           "und jede Saison steht fuer sich")
+    pruefe(max(s["wochen_alle"].values()) == 2 and max(s["wochen"].values()) == 1, "vollste Woche aus allen Saisons")
 
 
 def test_spiel_nr():
@@ -2548,6 +2564,26 @@ def test_kalender_ablage():
     pruefe('feed_name("alle"' not in quelle and "Alle Spiele (ESRW)" not in quelle, "kein Kalender mit den Spielen aller")
 
 
+def test_doppelte_namen():
+    """Zwei Funktionen oder Variablen gleichen Namens auf der obersten Ebene
+    einer Datei: die zweite gewinnt ueberall, node --check sagt nichts.
+    Schon zweimal passiert: offeneRechnungen (bis 284, zwei Funktionen) und
+    nachreichenLaeuft (bis 364, zwei Merker fuer zwei Ablaeufe)."""
+    print("\nDoppelte Namen in docs/*.js")
+    import io
+    ordner = os.path.join(os.path.dirname(HIER), "docs")
+    for datei in sorted(os.listdir(ordner)):
+        if not datei.endswith(".js"):
+            continue
+        with io.open(os.path.join(ordner, datei), encoding="utf-8") as f:
+            text = f.read()
+        # Genau zwei Leerzeichen: die Ebene direkt in der Huelle der Datei
+        namen = re.findall(r"^  (?:async )?function ([A-Za-z_$][\w$]*)", text, re.M)
+        namen += re.findall(r"^  var ([A-Za-z_$][\w$]*)", text, re.M)
+        doppelt = sorted({n for n in namen if namen.count(n) > 1})
+        pruefe(not doppelt, datei + ": jeder Name einmal", ", ".join(doppelt))
+
+
 def test_schema_stand():
     """Fassung 353: Datenbank, schema.sql und App muessen denselben Stand
     nennen - sonst meldet der Adminbereich einen Rueckstand, den es nicht
@@ -2741,7 +2777,7 @@ def main():
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
                  test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
-                 test_schema_stand, test_probe_zeile, test_portal, test_kalender_ablage):
+                 test_doppelte_namen, test_schema_stand, test_probe_zeile, test_portal, test_kalender_ablage):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

@@ -1605,6 +1605,39 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(bogen(bsp, "2025/26", "2026-12-10T12:00").laeuft, false, "Spielbogen: alte Saison ist zu Ende");
   gleich(bogen([], "2026/27", "2026-12-10T12:00").n, 0, "Spielbogen: noch kein Spiel");
   gleich(schrift("05./06.09., 3: (1b)"), "05./06.09., 3: (1B)", "Handschrift: Satzzeichen");
+
+  // Fassung 365: Sammelkarte
+  function karte(s, abz) { return E.kartenDaten({ name: "Muster, Max", s: s, saison: "2026/27", abzeichen: abz }); }
+  function zeilen(k) { return k.zeilen.concat([k.summe]).map(function (z) { return z.map(function (n) { return n === null ? "-" : n; }).join(":"); }).join(" "); }
+  var st = { gesamt: 32, rollen: { HSR: 20, LSR: 12 }, je_saison: [["2026/27", 32]], saisons: { "2026/27": { rollen: { HSR: 20, LSR: 12 } } }, hallen_alle: [["Essen", 9]], anzahl: { hallen: 7 } };
+  var ka = karte(st);
+  gleich([ka.vorname, ka.nachname, ka.rolle, ka.saisons, ka.stufe[1]].join(), "Max,Muster,HSR,1,Eis", "Sammelkarte: Vorderseite");
+  gleich(zeilen(ka), "2026/27:32:20:12:0 Gesamt:32:20:12:0", "Sammelkarte: eine Saison");
+  gleich(ka.stufeText, "Noch ein Rand aus Eis, Bronze ab 100.", "Sammelkarte: Rand unter 100 Spielen");
+  ka = karte(Object.assign({}, st, { gesamt: 427, frueher: { liste: [["2025/26", 45], ["2024/25", 50]], davor: [300, 7], saisons: 9, spiele: 395 } }), 12);
+  gleich(zeilen(ka), "2026/27:32:20:12:0 2025/26:45:-:-:- 2024/25:50:-:-:- davor:300:-:-:- Gesamt:427:20:12:0", "Sammelkarte: Nachgetragenes ohne Rollen");
+  gleich([ka.saisons, ka.stufe[1], ka.fakten.length, ka.stufeText].join("|"), "10|Silber|3|Silberrand ab 250 Spielen, Gold ab 500.", "Sammelkarte: Rand zählt Nachgetragenes mit");
+  ka = karte({ gesamt: 80, rollen: { SR: 80 }, je_saison: [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return ["202" + n + "/2" + (n + 1), 10]; }) });
+  gleich([ka.zeilen.length, ka.zeilen[0][0], ka.zeilen[5].slice(0, 2).join(" "), ka.saisons, ka.rolle].join("|"), "6|2028/29|davor 30|8|SR", "Sammelkarte: viele Saisons passen auf die Karte");
+})();
+
+// Fassung 365: Zahlen je Saison und selbst nachgetragene Saisons
+(function () {
+  var alt = { rollen: { HSR: 3 }, hallen: [["A", 3]], monate: [9, 9], monate_saison: [1, 2] };
+  gleich(P.saisonDetail(alt, "2026/27").monate.join(), "1,2", "Je Saison: Datei vom alten Lauf, Monate der laufenden Saison");
+  var neu = { rollen: { HSR: 9 }, saisons: { "2025/26": { rollen: { HSR: 6 } }, "2026/27": { rollen: { HSR: 3 }, hallen: [["B", 3]] } } };
+  gleich(P.saisonDetail(neu, "2025/26").rollen.HSR + " " + P.saisonDetail(neu, "2026/27").hallen[0][0], "6 B", "Je Saison: jede für sich");
+  gleich(P.saisonDetail(null, "2026/27").hallen.length, 0, "Je Saison: ohne Statistik leer");
+  gleich([2025, 1999, 2008].map(P.saisonVonJahr).join(), "2025/26,1999/00,2008/09", "Saisonname aus dem Jahr");
+  var f = P.frueherAus('{"2024":50,"2025":45,"2026":99,"1900":5,"2023":0,"davor":[300,7]}', [["2026/27", 32]]);
+  gleich(f.liste.join(" ") + " " + f.davor + " = " + f.spiele + " in " + f.saisons, "2025/26,45 2024/25,50 300,7 = 395 in 9", "Nachgetragen: nur Saisons vor dem Archiv");
+  gleich(P.frueherAus('{"2025":45}', [["2025/26", 9], ["2026/27", 32]]), null, "Nachgetragen: was im Archiv steht, zählt nicht doppelt");
+  gleich(P.frueherAus("kaputt", []), null, "Nachgetragen: unlesbar heißt nichts");
+  gleich(P.frueherAus(null, []), null, "Nachgetragen: nichts eingetragen");
+  function da(s) { return P.abzeichenFuer(s).filter(function (a) { return a.da; }).map(function (a) { return a.id; }); }
+  var s = { gesamt: 427, je_saison: [["2026/27", 32]], wochen: [["2026-09-07", 2]], woche_max: 4, frueher: f };
+  gleich(["spiele250", "saisons10", "saison50", "woche4", "spiele500", "saison60"].map(function (k) { return da(s).indexOf(k) >= 0 ? 1 : 0; }).join(""), "111100", "Abzeichen: Nachgetragenes und die vollste Woche aller Saisons zählen");
+  gleich(da({ gesamt: 32, je_saison: [["2026/27", 32]], wochen: [["2026-09-07", 3]] }).filter(function (k) { return /^(spiele|woche|saison)/.test(k); }).sort().join(), "spiele10,spiele25,woche3", "Abzeichen: ohne Nachtrag wie bisher");
 })();
 
 // Fassung 359: Portal. Die Paarungen stehen so auf esrw.de und beim

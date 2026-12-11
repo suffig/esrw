@@ -11,7 +11,8 @@
   var NEUIGKEITEN = { version: "2026-12-11", punkte: [
     "Dein Kalender ist umgezogen und liegt jetzt besser geschützt. Bitte einmal neu abonnieren, auf Start steht wie",
     "Rechnung zu einem abgesagten Spiel: „Entfällt“ legt sie weg, ohne dass sie als bezahlt zählt",
-    "Neun Extras zum Einschalten, neu dabei: dein Saison-Rückblick als Spielbogen, unter Einstellungen",
+    "Zehn Extras zum Einschalten, neu dabei: du als Eishockeykarte und dein Saison-Rückblick als Spielbogen, unter Einstellungen",
+    "Schon vor 2026/27 gepfiffen? Unter Statistik trägst du die Spiele früherer Saisons nach",
     "Wird ein Spiel verlegt, siehst du auf der Spielseite, welche Kollegen die neue Zeit schon gesehen haben"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
@@ -646,8 +647,10 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-slug]"), function (e) {
       bildAnwenden(e, e.getAttribute("data-slug"));
     });
+    Array.prototype.forEach.call(document.querySelectorAll(".sk-karte"), function (k) { if (k.bildSetzen) k.bildSetzen(bildEigen()); });
     avatarKopf();
   }
+  function bildEigen() { return (profil && bildFuer(profil.slug)) || lesen("mein-bild"); }
   function bilderLaden() {
     if (!sitzungVorhanden() || !funktion("bild")) return;
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
@@ -678,7 +681,7 @@
     // cover aus .mit-bild - das Bild landet ungeskaliert im Kreis.
     if (profil && profil.name) { b.textContent = initialen(profil.name); b.classList.remove("leer"); b.style.backgroundColor = farbeFuer(profil.slug); }
     else { b.textContent = "?"; b.classList.add("leer"); b.style.backgroundColor = ""; }
-    var eigen = (profil && bildFuer(profil.slug)) || lesen("mein-bild");
+    var eigen = bildEigen();
     b.classList.toggle("mit-bild", !!eigen);
     b.style.backgroundImage = bildUrl(eigen);
   }
@@ -3470,15 +3473,18 @@
   // Karte auf der eigenen Startseite, bis man sie wegtippt. Nur, wenn der
   // Meilenstein in dieser Saison erreicht wurde - wer die App mit 87
   // Spielen zum ersten Mal oeffnet, bekommt keinen Glueckwunsch zum 75.
-  var MEILENSTEINE = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000];
+  // Seit Fassung 365 zaehlen nachgetragene Saisons mit, deshalb geht die
+  // Liste ueber 1000 hinaus.
+  var MEILENSTEINE = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000];
   function meilensteinKarte(p) {
-    var s = p.statistik; if (!s || !s.gesamt) return null;
+    var s = statistikVon(p); if (!s || !s.gesamt) return null;
     var erreicht = MEILENSTEINE.filter(function (m) { return m <= s.gesamt && m > s.gesamt - (s.saison || 0); }).pop();
     if (!erreicht || String(erreicht) === lesen("meilenstein")) return null;
     var box = document.createElement("div"); box.className = "karte meilenstein";
     var b = document.createElement("b"); b.textContent = erreicht + " Spiele!"; box.appendChild(b);
     var t = document.createElement("p");
-    t.textContent = "Dein " + erreicht + ". Einsatz steht im Archiv" + (s.erste ? ", gezählt " + seitText(s.erste) : "")
+    t.textContent = (s.frueher ? "Dein " + erreicht + ". Einsatz ist gepfiffen, deine nachgetragenen Saisons mitgezählt"
+        : "Dein " + erreicht + ". Einsatz steht im Archiv" + (s.erste ? ", gezählt " + seitText(s.erste) : ""))
       + ". Glückwunsch und danke fürs Pfeifen.";
     box.appendChild(t);
     var reihe = document.createElement("div"); reihe.className = "zweit";
@@ -4535,10 +4541,10 @@
       .reduce(function (a, l) { return a + l[1]; }, 0));
   }
   var ABZEICHEN = [
-    ["spiele10", "Zweistellig", "10 Spiele im Archiv", "🏒", function (s) { return s.gesamt || 0; }, 10],
-    ["spiele50", "Halbes Hundert", "50 Spiele im Archiv", "🥉", function (s) { return s.gesamt || 0; }, 50],
-    ["spiele100", "Hunderter", "100 Spiele im Archiv", "🥈", function (s) { return s.gesamt || 0; }, 100],
-    ["spiele250", "Vierteltausend", "250 Spiele im Archiv", "🥇", function (s) { return s.gesamt || 0; }, 250],
+    ["spiele10", "Zweistellig", "10 Spiele gepfiffen", "🏒", function (s) { return s.gesamt || 0; }, 10],
+    ["spiele50", "Halbes Hundert", "50 Spiele gepfiffen", "🥉", function (s) { return s.gesamt || 0; }, 50],
+    ["spiele100", "Hunderter", "100 Spiele gepfiffen", "🥈", function (s) { return s.gesamt || 0; }, 100],
+    ["spiele250", "Vierteltausend", "250 Spiele gepfiffen", "🥇", function (s) { return s.gesamt || 0; }, 250],
     ["hallen10", "Hallenkenner", "in 10 verschiedenen Hallen gepfiffen", "🏟️", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 10],
     ["hallen25", "Hallenreisender", "in 25 verschiedenen Hallen gepfiffen", "🗺️", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 25],
     ["hsr10", "Chef auf dem Eis", "10 Spiele als Hauptschiedsrichter", "🎯", function (s) { return (s.rollen || {}).HSR || 0; }, 10],
@@ -4550,10 +4556,10 @@
     ["frueh", "Frühaufsteher", "10 Spiele mit Anstoß vor 12 Uhr", "🌅", function (s) { return (s.stunden || [])[0] || 0; }, 10],
     ["nacht", "Nachteule", "25 Spiele mit Anstoß ab 19 Uhr", "🦉", function (s) { return (s.stunden || [])[3] || 0; }, 25],
     ["wochenende", "Wochenendheld", "50 Spiele am Samstag oder Sonntag", "📅", abzSaSo, 50],
-    ["saisons3", "Treue Seele", "in drei Saisons dabei", "💙", function (s) { return (s.je_saison || []).length; }, 3],
+    ["saisons3", "Treue Seele", "in drei Saisons dabei", "💙", abzSaisons, 3],
     ["partner25", "Teamplayer", "mit 25 verschiedenen Kollegen im Gespann", "🤝", function (s) { return (s.anzahl || {}).partner || 0; }, 25],
     // Fassung 326
-    ["spiele500", "Halbtausend", "500 Spiele im Archiv", "🏆", function (s) { return s.gesamt || 0; }, 500],
+    ["spiele500", "Halbtausend", "500 Spiele gepfiffen", "🏆", function (s) { return s.gesamt || 0; }, 500],
     ["hallen50", "Weltenbummler", "in 50 verschiedenen Hallen gepfiffen", "🧭", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 50],
     ["stammgast", "Stammgast", "20 Spiele in derselben Halle", "🏠", function (s) { return abzMax(s.hallen_alle || s.hallen); }, 20],
     ["hsr100", "Maestro", "100 Spiele als Hauptschiedsrichter", "👑", function (s) { return (s.rollen || {}).HSR || 0; }, 100],
@@ -4564,18 +4570,18 @@
     ["ligen10", "Vielseitig", "in 10 verschiedenen Ligen gepfiffen", "🎨", function (s) { return (s.anzahl || {}).ligen || (s.ligen_alle || []).length; }, 10],
     ["partner50", "Netzwerker", "mit 50 verschiedenen Kollegen im Gespann", "🕸️", function (s) { return (s.anzahl || {}).partner || 0; }, 50],
     ["duo", "Eingespielt", "25 Spiele mit demselben Kollegen", "👯", function (s) { return abzMax(s.partner); }, 25],
-    ["saison40", "Saisonmarathon", "40 Spiele in einer Saison", "🏃", function (s) { return abzMax(s.je_saison); }, 40],
-    ["woche3", "Volle Woche", "drei Spiele in einer Woche", "📆", function (s) { return abzMax(s.wochen); }, 3],
+    ["saison40", "Saisonmarathon", "40 Spiele in einer Saison", "🏃", function (s) { return abzMax(saisonListe(s)); }, 40],
+    ["woche3", "Volle Woche", "drei Spiele in einer Woche", "📆", abzWoche, 3],
     ["sonntag", "Sonntagsdienst", "25 Spiele am Sonntag", "☀️", function (s) { return (s.wochentage || [])[6] || 0; }, 25],
-    ["saisons5", "Urgestein", "in fünf Saisons dabei", "🪨", function (s) { return (s.je_saison || []).length; }, 5],
-    ["saisons10", "Legende", "in zehn Saisons dabei", "🏛️", function (s) { return (s.je_saison || []).length; }, 10],
+    ["saisons5", "Urgestein", "in fünf Saisons dabei", "🪨", abzSaisons, 5],
+    ["saisons10", "Legende", "in zehn Saisons dabei", "🏛️", abzSaisons, 10],
     // Fassung 328: laengere Wege - bis 2000 Spiele, 20 Saisons
-    ["spiele25", "Warmgelaufen", "25 Spiele im Archiv", "🎟️", function (s) { return s.gesamt || 0; }, 25],
-    ["spiele150", "Routinier", "150 Spiele im Archiv", "🛡️", function (s) { return s.gesamt || 0; }, 150],
-    ["spiele750", "Dreiviertel", "750 Spiele im Archiv", "💎", function (s) { return s.gesamt || 0; }, 750],
-    ["spiele1000", "Tausender", "1000 Spiele im Archiv", "🏅", function (s) { return s.gesamt || 0; }, 1000],
-    ["spiele1500", "Eiserner", "1500 Spiele im Archiv", "⚙️", function (s) { return s.gesamt || 0; }, 1500],
-    ["spiele2000", "Unsterblich", "2000 Spiele im Archiv", "🌟", function (s) { return s.gesamt || 0; }, 2000],
+    ["spiele25", "Warmgelaufen", "25 Spiele gepfiffen", "🎟️", function (s) { return s.gesamt || 0; }, 25],
+    ["spiele150", "Routinier", "150 Spiele gepfiffen", "🛡️", function (s) { return s.gesamt || 0; }, 150],
+    ["spiele750", "Dreiviertel", "750 Spiele gepfiffen", "💎", function (s) { return s.gesamt || 0; }, 750],
+    ["spiele1000", "Tausender", "1000 Spiele gepfiffen", "🏅", function (s) { return s.gesamt || 0; }, 1000],
+    ["spiele1500", "Eiserner", "1500 Spiele gepfiffen", "⚙️", function (s) { return s.gesamt || 0; }, 1500],
+    ["spiele2000", "Unsterblich", "2000 Spiele gepfiffen", "🌟", function (s) { return s.gesamt || 0; }, 2000],
     ["hallen75", "Hallensammler", "in 75 verschiedenen Hallen gepfiffen", "📍", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 75],
     ["hallen100", "Hallen-Hundert", "in 100 verschiedenen Hallen gepfiffen", "🌍", function (s) { return (s.anzahl || {}).hallen || (s.hallen_alle || []).length; }, 100],
     ["stammgast50", "Zweites Zuhause", "50 Spiele in derselben Halle", "🛋️", function (s) { return abzMax(s.hallen_alle || s.hallen); }, 50],
@@ -4594,10 +4600,10 @@
     ["dnl10", "Spitzenklasse", "10 Spiele in DNL, Oberliga oder DFEL", "🌠", abzDnl, 10],
     ["dnl50", "Topspiel-Profi", "50 Spiele in DNL, Oberliga oder DFEL", "💫", abzDnl, 50],
     ["vierer50", "Großes Gespann", "50 Spiele im Vierer-System", "🪢", function (s) { return (s.systeme || {})["4"] || 0; }, 50],
-    ["saison50", "Dauerläufer", "50 Spiele in einer Saison", "🚀", function (s) { return abzMax(s.je_saison); }, 50],
-    ["woche4", "Volle Kanne", "vier Spiele in einer Woche", "🌡️", function (s) { return abzMax(s.wochen); }, 4],
-    ["saisons15", "Fels in der Brandung", "in 15 Saisons dabei", "🗿", function (s) { return (s.je_saison || []).length; }, 15],
-    ["saisons20", "Ehrenamt in Person", "in 20 Saisons dabei", "🎗️", function (s) { return (s.je_saison || []).length; }, 20],
+    ["saison50", "Dauerläufer", "50 Spiele in einer Saison", "🚀", function (s) { return abzMax(saisonListe(s)); }, 50],
+    ["woche4", "Volle Kanne", "vier Spiele in einer Woche", "🌡️", abzWoche, 4],
+    ["saisons15", "Fels in der Brandung", "in 15 Saisons dabei", "🗿", abzSaisons, 15],
+    ["saisons20", "Ehrenamt in Person", "in 20 Saisons dabei", "🎗️", abzSaisons, 20],
     // Fassung 330: Jahreszeiten, Tageszeiten, Wochentage - und noch weiter hinaus
     ["august10", "Frühstarter", "10 Spiele im August", "⏱️", function (s) { return (s.monate || [])[7] || 0; }, 10],
     ["dezember20", "Adventsdienst", "20 Spiele im Dezember", "🎄", function (s) { return (s.monate || [])[11] || 0; }, 20],
@@ -4617,13 +4623,18 @@
     ["doppel100", "Doppelte Hundert", "100 Tage mit zwei Spielen", "🔁", function (s) { return s.doppel || 0; }, 100],
     ["dreier250", "Dreierspezialist", "250 Spiele im Dreier-System", "🔷", function (s) { return (s.systeme || {})["3"] || 0; }, 250],
     ["hsr1000", "Legendärer Chef", "1000 Spiele als Hauptschiedsrichter", "🐉", function (s) { return (s.rollen || {}).HSR || 0; }, 1000],
-    ["spiele3000", "Lebenswerk", "3000 Spiele im Archiv", "🏔️", function (s) { return s.gesamt || 0; }, 3000],
-    ["saison60", "Unermüdlich", "60 Spiele in einer Saison", "🦾", function (s) { return abzMax(s.je_saison); }, 60],
-    ["woche5", "Wahnsinnswoche", "fünf Spiele in einer Woche", "🤯", function (s) { return abzMax(s.wochen); }, 5],
-    ["saisons25", "Vierteljahrhundert", "in 25 Saisons dabei", "🪙", function (s) { return (s.je_saison || []).length; }, 25]
+    ["spiele3000", "Lebenswerk", "3000 Spiele gepfiffen", "🏔️", function (s) { return s.gesamt || 0; }, 3000],
+    ["saison60", "Unermüdlich", "60 Spiele in einer Saison", "🦾", function (s) { return abzMax(saisonListe(s)); }, 60],
+    ["woche5", "Wahnsinnswoche", "fünf Spiele in einer Woche", "🤯", abzWoche, 5],
+    ["saisons25", "Vierteljahrhundert", "in 25 Saisons dabei", "🪙", abzSaisons, 25]
   ];
   // Groesste Zahl aus einer Liste von [name, zahl, ...]
   function abzMax(l) { return (l || []).reduce(function (m, x) { return Math.max(m, +x[1] || 0); }, 0); }
+  // Saisons aus dem Archiv und die selbst nachgetragenen (Fassung 365)
+  function saisonListe(s) { return (s.je_saison || []).concat(s.frueher ? s.frueher.liste : []); }
+  function abzSaisons(s) { return (s.je_saison || []).length + (s.frueher ? s.frueher.saisons : 0); }
+  // "wochen" kennt nur die laufende Saison, woche_max alle
+  function abzWoche(s) { return Math.max(s.woche_max || 0, abzMax(s.wochen)); }
   function abzListe(k) { try { return JSON.parse(lesen(k) || "[]") || []; } catch (e) { return []; } }
   // Bis zu drei Abzeichen neben dem Namen. Die eigenen liegen auf dem
   // Geraet (und im Konto), die der Kollegen kommen aus abzeichen_vitrine
@@ -4660,7 +4671,7 @@
   }
   function abzeichenStand() {
     var ich = profil && profil.slug ? personMit(profil.slug) : null;
-    var s = ich && ich.statistik;
+    var s = statistikVon(ich);
     return { global: funktionGlobal("abzeichen"), an: funktion("abzeichen"),
              liste: s ? abzeichenFuer(s) : [], vitrine: vitrineEigen() };
   }
@@ -4813,8 +4824,9 @@
   // Gespann, Abzeichen, zum Schluss das Bild zum Teilen. Ab April steht
   // auf der Startseite eine Karte dazu, sonst ueber die Statistikseite.
   function rueckblickStory(p, saison, wischen) {
-    var s = p.statistik; if (!s) return;
+    var s = statistikVon(p); if (!s) return;
     saison = saison || laufendeSaison(new Date(), daten.saison, p.spiele, s.je_saison);
+    var je = saisonDetail(s, saison);
     if (extraAn("bogen") && !wischen) { rueckblickBogen(p, saison); return; }
     var zahl = saisonZahl(s, saison);
     var alt = document.querySelector(".rb-story"); if (alt) alt.remove();
@@ -4836,23 +4848,23 @@
     folie("blau", "Saison " + (saison || ""), zahl + (zahl === 1 ? " Spiel" : " Spiele"),
       (vor != null ? (zahl > vor ? zahl - vor + " mehr als zur gleichen Zeit der Vorsaison. " : zahl < vor ? vor - zahl + " weniger als zur gleichen Zeit der Vorsaison. " : "") : "")
       + "Stark, " + vorn + ".");
-    var r = s.rollen || {}, hsr = r.HSR || 0, lsr = r.LSR || 0, sr = r.SR || 0;
+    var r = je.rollen, hsr = r.HSR || 0, lsr = r.LSR || 0, sr = r.SR || 0;
     if (hsr + lsr + sr) folie("rot", "Deine Rollen", hsr ? hsr + "× HSR" : sr + "× SR",
       [hsr ? hsr + "× Hauptschiedsrichter" : "", lsr ? lsr + "× Linienrichter" : "", sr ? sr + "× im Zweiersystem" : ""].filter(Boolean).join(" · "));
     var KURZ = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-    var mo = s.monate || [], best = -1;
+    var mo = je.monate, best = -1;
     mo.forEach(function (n, i) { if (n && (best < 0 || n > mo[best])) best = i; });
-    if (best >= 0) folie("gruen", "Dein stärkster Monat", KURZ[best], mo[best] + " Spiele, über alle Saisons gezählt.");
-    var hallenZahl = (s.anzahl || {}).hallen || (s.hallen_alle || s.hallen || []).length;
+    if (best >= 0) folie("gruen", "Dein stärkster Monat", KURZ[best], mo[best] + (mo[best] === 1 ? " Spiel." : " Spiele."));
+    var hallenZahl = je.anzahl.hallen || je.hallen.length;
     if (hallenZahl) folie("tuerkis", "Unterwegs", hallenZahl + (hallenZahl === 1 ? " Halle" : " Hallen"),
-      s.hallen && s.hallen[0] ? "Am häufigsten: " + s.hallen[0][0] + " (" + s.hallen[0][1] + "×)." : "");
-    if (s.partner && s.partner[0]) folie("orange", "Dein Gespann", String(s.partner[0][0]).split(",").reverse().join(" ").trim(),
-      s.partner[0][1] + "× zusammen auf dem Eis" + ((s.anzahl || {}).partner ? ", insgesamt mit " + s.anzahl.partner + " Kollegen." : "."));
+      je.hallen[0] ? "Am häufigsten: " + je.hallen[0][0] + " (" + je.hallen[0][1] + "×)." : "");
+    if (je.partner[0]) folie("orange", "Dein Gespann", String(je.partner[0][0]).split(",").reverse().join(" ").trim(),
+      je.partner[0][1] + "× zusammen auf dem Eis" + (je.anzahl.partner ? ", insgesamt mit " + je.anzahl.partner + (je.anzahl.partner === 1 ? " Kollegen." : " verschiedenen Kollegen.") : "."));
     if (funktion("abzeichen")) {
       var abz = abzeichenFuer(s).filter(function (a) { return a.da; });
       if (abz.length) folie("lila", "Abzeichen", abz.length + " gesammelt", abz.slice(0, 6).map(function (a) { return a.zeichen + " " + a.titel; }).join(" · "));
     }
-    var letzte = folie("blau", "Danke fürs Pfeifen", s.gesamt + " Spiele im Archiv", "Die Saison als Bild für WhatsApp oder Instagram:");
+    var letzte = folie("blau", "Danke fürs Pfeifen", s.gesamt + " Spiele insgesamt", "Die Saison als Bild für WhatsApp oder Instagram:");
     var teilen = document.createElement("button"); teilen.type = "button"; teilen.className = "haupt"; teilen.textContent = "Als Bild teilen";
     teilen.addEventListener("click", function () { rueckblickBild(p, teilen, saison); });
     letzte.appendChild(teilen);
@@ -4988,10 +5000,12 @@
       s.wochentage.forEach(function (n, i) { if (n > s.wochentage[best]) best = i; });
       zeilen.push(["Lieblingstag", NAMEN[best]]);
     }
-    if (s.je_saison && s.je_saison.length > 1) {
-      var top = s.je_saison.slice().sort(function (x, y) { return y[1] - x[1]; })[0];
+    var alle = saisonListe(s);
+    if (alle.length > 1) {
+      var top = alle.slice().sort(function (x, y) { return y[1] - x[1]; })[0];
       zeilen.push(["Stärkste Saison", top[0] + " · " + top[1] + " Spiele"]);
     }
+    if (s.frueher) zeilen.push(["Dabei", abzSaisons(s) + " Saisons"]);
     if (s.erste) zeilen.push(["Erstes Spiel im Archiv", new Date(s.erste).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })]);
     if (zeilen.length < 2) return null;
     var box = statKarte("Auf einen Blick", "orange");
@@ -5356,24 +5370,161 @@
   // Spiele je Saison als Saeulen von alt nach neu; die laufende Saison ist
   // gestrichelt, sie ist ja noch nicht fertig.
   function saisonsKarte(s) {
-    var js = (s.je_saison || []).filter(function (z) { return z[1]; });
+    var js = saisonListe(s).filter(function (z) { return z[1]; }), davor = s.frueher && s.frueher.davor, nach = {};
     if (js.length < 2) return null;
+    if (s.frueher) s.frueher.liste.forEach(function (z) { nach[z[0]] = 1; });
     js = js.slice().sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).slice(-8);
     var hoch = Math.max.apply(null, js.map(function (z) { return z[1]; })) || 1;
     var box = statKarte("Spiele je Saison", "gruen");
     var reihe = document.createElement("div"); reihe.className = "stat-saeulen stat-saeulen-klein";
     js.forEach(function (z) {
       var jetzt = z[0] === daten.saison;
-      var sp = document.createElement("div"); sp.className = "stat-saeule" + (z[1] === hoch ? " stat-max" : "") + (jetzt ? " jetzt" : "");
+      var sp = document.createElement("div"); sp.className = "stat-saeule" + (z[1] === hoch ? " stat-max" : "") + (jetzt ? " jetzt" : "") + (nach[z[0]] ? " selbst" : "");
       var n = document.createElement("small"); n.textContent = String(z[1]);
       var bar = document.createElement("i"); bar.style.height = Math.max(6, Math.round(z[1] / hoch * 60)) + "px";
       var nm = document.createElement("span"); nm.textContent = String(z[0]).slice(2);
-      sp.title = "Saison " + z[0] + ": " + z[1] + (z[1] === 1 ? " Spiel" : " Spiele") + (jetzt ? " (läuft noch)" : "");
+      sp.title = "Saison " + z[0] + ": " + z[1] + (z[1] === 1 ? " Spiel" : " Spiele") + (jetzt ? " (läuft noch)" : nach[z[0]] ? " (nachgetragen)" : "");
       sp.appendChild(n); sp.appendChild(bar); sp.appendChild(nm); reihe.appendChild(sp);
     });
     box.appendChild(reihe);
-    if (js.some(function (z) { return z[0] === daten.saison; })) {
-      var f = document.createElement("p"); f.className = "meta stat-fuss"; f.textContent = "Gestrichelt: die laufende Saison."; box.appendChild(f);
+    var fuss = [];
+    if (js.some(function (z) { return z[0] === daten.saison; })) fuss.push("Gestrichelt: die laufende Saison.");
+    if (js.some(function (z) { return nach[z[0]]; })) fuss.push("Blass: selbst nachgetragen.");
+    if (davor) fuss.push("Davor " + frueherDavorText(davor) + ".");
+    if (fuss.length) { var f = document.createElement("p"); f.className = "meta stat-fuss"; f.textContent = fuss.join(" "); box.appendChild(f); }
+    return box;
+  }
+
+  // ---- Fruehere Saisons nachtragen (Fassung 365)
+  //
+  // Das Archiv beginnt mit 2026/27. Wer schon laenger pfeift, sagt selbst,
+  // wie viele Spiele es davor waren: nur die Zahl, keine Spiele. Sie liegt
+  // als "frueher" bei den Einstellungen und zaehlt nur auf den eigenen
+  // Seiten mit. Aufbau: {"2025":45,"2024":50,"davor":[300,7]}.
+  var ARCHIV_AB = 2026;
+  function saisonVonJahr(j) { var k = String((j + 1) % 100); return j + "/" + (k.length < 2 ? "0" + k : k); }
+  function frueherAus(roh, jeSaison) {
+    var o = null; try { o = JSON.parse(roh || "null"); } catch (e) {}
+    if (!o || typeof o !== "object") return null;
+    var da = {}, liste = [], davor = null;
+    (jeSaison || []).forEach(function (z) { if (z[1]) da[z[0]] = 1; });
+    Object.keys(o).forEach(function (k) {
+      // Was im Archiv steht, gilt: keine Saison zaehlt zweimal
+      var j = +k, n = Math.round(+o[k]);
+      if (j >= 1950 && j < ARCHIV_AB && n > 0 && !da[saisonVonJahr(j)]) liste.push([saisonVonJahr(j), n]);
+    });
+    liste.sort(function (a, b) { return a[0] < b[0] ? 1 : -1; });
+    if (Array.isArray(o.davor) && o.davor[0] > 0) davor = [Math.round(+o.davor[0]), Math.max(1, Math.round(+o.davor[1]) || 1)];
+    if (!liste.length && !davor) return null;
+    return { liste: liste, davor: davor, saisons: liste.length + (davor ? davor[1] : 0),
+             spiele: liste.reduce(function (n, z) { return n + z[1]; }, 0) + (davor ? davor[0] : 0) };
+  }
+  // Die Statistik einer Person. Die eigene traegt "frueher" und zaehlt es in
+  // "gesamt" mit; je_saison bleibt, wie es aus dem Archiv kommt - daran
+  // haengt der Vergleich mit der Vorsaison.
+  function statistikVon(p) {
+    var s = p && p.statistik;
+    if (!s || !istEigen(p.slug)) return s;
+    var f = frueherAus(lesen("frueher"), s.je_saison);
+    return f ? Object.assign({}, s, { gesamt: (s.gesamt || 0) + f.spiele, frueher: f }) : s;
+  }
+  function frueherDavorText(d) { return d[0] + (d[0] === 1 ? " Spiel" : " Spiele") + " in " + (d[1] === 1 ? "einer Saison" : d[1] + " Saisons"); }
+  function frueherKarte(p) {
+    if (!istEigen(p.slug)) return null;
+    var roh = p.statistik, box = statKarte("Früher gepfiffen", "gruen"); box.classList.add("frueher"); box.id = "frueher";
+    var im = {}; (roh.je_saison || []).forEach(function (z) { if (z[1]) im[z[0]] = 1; });
+    function stueck(tag, klasse, text) { var e = document.createElement(tag); if (klasse) e.className = klasse; if (text) e.textContent = text; return e; }
+    function leeren() { while (box.children.length > 1) box.removeChild(box.lastChild); }
+    function ruhe() {
+      leeren();
+      var f = frueherAus(lesen("frueher"), roh.je_saison);
+      box.appendChild(stueck("p", "meta", f
+        ? f.liste.map(function (z) { return z[0] + ": " + z[1]; }).concat(f.davor ? ["davor " + frueherDavorText(f.davor)] : []).join(" · ")
+          + ". Zählt bei Gesamtzahl, Meilensteinen und Abzeichen mit."
+        : "Das Archiv beginnt mit " + saisonVonJahr(ARCHIV_AB) + ". Warst du vorher schon dabei? Trag die Zahl deiner Spiele nach, dann stimmen Gesamtzahl, Meilensteine und Abzeichen."));
+      var k = stueck("button", "frueher-auf", f ? "Ändern" : "Spiele nachtragen"); k.type = "button";
+      k.addEventListener("click", function () { formular(); }); box.appendChild(k);
+    }
+    function formular() {
+      leeren();
+      var o = {}; try { o = JSON.parse(lesen("frueher") || "{}") || {}; } catch (e) {}
+      var form = stueck("form", "frueher-form"), zeilen = stueck("div", "frueher-zeilen"), felder = {}, naechste = ARCHIV_AB - 1;
+      form.noValidate = true;
+      function zahlFeld(name, wert, bis) {
+        var i = document.createElement("input"); i.type = "number"; i.inputMode = "numeric"; i.min = "0"; i.max = String(bis);
+        i.setAttribute("aria-label", name); i.placeholder = "0"; if (wert > 0) i.value = String(wert);
+        i.addEventListener("input", rechnen); return i;
+      }
+      function zeile(text, kinder) {
+        var z = stueck("div", "frueher-zeile"); z.appendChild(stueck("span", "", text));
+        kinder.forEach(function (k) { z.appendChild(typeof k === "string" ? stueck("small", "", k) : k); }); return z;
+      }
+      // Eine Zeile mehr, aelter als die letzte; was im Archiv steht, fehlt
+      function saisonDazu() {
+        while (im[saisonVonJahr(naechste)]) naechste--;
+        var j = naechste--; felder[j] = zahlFeld("Spiele in der Saison " + saisonVonJahr(j), +o[j], 400);
+        zeilen.appendChild(zeile(saisonVonJahr(j), [felder[j], "Spiele"]));
+        return felder[j];
+      }
+      var aelteste = Object.keys(o).filter(function (k) { return +k > 1950; }).map(Number).sort()[0] || ARCHIV_AB;
+      do saisonDazu(); while (Object.keys(felder).length < 3 || naechste >= aelteste);
+      var dSpiele = zahlFeld("Spiele in allen Saisons davor", o.davor && +o.davor[0], 9999), dSaisons = zahlFeld("Zahl der Saisons davor", o.davor && +o.davor[1], 60);
+      var mehr = stueck("button", "textknopf", "+ Noch eine Saison"); mehr.type = "button";
+      mehr.addEventListener("click", function () { saisonDazu().focus(); });
+      var summe = stueck("p", "meta frueher-summe"); summe.setAttribute("aria-live", "polite");
+      function lies() {
+        var neu = {}; Object.keys(felder).forEach(function (j) { var n = Math.min(400, Math.round(+felder[j].value || 0)); if (n > 0) neu[j] = n; });
+        var n = Math.min(9999, Math.round(+dSpiele.value || 0)), m = Math.min(60, Math.round(+dSaisons.value || 0));
+        if (n > 0) neu.davor = [n, m];
+        return neu;
+      }
+      function rechnen() {
+        var f = frueherAus(JSON.stringify(lies()), roh.je_saison);
+        summe.textContent = f ? "Nachgetragen: " + f.spiele + ". Mit dem Archiv sind das " + (f.spiele + (roh.gesamt || 0)) + " Spiele." : "Leere Felder zählen nicht.";
+      }
+      form.appendChild(zeilen); form.appendChild(mehr);
+      var d = zeile("Alles davor", [dSpiele, "Spiele in", dSaisons, "Saisons"]); d.classList.add("frueher-davor"); form.appendChild(d);
+      form.appendChild(summe);
+      var reihe = stueck("div", "zweit"), ab = stueck("button", "", "Abbrechen"), sp = stueck("button", "haupt", "Speichern");
+      ab.type = "button"; sp.type = "submit"; ab.addEventListener("click", ruhe); reihe.appendChild(ab); reihe.appendChild(sp); form.appendChild(reihe);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var neu = lies();
+        // Nur die Saisons, keine Spiele: lies() liesse die Angabe sonst still fallen
+        if (!neu.davor && +dSaisons.value > 0) { toast("Wie viele Spiele waren das davor?", "warn"); dSpiele.focus(); return; }
+        if (neu.davor && !neu.davor[1]) { toast("Wie viele Saisons waren das davor?", "warn"); dSaisons.focus(); return; }
+        schreiben("frueher", Object.keys(neu).length ? JSON.stringify(neu) : null); einstellungenSync();
+        zeigeStatistik(p);
+        var da = el("frueher"); if (da) da.scrollIntoView({ block: "center" });
+        toast(Object.keys(neu).length ? "Gespeichert, zählt ab jetzt mit ✓" : "Nichts mehr nachgetragen", "gut");
+      });
+      box.appendChild(form); rechnen();
+    }
+    ruhe();
+    return box;
+  }
+
+  // Extra "Sammelkarte": gezeichnet wird in extras.js. Laesst die Datei sich
+  // nicht laden, verschwindet die Karte wieder.
+  function sammelKarte(s, p) {
+    if (!istEigen(p.slug) || !s.gesamt || !extraAn("karte")) return null;
+    var box = statKarte("Deine Sammelkarte", "blau"); box.classList.add("sk-platz");
+    function fuellen(E) {
+      var d = E.kartenDaten({ name: p.name, s: s, saison: laufendeSaison(new Date(), daten.saison, p.spiele, s.je_saison),
+        abzeichen: funktion("abzeichen") ? abzeichenFuer(s).filter(function (a) { return a.da; }).length : null });
+      d.farbe = farbeFuer(p.slug); d.adresse = basis.replace(/^https?:\/\//, "").replace(/\/$/, "");
+      var k = E.sammelkarte(d, bildEigen(), document.querySelector(".marke .logo"));
+      box.appendChild(k.element);
+      var fuss = document.createElement("p"); fuss.className = "meta stat-fuss"; fuss.textContent = "Antippen dreht die Karte. " + d.stufeText; box.appendChild(fuss);
+      var t = document.createElement("button"); t.type = "button"; t.className = "knopf-zeichen stat-teilen";
+      t.appendChild(ikone("i-teilen")); t.appendChild(document.createTextNode("Karte als Bild teilen"));
+      t.addEventListener("click", function () { leinwandTeilen(k.beide(), "sammelkarte.png", "Meine Sammelkarte", t); });
+      box.appendChild(t);
+    }
+    if (window.Extras) fuellen(window.Extras);
+    else {
+      var sk = skelettKarte(420); box.appendChild(sk);
+      ladeExtras().then(function (E) { sk.remove(); fuellen(E); }).catch(function () { box.remove(); });
     }
     return box;
   }
@@ -5408,12 +5559,10 @@
 
   function zeigeStatistik(p) {
     var ziel = el("statistik"); ziel.innerHTML = "";
-    var s = p.statistik; if (!s) return;
-    var h = document.createElement("h3"); h.className = "abschnitt"; h.textContent = "Statistik";
-    // Seit wann gezaehlt wird, stand dreimal auf der Seite: hier, an der
-    // Kachel "Insgesamt" und im Fuss. Jetzt nur noch an der Zahl, zu der
-    // es gehoert.
-    var hs2 = document.createElement("small"); hs2.textContent = "aus dem Archiv"; h.appendChild(hs2); ziel.appendChild(h);
+    var s = statistikVon(p); if (!s) return;
+    // Seit wann gezaehlt wird, steht nur an der Kachel "Insgesamt". Die
+    // Ueberschrift "Statistik aus dem Archiv" stand bis Fassung 364 ein
+    // drittes Mal unter der im Kopf.
     saisonziel(p, ziel);
     // Saison-Rueckblick (Fassung 323) - fuer sich selbst, und fuer den
     // Betreiber auch bei den Kollegen.
@@ -5440,7 +5589,7 @@
     var lauf = laufendeSaison(new Date(), daten.saison, p.spiele, s.je_saison);
     [["in 7 Tagen", inSieben, "aus deinem Plan"],
      ["Saison " + (lauf || ""), saisonZahl(s, lauf), lauf === daten.saison ? saisonWoher : "abgeschlossen"],
-     ["Insgesamt", s.gesamt, seitText(s.erste)],
+     ["Insgesamt", s.gesamt, s.frueher ? "davon " + s.frueher.spiele + " nachgetragen" : seitText(s.erste)],
      anzahl.partner != null
        ? ["Kollegen", anzahl.partner, "im Gespann gehabt"]
        : ["Ligen", (s.ligen || []).length, "im Archiv"]
@@ -5459,8 +5608,8 @@
     hochzaehlen(zahlen);
     // [id, Ueberschrift, Name in der Sprungleiste, Karten]
     var abschnitte = [
-      ["ueberblick", "Überblick", "Überblick", [rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p)]],
-      ["saison", "Deine Saison", "Saison", [waermeKarte(s, p), strichKarte(s, monatsKarte(s)), saisonsKarte(s)]],
+      ["ueberblick", "Überblick", "Überblick", [sammelKarte(s, p), rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p)]],
+      ["saison", "Deine Saison", "Saison", [waermeKarte(s, p), strichKarte(s, monatsKarte(s)), saisonsKarte(s), frueherKarte(p)]],
       ["besten", "Ligen, Hallen, Kollegen", "Bestenliste", [bestenKarte(s)]],
       ["zeiten", "Zeiten", "Zeiten", [zeitenKarte(s)]]
     ].map(function (a) { return [a[0], a[1], a[2], a[3].filter(Boolean)]; }).filter(function (a) { return a[3].length; });
@@ -5486,8 +5635,9 @@
   // Seit Fassung 322 mit Rollenstreifen und Saisonverlauf - dieselben
   // Bausteine wie die Statistikseite, damit Bild und Seite gleich erzaehlen.
   function rueckblickBild(p, knopf, saison) {
-    var s = p.statistik, c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+    var s = statistikVon(p), c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
     saison = saison || laufendeSaison(new Date(), daten.saison, p.spiele, s && s.je_saison);
+    var je = saisonDetail(s, saison);
     var x = c.getContext("2d");
     var g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, "#0c0d10"); g.addColorStop(1, "#33353d");
     x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
@@ -5504,8 +5654,8 @@
     }
     function ueberschrift(y, text) { x.fillStyle = "rgba(255,255,255,.7)"; x.font = "700 26px " + schrift; x.fillText(text, 80, y); }
     kachel(80, 300, saisonZahl(s, saison), saison === daten.saison ? "Spiele diese Saison" : "Spiele " + saison);
-    kachel(560, 300, s.gesamt, "Spiele im Archiv");
-    var r = s.rollen || {}, teile = [["HSR", "#ff6b74"], ["LSR", "#5fd0d0"], ["SR", "#6ea3ff"]]
+    kachel(560, 300, s.gesamt, "Spiele insgesamt");
+    var r = je.rollen, teile = [["HSR", "#ff6b74"], ["LSR", "#5fd0d0"], ["SR", "#6ea3ff"]]
       .map(function (t) { return { k: t[0], f: t[1], n: r[t[0]] || 0 }; }).filter(function (t) { return t.n; });
     var summe = teile.reduce(function (a, t) { return a + t.n; }, 0);
     if (summe) {
@@ -5523,7 +5673,7 @@
         x.fillStyle = "#fff"; x.fillText(text, tx + 26, 637); tx += x.measureText(text).width + 64;
       });
     }
-    var mo = s.monate || [];
+    var mo = je.monate;
     if (mo.some(function (n) { return n; })) {
       ueberschrift(720, "SPIELE JE MONAT");
       var folge = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], KURZ = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -5542,18 +5692,22 @@
       x.fillStyle = "rgba(255,255,255,.7)"; x.font = "600 26px " + schrift; x.fillText(titel, 80, y);
       x.fillStyle = "#fff"; x.font = "800 38px " + schrift; x.fillText(wert, 80, y + 46);
     }
-    if (s.hallen && s.hallen[0]) zeile(1035, "MEISTE HALLE", s.hallen[0][0] + " · " + s.hallen[0][1] + "×");
-    if (s.ligen && s.ligen[0]) zeile(1130, "MEISTE LIGA", s.ligen[0][0] + " · " + s.ligen[0][1] + "×");
-    if (s.partner && s.partner[0]) zeile(1225, "MEISTER GESPANNPARTNER", String(s.partner[0][0]).split(",").reverse().join(" ").trim() + " · " + s.partner[0][1] + "×");
+    if (je.hallen[0]) zeile(1035, "MEISTE HALLE", je.hallen[0][0] + " · " + je.hallen[0][1] + "×");
+    if (je.ligen[0]) zeile(1130, "MEISTE LIGA", je.ligen[0][0] + " · " + je.ligen[0][1] + "×");
+    if (je.partner[0]) zeile(1225, "MEISTER GESPANNPARTNER", String(je.partner[0][0]).split(",").reverse().join(" ").trim() + " · " + je.partner[0][1] + "×");
     x.fillStyle = "rgba(255,255,255,.55)"; x.font = "500 24px " + schrift; x.fillText(basis.replace(/^https?:\/\//, ""), 80, 1320);
+    leinwandTeilen(c, "meine-saison.png", "Meine Saison", knopf);
+  }
+  // Teilen, wo das Geraet es kann; sonst steht das Bild unter dem Knopf
+  function leinwandTeilen(c, dateiname, titel, knopf) {
     c.toBlob(function (blob) {
       if (!blob) { toast("Bild konnte nicht erzeugt werden.", "warn"); return; }
-      var datei = new File([blob], "meine-saison.png", { type: "image/png" });
+      var datei = new File([blob], dateiname, { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [datei] })) {
-        navigator.share({ files: [datei], title: "Meine Saison" }).catch(function () {});
+        navigator.share({ files: [datei], title: titel }).catch(function () {});
       } else {
         var alt = knopf.parentNode.querySelector(".rueckblick-bild"); if (alt) alt.remove();
-        var img = document.createElement("img"); img.className = "rueckblick-bild"; img.src = URL.createObjectURL(blob); img.alt = "Saison-Rückblick";
+        var img = document.createElement("img"); img.className = "rueckblick-bild"; img.src = URL.createObjectURL(blob); img.alt = titel;
         knopf.parentNode.appendChild(img);
         toast("Bild erzeugt, lange drücken zum Sichern.", "gut");
       }
@@ -6937,6 +7091,17 @@
     (s.je_saison || []).forEach(function (z) { if (z[0] === saison) n = z[1]; });
     return n;
   }
+  // Rollen, Ligen, Hallen, Gespann und Monate einer einzelnen Saison. Seit
+  // Fassung 365 zaehlen s.rollen, s.hallen und s.ligen ueber alle Saisons
+  // (sonst waeren am 1. Juli die Abzeichen weg); fuer den Rueckblick stehen
+  // die einzelnen daneben. Kommt die Datei noch vom Lauf davor, gelten die
+  // alten Felder - da waren sie die der laufenden Saison.
+  function saisonDetail(s, saison) {
+    s = s || {};
+    var d = (s.saisons || {})[saison || (daten && daten.saison)] || { rollen: s.rollen, ligen: s.ligen, hallen: s.hallen,
+      partner: s.partner, anzahl: s.anzahl, monate: s.monate_saison || s.monate };
+    return { rollen: d.rollen || {}, ligen: d.ligen || [], hallen: d.hallen || [], partner: d.partner || [], anzahl: d.anzahl || {}, monate: d.monate || [] };
+  }
   // Vergleichen laesst sich nur mit einer Saison, die im Archiv steht. Es
   // beginnt mit 2026/27: die Null der Saison davor heisst dort "wissen wir
   // nicht", und bis Fassung 363 las jeder "mehr als Vorsaison".
@@ -7311,7 +7476,7 @@
       var ich = wer ? s.besetzung.filter(function (b) { return b.slug === wer; })[0] : null;
       zl.appendChild(rolleBadge(ich ? ich.rolle : (s.system >= 3 ? s.system + "er" : "2er")));
       var tx = document.createElement("span"); tx.className = "text"; var b1 = document.createElement("b"); b1.textContent = (s.liga ? s.liga + ": " : "") + s.paarung; tx.appendChild(b1);
-      if (kommt) { var km = document.createElement("span"); km.className = "archiv-kommt"; km.textContent = "kommt"; b1.appendChild(km); }
+      if (kommt) { var km = document.createElement("span"); km.className = "archiv-kommt"; km.textContent = "kommt"; b1.appendChild(document.createTextNode(" ")); b1.appendChild(km); }
       var mit = s.besetzung.filter(function (b) { return b.slug !== wer; }).map(function (b) { return b.name.split(",")[0]; }).join(", ");
       var sm = document.createElement("small"); sm.textContent = (s.halle || "Halle unbekannt") + (mit ? " · " + mit : "") + (s.manuell ? " · vom Betreiber" : ""); tx.appendChild(sm); zl.appendChild(tx);
       if (alsTicket) {
@@ -8660,8 +8825,8 @@
   var R_ARTEN = [
     { k: "2", t: "Kleine Strafe", e: [2] },
     { k: "2+2", t: "Doppelte kleine", e: [2, 2] },
-    { k: "5", t: "Grosse Strafe", e: [5] },
-    { k: "5+SPD", t: "Grosse mit Spieldauer", e: [5], mit: true },
+    { k: "5", t: "Große Strafe", e: [5] },
+    { k: "5+SPD", t: "Große mit Spieldauer", e: [5], mit: true },
     { k: "MS", t: "Matchstrafe", e: [5], mit: true },
     { k: "SPD", t: "Spieldauer", e: [] },
     { k: "10", t: "Disziplinar", e: [] }
@@ -8744,7 +8909,7 @@
 
       var lauf = document.createElement("div"); lauf.className = "rechner-lauf";
       var lt = document.createElement("span"); lt.textContent = "läuft schon"; lauf.appendChild(lt);
-      [["2", "Kleine Strafe, laeuft schon"], ["5", "Grosse Strafe, laeuft schon"]].forEach(function (p) {
+      [["2", "Kleine Strafe, läuft schon"], ["5", "Große Strafe, läuft schon"]].forEach(function (p) {
         var b = document.createElement("button"); b.type = "button";
         b.className = "chip " + strafFarbe(p[0]);
         b.textContent = "+ " + p[0]; b.title = p[1];
@@ -8885,10 +9050,10 @@
       }
       if ((e.a.klein && e.b.gross) || (e.b.klein && e.a.gross)) {
         saetze.push("In den letzten fünf Minuten und in der Verlängerung wird die Differenz aus Kleiner und "
-          + "Grosser Strafe sofort als Grosse Strafe über drei oder eine Minute angesagt (Regel 19.3).");
+          + "Großer Strafe sofort als Große Strafe über drei oder eine Minute angesagt (Regel 19.3).");
       }
       if (rechner.a.concat(rechner.b).some(function (k) { return rArt(k).mit; })) {
-        saetze.push("Bei Matchstrafe und Grosser Strafe mit Spieldauer sitzt ein Mitspieler die fünf Minuten ab.");
+        saetze.push("Bei Matchstrafe und Großer Strafe mit Spieldauer sitzt ein Mitspieler die fünf Minuten ab.");
       }
       if (rechner.a.concat(rechner.b).some(function (k) { return k === "SPD" || k === "10"; })) {
         saetze.push("Spieldauer und Disziplinarstrafe stehen nicht auf der Strafzeituhr, die Mannschaft ist "
@@ -8899,7 +9064,7 @@
       // Anzahl.
       if (e.laufA.concat(e.laufB).some(function (x) { return x.p.k === "2"; })) {
         saetze.push("Fällt in Unterzahl ein Tor, endet die zuerst angezeigte laufende Kleine Strafe der "
-          + "bestraften Mannschaft (Regel 18.4). Grosse, Match- und Disziplinarstrafen laufen weiter.");
+          + "bestraften Mannschaft (Regel 18.4). Große, Match- und Disziplinarstrafen laufen weiter.");
       }
       saetze.forEach(function (t) {
         var p2 = document.createElement("small"); p2.className = "zeiten-hinweis"; p2.textContent = t;
@@ -8945,7 +9110,7 @@
       hole("strafen.json").then(function (d) { regelnDaten = d; if (!el("rechner").classList.contains("versteckt")) zeigeRechner(); }).catch(function () {});
     }
     ziel.appendChild(strafrechnerKarte());
-    ziel.appendChild(hinweisKarte("Gerechnet nach Regel 19.4: erst so viele Grosse Strafen streichen wie möglich, dann die Kleinen. Auf dem Eis bleiben nie weniger als drei Feldspieler."));
+    ziel.appendChild(hinweisKarte("Gerechnet nach Regel 19.4: erst so viele Große Strafen streichen wie möglich, dann die Kleinen. Auf dem Eis bleiben nie weniger als drei Feldspieler."));
     var zu = document.createElement("p"); zu.className = "meta";
     var a = document.createElement("a"); a.href = "#regeln"; a.textContent = "Zur Strafentabelle ›";
     zu.appendChild(a); ziel.appendChild(zu);
@@ -9225,7 +9390,8 @@
       spalten.forEach(function (sp) {
         var z = document.createElement("span");
         z.className = "matrix-spalte " + strafFarbe(sp.code) + (regelArt === sp.code ? " aktiv" : "");
-        z.textContent = sp.code; z.title = sp.name;
+        // "5+SPD" darf hinter dem Plus umbrechen, sonst stand "5+SP" ueber "D"
+        z.textContent = sp.code.replace("+S", "+" + String.fromCharCode(8203) + "S"); z.title = sp.name;
         kopf.appendChild(z);
       });
       karte.appendChild(kopf);
@@ -9239,7 +9405,8 @@
           zeile.appendChild(hzk);
         }
         var name = document.createElement("span"); name.className = "matrix-name";
-        var b = document.createElement("b"); b.textContent = r.name; name.appendChild(b);
+        // Nicht jeder Browser trennt deutsche Woerter selbst: "Spielverzögerun|g"
+        var b = document.createElement("b"); b.textContent = r.name.replace("verzögerung", String.fromCharCode(173) + "verzögerung"); name.appendChild(b);
         if (r.info) { var sm = document.createElement("small"); sm.textContent = r.info; name.appendChild(sm); }
         zeile.appendChild(name);
         spalten.forEach(function (sp) {
@@ -9307,7 +9474,7 @@
 
     // Legende
     var legende = document.createElement("div"); legende.className = "karte regel-karte";
-    var lh = document.createElement("h4"); lh.textContent = "Was die Kürzel heissen"; lh.style.margin = "0 0 6px"; legende.appendChild(lh);
+    var lh = document.createElement("h4"); lh.textContent = "Was die Kürzel heißen"; lh.style.margin = "0 0 6px"; legende.appendChild(lh);
     spalten.forEach(function (sp) {
       var d = document.createElement("div"); d.className = "legende-zeile";
       var s2 = document.createElement("span"); s2.className = "strafmarke " + strafFarbe(sp.code); s2.textContent = sp.code;
@@ -9319,7 +9486,7 @@
     ziel.appendChild(hinweisKarte(regelnDaten._hinweis));
   }
   function hinweisKarte(text) {
-    var p = document.createElement("p"); p.className = "meta"; p.style.margin = "12px 4px"; p.textContent = text;
+    var p = document.createElement("p"); p.className = "meta"; p.style.margin = "12px 0"; p.textContent = text;
     return p;
   }
 
@@ -10355,6 +10522,7 @@
     ["tuer", "Kabinentür", "Auf der Spielseite steht das Gespann auf Klebeband an der Tür der Schiedsrichterkabine", null, "auf jeder Spielseite"],
     ["striche", "Strichliste", "Die Spiele dieser Saison stehen Monat für Monat als Kreidestriche an der Tafel", "statistik", "unter Mehr → Statistik"],
     ["bogen", "Spielbogen", "Dein Saison-Rückblick ist ein ausgefüllter Spielberichtsbogen, mit Ergebnis je Drittel, Aufstellung und Strafen", "statistik", "unter Mehr → Statistik → Saison-Rückblick"],
+    ["karte", "Sammelkarte", "Du als Eishockeykarte: vorn dein Bild auf dem gestreiften Trikot, hinten deine Zahlen Saison für Saison, antippen dreht sie um", "statistik", "unter Mehr → Statistik"],
     // Der sechste Wert: nur fuer Admins, die anderen haben die Seite nicht
     ["geschrieben", "„Angeschrieben am …“", "„Wer fehlt noch?“ merkt sich, wem du wann geschrieben hast, und stellt die anderen nach oben", null, "unter Admin → Wer fehlt noch?", true]
   ];
@@ -10431,7 +10599,8 @@
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
     "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-geschrieben"];
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
+    "frueher"];
   function sicherungBauen() {
     var app = {};
     SICHER_SCHLUESSEL.forEach(function (k) { var w = lesen(k); if (w !== null && w !== undefined) app[k] = w; });
@@ -10581,7 +10750,9 @@
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
     "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
     "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
-    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-geschrieben",
+    "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
+    // Spiele frueherer Saisons, selbst nachgetragen (Fassung 365)
+    "frueher",
     // Admin -> "Wer fehlt noch?": wem man schon geschrieben hat
     "angeschrieben",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
@@ -12266,6 +12437,7 @@
       aendZerlegen: aendZerlegen, aendArt: aendArt, tourAngebote: tourAngebote,
       titelDoppelt: titelDoppelt, einrichtungSichtbar: einrichtungSichtbar, ligaKurz: ligaKurz, pausenLage: pausenLage,
       laufendeSaison: laufendeSaison, saisonAuswahl: saisonAuswahl, saisonZahl: saisonZahl, vorsaisonBisHeute: vorsaisonBisHeute,
+      saisonDetail: saisonDetail, saisonVonJahr: saisonVonJahr, frueherAus: frueherAus, abzeichenFuer: abzeichenFuer,
       naechstesEigenes: naechstesEigenes, saisonKennung: saisonKennung, regelnFuerSpiel: regelnFuerSpiel, wocheDaten: wocheDaten, grussText: grussText, gemeinsamGepfiffen: gemeinsamGepfiffen, autoText: autoText, kalenderwoche: kalenderwoche, mitText: mitText, gunzip: gunzip, markeAus: markeAus, adresseMit: adresseMit, schluesselSetzen: schluesselSetzen, feedMarke: feedMarke
     }
   };

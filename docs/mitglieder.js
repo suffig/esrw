@@ -96,6 +96,8 @@ window.Mitglieder = (function () {
   // andere. Hier faellt er heraus, und das Feld gilt als leer.
   // Zahlen fuer Augen und Felder mit Komma: "60,4 km", nicht "60.4 km".
   // Zurueck liest zahl() beides - die Felder duerfen das Komma tragen.
+  // Ein Satz je Kilometer, immer mit zwei Stellen: 0,30 statt 0.3
+  function satzText(n) { return isFinite(+n) ? (Math.round(+n * 100) === +n * 100 ? (+n).toFixed(2) : String(n)).replace(".", ",") : String(n); }
   function dezimal(n) { return n == null || n === "" ? "" : String(n).replace(".", ","); }
 
   function zahlAbNull(s) {
@@ -1590,10 +1592,10 @@ window.Mitglieder = (function () {
     ]);
     modell.value = p.km_modell || "einfach";
     var satzEinfach = h("input", { type: "text", inputmode: "decimal",
-      value: p.satz_einfach != null ? p.satz_einfach : (kmStd.satz_einfach || 0.38) });
+      value: satzText(p.satz_einfach != null ? p.satz_einfach : (kmStd.satz_einfach || 0.38)) });
     var obmann = h("input", { type: "email", placeholder: "obmann@…", value: p.obmann_email || "", autocomplete: "off" });
     var satzHinrueck = h("input", { type: "text", inputmode: "decimal",
-      value: p.satz_hinrueck != null ? p.satz_hinrueck : (kmStd.satz_hinrueck || 0.30) });
+      value: satzText(p.satz_hinrueck != null ? p.satz_hinrueck : (kmStd.satz_hinrueck || 0.30)) });
 
     var speichernKnopf = h("button", { type: "submit", class: "mg-haupt", text: "Speichern" });
     var form = h("form", { class: "mg-form", onsubmit: function (e) {
@@ -2749,9 +2751,12 @@ window.Mitglieder = (function () {
   // Nur einer zur Zeit: rechnungenLaden() laeuft von mehreren Stellen
   // fast gleichzeitig los, und jeder Aufruf reichte dieselbe wartende
   // Rechnung ein - sie stand danach zwei-, dreimal in der Liste.
-  var nachreichenLaeuft = null;
+  // Eigener Name: bis Fassung 364 hiess der Merker wie der von nachreichen().
+  // Kam beides zugleich dran (wieder Netz, Aenderungen und Rechnungen
+  // warten), bekam der Aufrufer hier ein "true" statt eines Promise.
+  var rechnungenReichenNach = null;
   function rechnungenNachreichen() {
-    if (nachreichenLaeuft) return nachreichenLaeuft;
+    if (rechnungenReichenNach) return rechnungenReichenNach;
     var w = lokalLesen("mg_rechnungen_warten", []) || [];
     if (!w.length || !sb || !session) return Promise.resolve(0);
     var n = 0;
@@ -2761,7 +2766,7 @@ window.Mitglieder = (function () {
       });
       lokalSchreiben("mg_rechnungen_warten", rest);
     }
-    nachreichenLaeuft = w.reduce(function (p, zeile) {
+    rechnungenReichenNach = w.reduce(function (p, zeile) {
       return p.then(function () {
         // Kam das erste Einfuegen doch an und nur die Antwort nicht
         // zurueck, stuende die Rechnung sonst doppelt da. Erst nachsehen.
@@ -2778,8 +2783,8 @@ window.Mitglieder = (function () {
     }, Promise.resolve()).then(function () {
       if (n) kurzMeldung(n + (n === 1 ? " Rechnung nachgetragen ✓" : " Rechnungen nachgetragen ✓"), "gut");
       return n;
-    }, function () { return n; }).then(function (x) { nachreichenLaeuft = null; return x; });
-    return nachreichenLaeuft;
+    }, function () { return n; }).then(function (x) { rechnungenReichenNach = null; return x; });
+    return rechnungenReichenNach;
   }
   function rechnungenLaden() {
     // Ein Fehlschlag merkt sich die leere Liste nur kurz. Bis Fassung 351
@@ -8833,6 +8838,9 @@ window.Mitglieder = (function () {
       inhalt.appendChild(liste);
 
       var von = h("input", { type: "date", min: heute }), bis = h("input", { type: "date", min: heute });
+      // "bis" faengt bei "von" an: der Kalender springt sonst auf heute, und
+      // wer den Urlaub im Maerz eintraegt, blaettert zweimal
+      von.addEventListener("change", function () { bis.min = von.value || heute; if (bis.value && bis.value < von.value) bis.value = von.value; });
       var art = h("select", { class: "mg-select" }, [h("option", { value: "nein", text: "kann nicht" }), h("option", { value: "gern", text: "hätte gern ein Spiel" }), h("option", { value: "", text: "wieder frei" })]);
       inhalt.appendChild(h("div", { class: "melde karte" }, [h("div", { class: "mg-form" }, [
         h("h4", { text: "Zeitraum eintragen" }),
@@ -8889,6 +8897,16 @@ window.Mitglieder = (function () {
     return box;
   }
 
+  // Enter im Feld tippt den Knopf der Karte an. Ohne das schloss "Fertig"
+  // nur die Tastatur, und die neue Adresse war nicht abgeschickt.
+  function enterTippt(feld) {
+    feld.setAttribute("enterkeyhint", "done");
+    feld.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault(); var k = feld.closest(".karte"), b = k && k.querySelector("button.haupt"); if (b) b.click();
+    });
+    return feld;
+  }
   function sperreZeile(tag, status, spiele) {
     var d = new Date(tag + "T12:00:00");
     var knoepfe = h("div", { class: "mg-untertabs", style: "margin:0" });
@@ -8901,7 +8919,7 @@ window.Mitglieder = (function () {
     var konflikt = status === "nein" && spiele > 0;
     return h("div", { class: "sperre" }, [
       h("span", {}, [datumLang(d),
-        spiele ? h("small", { class: "meta", text: " · " + spiele + (spiele === 1 ? " Spiel" : " Spiele") }) : null,
+        spiele ? h("small", { class: "meta", text: spiele + (spiele === 1 ? " Spiel" : " Spiele") }) : null,
         konflikt ? h("small", { class: "achtung", style: "display:block;margin-top:4px", text: "Du bist an dem Tag eingeteilt. Die Abmeldung läuft über den Obmann, hier landet nur der Hinweis für Kollegen." }) : null]),
       knoepfe
     ]);
@@ -8939,7 +8957,7 @@ window.Mitglieder = (function () {
     inhalt.appendChild(h("div", { class: "melde karte" }, [
       h("h4", { text: "E-Mail-Adresse ändern" }),
       h("p", { text: "Aktuell: " + session.user.email + ". Nach dem Ändern kommt an beide Adressen eine Bestätigungsmail; erst wenn beide Links angetippt sind, gilt die neue." }),
-      h("div", { class: "mg-form" }, [neueMail]),
+      h("div", { class: "mg-form" }, [enterTippt(neueMail)]),
       h("button", { type: "button", class: "haupt", text: "Adresse ändern", onclick: function () {
         var m = neueMail.value.trim(); if (!m || m.indexOf("@") < 1) { meldung("Bitte eine gültige Adresse.", "warn"); return; }
         sb.auth.updateUser({ email: m }).then(function (r) { if (r.error) meldung(fehlerText(r.error), "warn"); else { neueMail.value = ""; meldung("Bestätigungsmails sind unterwegs, bitte beide Links antippen.", "gut"); } });
@@ -8948,7 +8966,7 @@ window.Mitglieder = (function () {
     var pw = h("input", { type: "password", placeholder: "Neues Passwort (mind. 8 Zeichen)", autocomplete: "new-password", minlength: "8" });
     inhalt.appendChild(h("div", { class: "melde karte" }, [
       h("h4", { text: "Passwort ändern" }),
-      h("div", { class: "mg-form" }, [pw]),
+      h("div", { class: "mg-form" }, [enterTippt(pw)]),
       h("button", { type: "button", class: "haupt", text: "Passwort ändern", onclick: function () {
         if (pw.value.length < 8) { meldung("Mindestens 8 Zeichen.", "warn"); return; }
         sb.auth.updateUser({ password: pw.value }).then(function (r) { if (r.error) meldung(fehlerText(r.error), "warn"); else { pw.value = ""; kurzMeldung("Passwort geändert ✓", "gut"); } });
@@ -9724,10 +9742,10 @@ window.Mitglieder = (function () {
     karte.appendChild(liste);
     inhalt.appendChild(karte);
 
-    if (fn("mitfahren")) inhalt.appendChild(h("p", { class: "meta mg-fuss" }, [
+    if (fn("mitfahren")) inhalt.appendChild(h("p", { class: "meta mg-fuss mit-verweis" }, [
       "Deine eigene Nummer und Anschrift stehen im Profil. ",
       h("button", { type: "button", class: "textknopf", text: "Profil öffnen", onclick: function () { zeigeReiter("profil"); } })]));
-    if (istAdminAn()) inhalt.appendChild(h("p", { class: "meta mg-fuss" }, [
+    if (istAdminAn()) inhalt.appendChild(h("p", { class: "meta mg-fuss mit-verweis" }, [
       "Ändern kann die Liste nur der Betreiber. ",
       h("button", { type: "button", class: "textknopf", text: "Liste pflegen",
         onclick: function () { adminBereich = "telefon"; zeigeReiter("admin"); } })]));

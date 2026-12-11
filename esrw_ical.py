@@ -1187,7 +1187,14 @@ def statistik_aus_historie(historie, stand, kennungen=None):
                 "monate": Counter(), "stunden": Counter(), "tage": Counter(),
                 "systeme": Counter(), "vorsaison_bis_heute": 0, "wochen": Counter(),
                 "monate_jetzt": Counter(), "monate_vor": Counter(),
+                "wochen_alle": Counter(), "saisons": {},
                 "_gesehen": set()})
+            # Dieselben Zaehler noch einmal je Saison (Fassung 365): der
+            # Saison-Rueckblick erzaehlt von einer Saison, die Abzeichen
+            # von allen.
+            js = s["saisons"].setdefault(saison, {
+                "rollen": Counter(), "ligen": Counter(), "hallen": Counter(),
+                "partner": Counter(), "monate": Counter()})
             # Dasselbe Spiel aus zwei Quellen zaehlt einmal. Die Liste
             # unten bekommt trotzdem beide Zeilen: welche davon gilt,
             # entscheidet die App beim Zusammenfuehren ueber die
@@ -1214,6 +1221,8 @@ def statistik_aus_historie(historie, stand, kennungen=None):
                 # Anstosszeiten, Tage mit zwei Spielen, Spielsystem und
                 # der Vergleich mit der Vorsaison am selben Saisontag.
                 s["monate"][beginn.month] += 1
+                js["monate"][beginn.month] += 1
+                s["wochen_alle"][beginn.date() - timedelta(days=beginn.weekday())] += 1
                 s["stunden"][beginn.hour] += 1
                 s["tage"][beginn.date().isoformat()] += 1
                 s["systeme"][len(paare)] += 1
@@ -1224,7 +1233,23 @@ def statistik_aus_historie(historie, stand, kennungen=None):
                     k2 = personen_schluessel(anderer)
                     if k2 and k2 != schluessel:
                         s["partner"][k2] += 1
+                        js["partner"][k2] += 1
                         s["partner_namen"].setdefault(k2, anderer)
+                # Ueber alle Saisons. Bis Fassung 364 stand das unter der
+                # Abfrage auf die laufende Saison: am 1. Juli waeren
+                # "Stammgast" und "Dirigent" wieder weg gewesen, und hundert
+                # Spiele als HSR haette es in einer Saison gebraucht.
+                for z in (s, js):
+                    z["rollen"][rolle] += 1
+                    if eintrag.get("liga"):
+                        z["ligen"][eintrag["liga"]] += 1
+                    if eintrag.get("halle"):
+                        z["hallen"][eintrag["halle"]] += 1
+                tag = beginn.date().isoformat()
+                if s["erste"] is None or tag < s["erste"]:
+                    s["erste"] = tag
+                if s["letzte"] is None or tag > s["letzte"]:
+                    s["letzte"] = tag
             # Fuer die Saisonlisten auf der Webseite - esrw.de zeigt nur
             # wenige Tage zurueck, das Archiv alle Saisons.
             if saison != jetzt_saison:
@@ -1241,18 +1266,6 @@ def statistik_aus_historie(historie, stand, kennungen=None):
                 # laufen Zahl und Liste wieder auseinander.
                 "id": kennung,
             })
-            if doppelt:
-                continue
-            s["rollen"][rolle] += 1
-            if eintrag.get("liga"):
-                s["ligen"][eintrag["liga"]] += 1
-            if eintrag.get("halle"):
-                s["hallen"][eintrag["halle"]] += 1
-            tag = beginn.date().isoformat()
-            if s["erste"] is None or tag < s["erste"]:
-                s["erste"] = tag
-            if s["letzte"] is None or tag > s["letzte"]:
-                s["letzte"] = tag
     return werte, jetzt_saison
 
 
@@ -3315,6 +3328,16 @@ def main():
             "hallen_alle": s["hallen"].most_common(),
             # Alle Ligen, fuer die Abzeichen (Fassung 323)
             "ligen_alle": s["ligen"].most_common(),
+            # Fassung 365: die vollste Woche ueberhaupt - "wochen" kennt nur
+            # die laufende Saison - und jede Saison fuer sich
+            "woche_max": max(s["wochen_alle"].values(), default=0),
+            "saisons": {k: {
+                "rollen": dict(j["rollen"]),
+                "ligen": j["ligen"].most_common(3), "hallen": j["hallen"].most_common(3),
+                "partner": [(name_von.get(x, s["partner_namen"].get(x, x)), n) for x, n in j["partner"].most_common(3)],
+                "anzahl": {"ligen": len(j["ligen"]), "hallen": len(j["hallen"]), "partner": len(j["partner"])},
+                "monate": [j["monate"].get(m, 0) for m in range(1, 13)],
+            } for k, j in sorted(s["saisons"].items())},
         }
 
     # Die Statistik je Person liegt seit Fassung 322 in der Datenbank

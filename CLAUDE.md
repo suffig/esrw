@@ -220,6 +220,16 @@ Fensterbreite.
   ```bash
   grep -oE "^  function [A-Za-z0-9_]+" docs/mitglieder.js | sort | uniq -d   # ebenso app.js, admin.js, portal.js
   ```
+
+  Für Variablen gilt dasselbe: `nachreichenLaeuft` merkte bis Fassung 364
+  zwei Abläufe zugleich, und nach einem Funkloch blieb die Rechnungsliste
+  leer. Seit 365 sucht `test_doppelte_namen` in `test_esrw.py` nach beidem.
+* **`background` als Kurzform löscht `background-image`.** Spätere Regeln
+  setzten so die Farbe der Auswahlfelder und nahmen den gezeichneten Pfeil
+  mit – über zwanzig Felder sahen bis Fassung 364 aus wie Textfelder. Wer
+  nur die Farbe meint, schreibt `background-color`. Ebenso `display`: eine
+  Tippflächen-Regel mit `display:flex` holte eine ausgeblendete Überschrift
+  auf der Spielseite zurück.
 * **Zugriffsregeln fragt man die Datenbank, nicht den Text.**
   `tests/test_zugriff.py` (Workflow `zugriffsregeln.yml`, seit Fassung
   359) spielt `schema.sql` in eine Wegwerf-Postgres und fragt als
@@ -303,6 +313,13 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   bleibt alles beim `DATEN_SCHLUESSEL`. Die Statistik je Person steht in
   `statistik_person` (v64), nicht mehr in `daten.json`, sobald der
   Workflow dort schreiben kann.
+* Rollen, Ligen, Hallen, `erste` und `letzte` in der Statistik zählen seit
+  Fassung 365 **über alle Saisons**, sonst verschwänden Abzeichen am 1. Juli.
+  Was nur eine Saison meint (Saison-Rückblick, Sammelkarte), nimmt
+  `saisons["2026/27"]` über `saisonDetail()`. Die eigene Statistik holt man
+  mit `statistikVon(p)`, nie mit `p.statistik`: nur dort steckt, was jemand
+  unter „Früher gepfiffen“ nachgetragen hat (Einstellung `frueher`, Saisons
+  vor `ARCHIV_AB`). Andere sehen davon nichts.
 * `sicherung_probe.py` spielt sonntags die neueste Sicherung in eine
   Wegwerf-Postgres ein (Workflow `sicherung-probe.yml`). Wer eine Tabelle
   mit Supabase-Eigenem anlegt, das die Platzhalter dort nicht kennen,

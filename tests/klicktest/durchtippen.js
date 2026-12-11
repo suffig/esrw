@@ -92,6 +92,13 @@
       }
       fund("abgeschnitten: " + name(e) + " endet bei " + Math.round(r.right) + " px");
     });
+    // Der Knopf passt, seine Beschriftung nicht: "Abmelden" stand bis
+    // Fassung 364 zu viert in einer Reihe und war abgeschnitten
+    [].forEach.call(doc.querySelectorAll("button, a.knopf, a.mg-neben, a.mg-haupt"), function (e) {
+      if (!e.offsetParent || !e.textContent.trim() || e.clientWidth < 2) return;
+      if (w.getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 2)
+        fund("Beschriftung abgeschnitten: " + name(e) + " braucht " + e.scrollWidth + " von " + e.clientWidth + " px");
+    });
   }
 
   async function nachfrage() {

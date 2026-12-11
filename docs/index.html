@@ -6104,6 +6104,138 @@
   @media (max-width: 360px) { .bogen-roll { padding-left:6px; padding-right:8px; } .bogen { padding-left:10px; padding-right:10px; } }
   @media (prefers-reduced-motion: no-preference) { .bogen { animation:bogen-rein .32s cubic-bezier(.2,.8,.2,1) both; } }
   @keyframes bogen-rein { from { transform:translateY(26px); opacity:0; } }
+
+  /* ===== Fassung 365: frueher gepfiffen, Sammelkarte, Abstaende ===== */
+
+  /* Fruehere Saisons: blass, weil selbst eingetragen und nicht aus dem Archiv */
+  .stat-saeule.selbst i { opacity:.32; }
+  .frueher > .meta { margin:0; line-height:1.45; }
+  .frueher-auf { display:block; width:100%; min-height:44px; margin-top:12px; padding:0 14px; border:0; border-radius:var(--radius-klein);
+    background:var(--akzent-hell); color:var(--akzent); font:inherit; font-weight:800; cursor:pointer; }
+  .frueher-zeile { display:grid; grid-template-columns:minmax(0, 1fr) 6em 3.4em; align-items:center; gap:10px; min-height:56px; border-top:1px solid var(--linie); }
+  .frueher-zeilen > .frueher-zeile:first-child { border-top:0; }
+  .frueher-zeile > span { font-weight:700; } .frueher-zeile small { color:var(--dim); font-size:var(--s-m); }
+  :root[data-design="neu"] .frueher-zeile input { min-width:0; min-height:44px; padding:0 12px; box-sizing:border-box; text-align:right; font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .frueher-form > .textknopf { min-height:44px; }
+  .frueher-davor { display:flex; flex-wrap:wrap; gap:6px 10px; padding:10px 0 12px; }
+  .frueher-davor > span { flex:1 1 100%; } .frueher-davor input { flex:1 1 0; } .frueher-davor small { flex:none; }
+  .frueher-summe { margin:0; padding-top:12px; border-top:1px solid var(--linie); }
+  .frueher-form > .zweit { margin-top:12px; }
+
+  /* Extra: Sammelkarte. Zwei Leinwaende Ruecken an Ruecken, im Format 5:7 */
+  .sk-karte { display:block; width:100%; max-width:340px; aspect-ratio:5 / 7; margin:4px auto 0; padding:0; border:0; border-radius:20px; background:none; perspective:1400px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .sk-innen { position:relative; display:block; width:100%; height:100%; transform-style:preserve-3d; transition:transform .55s cubic-bezier(.3, .7, .3, 1); }
+  .sk-innen canvas { position:absolute; inset:0; width:100%; height:100%; border-radius:6.2% / 4.4%; box-shadow:0 8px 22px rgba(0,0,0,.28); -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+  .sk-hinten, .sk-karte.gedreht .sk-innen { transform:rotateY(180deg); }
+  .sk-platz > .stat-fuss { margin-top:14px; text-align:center; }
+  @media (prefers-reduced-motion: reduce) { .sk-innen { transition:none; } }
+
+  /* Karten stehen ueberall 12 px auseinander. Gemessen waren es 4 in der
+     Abrechnung, 8 auf der Spielseite, 10 in der Statistik. */
+  :root[data-design="neu"] .mg-monatsgruppe > .mg-eintrag { margin-bottom:12px; }
+  :root[data-design="neu"] #spiel-inhalt .abschnitt-karte { margin-bottom:12px; }
+  .spiel-blaettern { margin:12px 0; }
+  #statistik .stat-gruppe > .karte + .karte, #statistik .stat-karte + .stat-karte { margin-top:12px; }
+  #spiele + #neu { margin-top:12px; }
+
+  /* Abrechnung: der Punkt bleibt vor dem Datum, der leise Knopf traegt
+     seinen Leerraum nicht doppelt, und wer zwei Gruende fuer einen
+     Streifen am Rand hat, bekommt trotzdem nur einen */
+  :root[data-design="neu"] .mg-eintrag .kopfzeile .datum { flex-wrap:nowrap; align-items:baseline; gap:4px; min-width:0; }
+  :root[data-design="neu"] .mg-eintrag .kopfzeile .datum::before { flex:none; transform:translateY(-1px); }
+  :root[data-design="neu"] .mg-kartenrechnung { margin:var(--abstand-s) 0 -6px; }
+  :root .mg-eintrag .mg-kartenrechnung > button.mg-neben { margin:0; }
+  :root[data-design="neu"] .mg-eintrag.mit-liga.abweicht { border-left:0; box-shadow:inset 4px 0 0 var(--warn); }
+  .mg-arbeitskopf > .mg-alleabhaken { white-space:normal; line-height:1.25; }
+  .mg-arbeitskopf > .mg-schrittweise-start, .mg-arbeitskopf > .mg-alleabhaken, .mg-arbeitskopf > .mg-allebestaetigen { align-self:stretch; }
+
+  /* Zwei Knoepfe nebeneinander: gleich hoch, auf einer Linie */
+  :root[data-design="neu"] .mg-abweich-knoepfe > button, :root[data-design="neu"] .dok-knoepfe > button, :root[data-design="neu"] .abz-knoepfe > button { margin-top:0; }
+  .abz-knoepfe { align-items:center; }
+  /* Vier Knoepfe passen auf dem Handy nicht in eine Reihe - "Abmelden"
+     war abgeschnitten */
+  @media (max-width: 700px) {
+    :root[data-design="neu"] .zweit:has(> :nth-child(4)) > button, :root[data-design="neu"] .zweit:has(> :nth-child(4)) > a { flex:1 1 calc(50% - 4px); }
+  }
+  /* Volle Knoepfe: Text in die Mitte, am grossen Schirm nicht quer ueber
+     die ganze Karte */
+  .mg-form > .anfrage, .zweit > .anfrage { justify-content:center; }
+  @media (min-width: 701px) {
+    .mg-form > .anfrage { align-self:flex-start; min-width:220px; }
+    #spiel-inhalt .zweit > .anfrage:only-child { flex:0 0 auto; min-width:220px; }
+    .mg-felder label > input { font-size:1rem; }
+  }
+  .melde > .mg-form + button { margin-top:10px; }
+
+  /* Schalter und die erste Zeile daneben auf einer Hoehe, ob eine Zeile
+     Text oder fuenf */
+  .mg-form .mg-check:not(.abrechnung-tor *), .melde .mg-check:not(.abrechnung-tor *) { padding-top:calc((44px - 1.5em) / 2); box-sizing:border-box; }
+  .mg-form .mg-check:not(.abrechnung-tor *) > input, .melde .mg-check:not(.abrechnung-tor *) > input { margin-top:calc((1.5em - 28px) / 2); font-size:inherit; }
+
+  /* Auswahlfelder zeigen wieder ihren Pfeil: spaetere Regeln setzen die
+     Farbe mit der Kurzform "background" und nahmen ihn mit */
+  :root[data-design="neu"] select:not(#portal *) { background-image:linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position:calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size:5px 5px, 5px 5px; background-repeat:no-repeat; }
+  #archiv .archiv-selects select, .ort-zuordnen-zeile select { font-family:inherit; }
+  /* Suchfelder halten links 42 px fuer eine Lupe frei, gezeichnet war sie
+     nie: hier ist sie. Als Maske nimmt sie die Textfarbe beider Themen an. */
+  .such-feld:not(#portal *)::before { content:""; position:absolute; z-index:1; left:14px; top:50%; width:18px; height:18px; margin-top:-9px; background:var(--dim); pointer-events:none;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+  :root[data-design="neu"] .such-feld:not(#portal *) > input[type="search"] { padding-left:42px; }
+  #statistik .stat-teilen { display:flex; width:100%; min-height:48px; border-radius:var(--radius-klein); }
+  .stat-legende > div { align-content:start; }
+  :root[data-design="neu"] .frueher-zeile input { border:1px solid var(--linie); border-radius:12px; background:var(--karte); color:var(--text); font-family:inherit; }
+
+  /* Die Lupe nur, wo auch ein Suchfeld steht: die Kollegenliste nimmt es
+     ohne Nummern heraus und laesst die Huelle stehen, in der
+     Rechnungsliste ist kein Platz */
+  .such-feld:not(:has(> input)) { display:none; }
+  .rg-filter-zeile .such-feld::before { display:none; }
+
+  /* Durchsicht aller Seiten bei 375 px */
+  /* Chips ohne Bild: gleich viel Luft links und rechts */
+  :root[data-design="neu"] .rechner-chips .chip, :root[data-design="neu"] .rechner-lauf .chip, :root[data-design="neu"] .rechner-gewaehlt .chip, :root[data-design="neu"] .rang-chips .chip { padding:6px 10px; justify-content:center; }
+  @media (max-width: 700px) { .rang-chips .chip.rang-nur { margin-left:0; } }
+  /* Das Teilen-Zeichen gehoert an den rechten Rand zur Liga, es hing
+     dazwischen in der Luft */
+  .spiel.karte > .kopfzeile > .teilen-knopf { margin-left:auto; }
+  /* Der Verweis unter der Karte brach die Zeile um zwei Zeilen auf */
+  .mit-verweis > .textknopf { margin-top:-12px; margin-bottom:-12px; margin-left:-2px; }
+  .admin-zurueck { margin:-6px 0 0 -2px; }
+  .zweit-klein > a.textknopf { display:inline-flex; align-items:center; font-size:var(--s-m); text-decoration:none; }
+  .zweit-klein > .textknopf:first-child { margin-left:-2px; }
+  /* "Saison 2026/27" passte nicht neben den Pfeil */
+  :root[data-design="neu"] .einsatz-wahl select.mg-select { flex:1 1 auto; min-width:0; padding-left:10px; padding-right:24px !important; }
+  .einsatz-wahl { flex-wrap:nowrap; }
+  :root[data-design="neu"] .einsatz-wahl:not(#portal *) select.mg-select, :root[data-design="neu"] #archiv .archiv-selects select { background-position:calc(100% - 14px) 55%, calc(100% - 9px) 55%; }
+  /* vier Auswahlfelder nebeneinander, das letzte ragte 8 px ueber den Rand */
+  :root[data-design="neu"] #archiv .archiv-selects select { padding:0 25px 0 11px !important; }
+  /* Spielseite: die Zusammenfassung ist dort ueberfluessig, der Inhalt
+     steht ja offen darunter (631 blendet sie aus, 1900 holte sie zurueck) */
+  .abschnitt-karte .extras > summary { display:none; }
+  .steckbrief-kopf:only-child, .steckbrief-kopf:not(:has(a, button)) { min-height:0; margin:0 0 6px; }
+  .archiv-liste .zeile { grid-template-columns:3.4em 2.9em 1fr; }
+  .archiv-liste .zeile > .rolle { justify-self:start; }
+  .archiv-kommt { margin-left:0; }
+  :root[data-design="neu"] .mf-titel { margin-top:14px; }
+  #regeln-suchzeile { margin-top:12px; }
+  #aenderungen .protokoll-tag { margin-top:18px; }
+  #aenderungen .abstand-pille { margin-left:0; }
+  .einrichtung .kopfzeile h4 { margin:0; }
+  .einrichtung .kopfzeile .textknopf { margin:-6px 0; }
+  #rechner p.meta { margin-left:0; margin-right:0; }
+  @media (max-width: 700px) { .stat-karte .abz-knoepfe > .mg-haupt + .textknopf { margin-left:auto; margin-right:auto; } }
+  .sr-legende .sr-feld.jetzt { margin:0 3px; }
+  :root[data-design="neu"] .ort-zuordnen-zeile select { padding:0 30px 0 12px; border:1px solid var(--linie); border-radius:12px; background-color:var(--bg); color:var(--text); font-size:1rem; }
+  .melde h4 > .status { flex:none; }
+  /* Am grossen Schirm stehen zwei Karten nebeneinander: die zweite beginnt
+     auf derselben Hoehe, und neben der hohen Sammelkarte stapeln sich drei */
+  @media (min-width: 900px) {
+    #statistik .stat-gruppe > .karte:nth-child(3) { margin-top:0; }
+    #statistik .stat-gruppe > .sk-platz { grid-row:span 3; }
+    #statistik .stat-gruppe > .sk-platz ~ .stat-karte:last-child:nth-child(even) { grid-column:auto; }
+  }
 </style>
 </head>
 <body>
@@ -6588,6 +6720,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=364"></script>
+<script src="app.js?v=365"></script>
 </body>
 </html>

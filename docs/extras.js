@@ -1,6 +1,6 @@
 /* Extras (seit Fassung 356): Anzeigetafel, Eismaschine und Handzeichen,
  * seit 357 dazu Torlampe und Stempelheft, seit 358 Kabinentuer und
- * Strichliste, seit 364 Spielbogen.
+ * Strichliste, seit 364 Spielbogen, seit 365 Sammelkarte.
  *
  * Alle sind von Haus aus aus und einzeln unter Einstellungen ->
  * Extras einzuschalten. Diese Datei holt app.js erst, wenn eines davon an
@@ -870,9 +870,155 @@
     return box;
   }
 
+  // -------------------------------------------------------- Sammelkarte
+  //
+  // Das eigene Profil als Eishockeykarte. Beide Seiten sind Leinwaende:
+  // dieselbe Zeichnung steht auf der Seite und geht beim Teilen hinaus. Der
+  // Rand waechst mit den Spielen - Nachgetragenes zaehlt mit.
+  var SK_B = 750, SK_H = 1050;
+  var SK_STUFEN = [
+    [500, "Gold", ["#8a6414", "#f6da78", "#b98a22", "#fff1b8", "#94701c"]],
+    [250, "Silber", ["#6f7a86", "#eef2f6", "#9aa5b1", "#ffffff", "#77828e"]],
+    [100, "Bronze", ["#6d3f1f", "#e0a473", "#9a5d33", "#f3c8a2", "#74451f"]],
+    [0, "Eis", ["#6f9fbd", "#e6f5ff", "#9cc6de", "#ffffff", "#7aaac7"]]];
+  // o: { name, s (Statistik der App), saison, abzeichen }
+  function kartenDaten(o) {
+    var s = o.s || {}, teile = String(o.name || "").split(","), r = s.rollen || {}, je = s.saisons || {};
+    var haupt = ["HSR", "LSR", "SR"].reduce(function (a, b) { return (r[b] || 0) > (r[a] || 0) ? b : a; }, "HSR");
+    // Eine Zeile je Saison, neueste oben: [Saison, Spiele, HSR, LSR, SR].
+    // Zu Nachgetragenem gibt es nur die Zahl, null steht als Strich da.
+    var zeilen = (s.je_saison || []).filter(function (z) { return z[1]; }).map(function (z) {
+      var d = je[z[0]] && je[z[0]].rollen;
+      return [z[0], z[1]].concat(["HSR", "LSR", "SR"].map(function (k) { return d ? d[k] || 0 : null; }));
+    });
+    if (s.frueher) s.frueher.liste.forEach(function (z) { zeilen.push([z[0], z[1], null, null, null]); });
+    zeilen.sort(function (a, b) { return a[0] < b[0] ? 1 : -1; });
+    var saisons = zeilen.length + (s.frueher && s.frueher.davor ? s.frueher.davor[1] : 0);
+    var davor = s.frueher && s.frueher.davor ? s.frueher.davor[0] : 0, platz = davor ? 5 : 6;
+    if (zeilen.length > platz) davor += zeilen.splice(5).reduce(function (n, z) { return n + z[1]; }, 0);
+    if (davor) zeilen.push(["davor", davor, null, null, null]);
+    var a = s.anzahl || {}, hallen = s.hallen_alle || s.hallen || [], ligen = s.ligen_alle || s.ligen || [], fakten = [];
+    if (hallen[0]) fakten.push(["Stammhalle", hallen[0][0]]);
+    if (ligen[0]) fakten.push(["Meiste Liga", ligen[0][0]]);
+    if (a.hallen) fakten.push(["Hallen", String(a.hallen)]);
+    if (a.partner) fakten.push(["Kollegen im Gespann", String(a.partner)]);
+    if (o.abzeichen) fakten.push(["Abzeichen", String(o.abzeichen)]);
+    var gesamt = s.gesamt || 0, i = SK_STUFEN.findIndex(function (x) { return gesamt >= x[0]; }), st = SK_STUFEN[i], hoeher = SK_STUFEN[i - 1];
+    return { nachname: teile[0].trim(), vorname: (teile[1] || "").trim(), rolle: r[haupt] ? haupt : "SR", gesamt: gesamt, saison: o.saison || "",
+             saisons: saisons, zeilen: zeilen, summe: ["Gesamt", gesamt, r.HSR || 0, r.LSR || 0, r.SR || 0], fakten: fakten, stufe: st,
+             stufeText: (st[0] ? st[1] + "rand ab " + st[0] + " Spielen" : "Noch ein Rand aus Eis") + (hoeher ? ", " + hoeher[1] + " ab " + hoeher[0] + "." : ".") };
+  }
+  function skRund(x, l, o, b, h, r) { x.beginPath(); if (x.roundRect) x.roundRect(l, o, b, h, r); else x.rect(l, o, b, h); }
+  // Schreibt und macht die Schrift kleiner, bis der Text passt
+  function skText(x, text, l, u, groesse, gewicht, farbe, breite, seite) {
+    var g = groesse; text = String(text);
+    do { x.font = gewicht + " " + g + "px Manrope, -apple-system, 'Segoe UI', Roboto, sans-serif"; } while (breite && x.measureText(text).width > breite && (g -= 2) > 18);
+    x.fillStyle = farbe; x.textAlign = seite || "left"; x.fillText(text, l, u); x.textAlign = "left";
+  }
+  function skRand(x, farben) {
+    var g = x.createLinearGradient(0, 0, SK_B, SK_H);
+    farben.forEach(function (f, i) { g.addColorStop(i / (farben.length - 1), f); });
+    x.clearRect(0, 0, SK_B, SK_H); x.fillStyle = g; skRund(x, 0, 0, SK_B, SK_H, 46); x.fill();
+    x.save(); skRund(x, 28, 28, SK_B - 56, SK_H - 56, 26); x.clip();
+  }
+  function skLogo(x, logo, l, o, g) {
+    if (!logo || !logo.complete || !logo.naturalWidth) return;
+    x.save(); skRund(x, l, o, g, g, g * .22); x.clip(); x.drawImage(logo, l, o, g, g); x.restore();
+  }
+  function skVorn(x, o, bild, logo) {
+    skRand(x, o.stufe[2]);
+    // Das gestreifte Trikot, zu den Raendern dunkler wie auf einem Koerper
+    x.fillStyle = "#f5f6f8"; x.fillRect(28, 28, 694, 994); x.fillStyle = "#14161b";
+    for (var i = 0; i < 15; i += 2) x.fillRect(28 + i * 694 / 15, 28, 694 / 15, 994);
+    var g = x.createLinearGradient(28, 0, 722, 0);
+    g.addColorStop(0, "rgba(10,12,18,.55)"); g.addColorStop(.3, "rgba(10,12,18,0)"); g.addColorStop(.7, "rgba(10,12,18,0)"); g.addColorStop(1, "rgba(10,12,18,.55)");
+    x.fillStyle = g; x.fillRect(28, 28, 694, 994);
+    // Kragen
+    x.beginPath(); x.moveTo(228, 28); x.lineTo(375, 176); x.lineTo(522, 28); x.closePath(); x.fillStyle = "#14161b"; x.fill();
+    x.strokeStyle = "#f5f6f8"; x.lineWidth = 9; x.beginPath(); x.moveTo(228, 28); x.lineTo(375, 176); x.lineTo(522, 28); x.stroke();
+
+    var mx = 375, my = 424, r = 214;
+    x.save(); x.shadowColor = "rgba(0,0,0,.5)"; x.shadowBlur = 40; x.shadowOffsetY = 14; x.fillStyle = "#fff"; x.beginPath(); x.arc(mx, my, r + 20, 0, 7); x.fill(); x.restore();
+    x.fillStyle = "#e30613"; x.beginPath(); x.arc(mx, my, r + 10, 0, 7); x.fill();
+    x.save(); x.beginPath(); x.arc(mx, my, r, 0, 7); x.clip();
+    x.fillStyle = o.farbe || "#3a4254"; x.fillRect(mx - r, my - r, 2 * r, 2 * r);
+    if (bild) { x.imageSmoothingQuality = "high"; x.drawImage(bild, mx - r, my - r, 2 * r, 2 * r); }
+    else { x.textBaseline = "middle"; skText(x, (o.vorname.charAt(0) + o.nachname.charAt(0)).toUpperCase(), mx, my + 10, 190, 800, "#fff", 360, "center"); x.textBaseline = "alphabetic"; }
+    x.restore();
+
+    skLogo(x, logo, 54, 54, 104);
+    if (o.saison) { x.fillStyle = "#14161b"; skRund(x, 540, 62, 158, 56, 28); x.fill(); skText(x, o.saison, 619, 101, 32, 800, "#fff", 130, "center"); }
+
+    // Namensband, leicht schraeg wie eine Binde
+    x.fillStyle = "#e30613"; x.beginPath(); x.moveTo(28, 716); x.lineTo(722, 676); x.lineTo(722, 850); x.lineTo(28, 850); x.closePath(); x.fill();
+    skText(x, o.vorname, 62, 762, 38, 700, "rgba(255,255,255,.92)", 620);
+    skText(x, o.nachname.toUpperCase(), 62, 830, 70, 800, "#fff", 626);
+    x.fillStyle = "#14161b"; x.fillRect(28, 850, 694, 172);
+    [["Position", o.rolle], [o.gesamt === 1 ? "Spiel" : "Spiele", o.gesamt], [o.saisons === 1 ? "Saison" : "Saisons", o.saisons]].forEach(function (f, i) {
+      var l = 28 + 694 / 6 * (2 * i + 1);
+      skText(x, f[1], l, 934, 62, 800, "#fff", 200, "center"); skText(x, f[0], l, 980, 29, 600, "rgba(255,255,255,.78)", 200, "center");
+      if (i) { x.fillStyle = "rgba(255,255,255,.18)"; x.fillRect(28 + 694 / 3 * i, 882, 2, 104); }
+    });
+    x.restore();
+  }
+  function skHinten(x, o, logo) {
+    var spalten = [396, 492, 588, 686];
+    skRand(x, o.stufe[2]);
+    x.fillStyle = "#f4f0e6"; x.fillRect(28, 28, 694, 994);
+    x.fillStyle = "#14161b"; x.fillRect(28, 28, 694, 124); x.fillStyle = "#e30613"; x.fillRect(28, 152, 694, 10);
+    skText(x, (o.vorname + " " + o.nachname).trim(), 62, 106, 46, 800, "#fff", 500); skLogo(x, logo, 604, 46, 88);
+    skText(x, "Saison", 62, 214, 29, 700, "#6b6557");
+    ["Spiele", "HSR", "LSR", "SR"].forEach(function (t, i) { skText(x, t, spalten[i], 214, 29, 700, "#6b6557", 0, "right"); });
+    var u = 262;
+    function strich(y, farbe, h) { x.fillStyle = farbe; x.fillRect(62, y, 626, h); }
+    o.zeilen.concat([o.summe]).forEach(function (z, i) {
+      var letzte = i === o.zeilen.length, f = letzte ? "#c00510" : "#1d1b16";
+      strich(u - 36, letzte ? "#1d1b16" : "#d9d2c0", letzte ? 3 : 2);
+      skText(x, z[0], 62, u, 33, letzte ? 800 : 700, f);
+      z.slice(1).forEach(function (n, k) { skText(x, n === null ? "–" : n, spalten[k], u, 33, letzte || !k ? 800 : 600, n === null ? "#9c947f" : f, 0, "right"); });
+      u += 48;
+    });
+    u = 1022 - 70 - o.fakten.length * 58;
+    o.fakten.forEach(function (f) {
+      skText(x, f[0], 62, u, 29, 600, "#6b6557"); var b = x.measureText(f[0]).width;
+      skText(x, f[1], 688, u, 33, 800, "#1d1b16", 600 - b, "right"); strich(u + 17, "#d9d2c0", 2); u += 58;
+    });
+    skText(x, o.stufe[1] + (o.stufe[0] ? " · ab " + o.stufe[0] + " Spielen" : ""), 62, 996, 27, 700, "#6b6557"); skText(x, o.adresse || "", 688, 996, 27, 600, "#6b6557", 300, "right");
+    x.restore();
+  }
+  // Zurueck kommt { element, beide() }: die Karte zum Umdrehen und beide
+  // Seiten nebeneinander als eine Leinwand zum Teilen
+  function sammelkarte(o, bild, logo) {
+    var k = d("button", "sk-karte"), innen = d("span", "sk-innen"), vorn = d("canvas", "sk-vorn"), hinten = d("canvas", "sk-hinten"), foto = null, wer = (o.vorname + " " + o.nachname).trim();
+    k.type = "button"; [vorn, hinten].forEach(function (c) { c.width = SK_B; c.height = SK_H; innen.appendChild(c); }); k.appendChild(innen);
+    function zeichnen() { skVorn(vorn.getContext("2d"), o, foto, logo); skHinten(hinten.getContext("2d"), o, logo); }
+    function sagen() {
+      k.setAttribute("aria-label", "Sammelkarte von " + wer + ", " + (k.classList.contains("gedreht")
+        ? "Rückseite: " + o.zeilen.concat([o.summe]).map(function (z) { return z[0] + " " + z[1] + (z[1] === 1 ? " Spiel" : " Spiele"); }).concat(o.fakten.map(function (f) { return f[0] + " " + f[1]; })).join(", ")
+        : "Vorderseite: " + o.rolle + ", " + o.gesamt + (o.gesamt === 1 ? " Spiel" : " Spiele")) + ". Umdrehen");
+    }
+    k.bildSetzen = function (url) {
+      // Nur das eigene, eingebettete Bild: ein fremdes wuerde die Leinwand
+      // sperren, und Teilen ginge nicht mehr
+      if (k._bild === url) return;
+      k._bild = url;
+      if (!/^data:image\//.test(url || "")) { foto = null; zeichnen(); return; }
+      var i = new Image(); i.onload = function () { if (k._bild === url) { foto = i; zeichnen(); } }; i.src = url;
+    };
+    k.addEventListener("click", function () { k.classList.toggle("gedreht"); sagen(); });
+    zeichnen(); sagen(); k.bildSetzen(bild || null);
+    // Vor dem Laden der Schrift gezeichnet, staende die Ersatzschrift fest da
+    if (document.fonts && document.fonts.load) Promise.all([600, 700, 800].map(function (g) { return document.fonts.load(g + " 40px Manrope"); })).then(zeichnen).catch(function () {});
+    return { element: k, beide: function () {
+      var c = d("canvas"), x; c.width = 2 * SK_B + 180; c.height = SK_H + 120; x = c.getContext("2d");
+      var g = x.createLinearGradient(0, 0, c.width, c.height); g.addColorStop(0, "#0c0d10"); g.addColorStop(1, "#33353d"); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(vorn, 60, 60); x.drawImage(hinten, SK_B + 120, 60); return c;
+    } };
+  }
+
   window.Extras = { tafel: tafel, eis: eis, zeichenBild: zeichenBild, zeichenFuer: zeichenFuer, lampe: lampe,
                     stempelListe: stempelListe, stempelheft: stempelheft, tuer: tuer, strichMonate: strichMonate, strichliste: strichliste,
-                    bogenDaten: bogenDaten, spielbogen: spielbogen,
+                    bogenDaten: bogenDaten, spielbogen: spielbogen, kartenDaten: kartenDaten, sammelkarte: sammelkarte,
                     pruefstand: { tafelStand: tafelStand, zeichenFuer: zeichenFuer, stempelListe: stempelListe, stempelOrt: stempelOrt,
-                                  buchstaben: buchstaben, zweiZeilen: zweiZeilen, strichMonate: strichMonate, bogenDaten: bogenDaten } };
+                                  buchstaben: buchstaben, zweiZeilen: zweiZeilen, strichMonate: strichMonate, bogenDaten: bogenDaten, kartenDaten: kartenDaten } };
 })();
