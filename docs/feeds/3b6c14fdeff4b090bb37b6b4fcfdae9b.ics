@@ -64,6 +64,26 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="ICEDOME Troisdorf, Uckendo
  isdorf":geo:50.811945,7.109233
 END:VEVENT
 BEGIN:VEVENT
+UID:bce0ad520537554afad0282fe51b067deb8d7691@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T154534Z
+LAST-MODIFIED:20261211T154534Z
+DTSTART:20261214T173000Z
+DTEND:20261214T210000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 18:30 Uhr\, Anstoß 19:30 Uhr in Eissporthalle Düss
+ eldorf-Benrath.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Düsseldorf-Benrath\, Kappeler Str. 107\, 40597 Düs
+ seldorf
+GEO:51.168801;6.858999
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Düsseldorf-
+ Benrath, Kappeler Str. 107, 40597 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE=
+ "Eissporthalle Düsseldorf-Benrath":geo:51.168801,6.858999
+END:VEVENT
+BEGIN:VEVENT
 UID:08028d1f656d12adf1622a242c54bd1429fed4d1@esrw.de
 SEQUENCE:0
 DTSTAMP:20261211T140054Z
