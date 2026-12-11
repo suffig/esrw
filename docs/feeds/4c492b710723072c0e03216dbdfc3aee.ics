@@ -104,6 +104,45 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
  TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
 END:VEVENT
 BEGIN:VEVENT
+UID:4375f109cd0a1a47c9e089df808c443be6b882a0@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T103000Z
+DTEND:20261219T140000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 11:30 Uhr\, Anstoß 12:30 Uhr in Eissporthalle Essen
+ -West.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Essen-West\, Curtiusstr. 2\, 45144 Essen
+GEO:51.454179;6.976731
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Essen-West, 
+ Curtiusstr. 2, 45144 Essen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Esse
+ n-West":geo:51.454179,6.976731
+END:VEVENT
+BEGIN:VEVENT
+UID:96db968a9e1484563b85dd19681e0831fdde0a68@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T171500Z
+DTEND:20261220T204500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 18:15 Uhr\, Anstoß 19:15 Uhr in Eissporthalle Bergi
+ sch Gladbach.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergisch Gladbach\, Saaler Mühle 100\, 51429 Bergis
+ ch Gladbach
+GEO:50.967548;7.135355
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
+ dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
+ TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug-familie@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

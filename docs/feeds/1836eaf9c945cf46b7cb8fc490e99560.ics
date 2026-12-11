@@ -72,6 +72,57 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLB: EHC Troisdorf – H
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:2b3b00cb5488814fab5c08fcabde756af02d6e8d@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T100000Z
+DTEND:20261219T133000Z
+SUMMARY:▦ U17 LL: ESV Bergisch Gladbach – SpG Neusser EV / GSC Moers
+DESCRIPTION:Treffpunkt 11:00 Uhr\, Anstoß 12:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergisch Gladbach\, Saaler Mühle 100\, 51429 Bergis
+ ch Gladbach
+GEO:50.967548;7.135355
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
+ dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
+ TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 LL: ESV Bergisch Gladbac
+ h – SpG Neusser EV / GSC Moers
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:5b76eac6783b1511db6e59bb11fcd4e934d9ddcf@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T160000Z
+DTEND:20261220T193000Z
+SUMMARY:▦ Senioren BZL: EHC Troisdorf 1b – Grefrather EG 1b
+DESCRIPTION:Treffpunkt 17:00 Uhr\, Anstoß 18:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:ICEDOME Troisdorf\, Uckendorfer Straße 135\, 53844 Troisdorf
+GEO:50.811945;7.109233
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="ICEDOME Troisdorf, Uckendo
+ rfer Straße 135, 53844 Troisdorf";X-APPLE-RADIUS=100;X-TITLE="ICEDOME Tro
+ isdorf":geo:50.811945,7.109233
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: EHC Troisdorf 
+ 1b – Grefrather EG 1b
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

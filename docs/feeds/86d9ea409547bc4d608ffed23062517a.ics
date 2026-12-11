@@ -97,6 +97,32 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren LL: ESC Rheine –
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:8fd9a69a507b1df0635638af18a881fca5fc3b00@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T153000Z
+DTEND:20261219T190000Z
+SUMMARY:▦ Senioren LL: ESV Grizzlys Bergkamen 1b – Dinslakener Kobras 1
+ b
+DESCRIPTION:Treffpunkt 16:30 Uhr\, Anstoß 17:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
+GEO:51.602578;7.626858
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
+ äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
+ ergkamen":geo:51.602578,7.626858
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren LL: ESV Grizzlys Be
+ rgkamen 1b – Dinslakener Kobras 1b
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

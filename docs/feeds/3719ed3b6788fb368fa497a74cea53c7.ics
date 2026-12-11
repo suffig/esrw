@@ -84,6 +84,44 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
  E="Emscher-Lippe-Halle Gelsenkirchen":geo:51.553483,7.073102
 END:VEVENT
 BEGIN:VEVENT
+UID:5ca9deb2e3c1914ea55f8220fc02116e1dd97ec6@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261218T151500Z
+DTEND:20261218T184500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 16:15 Uhr\, Anstoß 17:15 Uhr in Eissporthalle Solin
+ gen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Solingen\, Brühler Straße 20\, 42657 Solingen
+GEO:51.165932;7.086769
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
+ ühler Straße 20, 42657 Solingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthal
+ le Solingen":geo:51.165932,7.086769
+END:VEVENT
+BEGIN:VEVENT
+UID:f265fcb4c2470c5be4f7336bff199ebd45b2a3c2@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261218T181500Z
+DTEND:20261218T214500Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 19:15 Uhr\, Anstoß 20:15 Uhr in Eissporthalle Solin
+ gen.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Solingen\, Brühler Straße 20\, 42657 Solingen
+GEO:51.165932;7.086769
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
+ ühler Straße 20, 42657 Solingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthal
+ le Solingen":geo:51.165932,7.086769
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug-familie@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

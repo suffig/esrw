@@ -46,6 +46,82 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld,
  sbahn Bielefeld":geo:51.979731,8.496038
 END:VEVENT
 BEGIN:VEVENT
+UID:57d6d61cfbd746f35cb47a9658238c93c952f772@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T060000Z
+DTEND:20261219T093000Z
+SUMMARY:▦ U15 LL: Herforder EV – ESC Darmstadt
+DESCRIPTION:Treffpunkt 07:00 Uhr\, Anstoß 08:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eishalle Im Kleinen Felde\, Im Kleinen Felde\, 32051 Herford
+GEO:52.114893;8.652028
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Im Kleinen Felde,
+  Im Kleinen Felde, 32051 Herford";X-APPLE-RADIUS=100;X-TITLE="Eishalle Im 
+ Kleinen Felde":geo:52.114893,8.652028
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: Herforder EV – ESC
+  Darmstadt
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:0fb6395d9f78f94d5bf70cf5a70c9f650b42544d@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T093000Z
+DTEND:20261219T130000Z
+SUMMARY:▦ U20 RL: Herforder EV – TuS Wiehl
+DESCRIPTION:Treffpunkt 10:30 Uhr\, Anstoß 11:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eishalle Im Kleinen Felde\, Im Kleinen Felde\, 32051 Herford
+GEO:52.114893;8.652028
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Im Kleinen Felde,
+  Im Kleinen Felde, 32051 Herford";X-APPLE-RADIUS=100;X-TITLE="Eishalle Im 
+ Kleinen Felde":geo:52.114893,8.652028
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U20 RL: Herforder EV – TuS
+  Wiehl
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:a5cb41a029dc06323c5e6eb4b6f530967008fb13@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T160000Z
+DTEND:20261220T193000Z
+SUMMARY:▦ Senioren BZL: ESC Kristall Lippstadt – ESV Grizzlys Bergkamen
+  1c
+DESCRIPTION:Treffpunkt 17:00 Uhr\, Anstoß 18:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Der Eisschuppen Lippstadt\, Grasweg 5\, 59557 Lippstadt
+GEO:51.656859;8.354724
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Der Eisschuppen Lippstadt,
+  Grasweg 5, 59557 Lippstadt";X-APPLE-RADIUS=100;X-TITLE="Der Eisschuppen L
+ ippstadt":geo:51.656859,8.354724
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: ESC Kristall L
+ ippstadt – ESV Grizzlys Bergkamen 1c
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

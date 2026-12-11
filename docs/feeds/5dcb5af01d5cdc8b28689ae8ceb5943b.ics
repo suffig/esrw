@@ -52,6 +52,31 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: EHC Essen Ruhr – E
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:bf6c516eb75411cc781905551b2a6bcfaaa870b6@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T103000Z
+DTEND:20261220T140000Z
+SUMMARY:▦ U13 LL: Dinslakener Kobras – ESV Grizzlys Bergkamen
+DESCRIPTION:Treffpunkt 11:30 Uhr\, Anstoß 12:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Dinslaken\, Am Stadtbad 1\, 46537 Dinslaken
+GEO:51.574578;6.735361
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Dinslaken, A
+ m Stadtbad 1, 46537 Dinslaken";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle D
+ inslaken":geo:51.574578,6.735361
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 LL: Dinslakener Kobras 
+ – ESV Grizzlys Bergkamen
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

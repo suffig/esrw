@@ -123,6 +123,108 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: TuS Wiehl –
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:f285ac607c04929757ea9053b80ffe7a428aef86@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T071500Z
+DTEND:20261219T104500Z
+SUMMARY:▦ U9 LL Lila: SpG EHC Gelsenkirchen – Herner EV 1b
+DESCRIPTION:Treffpunkt 08:15 Uhr\, Anstoß 09:15 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Emscher-Lippe-Halle Gelsenkirchen\, Adenauerallee 118\, 45891 Gels
+ enkirchen
+GEO:51.553483;7.073102
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
+ kirchen, Adenauerallee 118, 45891 Gelsenkirchen";X-APPLE-RADIUS=100;X-TITL
+ E="Emscher-Lippe-Halle Gelsenkirchen":geo:51.553483,7.073102
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U9 LL Lila: SpG EHC Gelsenki
+ rchen – Herner EV 1b
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:f04716e4b8be42e4fbd43c1052c0e51fe7c71815@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T060000Z
+DTEND:20261220T093000Z
+SUMMARY:▦ U17 LL: ESV Bergisch Gladbach – Grefrather EG
+DESCRIPTION:Treffpunkt 07:00 Uhr\, Anstoß 08:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergisch Gladbach\, Saaler Mühle 100\, 51429 Bergis
+ ch Gladbach
+GEO:50.967548;7.135355
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
+ dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
+ TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 LL: ESV Bergisch Gladbac
+ h – Grefrather EG
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:6f55807d3116ac0ee290878be11be1b235c71d7c@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T163000Z
+DTEND:20261220T200000Z
+SUMMARY:▦ Senioren BZL: EHC Essen Ruhr – Herner EV 1b
+DESCRIPTION:Treffpunkt 17:30 Uhr\, Anstoß 18:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Essen-West\, Curtiusstr. 2\, 45144 Essen
+GEO:51.454179;6.976731
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Essen-West, 
+ Curtiusstr. 2, 45144 Essen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Esse
+ n-West":geo:51.454179,6.976731
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: EHC Essen Ruhr
+  – Herner EV 1b
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:d23417be1a962d2b1094628cceaa51082dcec287@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261226T170000Z
+DTEND:20261226T203000Z
+SUMMARY:▦ Senioren RLW: Eisadler Dortmund – Bulldogs de Liege
+DESCRIPTION:Treffpunkt 18:00 Uhr\, Anstoß 19:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Eisadler Dortm
+ und – Bulldogs de Liege
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

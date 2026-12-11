@@ -77,6 +77,31 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.B: Grefrather EG
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:bcd027bbb5a49cec09e90e7faf36f29f42fe1440@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T081500Z
+DTEND:20261219T114500Z
+SUMMARY:▦ Frauen BZL: DSC Krefeld – KEC "Die Haie" 1c
+DESCRIPTION:Treffpunkt 09:15 Uhr\, Anstoß 10:15 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Rheinlandhalle Krefeld\, Westparkstraße 126\, 47803 Krefeld
+GEO:51.339877;6.540168
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
+ stparkstraße 126, 47803 Krefeld";X-APPLE-RADIUS=100;X-TITLE="Rheinlandhal
+ le Krefeld":geo:51.339877,6.540168
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen BZL: DSC Krefeld – 
+ KEC "Die Haie" 1c
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

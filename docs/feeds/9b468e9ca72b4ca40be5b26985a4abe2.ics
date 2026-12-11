@@ -84,6 +84,81 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: ESV Bergisch G
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:53ab1244481d7dfc852a21809687c688dd5c1494@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T090000Z
+DTEND:20261219T123000Z
+SUMMARY:▦ U15 LL: Ratinger Ice Aliens – TuS Wiehl
+DESCRIPTION:Treffpunkt 10:00 Uhr\, Anstoß 11:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Ratingen\, Am Sandbach 12\, 40878 Ratingen
+GEO:51.295808;6.834624
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
+  Sandbach 12, 40878 Ratingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Ra
+ tingen":geo:51.295808,6.834624
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: Ratinger Ice Aliens 
+ – TuS Wiehl
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:3a56c8b3a7d60f1c537456b2990ea525f71038c5@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T113000Z
+DTEND:20261219T150000Z
+SUMMARY:▦ Frauen LL: Ratinger Ice Aliens – Eisadler Dortmund
+DESCRIPTION:Treffpunkt 12:30 Uhr\, Anstoß 13:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Ratingen\, Am Sandbach 12\, 40878 Ratingen
+GEO:51.295808;6.834624
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
+  Sandbach 12, 40878 Ratingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Ra
+ tingen":geo:51.295808,6.834624
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen LL: Ratinger Ice Alie
+ ns – Eisadler Dortmund
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:9eaea16a1aacea3853c02b4f4832593610f29aea@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T180000Z
+DTEND:20261220T213000Z
+SUMMARY:▦ U17 RL: Ratinger Ice Aliens – EHC Troisdorf
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Ratingen\, Am Sandbach 12\, 40878 Ratingen
+GEO:51.295808;6.834624
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
+  Sandbach 12, 40878 Ratingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Ra
+ tingen":geo:51.295808,6.834624
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: Ratinger Ice Aliens 
+ – EHC Troisdorf
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

@@ -73,6 +73,83 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: TuS Wiehl –
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:5bb1e6b17e2d19588f6821236b7aad0fe614c39b@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261218T180000Z
+DTEND:20261218T213000Z
+SUMMARY:▦ Senioren RLW: Neusser EV – Ratinger Ice Aliens · Eissporthal
+ le Neuss
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Neuss\, Jakob-Koch-Straße 1\, 41466 Neuss
+GEO:51.175806;6.680258
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Neuss, Jakob
+ -Koch-Straße 1, 41466 Neuss";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Ne
+ uss":geo:51.175806,6.680258
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Neusser EV –
+  Ratinger Ice Aliens · Eissporthalle Neuss
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:c6be3834357150d24d920f1f6c1eedfcde76806a@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T113000Z
+DTEND:20261219T150000Z
+SUMMARY:▦ U13 BZL Gr.A: Eisadler Dortmund 1b – ESC Rheine Young Cats ·
+  Eissportzentrum Westfalen
+DESCRIPTION:Treffpunkt 12:30 Uhr\, Anstoß 13:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: Eisadler Dortm
+ und 1b – ESC Rheine Young Cats · Eissportzentrum Westfalen
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:9478e3dd07151235c60a194069a27def65994299@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T080000Z
+DTEND:20261220T113000Z
+SUMMARY:▦ U9 LL Blau: EHC Essen Ruhr · Eissporthalle Essen-West
+DESCRIPTION:Treffpunkt 09:00 Uhr\, Anstoß 10:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Essen-West\, Curtiusstr. 2\, 45144 Essen
+GEO:51.454179;6.976731
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Essen-West, 
+ Curtiusstr. 2, 45144 Essen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Esse
+ n-West":geo:51.454179,6.976731
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U9 LL Blau: EHC Essen Ruhr 
+ · Eissporthalle Essen-West
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

@@ -83,6 +83,31 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ U15 BZL: Aachener EC – Soe
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:8f094b0b630acb5da7eadca905a0dff3262bb945@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261218T180000Z
+DTEND:20261218T213000Z
+SUMMARY:▦ Senioren RLW: Neusser EV – Ratinger Ice Aliens
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Neuss\, Jakob-Koch-Straße 1\, 41466 Neuss
+GEO:51.175806;6.680258
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Neuss, Jakob
+ -Koch-Straße 1, 41466 Neuss";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Ne
+ uss":geo:51.175806,6.680258
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Neusser EV –
+  Ratinger Ice Aliens
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

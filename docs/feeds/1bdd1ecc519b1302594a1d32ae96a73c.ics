@@ -65,6 +65,158 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
  rum Westfalen":geo:51.49525,7.458288
 END:VEVENT
 BEGIN:VEVENT
+UID:583a25b09e55818b96f933e5762ff1473e55bceb@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261218T174500Z
+DTEND:20261218T211500Z
+SUMMARY:▦ U17 RL: Herner EV – Dinslakener Kobras
+DESCRIPTION:Treffpunkt 18:45 Uhr\, Anstoß 19:45 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Gysenberghalle Herne\, Am Revierpark 22\, 44627 Herne
+GEO:51.532602;7.254372
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Gysenberghalle Herne, Am R
+ evierpark 22, 44627 Herne";X-APPLE-RADIUS=100;X-TITLE="Gysenberghalle Hern
+ e":geo:51.532602,7.254372
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: Herner EV – Dinsla
+ kener Kobras
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:43cb2c07ea04bf0fda66bf4748371864976cc0be@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T071500Z
+DTEND:20261219T104500Z
+SUMMARY:▦ U9 LL Lila: SpG EHC Gelsenkirchen – Herner EV 1b
+DESCRIPTION:Treffpunkt 08:15 Uhr\, Anstoß 09:15 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Emscher-Lippe-Halle Gelsenkirchen\, Adenauerallee 118\, 45891 Gels
+ enkirchen
+GEO:51.553483;7.073102
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Emscher-Lippe-Halle Gelsen
+ kirchen, Adenauerallee 118, 45891 Gelsenkirchen";X-APPLE-RADIUS=100;X-TITL
+ E="Emscher-Lippe-Halle Gelsenkirchen":geo:51.553483,7.073102
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U9 LL Lila: SpG EHC Gelsenki
+ rchen – Herner EV 1b
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:78cf0c2e7297b66ca4bc79d30f0a68cce2df122b@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T113000Z
+DTEND:20261220T150000Z
+SUMMARY:▦ U13 BZL Gr.A: Eisadler Dortmund 1b – GSC Moers
+DESCRIPTION:Treffpunkt 12:30 Uhr\, Anstoß 13:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: Eisadler Dortm
+ und 1b – GSC Moers
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:3c5839812b03ad92b02b69efc7291b5a9cb7d783@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T160000Z
+DTEND:20261220T193000Z
+SUMMARY:▦ Senioren BZL: ESC Kristall Lippstadt – ESV Grizzlys Bergkamen
+  1c
+DESCRIPTION:Treffpunkt 17:00 Uhr\, Anstoß 18:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Der Eisschuppen Lippstadt\, Grasweg 5\, 59557 Lippstadt
+GEO:51.656859;8.354724
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Der Eisschuppen Lippstadt,
+  Grasweg 5, 59557 Lippstadt";X-APPLE-RADIUS=100;X-TITLE="Der Eisschuppen L
+ ippstadt":geo:51.656859,8.354724
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: ESC Kristall L
+ ippstadt – ESV Grizzlys Bergkamen 1c
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:c69866b739b6d3e70e3b40764b7a2c853e752078@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261223T163000Z
+DTEND:20261223T200000Z
+SUMMARY:▦ U15 BZL: Eisadler Dortmund 1b – Soester EG
+DESCRIPTION:Treffpunkt 17:30 Uhr\, Anstoß 18:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 BZL: Eisadler Dortmund 1
+ b – Soester EG
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:8934294ca41be6d5d97b81f7fcbe2b40b3e0a1b4@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261226T170000Z
+DTEND:20261226T203000Z
+SUMMARY:▦ Senioren RLW: Eisadler Dortmund – Bulldogs de Liege
+DESCRIPTION:Treffpunkt 18:00 Uhr\, Anstoß 19:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren RLW: Eisadler Dortm
+ und – Bulldogs de Liege
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

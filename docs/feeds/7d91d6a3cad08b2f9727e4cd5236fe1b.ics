@@ -92,6 +92,81 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: EHC Gelsenkirc
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:34d26e345c87ca110268233ea2bda6c39862f20b@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T091500Z
+DTEND:20261219T124500Z
+SUMMARY:▦ U15 BZL: Soester EG – TSVE Bielefeld
+DESCRIPTION:Treffpunkt 10:15 Uhr\, Anstoß 11:15 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Möhnesee\, Teigelhof 4\, 59519 Möhnesee
+GEO:51.515208;8.159069
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
+  Teigelhof 4, 59519 Möhnesee";X-APPLE-RADIUS=100;X-TITLE="Eissportzentrum
+  Möhnesee":geo:51.515208,8.159069
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U15 BZL: Soester EG – TSVE
+  Bielefeld
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:c6995af70810b17874d2ef16e246af57312ce6fe@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T180000Z
+DTEND:20261220T213000Z
+SUMMARY:▦ Senioren LL: TSVE Bielefeld – Soester EG
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
+GEO:51.979731;8.496038
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
+ Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
+ sbahn Bielefeld":geo:51.979731,8.496038
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren LL: TSVE Bielefeld 
+ – Soester EG
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:73310f04f2ce2b5b44f5dd56d7807d8658a5e97f@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261221T174500Z
+DTEND:20261221T211500Z
+SUMMARY:🟥 U20 RL: Eisadler Dortmund – Herforder EV
+DESCRIPTION:Treffpunkt 18:45 Uhr\, Anstoß 19:45 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - 🟥 U20 RL: Eisadler Dortmund 
+ – Herforder EV
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

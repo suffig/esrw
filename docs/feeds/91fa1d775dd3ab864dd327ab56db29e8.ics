@@ -84,6 +84,32 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen Pokal Gr.B: TSVE Biel
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:df1993825b718d47a5b7e377c2d13767425ec0b9@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T054500Z
+DTEND:20261220T091500Z
+SUMMARY:▦ U13 BZL Gr.A: TSVE Bielefeld – SpG Kristall Lippstadt / Soest
+ er EG
+DESCRIPTION:Treffpunkt 06:45 Uhr\, Anstoß 07:45 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Oetker Eisbahn Bielefeld\, Duisburger Str. 14\, 33647 Bielefeld
+GEO:51.979731;8.496038
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld, 
+ Duisburger Str. 14, 33647 Bielefeld";X-APPLE-RADIUS=100;X-TITLE="Oetker Ei
+ sbahn Bielefeld":geo:51.979731,8.496038
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: TSVE Bielefeld
+  – SpG Kristall Lippstadt / Soester EG
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

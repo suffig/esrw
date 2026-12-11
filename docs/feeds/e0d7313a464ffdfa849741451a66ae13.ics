@@ -59,6 +59,70 @@ DESCRIPTION:Morgen Spiel - ▦ Frauen BZL: ESV Grizzlys Bergkamen – TSVE
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:470d006e1bc9b0d865de4bee4896962954a76d1d@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T143000Z
+DTEND:20261219T180000Z
+SUMMARY:▦ Frauen Pokal Gr.C: Düsseldorfer EG – ESC Darmstadt · Eishal
+ le Brehmstraße
+DESCRIPTION:Treffpunkt 15:30 Uhr\, Anstoß 16:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eishalle Brehmstraße\, Brehmstraße 27a\, 40239 Düsseldorf
+GEO:51.242557;6.802144
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
+ hmstraße 27a, 40239 Düsseldorf";X-APPLE-RADIUS=100;X-TITLE="Eishalle Bre
+ hmstraße":geo:51.242557,6.802144
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen Pokal Gr.C: Düsseldo
+ rfer EG – ESC Darmstadt · Eishalle Brehmstraße
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Morgen Spiel - ▦ Frauen Pokal Gr.C: Düsseldorfer EG – ESC 
+ Darmstadt · Eishalle Brehmstraße
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ee2c039b14a171701eacc7076ffca232d114ac4e@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T113000Z
+DTEND:20261220T150000Z
+SUMMARY:▦ U13 BZL Gr.A: Eisadler Dortmund 1b – GSC Moers · Eissportzen
+ trum Westfalen
+DESCRIPTION:Treffpunkt 12:30 Uhr\, Anstoß 13:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 BZL Gr.A: Eisadler Dortm
+ und 1b – GSC Moers · Eissportzentrum Westfalen
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Morgen Spiel - ▦ U13 BZL Gr.A: Eisadler Dortmund 1b – GSC M
+ oers · Eissportzentrum Westfalen
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

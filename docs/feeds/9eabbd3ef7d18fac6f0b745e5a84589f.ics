@@ -202,6 +202,120 @@ DESCRIPTION:In zwei Stunden an der Halle - ▦ U17 LL: SpG Neusser EV / GSC
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:2ec683698746e451c2c068750b9d728458249a44@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261218T180000Z
+DTEND:20261218T213000Z
+SUMMARY:🟥 Senioren RLW: Eisadler Dortmund – ESV Grizzlys Bergkamen · 
+ Eissportzentrum Westfalen
+DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
+GEO:51.49525;7.458288
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
+  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
+ rum Westfalen":geo:51.49525,7.458288
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - 🟥 Senioren RLW: Eisadler Dort
+ mund – ESV Grizzlys Bergkamen · Eissportzentrum Westfalen
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Morgen Spiel - 🟥 Senioren RLW: Eisadler Dortmund – ESV Gri
+ zzlys Bergkamen · Eissportzentrum Westfalen
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT2H
+DESCRIPTION:In zwei Stunden an der Halle - 🟥 Senioren RLW: Eisadler Dort
+ mund – ESV Grizzlys Bergkamen · Eissportzentrum Westfalen
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:cd5b4aa5e775bc2d33cd9ea270f5314234c0244a@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261219T080000Z
+DTEND:20261219T113000Z
+SUMMARY:▦ U11 LL Blau: GSC Moers 1b · Eissporthalle Moers
+DESCRIPTION:Treffpunkt 09:00 Uhr\, Anstoß 10:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Moers\, Filderstraße 140\, 47447 Moers
+GEO:51.43973;6.6198
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Moers, Filde
+ rstraße 140, 47447 Moers";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Moers
+ ":geo:51.43973,6.6198
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U11 LL Blau: GSC Moers 1b ·
+  Eissporthalle Moers
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Morgen Spiel - ▦ U11 LL Blau: GSC Moers 1b · Eissporthalle M
+ oers
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT2H
+DESCRIPTION:In zwei Stunden an der Halle - ▦ U11 LL Blau: GSC Moers 1b ·
+  Eissporthalle Moers
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:0168e7549959b0d2b42d3ba7aa3f6bcbe99e8b50@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T140054Z
+LAST-MODIFIED:20261211T140054Z
+DTSTART:20261220T060000Z
+DTEND:20261220T093000Z
+SUMMARY:▦ U17 LL: ESV Bergisch Gladbach – Grefrather EG · Eissporthall
+ e Bergisch Gladbach
+DESCRIPTION:Treffpunkt 07:00 Uhr\, Anstoß 08:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergisch Gladbach\, Saaler Mühle 100\, 51429 Bergis
+ ch Gladbach
+GEO:50.967548;7.135355
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
+ dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
+ TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U17 LL: ESV Bergisch Gladbac
+ h – Grefrather EG · Eissporthalle Bergisch Gladbach
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P1D
+DESCRIPTION:Morgen Spiel - ▦ U17 LL: ESV Bergisch Gladbach – Grefrather
+  EG · Eissporthalle Bergisch Gladbach
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT2H
+DESCRIPTION:In zwei Stunden an der Halle - ▦ U17 LL: ESV Bergisch Gladbac
+ h – Grefrather EG · Eissporthalle Bergisch Gladbach
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211
