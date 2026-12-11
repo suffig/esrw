@@ -623,6 +623,56 @@ def test_saison():
         pruefe(ist == soll, "%s -> %s" % (zeitpunkt.date(), soll), "(%s)" % ist)
 
 
+def test_abgeben_aenderungen():
+    """Fassung 372: ein Spiel abgeben (Gespann-Korrektur in der App) meldete
+    dem Abgebenden "Spiel abgesetzt" und dem uebrigen Gespann "Spiel
+    geaendert (Betreiber)"."""
+    print("\nSpiel abgeben: was der Lauf daraus macht")
+    import tempfile, json
+    alt_basis = E.BASIS
+    with tempfile.TemporaryDirectory() as tmp:
+        E.BASIS = tmp
+        os.makedirs(os.path.join(tmp, "docs"))
+        try:
+            tz = timezone.utc
+            stand = datetime(2026, 12, 11, 22, 0, tzinfo=tz)
+            anstoss = datetime(2026, 12, 12, 11, 30, tzinfo=tz)
+            leer = {"halle": None, "beginn": None, "treffpunkt": None, "hinweis": None, "abgesagt": False}
+
+            def termin(slug, rolle, gespann, korrektur):
+                return {"uid": "k1|" + slug, "id": "k1", "titel": rolle + " · U15 LL · A – B", "ort": "Halle, Weg 1",
+                        "treffpunkt": anstoss, "anstoss": anstoss, "rolle": rolle, "vergangen": False,
+                        "gespann": gespann, "korrektur": korrektur, "halle_name": "Halle"}
+            vorher = [{"slug": "ich", "name": "Ich", "termine": [termin("ich", "SR", [{"rolle": "SR", "name": "Kollege, Rest"}], None)]},
+                      {"slug": "rest", "name": "Rest", "termine": [termin("rest", "SR", [{"rolle": "SR", "name": "Ich, Selbst"}], None)]}]
+            state, _n, _g, _e = E.verarbeite_aenderungen(vorher, {}, stand, set())
+            nachher = [{"slug": "rest", "name": "Rest", "termine": [termin("rest", "SR", [{"rolle": "SR", "name": "Neu, Kraft"}], dict(leer))]},
+                       {"slug": "neu", "name": "Neu", "termine": [termin("neu", "SR", [{"rolle": "SR", "name": "Kollege, Rest"}], dict(leer))]}]
+            E.verarbeite_aenderungen(nachher, state, stand, set(), {"k1": "ich"})
+            push = E.lade("aenderungen.json", {}).get("personen", {})
+            pruefe(not push.get("rest", {}).get("geaendert"), "uebriges Gespann: keine Aenderung vom Betreiber", push.get("rest"))
+            pruefe(len(push.get("rest", {}).get("details", {}).get("gespann", [])) == 1, "uebriges Gespann: Wechsel im Gespann", push.get("rest"))
+            e = (push.get("ich", {}).get("details", {}).get("entfallen") or [{}])[0]
+            pruefe(e.get("weiter") and e.get("selbst"), "Abgebender: findet weiter statt, selbst abgegeben", e)
+            pruefe(push.get("neu", {}).get("neu"), "Uebernehmender: neues Spiel", push.get("neu"))
+            # Zweiter Lauf mit derselben Korrektur: nichts mehr zu melden
+            state2, _n, _g, _e = E.verarbeite_aenderungen(nachher, state, stand, set(), {"k1": "ich"})
+            E.verarbeite_aenderungen(nachher, state2, stand, set(), {"k1": "ich"})
+            pruefe(not E.lade("aenderungen.json", {}).get("personen"), "zweiter Lauf: still", E.lade("aenderungen.json", {}))
+            # Alter Stand mit leerer Korrektur im Gedaechtnis, jetzt ohne: auch still
+            state3 = json.loads(json.dumps(state2))
+            ohne = [{"slug": "rest", "name": "Rest", "termine": [termin("rest", "SR", [{"rolle": "SR", "name": "Neu, Kraft"}], None)]},
+                    {"slug": "neu", "name": "Neu", "termine": [termin("neu", "SR", [{"rolle": "SR", "name": "Kollege, Rest"}], None)]}]
+            E.verarbeite_aenderungen(ohne, state3, stand, set())
+            pruefe(not E.lade("aenderungen.json", {}).get("personen"), "leere Korrektur und keine sind dasselbe", E.lade("aenderungen.json", {}))
+            # Ohne Korrektur verschwunden (wirklich abgesetzt): bleibt "abgesetzt"
+            E.verarbeite_aenderungen([], state2, stand, set())
+            e2 = (E.lade("aenderungen.json", {}).get("personen", {}).get("rest", {}).get("details", {}).get("entfallen") or [{}])[0]
+            pruefe(e2.get("text") and not e2.get("weiter"), "ganz verschwunden: weiter abgesetzt", e2)
+        finally:
+            E.BASIS = alt_basis
+
+
 def test_aenderungstext():
     print("\nAenderung beschreiben")
     jetzt = {"treffpunkt": datetime(2026, 9, 10, 17, 0, tzinfo=timezone.utc),
@@ -1641,6 +1691,13 @@ def test_push_nachrichten():
     pruefe(halle["titel"] == "Andere Halle (Betreiber)", "Halle vom Betreiber", halle["titel"])
     weg = P.aenderungs_nachricht("ich", {"entfallen": ["Sa 12.12. A – B"]})
     pruefe(weg["titel"] == "Spiel abgesetzt" and weg["url"] == "./#aenderungen", "Absetzung fuehrt zur Aenderungsseite", weg)
+    # Fassung 372: abgegeben ist nicht abgesetzt, und wer selbst abgibt, bekommt nichts
+    raus = P.aenderungs_nachricht("ich", {"entfallen": ["x"], "details": {"entfallen": [
+        {"text": "Sa 12.12. A – B", "weiter": True}]}})
+    pruefe(raus["titel"] == "Nicht mehr eingeteilt" and "findet statt" in raus["text"], "Spiel findet ohne mich statt: nicht abgesetzt", raus)
+    selbst = P.aenderungs_nachricht("ich", {"entfallen": ["x"], "details": {"entfallen": [
+        {"text": "Sa 12.12. A – B", "weiter": True, "selbst": True}]}})
+    pruefe(selbst is None, "selbst abgegeben: kein Push", selbst)
 
     gemischt = P.aenderungs_nachricht("ich", {
         "neu": ["eins", "zwei"],
@@ -2823,7 +2880,7 @@ def main():
     print("Regressionstest esrw_ical")
     for test in (test_parsen, test_hallen, test_namen, test_rollen, test_aliase,
                  test_konflikte, test_hash_migration, test_ausgaben, test_faltung,
-                 test_escape, test_ics, test_saison, test_aenderungstext, test_saisonarchiv,
+                 test_escape, test_ics, test_saison, test_aenderungstext, test_abgeben_aenderungen, test_saisonarchiv,
                  test_korrektur_uid, test_gespannwechsel, test_ehemalige,
                  test_besetzung_korrektur, test_csp,
                  test_rechnungsvorlage, test_sicherung, test_erinnerungszeit, test_zurueckspielen, test_obmann_rechte,

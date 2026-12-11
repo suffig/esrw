@@ -1701,7 +1701,7 @@ def ics_titel(t, einst):
 
 def korrekturen_laden(cfg):
     """Korrekturen des Betreibers je Spiel (Tabelle spiel_korrekturen)."""
-    zeilen = tabelle_laden(cfg, "spiel_korrekturen?select=kennung,halle,beginn,treffpunkt,hinweis,abgesagt,besetzung")
+    zeilen = tabelle_laden(cfg, "spiel_korrekturen?select=kennung,halle,beginn,treffpunkt,hinweis,abgesagt,besetzung,von")
     return {z["kennung"]: z for z in zeilen if z.get("kennung")}
 
 
@@ -2850,9 +2850,25 @@ def _wechsel_text(termin):
     return "Gespann: %s nicht mehr dabei" % raus
 
 
-def verarbeite_aenderungen(personen, alt, stand, eigene_slugs):
+def _korrektur_kern(k):
+    """Nur was die Korrektur am Termin selbst aendert. Eine reine
+    Gespann-Korrektur (Spiel abgeben, Fassung 371) traegt hier lauter leere
+    Felder - als Korrektur gezaehlt, meldete sie jedem im Gespann
+    "Spiel geaendert (Betreiber)", obwohl sich fuer ihn nur ein Kollege
+    geaendert hatte."""
+    if not k:
+        return None
+    kern = {f: k.get(f) for f in ("halle", "beginn", "treffpunkt", "hinweis", "abgesagt") if k.get(f)}
+    return kern or None
+
+
+def verarbeite_aenderungen(personen, alt, stand, eigene_slugs, abgegeben=None):
     """Vergibt SEQUENCE, markiert frische Aenderungen und meldet, was fuer
-    die eigenen Namen neu, geaendert oder entfallen ist."""
+    die eigenen Namen neu, geaendert oder entfallen ist.
+
+    abgegeben: Kennung -> Slug dessen, der das Gespann in der App geaendert
+    hat. Wer sich selbst herausnimmt, braucht dazu keinen Push."""
+    abgegeben = abgegeben or {}
     neu_state, neue, geaendert, entfallen = {}, [], [], []
     alle_neu, alle_geaendert, alle_entfallen, alle_gespann = {}, {}, {}, {}
     heute = stand.date()
@@ -2881,7 +2897,7 @@ def verarbeite_aenderungen(personen, alt, stand, eigene_slugs):
                 vorher_inhalt = inhalt_hash(vorher.get("titel", ""), vorher.get("ort", ""),
                                             vorher.get("treffpunkt", ""), alte_rolle)
 
-            korrektur_neu = (t.get("korrektur") or None) != (vorher.get("korrektur") or None) if vorher else False
+            korrektur_neu = _korrektur_kern(t.get("korrektur")) != _korrektur_kern(vorher.get("korrektur")) if vorher else False
             raus, rein = gespann_wechsel(vorher, t) if vorher is not None else ("", "")
             t["gespann_wechsel"] = (raus, rein)
             if vorher is None:
@@ -2896,7 +2912,7 @@ def verarbeite_aenderungen(personen, alt, stand, eigene_slugs):
                 t["aenderung"] = beschreibe_aenderung(vorher, t)
                 t["aenderung_details"] = aenderungs_details(vorher, t)
                 if korrektur_neu:
-                    k = t.get("korrektur") or {}
+                    k = _korrektur_kern(t.get("korrektur")) or {}
                     if k.get("abgesagt"):
                         t["aenderung"] = "Vom Betreiber abgesagt"
                     elif k:
@@ -2946,6 +2962,10 @@ def verarbeite_aenderungen(personen, alt, stand, eigene_slugs):
 
     # Was aus den Daten verschwunden ist und noch in der Zukunft lag, ist eine
     # Absetzung. Aeltere Eintraege fallen nur aus dem Rueckschau-Fenster.
+    # Steht das Spiel aber noch bei jemand anderem, findet es statt - nur
+    # ohne diese Person (abgegeben, umbesetzt). "Spiel abgesetzt" war dann
+    # falsch (Fassung 372).
+    noch_da = {e["id"] for e in neu_state.values() if e.get("id")}
     for uid, eintrag in alt.items():
         if uid in neu_state:
             continue
@@ -2954,6 +2974,9 @@ def verarbeite_aenderungen(personen, alt, stand, eigene_slugs):
         except ValueError:
             continue
         if beginn > stand:
+            if eintrag.get("id") and eintrag["id"] in noch_da:
+                eintrag = dict(eintrag, weiter=True,
+                               selbst=abgegeben.get(eintrag["id"]) == eintrag.get("slug"))
             alle_entfallen.setdefault(eintrag.get("slug", ""), []).append(eintrag)
             if eintrag.get("slug") in eigene_slugs:
                 entfallen.append(eintrag)
@@ -2972,8 +2995,9 @@ def verarbeite_aenderungen(personen, alt, stand, eigene_slugs):
             "details": {
                 "neu": [{"kennung": t.get("id"), "text": "%s Uhr – %s" % (kurz_datum(t["anstoss"]), t["titel"]), "halle": t.get("halle_name") or ""} for t in alle_neu.get(slug, [])],
                 "geaendert": [{"kennung": t.get("id"), "text": "%s Uhr – %s" % (kurz_datum(t["anstoss"]), t["titel"]), "was": t.get("aenderung", ""),
-                               "felder": t.get("aenderung_details") or [], "korrektur": bool(t.get("korrektur"))} for t in alle_geaendert.get(slug, [])],
-                "entfallen": [{"kennung": e.get("id") or (e.get("beginn", "") + "|" + _ohne_rolle(e.get("titel", "")).split(" · ", 1)[-1]), "text": "%s Uhr – %s" % (kurz_datum(datetime.fromisoformat(e["beginn"])), e.get("titel", "")), "halle": (e.get("ort") or "").split(",")[0]} for e in alle_entfallen.get(slug, [])],
+                               "felder": t.get("aenderung_details") or [], "korrektur": bool(_korrektur_kern(t.get("korrektur")))} for t in alle_geaendert.get(slug, [])],
+                "entfallen": [{"kennung": e.get("id") or (e.get("beginn", "") + "|" + _ohne_rolle(e.get("titel", "")).split(" · ", 1)[-1]), "text": "%s Uhr – %s" % (kurz_datum(datetime.fromisoformat(e["beginn"])), e.get("titel", "")), "halle": (e.get("ort") or "").split(",")[0],
+                               "weiter": bool(e.get("weiter")), "selbst": bool(e.get("selbst"))} for e in alle_entfallen.get(slug, [])],
                 # Gespannwechsel stehen nur im Protokoll (App), nicht im Push.
                 "gespann": [{"kennung": t.get("id"), "text": "%s Uhr \u2013 %s" % (kurz_datum(t["anstoss"]), t["titel"]),
                              "was": _wechsel_text(t),
@@ -2999,6 +3023,8 @@ def verarbeite_aenderungen(personen, alt, stand, eigene_slugs):
                         eintrag["quelle"] = "Betreiber"
                 elif d.get("halle"):
                     eintrag["halle"] = d["halle"]
+                if art == "entfallen" and d.get("weiter"):
+                    eintrag["weiter"] = True
                 protokoll.append(eintrag)
     grenze = (stand - timedelta(days=14)).isoformat()
     protokoll = [e for e in protokoll if e.get("stand", "") >= grenze][-2000:]
@@ -3206,8 +3232,10 @@ def main():
                      if p["schluessel"] in {personen_schluessel(n)
                                             for n in cfg.get("eigene_namen", [])}}
     alt = lade("state.json", {})
+    abgegeben = {k: slug_aus(z["von"]) for k, z in (korrekturen or {}).items()
+                 if z.get("besetzung") and z.get("von")}
     neu_state, neue, geaendert, entfallen = verarbeite_aenderungen(
-        personen, alt, stand, eigene_slugs)
+        personen, alt, stand, eigene_slugs, abgegeben)
 
     markiert = sum(1 for p in personen for t in p["termine"] if t.get("aenderung"))
     if markiert:

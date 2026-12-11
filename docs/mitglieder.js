@@ -4148,7 +4148,7 @@ window.Mitglieder = (function () {
       zeile.appendChild(h("div", { class: "rg-kopf" }, kopf));
       var weil = weg ? "" : offenWeil(rg);
       if (weil) zeile.appendChild(h("p", { class: "meta rg-weil", text: weil + (bez ? ". Kam kein Geld, tippe „Entfällt“."
-        : ". Kommt kein Geld, tippe „Entfällt“.") }));
+        : ". Kommt kein Geld, tippe „Entfällt“. War sie nie beim Verein, tippe „Löschen“.") }));
       var pdf = h("button", { type: "button", class: "rg-knopf", title: "Diese Rechnung noch einmal als PDF laden" },
         [ikone("i-laden"), " PDF"]);
       pdf.addEventListener("click", function () { rechnungNochmal(rg); });
@@ -4182,11 +4182,13 @@ window.Mitglieder = (function () {
       });
       var nummer = h("button", { type: "button", class: "textknopf rg-nummer", text: "Nr. ändern", title: "Rechnungsnummer nachträglich ändern",
         onclick: function () { nummerAendern(rg, zeile); } });
+      var loeschen = h("button", { type: "button", class: "textknopf rg-loeschen", text: "Löschen", title: "Rechnung ganz löschen, die Nummer wird wieder frei",
+        onclick: function () { rechnungLoeschenFragen(rg); } });
       // Nach 30 Tagen ohne Eingang: ein kurzer Text zum Weiterschicken
       var erinnern = !bez && !weg && !weil && alter >= 30 ? h("button", { type: "button", class: "rg-knopf",
         title: "Kurze Zahlungserinnerung zum Weiterschicken", onclick: function () { erinnerungTeilen(rg); } },
         [ikone("i-teilen"), " Erinnern"]) : null;
-      zeile.appendChild(h("div", { class: "rg-aktionen" }, [pdf, entfaellt, eingang, erinnern, nummer].filter(Boolean)));
+      zeile.appendChild(h("div", { class: "rg-aktionen" }, [pdf, entfaellt, eingang, erinnern, nummer, loeschen].filter(Boolean)));
     }
     neu();
     return zeile;
@@ -4339,8 +4341,11 @@ window.Mitglieder = (function () {
           return sp.kennung !== kennung && new Date(sp.beginn).getTime() > ab;
         }).sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; })[0];
         if (weiter && !rechnungFuerSpiel(weiter)) plan.naechstes = { kennung: weiter.kennung, beginn: weiter.beginn, paarung: weiter.paarung };
+        var lp = loeschPlan(rg);
+        plan.loeschen = { ruecken: loeschUmbenennung(lp), luecke: lp.luecke, frei: lp.frei };
         plan.ausfuehren = function (weg) {
           if (weg === "entfaellt") return entfallenSetzen(rg, true);
+          if (weg === "loeschen") return rechnungLoeschen(lp).then(function (e) { if (e) plan.geloescht = e; return !!e; });
           if (weg !== "umschreiben" || !plan.naechstes) return Promise.resolve(false);
           return rechnungUmschreiben(rg, weiter).then(function (e) { if (e) plan.anschrift = e.anschrift; return !!e; });
         };
@@ -4368,6 +4373,152 @@ window.Mitglieder = (function () {
       rechnungsstandLaden();
       return { anschrift: !!f.strasse };
     });
+  }
+  // Fassung 372: eine Rechnung ganz loeschen. "Entfaellt" laesst die
+  // Nummer stehen - richtig, wenn das PDF schon beim Verein liegt, aber
+  // nicht fuer eine vorbereitete Rechnung zu einem Spiel, das jetzt jemand
+  // anders pfeift. Damit die Reihe ohne Luecke bleibt: stehen dahinter nur
+  // Rechnungen fuer kommende, unbezahlte Spiele (die also noch niemand in
+  // der Hand hat), ruecken sie eine Nummer auf, und der Zaehler geht mit
+  // zurueck. Sonst bleibt die Nummer eine Luecke - eine schon verschickte
+  // Rechnung umzunummerieren waere schlimmer.
+  function nummerTeile(nr) {
+    var m = String(nr || "").match(/^(.*?)(\d+)\s*$/);
+    return m ? { praefix: m[1], zahl: parseInt(m[2], 10), breite: m[2].length } : null;
+  }
+  function loeschPlan(rg) {
+    var t = nummerTeile(rg.nummer), lp = { rg: rg, teile: t, ruecken: [], luecke: false, frei: null };
+    if (!t) return lp;
+    var spaeter = (rechnungListe || []).filter(function (x) {
+      var u = x.id !== rg.id && nummerTeile(x.nummer);
+      return u && u.praefix === t.praefix && u.zahl > t.zahl;
+    }).sort(function (a, b) { return nummerTeile(a.nummer).zahl - nummerTeile(b.nummer).zahl; });
+    var von = anstossSucher(), jetzt = new Date();
+    var nochNichtDraussen = function (x) {
+      if (rechnungBezahlt(x) || rechnungEntfallen(x) || !(x.kennungen || []).length) return false;
+      return x.kennungen.every(function (k) { var a = von(k); return a && a > jetzt; });
+    };
+    if (!spaeter.every(nochNichtDraussen)) { lp.luecke = true; return lp; }
+    lp.ruecken = spaeter;
+    // Der Zaehler im Profil ist die naechste Nummer. Zeigt er hinter die
+    // letzte dieser Reihe (oder fehlt), gehoert er zu ihr und geht mit.
+    var gesetzt = parseInt(rechnungDaten().nummer, 10), naechste = t.zahl + spaeter.length;
+    if (!(gesetzt > 0) || gesetzt === naechste + 1) lp.frei = t.praefix + String(naechste).padStart(t.breite, "0");
+    return lp;
+  }
+  function loeschUmbenennung(lp) {
+    return lp.ruecken.map(function (x, i) {
+      return { alt: x.nummer, neu: lp.teile.praefix + String(lp.teile.zahl + i).padStart(lp.teile.breite, "0"), verein: x.verein || "" };
+    });
+  }
+  function rechnungLoeschen(lp) {
+    var rg = lp.rg, warBezahlt = rechnungBezahlt(rg), umbenannt = [];
+    return speichern(sb.from("rechnungen").delete().eq("id", rg.id)).then(function (r) {
+      if (r && r.error) { meldung("Nicht gelöscht: " + fehlerText(r.error), "warn"); return null; }
+      if (warBezahlt) bezahltMarken((rg.kennungen || []).map(function (k) { return { kennung: k, bezahlt: null }; }));
+      var namen = loeschUmbenennung(lp);
+      // Aufsteigend: jede rueckt auf die gerade frei gewordene Nummer
+      return lp.ruecken.reduce(function (kette, x, i) {
+        return kette.then(function (ok) {
+          if (!ok) return false;
+          return speichern(sb.from("rechnungen").update({ nummer: namen[i].neu }).eq("id", x.id)).then(function (r2) {
+            if (r2 && r2.error) { meldung("Rechnung " + x.nummer + " nicht umbenannt: " + fehlerText(r2.error), "warn"); return false; }
+            x.nummer = namen[i].neu; umbenannt.push(namen[i]); return true;
+          });
+        });
+      }, Promise.resolve(true)).then(function (alle) {
+        var zaehler = Promise.resolve(true), stamm = rechnungDaten();
+        if (alle && lp.frei && parseInt(stamm.nummer, 10) > 0) {
+          var neu = {}; Object.keys(stamm).forEach(function (k) { neu[k] = stamm[k]; });
+          neu.nummer = nummerTeile(lp.frei).zahl;
+          zaehler = rechnungDatenSpeichern(neu);
+        }
+        return zaehler.then(function () {
+          rechnungenVergessen(); rechnungsstandLaden();
+          return { umbenannt: umbenannt, frei: alle ? lp.frei : null };
+        });
+      });
+    });
+  }
+  // Fassung 372: esrw.de traegt jemand anders ein (oder sagt das Spiel ab),
+  // und an dem Spiel haengt schon eine Rechnung. Gefragt wird nur fuer
+  // Spiele, die noch kommen - was gespielt ist, liegt beim Verein. Und nur
+  // mit geladenen Einteilungen: ohne sie fehlte jedes Spiel.
+  function spielTagVon(rg) {
+    var m = String((rg.felder && rg.felder.datum) || "").match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+    return m ? m[3] + "-" + m[2] + "-" + m[1] : String(rg.datum || "").slice(0, 10);
+  }
+  function rechnungOhneSpiel(rg, von, heute) {
+    if (!rg || rechnungBezahlt(rg) || rechnungEntfallen(rg) || (rg.felder && rg.felder.behalten)) return "";
+    var ks = rg.kennungen || [];
+    if (!ks.length || spielTagVon(rg) < heute) return "";
+    if (ks.some(function (k) { return spielEntfaellt(echteKennung(k)); })) return "abgesagt";
+    return ks.some(function (k) { return !von(k); }) ? "ausgetragen" : "";
+  }
+  function rechnungenOhneSpiel() {
+    if (!session || !fn("abrechnung") || !ctx || !ctx.daten || !(ctx.daten.personen || []).length) return Promise.resolve([]);
+    return ladeProfil().then(function () { return Object.keys(einsaetze || {}).length ? null : ladeEinsaetze(); })
+      .then(rechnungenLaden).then(function (liste) {
+        var von = anstossSucher(), heute = isoTag(new Date());
+        return (liste || []).filter(function (rg) { return !!rechnungOhneSpiel(rg, von, heute); }).map(function (rg) {
+          return { id: rg.id, nummer: rg.nummer, verein: rg.verein || "", grund: rechnungOhneSpiel(rg, von, heute) };
+        });
+      }).catch(function () { return []; });
+  }
+  function rechnungAustragenFragen(id) {
+    var rg = (rechnungListe || []).filter(function (x) { return x.id === id; })[0];
+    if (!rg) return Promise.resolve(false);
+    var grund = rechnungOhneSpiel(rg, anstossSucher(), isoTag(new Date()));
+    var lp = loeschPlan(rg), um = loeschUmbenennung(lp), f = rg.felder || {};
+    var paar = (f.zeilen && f.zeilen[0] || []).filter(Boolean).join(" – ");
+    var spiel = (paar ? ctx.amStueck(paar) : rg.verein || "") + (f.datum ? " am " + f.datum : "");
+    function zeile(wert, titel, rechts) {
+      var z = h("button", { type: "button", class: "falt-kopf" }, [h("b", { text: titel }), h("span", { class: "falt-wert", text: rechts })]);
+      z._wert = wert; return z;
+    }
+    return ctx.nachfrage({ titel: "Rechnung " + rg.nummer,
+      text: (grund === "abgesagt" ? "Das Spiel " + spiel + " ist abgesagt." : "Beim Spiel " + spiel + " pfeift jetzt jemand anders, du bist ausgetragen.")
+        + " Soll die Rechnung weg und ihre Nummer wieder frei werden?"
+        + (um.length ? " Deine späteren Rechnungen rücken dann auf (" + um[0].alt + " wird " + um[0].neu + ")." : lp.luecke ? " Die Nummer bliebe eine Lücke." : "")
+        + "\n\nLiegt sie schon beim Verein, nimm „entfällt“.",
+      ja: false, nein: "Später",
+      wahl: [zeile("loeschen", "Rechnung löschen", um.length ? "spätere rücken auf" : lp.luecke ? "Nr. bleibt eine Lücke" : "Nr. wird wieder frei"),
+             zeile("entfaellt", "Rechnung entfällt", "liegt schon beim Verein"),
+             zeile("behalten", "Behalten", "nicht mehr fragen")] })
+      .then(function (weg) {
+        if (weg === "loeschen") return rechnungLoeschen(lp).then(function (e) { if (e) kurzMeldung(loeschErgebnisText(rg.nummer, e), "gut"); return !!e; });
+        if (weg === "entfaellt") return entfallenSetzen(rg, true).then(function (ok) { if (ok) kurzMeldung("Rechnung " + rg.nummer + " entfällt ✓", "gut"); return ok; });
+        if (weg !== "behalten") return false;
+        var neu = Object.assign({}, f, { behalten: isoTag(new Date()) });
+        return speichern(sb.from("rechnungen").update({ felder: neu }).eq("id", rg.id)).then(function (r) {
+          if (r && r.error) { meldung(fehlerText(r.error), "warn"); return false; }
+          rg.felder = neu; return true;
+        });
+      });
+  }
+  function loeschErgebnisText(nummer, e) {
+    var t = "Rechnung " + nummer + " ist gelöscht";
+    if (e.umbenannt.length) return t + ". " + e.umbenannt.map(function (u) { return u.alt + " heißt jetzt " + u.neu; }).join(", ") + ", lade deren PDF neu.";
+    return t + (e.frei === nummer ? ", die nächste Rechnung bekommt wieder ihre Nummer." : ".");
+  }
+  function rechnungLoeschenFragen(rg) {
+    var lp = loeschPlan(rg), um = loeschUmbenennung(lp);
+    var text = um.length ? "Die späteren Rechnungen rücken eine Nummer auf: " + um.map(function (u) { return u.alt + " wird " + u.neu + (u.verein ? " (" + u.verein + ")" : ""); }).join(", ") + "."
+      : lp.luecke ? "Ihre Nummer bleibt eine Lücke: spätere Rechnungen können schon beim Verein sein."
+      : lp.frei === rg.nummer ? "Die nächste Rechnung bekommt wieder die Nummer " + rg.nummer + "."
+      : "Sie verschwindet aus der Liste.";
+    var rat = rechnungEntfallen(rg) ? "Lösch sie nur, wenn sie nie beim Verein war. Sonst lass sie als „entfällt“ stehen."
+      : rechnungBezahlt(rg) ? "Sie ist als bezahlt vermerkt. Ihre Spiele stehen danach wieder ohne Rechnung da."
+      : "Liegt sie schon beim Verein, nimm lieber „Entfällt“: dann bleibt sie mit ihrer Nummer stehen.";
+    ctx.nachfrage({ titel: "Rechnung " + rg.nummer + " löschen?", text: text + "\n\n" + rat })
+      .then(function (ok) {
+        if (!ok) return;
+        return rechnungLoeschen(lp).then(function (e) {
+          if (!e) return;
+          kurzMeldung(loeschErgebnisText(rg.nummer, e), "gut");
+          rendereAbrechnung();
+        });
+      });
   }
   function zahlungSetzen(rg, datum) {
     // Von Hand zurueckgestellt heisst: bleibt offen, auch nach dem Spiel
@@ -13258,5 +13409,5 @@ window.Mitglieder = (function () {
            darfAlleSpiele: darfAlleSpiele, darfFremdeStatistik: darfFremdeStatistik, weiterfahrt: weiterfahrt, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
            // die Abrechnungskarte kein Weg mehr.
-           ausfallZeile: ausfallZeile, dokumenteZeile: dokumenteZeile, rechnungBeimAbgeben: rechnungBeimAbgeben };
+           ausfallZeile: ausfallZeile, dokumenteZeile: dokumenteZeile, rechnungBeimAbgeben: rechnungBeimAbgeben, rechnungenOhneSpiel: rechnungenOhneSpiel, rechnungAustragenFragen: rechnungAustragenFragen };
 })();

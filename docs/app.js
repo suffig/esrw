@@ -2517,7 +2517,7 @@
       var vb = karteAbschnitt("Änderungsverlauf"); var vl = document.createElement("div"); vl.className = "verlauf";
       meine.sort(function (a, b) { return a.stand < b.stand ? 1 : -1; }).forEach(function (e) {
         var z = document.createElement("div"); z.className = "eintrag";
-        var namen = { neu: "Neu eingeteilt", geaendert: "Geändert", gespann: "Gespann gewechselt", entfallen: "Abgesetzt" };
+        var namen = { neu: "Neu eingeteilt", geaendert: "Geändert", gespann: "Gespann gewechselt", entfallen: e.weiter ? "Nicht mehr eingeteilt" : "Abgesetzt" };
         var kopf = document.createElement("b"); kopf.textContent = (namen[e.art] || AEND_NAMEN[e.art] || e.art) + (e.name ? " · " + e.name : "") + (e.quelle ? " · " + e.quelle : ""); z.appendChild(kopf);
         if (e.felder && e.felder.length) { var fl = document.createElement("span"); fl.className = "felder"; e.felder.forEach(function (f) { var sp = document.createElement("span"); var s1 = document.createElement("s"); s1.textContent = f.vorher; var b1 = document.createElement("b"); b1.textContent = f.nachher; sp.appendChild(document.createTextNode(f.feld + ": ")); sp.appendChild(s1); sp.appendChild(document.createTextNode(" → ")); sp.appendChild(b1); fl.appendChild(sp); }); z.appendChild(fl); }
         else if (e.was) { var w = document.createElement("div"); w.textContent = e.was; z.appendChild(w); }
@@ -2711,12 +2711,19 @@
       var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = rechts; z.appendChild(w);
       return z;
     }
+    // Fassung 372: loeschen gibt die Nummer wieder frei. Hat das naechste
+    // Spiel schon eine Rechnung, rueckt die auf - so kommt die Nummer auch
+    // dann aufs naechste Spiel.
+    var l = p.loeschen || { ruecken: [] }, r0 = l.ruecken[0];
     if (n) wahl.push(zeile("umschreiben", "Aufs nächste Spiel", datumKurz(new Date(n.beginn))));
-    wahl.push(zeile("entfaellt", "Rechnung entfällt", "Nr. bleibt vergeben"));
+    wahl.push(zeile("loeschen", "Rechnung löschen", l.ruecken.length ? "spätere rücken auf" : l.luecke ? "Nr. bleibt eine Lücke" : "Nr. wird wieder frei"));
+    wahl.push(zeile("entfaellt", "Rechnung entfällt", "liegt schon beim Verein"));
+    var rat = n ? " Am einfachsten geht ihre Nummer auf dein nächstes Spiel (" + amStueck(n.paarung) + "), dann hat die Reihe keine Lücke."
+      : r0 ? " Löschst du sie, rücken deine späteren Rechnungen eine Nummer auf (" + r0.alt + " wird " + r0.neu + "), dann hat die Reihe keine Lücke."
+      : !l.luecke ? " Löschst du sie, bekommt die nächste Rechnung ihre Nummer."
+      : "";
     return nachfrage({ titel: "Rechnung " + p.nummer,
-      text: n ? "Sie gehört zum abgegebenen Spiel. Soll ihre Nummer auf dein nächstes Spiel gehen (" + amStueck(n.paarung) + ")? Dann hat die Reihe keine Lücke."
-                + "\n\nLiegt sie schon beim Verein, nimm „entfällt“."
-              : "Sie gehört zum abgegebenen Spiel. Dein nächstes Spiel hat schon eine Rechnung, die Nummer kann also nicht nachrücken.",
+      text: "Sie gehört zum abgegebenen Spiel." + rat + "\n\nLiegt sie schon beim Verein, nimm „entfällt“: dann bleibt sie mit ihrer Nummer stehen.",
       ja: false, nein: "So lassen", wahl: wahl })
       .then(function (weg) {
         if (!weg || weg === true) return p;
@@ -2730,6 +2737,9 @@
     if (p && p.gemacht === "umschreiben") text += " Rechnung " + p.nummer + " gehört jetzt zum Spiel am " + datumKurz(new Date(p.naechstes.beginn))
       + (p.anschrift ? "" : " Die Anschrift des Vereins fehlt noch (Abrechnung → Vereine).");
     else if (p && p.gemacht === "entfaellt") text += " Rechnung " + p.nummer + " entfällt.";
+    else if (p && p.gemacht === "loeschen" && p.geloescht) text += " " + (p.geloescht.umbenannt.length
+      ? "Rechnung " + p.nummer + " ist gelöscht. " + p.geloescht.umbenannt.map(function (u) { return u.alt + " heißt jetzt " + u.neu; }).join(", ") + ", lade deren PDF neu."
+      : "Rechnung " + p.nummer + " ist gelöscht" + (p.geloescht.frei === p.nummer ? ", die nächste Rechnung bekommt wieder ihre Nummer." : "."));
     else if (p && p.art === "bezahlt") text += " Rechnung " + p.nummer + " ist schon bezahlt und bleibt, wie sie ist.";
     else if (p && p.art === "buendel") text += " Rechnung " + p.nummer + " hat noch weitere Spiele und bleibt, wie sie ist. Sieh sie dir unter Abrechnung an.";
     else if (p && p.art === "offen") text += " Rechnung " + p.nummer + " bleibt, wie sie ist.";
@@ -3913,7 +3923,7 @@
   // App". Jede Zeile hat ihren festen Platz und wird einzeln gesetzt oder
   // weggenommen: die Quellen antworten verschieden schnell, und beim stillen
   // Nachladen soll nichts springen oder zuklappen.
-  var AUFGABEN = ["halle", "abrechnen", "rechnungen", "konten", "probleme", "datenbank", "einrichtung", "neu"];
+  var AUFGABEN = ["halle", "ausgetragen", "abrechnen", "rechnungen", "konten", "probleme", "datenbank", "einrichtung", "neu"];
   function aufgabe(name, zeile) {
     var liste = el("aufgaben-liste");
     function platz(n) { return liste.querySelector(':scope > [data-aufgabe="' + n + '"]'); }
@@ -3964,7 +3974,7 @@
       var mk = meilensteinKarte(p); if (mk) ziel.appendChild(mk);
       var rh = rueckblickHinweis(p); if (rh) ziel.appendChild(rh);
     }
-    if (!funktion("abrechnung")) { aufgabe("abrechnen", null); aufgabe("rechnungen", null); return; }
+    if (!funktion("abrechnung")) { aufgabe("abrechnen", null); aufgabe("rechnungen", null); aufgabe("ausgetragen", null); return; }
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
       if (!st.eingerichtet || !st.session) return;
       return window.Mitglieder.offeneAbrechnungen(p.slug, 21);
@@ -3987,7 +3997,30 @@
         : aufgabeZeile("i-clock", rg.length === 1 ? "1 Rechnung offen" : rg.length + " Rechnungen offen",
           euroText(summe) + " · 30 Tage", "#mitglieder/abrechnung", true,
           function () { if (window.Mitglieder && window.Mitglieder.geldZeigen) window.Mitglieder.geldZeigen(); }));
+      return window.Mitglieder && window.Mitglieder.rechnungenOhneSpiel ? window.Mitglieder.rechnungenOhneSpiel() : [];
+    }).then(function (weg) {
+      if (ziel._lauf !== lauf) return;
+      ausgetragenAufgabe(weg);
     }).catch(function () {});
+  }
+  // Fassung 372: esrw.de hat jemand anders eingetragen, an dem Spiel haengt
+  // aber schon eine Rechnung. Ein Tipp fragt je Rechnung, ob sie weg soll
+  // und ihre Nummer wieder frei wird.
+  function ausgetragenAufgabe(weg) {
+    if (!weg || !weg.length) { aufgabe("ausgetragen", null); return; }
+    var z = document.createElement("button"); z.type = "button"; z.className = "falt-kopf";
+    // Der Titel schrumpft nicht (falt-kopf > b): mit der Nummer darin schob
+    // er bei 320 px Wert und Pfeil aus der Zeile. Die Nummer steht rechts,
+    // den Grund nennt die Frage.
+    var b = document.createElement("b"); b.textContent = weg.length === 1 ? "Rechnung freigeben" : weg.length + " Rechnungen freigeben"; z.appendChild(b);
+    var w = document.createElement("span"); w.className = "falt-wert achtung";
+    w.textContent = weg.length === 1 ? weg[0].nummer : "";
+    z.appendChild(w);
+    z.addEventListener("click", function () {
+      weg.reduce(function (kette, x) { return kette.then(function () { return window.Mitglieder.rechnungAustragenFragen(x.id); }); }, Promise.resolve())
+        .then(function () { return window.Mitglieder.rechnungenOhneSpiel(); }).then(ausgetragenAufgabe).catch(function () {});
+    });
+    aufgabe("ausgetragen", mitZeichen(z, "i-euro"));
   }
 
   // Die Zahl am App-Symbol (iOS ab 16.4 auf dem Home-Bildschirm, Android,
@@ -7840,7 +7873,7 @@
           // klein darunter; die Felder mit Vorher/Nachher bleiben.
           var neu = { zeit: e.stand, art: e.art, titel: e.text, wer: name, quelle: e.quelle || "",
             aenderung: zerlegt.aenderung, spielText: zerlegt.spielText,
-            halle: e.art === "neu" ? (e.halle || "") : "", felder: e.felder || null, was: null,
+            halle: e.art === "neu" ? (e.halle || "") : "", felder: e.felder || null, was: null, weiter: !!e.weiter,
             href: s ? "#spiel/" + encodeURIComponent(kennungVon(s)) : "#" + e.slug, slug: e.slug,
             slugs: [e.slug], namen: [name], rollen: [rolle], kennung: e.kennung || null,
             spiel: s ? new Date(s.beginn).getTime() : spielZeitAus(e.kennung) };
@@ -7849,6 +7882,9 @@
         (r[1] || []).forEach(function (k) {
           var s = spielZu(k.kennung);
           var teile = []; if (k.abgesagt) teile.push("abgesagt"); if (k.halle) teile.push("Halle: " + k.halle); if (k.beginn) teile.push("Anstoß " + uhr(new Date(k.beginn)) + " Uhr"); if (k.treffpunkt) teile.push("Treffpunkt " + uhr(new Date(k.treffpunkt)) + " Uhr"); if (k.hinweis) teile.push(k.hinweis);
+          // Nur das Gespann geaendert (Spiel abgegeben): das steht schon als
+          // Wechsel im Protokoll, leer hiess es "Vom Betreiber korrigiert"
+          if (!teile.length) return;
           var d = s ? new Date(s.beginn) : (k.beginn ? new Date(k.beginn) : null);
           // Zuerst stand hier das Spiel und ganz am Ende, hinter einem
           // Doppelpunkt, was sich geaendert hat - also das, wofuer man die
@@ -8143,7 +8179,7 @@
   }
   function aendUeberschrift(e) {
     if (e.art === "neu") return "Neu eingeteilt" + (e.rollen && e.rollen.length === 1 && e.rollen[0] ? " als " + e.rollen[0] : "");
-    if (e.art === "entfallen") return "Spiel abgesetzt";
+    if (e.art === "entfallen") return e.weiter ? "Nicht mehr eingeteilt" : "Spiel abgesetzt";
     if (e.art === "abgesagt") return "Spiel abgesagt";
     if (e.art === "angelegt") return "Spiel nachgetragen";
     if (e.art === "gespann") return "Gespann geändert";
@@ -8169,6 +8205,7 @@
   }
   function aendKategorie(e) {
     if (e.art === "neu" || e.art === "angelegt") return "neu";
+    if (e.art === "entfallen" && e.weiter) return "raus";
     if (e.art === "entfallen" || e.art === "abgesagt") return "weg";
     if ((e.felder || []).some(function (f) { return f.feld === "Anstoß" || f.feld === "Datum"; })) return "verlegt";
     return "anders";
@@ -8176,7 +8213,7 @@
   function aendZusammenfassung(liste) {
     var z = {};
     (liste || []).forEach(function (e) { var k = aendKategorie(e); z[k] = (z[k] || 0) + 1; });
-    var teile = [["neu", "neu eingeteilt"], ["verlegt", "verlegt"], ["weg", "abgesetzt"], ["anders", "geändert"]]
+    var teile = [["neu", "neu eingeteilt"], ["verlegt", "verlegt"], ["weg", "abgesetzt"], ["raus", "nicht mehr dabei"], ["anders", "geändert"]]
       .filter(function (p) { return z[p[0]]; }).map(function (p) { return z[p[0]] + " " + p[1]; });
     return teile.length ? teile.join(" · ") : "nichts";
   }

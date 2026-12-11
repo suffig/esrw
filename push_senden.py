@@ -157,9 +157,14 @@ def aenderungs_nachricht(slug, a, mit_gespann=True):
             return d
         return [{"text": t} for t in roh]
 
-    neu, geaendert, entfallen = liste("neu"), liste("geaendert"), liste("entfallen")
+    neu, geaendert = liste("neu"), liste("geaendert")
+    # Fassung 372: "weiter" heisst, das Spiel findet statt, nur ohne diese
+    # Person (abgegeben, umbesetzt). Wer es selbst abgegeben hat, weiss es.
+    weg = [d for d in liste("entfallen") if not d.get("selbst")]
+    entfallen = [d for d in weg if not d.get("weiter")]
+    raus = [d for d in weg if d.get("weiter")]
     gespann = (det.get("gespann") or []) if mit_gespann else []
-    gesamt = len(neu) + len(geaendert) + len(entfallen) + len(gespann)
+    gesamt = len(neu) + len(geaendert) + len(entfallen) + len(raus) + len(gespann)
     if not gesamt:
         return None
 
@@ -180,6 +185,10 @@ def aenderungs_nachricht(slug, a, mit_gespann=True):
             d = entfallen[0]
             return {"titel": "Spiel abgesetzt", "text": (d.get("text", "") + "\nDu bist dort nicht mehr eingeteilt.")[:900],
                     "url": "./#aenderungen"}
+        if raus:
+            d = raus[0]
+            return {"titel": "Nicht mehr eingeteilt", "text": (d.get("text", "") + "\nDas Spiel findet statt, nur ohne dich.")[:900],
+                    "url": "./#aenderungen"}
         if geaendert:
             d = geaendert[0]
             felder = d.get("felder") or []
@@ -199,9 +208,11 @@ def aenderungs_nachricht(slug, a, mit_gespann=True):
     zeilen = (["Neu: " + d.get("text", "") for d in neu]
               + [geaendert_zeile(d) for d in geaendert]
               + ["Abgesetzt: " + d.get("text", "") for d in entfallen]
+              + ["Nicht mehr dabei: " + d.get("text", "") for d in raus]
               + ["Gespann: %s%s" % (d.get("text", ""), ("\n   " + d["was"]) if d.get("was") else "") for d in gespann])
     teile = [t for t, n in (("%d neu" % len(neu), neu), ("%d geändert" % len(geaendert), geaendert),
-                            ("%d abgesetzt" % len(entfallen), entfallen), ("%d im Gespann" % len(gespann), gespann)) if n]
+                            ("%d abgesetzt" % len(entfallen), entfallen), ("%d nicht mehr dabei" % len(raus), raus),
+                            ("%d im Gespann" % len(gespann), gespann)) if n]
     return {"titel": "%d Änderungen: %s" % (gesamt, ", ".join(teile)), "text": "\n".join(zeilen)[:900], "url": "./#aenderungen"}
 
 

@@ -135,6 +135,22 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Anschrift, holt das nächste PDF sie nach (`felder.anschrift_offen`).
   Auswahl im Blatt: `nachfrage({ wahl, suche })`, eine Zeile mit `_wert`
   liefert diesen Wert.
+* **Rechnung löschen** (seit Fassung 372, an jeder Rechnung und beim
+  Abgeben): `loeschPlan()` entscheidet. Dahinter nur Rechnungen für kommende,
+  unbezahlte Spiele: die rücken eine Nummer auf, der Zähler geht mit zurück.
+  Sonst bleibt die Nummer eine Lücke – eine schon verschickte Rechnung wird
+  nie umnummeriert. „Entfällt“ bleibt für Rechnungen, die beim Verein liegen.
+  Trägt esrw.de jemand anders ein, fragt Start („Zu erledigen“ →
+  „Rechnung freigeben“, `rechnungenOhneSpiel()`): nur für kommende Spiele und
+  nur mit geladenen Einteilungen, sonst fehlte jedes Spiel. „Behalten“ setzt
+  `felder.behalten`, dann wird nicht mehr gefragt.
+* **Abgegeben ist nicht abgesetzt** (seit Fassung 372): verschwindet jemand
+  aus einem Spiel, das bei anderen weiter steht, trägt der Eintrag im Lauf
+  `weiter` („Nicht mehr eingeteilt“), und wer sich selbst herausgenommen hat
+  (`von` der Korrektur), bekommt keinen Push (`selbst`). Eine reine
+  Gespann-Korrektur zählt nicht als Korrektur am Termin (`_korrektur_kern()`):
+  das übrige Gespann sieht einen Gespannwechsel, kein „Spiel geändert
+  (Betreiber)“.
 
 ## Prüfen
 

@@ -6295,6 +6295,9 @@
      haengt deshalb unten an jeder Karte, der Tag darunter gleicht aus. */
   body:not(.druck-plan) #plan-liste.raster > .karte { margin-top:0; margin-bottom:12px; }
   body:not(.druck-plan) #plan-liste.raster > .karte + .tag { margin-top:2px; }
+  /* Fassung 372: Loeschen sieht aus wie "Nr. aendern" daneben - beides
+     Nebensachen, die nicht neben PDF und Bezahlt laut werden sollen */
+  .rg-aktionen .rg-loeschen { min-height:44px; padding:0 2px; font-size:var(--s-s); font-weight:600; color:var(--dim); }
 </style>
 </head>
 <body>
@@ -6828,6 +6831,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=371"></script>
+<script src="app.js?v=372"></script>
 </body>
 </html>
