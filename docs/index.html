@@ -6369,7 +6369,9 @@
   .rg-filter-zeile .such-feld::before { display:block; }
   /* "Termin beginnt" brach um, weil das Feld daneben breiter war als sein Text */
   :root[data-design="neu"] .einstellungen-liste label > select.mg-select { flex:0 0 auto; width:auto; max-width:50%; }
-  .adress-feld > input + .adress-hinweis { margin-top:6px; }
+  .adress-feld > .adress-hinweis:not(:empty) { margin-top:6px; }
+  /* Grosse Schrift: "Benachrichtigungen" und "abgelehnt" passen nicht nebeneinander */
+  .melde h4:has(> .status) { flex-wrap:wrap; }
 </style>
 </head>
 <body>
@@ -6854,6 +6856,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=366"></script>
+<script src="app.js?v=367"></script>
 </body>
 </html>

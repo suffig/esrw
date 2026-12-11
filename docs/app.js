@@ -7707,7 +7707,7 @@
       }
     }
     var such = document.createElement("div"); such.className = "filterzeile";
-    var si = document.createElement("input"); si.type = "search"; si.placeholder = "Name, Halle, Verein …"; si.value = f.suche; si.className = "aend-suche";
+    var si = document.createElement("input"); si.type = "search"; si.placeholder = "Name, Halle, Verein"; si.value = f.suche; si.className = "aend-suche";
     si.addEventListener("input", function () { f.suche = si.value; aendZahlen(); aendRendern(); });
     such.appendChild(si);
     // Was gerade gefiltert ist, laesst sich weitergeben - fuer die Gruppe oder

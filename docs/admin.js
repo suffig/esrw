@@ -2322,7 +2322,7 @@ window.AdminTeil = function (kern) {
 
     // Verein von Hand anlegen - fuer alles, was nicht im Spielplan steht
     var nVerein = h("input", { type: "text", placeholder: "Verein, wie er im Spielplan steht" });
-    var nName = h("input", { type: "text", placeholder: "Name auf der Rechnung (optional)" });
+    var nName = h("input", { type: "text", placeholder: "Name für Rechnungen (optional)" });
     var nOrt = h("input", { type: "text", placeholder: "PLZ und Ort" });
     // Adresse aus der Liste waehlen - PLZ und Ort fuellen sich dann selbst
     var nAdr = adressFeld({ platzhalter: "Straße und Hausnummer …",
