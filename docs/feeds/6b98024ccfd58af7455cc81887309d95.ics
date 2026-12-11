@@ -28,14 +28,14 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
 END:VEVENT
 BEGIN:VEVENT
 UID:f596f33e2e5c291f4dfd13dca60a90a0f3dbf628@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
+SEQUENCE:1
+DTSTAMP:20261211T220052Z
+LAST-MODIFIED:20261211T220052Z
 DTSTART:20261212T103000Z
 DTEND:20261212T140000Z
-SUMMARY:▦ U15 LL: EHC Essen Ruhr – Ratinger Ice Aliens
-DESCRIPTION:Treffpunkt 11:30 Uhr\, Anstoß 12:30 Uhr. Das Gespann steht in 
- der App: www.esrw.app
+SUMMARY:⚠ ▦ U15 LL: EHC Essen Ruhr – Ratinger Ice Aliens
+DESCRIPTION:Geändert: Näheres in der App\n\nTreffpunkt 11:30 Uhr\, Ansto
+ ß 12:30 Uhr. Das Gespann steht in der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -47,8 +47,8 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Essen-West,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: EHC Essen Ruhr – R
- atinger Ice Aliens
+DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U15 LL: EHC Essen Ruhr 
+ – Ratinger Ice Aliens
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
