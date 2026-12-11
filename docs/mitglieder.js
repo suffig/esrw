@@ -4226,6 +4226,12 @@ window.Mitglieder = (function () {
   }
   function rechnungBlob(rg, R) {
     var f = rg.felder;
+    // Fassung 371: beim Umschreiben fehlte die Anschrift - steht sie
+    // inzwischen in der Vereinsliste, kommt sie jetzt aufs Blatt.
+    if (f.anschrift_offen && !f.strasse) {
+      var a = vereinAnschrift(vereinAdressen || {}, f.verein);
+      if (a && a.strasse) f = Object.assign({}, f, { name: a.name || f.name, strasse: a.strasse, plz_ort: a.plz_ort || "" });
+    }
     var b = rechnungSummeAus(f.pauschale, f.zuschlag, f.klein);
     return R.bauen(rechnungWerte(rechnungStamm(rg), f, b, rg.nummer));
   }
@@ -4309,6 +4315,58 @@ window.Mitglieder = (function () {
       if (an && warBezahlt) bezahltMarken((rg.kennungen || []).map(function (k) { return { kennung: k, bezahlt: null }; }));
       rechnungsstandLaden();
       return true;
+    });
+  }
+  // Fassung 371: ein Spiel wird abgegeben (krank, ein Kollege uebernimmt).
+  // Hing daran schon eine vorbereitete Rechnung, ist ihre Nummer vergeben.
+  // Geht sie mit auf das naechste eigene Spiel, bleibt die Reihe ohne
+  // Luecke - aber nur, wenn das naechste noch keine hat, sonst stuende die
+  // Nummer hinter einer spaeteren. Bezahlte und solche mit mehreren
+  // Spielen bleiben, wie sie sind: was davon beim Verein liegt, weiss nur
+  // der Nutzer.
+  function rechnungBeimAbgeben(kennung, beginn) {
+    if (!session || !fn("abrechnung")) return Promise.resolve(null);
+    return ladeProfil().then(function () { return ladeEinsaetze(); })
+      .then(function () { return Promise.all([rechnungenLaden(), vereinAdressenLaden()]); })
+      .then(function () {
+        var rg = rechnungFuerSpiel({ kennung: kennung });
+        if (!rg) return null;
+        var plan = { nummer: rg.nummer, art: "offen" };
+        if (rechnungBezahlt(rg)) { plan.art = "bezahlt"; return plan; }
+        if ((rg.kennungen || []).length > 1) { plan.art = "buendel"; return plan; }
+        var ab = new Date(beginn).getTime();
+        var weiter = rechnungSpiele().filter(function (sp) {
+          return sp.kennung !== kennung && new Date(sp.beginn).getTime() > ab;
+        }).sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; })[0];
+        if (weiter && !rechnungFuerSpiel(weiter)) plan.naechstes = { kennung: weiter.kennung, beginn: weiter.beginn, paarung: weiter.paarung };
+        plan.ausfuehren = function (weg) {
+          if (weg === "entfaellt") return entfallenSetzen(rg, true);
+          if (weg !== "umschreiben" || !plan.naechstes) return Promise.resolve(false);
+          return rechnungUmschreiben(rg, weiter).then(function (e) { if (e) plan.anschrift = e.anschrift; return !!e; });
+        };
+        return plan;
+      }).catch(function () { return null; });
+  }
+  // Dieselbe Zeile, ein anderes Spiel: Felder wie im Rechnungslauf
+  // (laufForm), die Nummer bleibt. Fehlt die Anschrift des Vereins, holt
+  // das naechste PDF sie aus der Vereinsliste (anschrift_offen).
+  function rechnungUmschreiben(rg, sp) {
+    var stamm = rechnungDaten(), b = buendelAus([sp]), f = laufForm(b, stamm);
+    var s = rechnungSummeAus(f.pauschale, f.zuschlag, f.klein);
+    var felder = { name: f.name, strasse: f.strasse, plz_ort: f.plz_ort, verein: f.verein,
+                   zeilen: f.zeilen, datum: f.datum, ort: f.ort, klasse: f.klasse,
+                   pauschale: s.pauschale, zuschlag: s.zuschlag, klein: s.klein,
+                   absender: absenderAus(stamm),
+                   umgeschrieben: { von: (rg.kennungen || [])[0] || null, am: isoTag(new Date()) } };
+    if (!f.strasse) felder.anschrift_offen = true;
+    var aenderung = { kennungen: f.kennungen, datum: isoTag(b.tag), verein: f.verein || f.name,
+                      betrag: Math.round(s.gesamt * 100) / 100, felder: felder };
+    return speichern(sb.from("rechnungen").update(aenderung).eq("id", rg.id)).then(function (r) {
+      if (r && r.error) { meldung(fehlerText(r.error), "warn"); return null; }
+      Object.keys(aenderung).forEach(function (k) { rg[k] = aenderung[k]; });
+      rechnungenVergessen();
+      rechnungsstandLaden();
+      return { anschrift: !!f.strasse };
     });
   }
   function zahlungSetzen(rg, datum) {
@@ -13200,5 +13258,5 @@ window.Mitglieder = (function () {
            darfAlleSpiele: darfAlleSpiele, darfFremdeStatistik: darfFremdeStatistik, weiterfahrt: weiterfahrt, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
            // die Abrechnungskarte kein Weg mehr.
-           ausfallZeile: ausfallZeile, dokumenteZeile: dokumenteZeile };
+           ausfallZeile: ausfallZeile, dokumenteZeile: dokumenteZeile, rechnungBeimAbgeben: rechnungBeimAbgeben };
 })();

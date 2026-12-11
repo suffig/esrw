@@ -2450,6 +2450,20 @@
         rl.appendChild(document.createTextNode("Rechnung schreiben (PDF fürs Formular)"));
         ab.appendChild(rl);
       }
+      // Fassung 371: krank, jemand uebernimmt. Nur wer das Gespann aendern
+      // darf (Betreiber, Obmann mit dem Recht) - fuer alle anderen bleibt
+      // es beim Obmann. Die Zeile steht gleich da und wird erst sichtbar,
+      // wenn die Antwort kommt: in einem eigenen Kasten verloere sie den
+      // Strich darueber.
+      if (!s.vergangen && sitzungVorhanden()) {
+        var abg = document.createElement("a"); abg.className = "zeile-link versteckt"; abg.href = "#";
+        abg.appendChild(ikone("i-swap")); abg.appendChild(document.createTextNode("Kann nicht, jemand übernimmt"));
+        abg.addEventListener("click", function (ev) { ev.preventDefault(); spielAbgeben(s); });
+        ab.appendChild(abg);
+        ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+          .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.darfKorrigieren ? window.Mitglieder.darfKorrigieren() : false; })
+          .then(function (ja) { if (ja) abg.classList.remove("versteckt"); }).catch(function () {});
+      }
       // Ausgefallen melden - frueher nur in der Abrechnungskarte, und
       // die kennt nur die laufende Saison. Hier steht es bei jedem
       // gespielten Spiel, auch bei einem von vor drei Jahren.
@@ -2614,6 +2628,129 @@
       window.Mitglieder.korrekturSpeichern(kennungVon(s), null).then(function (ok) { if (!ok) return; toast("Korrektur entfernt.", "gut"); korrekturenLaden(false).then(function () { zeigeSpiel(kennungVon(s)); }); });
     }); zw.appendChild(weg); }
     box.appendChild(zw);
+  }
+
+  // Fassung 371: krank, ein Kollege uebernimmt. esrw.de traegt das oft
+  // nicht mehr um - dann stand das Spiel weiter bei dem, der abgesagt hat:
+  // auf Start, im Kalender, im Push und in der Abrechnung. Hier wird daraus
+  // eine Gespann-Korrektur wie unter "Korrigieren", nur ohne das Formular:
+  // die eigene Zeile bekommt den neuen Namen, die Rolle bleibt. Hing am
+  // Spiel schon eine Rechnung, fragt das Blatt danach, wohin ihre Nummer
+  // soll (rechnungBeimAbgeben in mitglieder.js).
+  function spielAbgeben(s) {
+    var kennung = kennungVon(s), d = new Date(s.beginn);
+    var ich = (s.besetzung || []).filter(function (b) { return b.slug === profil.slug; })[0];
+    if (!ich) return;
+    function lesbar(name) { return String(name || "").split(",").reverse().join(" ").trim(); }
+    function zeile(wert, titel, rechts, p) {
+      var z = document.createElement("button"); z.type = "button"; z.className = "falt-kopf"; z._wert = wert;
+      if (p) {
+        var av = document.createElement("i"); av.className = "avatar"; av.textContent = initialen(p.name || p.slug);
+        av.style.backgroundColor = farbeFuer(p.slug); av.setAttribute("data-slug", p.slug); bildAnwenden(av, p.slug); z.appendChild(av);
+      }
+      var b = document.createElement("b"); b.textContent = titel; z.appendChild(b);
+      if (rechts) { var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = rechts; z.appendChild(w); }
+      return z;
+    }
+    var leute = (daten.personen || []).filter(function (p) {
+      return p.slug !== profil.slug && !(s.besetzung || []).some(function (b) { return b.slug === p.slug; });
+    }).sort(function (a, b) { return lesbar(a.name).localeCompare(lesbar(b.name), "de"); });
+    // Wer am selben Tag schon pfeift, kann trotzdem - man will es aber wissen
+    var wahl = leute.map(function (p) {
+      var schon = (p.spiele || []).some(function (x) { return new Date(x.beginn).toDateString() === d.toDateString(); });
+      return zeile({ slug: p.slug, name: p.name }, lesbar(p.name), schon ? "pfeift an dem Tag" : "", p);
+    });
+    var fremd = zeile("_name", "Steht nicht in der Liste", ""); fremd._immer = true; wahl.push(fremd);
+    // Die Rechnung schon jetzt nachsehen - bis zur Antwort ist sie da
+    var plan = ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
+      return st.eingerichtet && st.session && window.Mitglieder.rechnungBeimAbgeben ? window.Mitglieder.rechnungBeimAbgeben(kennung, s.beginn) : null;
+    }).catch(function () { return null; });
+    var neu = null;
+    nachfrage({ titel: "Wer übernimmt?", text: amStueck(s.paarung + " · " + datumKurz(d) + " " + uhr(d) + " Uhr"),
+      suche: "Name suchen", ja: false, wahl: wahl })
+      .then(function (wer) {
+        if (!wer || wer === true) return null;
+        if (wer !== "_name") return wer;
+        return nachfrage({ titel: "Wer übernimmt?", text: "Der Name, wie er auf esrw.de steht.", ja: "Weiter",
+          eingabe: { platzhalter: "Nachname, Vorname", max: 80, pruefen: function (v) { return v.trim().length > 2; } } })
+          .then(function (n) { return n && n.trim() ? { slug: null, name: n.trim() } : null; });
+      })
+      .then(function (wer) {
+        if (!wer) return false;
+        neu = wer;
+        return nachfrage({ titel: "An " + lesbar(neu.name) + " abgeben?",
+          text: lesbar(neu.name) + " pfeift dann als " + (ich.rolle || "SR") + ". Bei dir verschwindet das Spiel aus Start, Plan, Kalender, Erinnerungen und Abrechnung."
+            + (neu.slug ? " Bei " + vorname(neu.name) + " steht es ab sofort drin." : "")
+            + "\n\nAuf esrw.de ändert sich dadurch nichts. Sag dem Obmann Bescheid.",
+          ja: "Abgeben" });
+      })
+      .then(function (ok) {
+        if (!ok) return;
+        var besetzung = (s.besetzung || []).map(function (b) {
+          return b.slug === profil.slug ? { slug: neu.slug, name: neu.name, rolle: b.rolle || "SR" }
+                                        : { slug: b.slug || null, name: b.name, rolle: b.rolle || "SR" };
+        });
+        return window.Mitglieder.korrekturSpeichern(kennung, { besetzung: besetzung }).then(function (gut) {
+          if (!gut) { toast("Ging nicht. Bitte mit Netz noch einmal versuchen.", "warn"); return; }
+          return plan.then(rechnungNachAbgabe).then(function (p) {
+            return korrekturenLaden(false).then(function () {
+              if (el("spiel")._kennung === kennung && location.hash.indexOf("#spiel/") === 0) zeigeSpiel(kennung);
+              return abgegebenBlatt(s, neu, p);
+            });
+          });
+        });
+      });
+  }
+  // p kommt aus rechnungBeimAbgeben: { nummer, art, naechstes, ausfuehren }
+  function rechnungNachAbgabe(p) {
+    if (!p || p.art !== "offen") return p;
+    var wahl = [], n = p.naechstes;
+    function zeile(wert, titel, rechts) {
+      var z = document.createElement("button"); z.type = "button"; z.className = "falt-kopf"; z._wert = wert;
+      var b = document.createElement("b"); b.textContent = titel; z.appendChild(b);
+      var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = rechts; z.appendChild(w);
+      return z;
+    }
+    if (n) wahl.push(zeile("umschreiben", "Aufs nächste Spiel", datumKurz(new Date(n.beginn))));
+    wahl.push(zeile("entfaellt", "Rechnung entfällt", "Nr. bleibt vergeben"));
+    return nachfrage({ titel: "Rechnung " + p.nummer,
+      text: n ? "Sie gehört zum abgegebenen Spiel. Soll ihre Nummer auf dein nächstes Spiel gehen (" + amStueck(n.paarung) + ")? Dann hat die Reihe keine Lücke."
+                + "\n\nLiegt sie schon beim Verein, nimm „entfällt“."
+              : "Sie gehört zum abgegebenen Spiel. Dein nächstes Spiel hat schon eine Rechnung, die Nummer kann also nicht nachrücken.",
+      ja: false, nein: "So lassen", wahl: wahl })
+      .then(function (weg) {
+        if (!weg || weg === true) return p;
+        return p.ausfuehren(weg).then(function (ok) { p.gemacht = ok ? weg : null; return p; });
+      });
+  }
+  function abgegebenBlatt(s, neu, p) {
+    var wer = String(neu.name || "").split(",").reverse().join(" ").trim(), d = new Date(s.beginn);
+    var text = wer + " pfeift jetzt " + amStueck(s.paarung) + ".";
+    // datumKurz endet mit dem Punkt des Monats, der schliesst auch den Satz
+    if (p && p.gemacht === "umschreiben") text += " Rechnung " + p.nummer + " gehört jetzt zum Spiel am " + datumKurz(new Date(p.naechstes.beginn))
+      + (p.anschrift ? "" : " Die Anschrift des Vereins fehlt noch (Abrechnung → Vereine).");
+    else if (p && p.gemacht === "entfaellt") text += " Rechnung " + p.nummer + " entfällt.";
+    else if (p && p.art === "bezahlt") text += " Rechnung " + p.nummer + " ist schon bezahlt und bleibt, wie sie ist.";
+    else if (p && p.art === "buendel") text += " Rechnung " + p.nummer + " hat noch weitere Spiele und bleibt, wie sie ist. Sieh sie dir unter Abrechnung an.";
+    else if (p && p.art === "offen") text += " Rechnung " + p.nummer + " bleibt, wie sie ist.";
+    text += "\n\nZurück geht es auf der Spielseite unter „Korrigieren“ → „Wieder von esrw.de“.";
+    var gruss = profil.name ? String(profil.name).split(",").reverse().join(" ").trim() : "";
+    return Promise.resolve(window.Mitglieder.obmann ? window.Mitglieder.obmann() : null).catch(function () { return null; }).then(function (an) {
+      var mail = document.createElement("a"); mail.className = "falt-kopf";
+      mail.href = "mailto:" + encodeURIComponent(an || "") + "?subject=" + encodeURIComponent("Spiel " + datumKurz(d) + " " + s.paarung)
+        + "&body=" + encodeURIComponent("Hallo,\n\nich kann mein Spiel nicht pfeifen:\n" + spielText(s) + "\n\n" + wer + " übernimmt. Bitte auf esrw.de umtragen.\n\nViele Grüße\n" + gruss);
+      var mb = document.createElement("b"); mb.textContent = "Obmann Bescheid sagen"; mail.appendChild(mb); mail.appendChild(ikone("i-bell"));
+      var teil = document.createElement("button"); teil.type = "button"; teil.className = "falt-kopf"; teil._wert = "teilen";
+      var tb = document.createElement("b"); tb.textContent = "Spieldaten an " + vorname(neu.name) + " schicken"; teil.appendChild(tb); teil.appendChild(ikone("i-teilen"));
+      // Im Tipp selbst teilen - nach dem Schliessen gilt er nicht mehr als Tipp
+      teil.addEventListener("click", function () {
+        var t = "Danke fürs Übernehmen!\n\n" + spielText(s);
+        if (navigator.share) navigator.share({ text: t }).catch(function () {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast("Spieldaten kopiert ✓", "gut"); }, function () { kopierBlatt("Spiel", t); });
+        else kopierBlatt("Spiel", t);
+      });
+      return nachfrage({ titel: "Abgegeben ✓", text: text, ja: false, nein: "Fertig", wahl: [mail, teil] });
+    });
   }
 
   // Gespann aendern: die Zeilen stehen im selben Formular wie Halle und
@@ -3598,6 +3735,9 @@
   // art "gefahr" faerbt den Knopf rot - von selbst bei Loeschen & Co.
   // wahl: fertige Zeilen (.falt-kopf) zum Antippen; ein Link darin
   // schliesst das Blatt. Dazu ja: false, dann bleibt nur ein Knopf.
+  // Fassung 371: traegt eine Zeile _wert, schliesst auch sie, und das
+  // Versprechen liefert diesen Wert. suche: Platzhalter eines Feldes, das
+  // die Zeilen nach ihrem Text filtert - fuer lange Namenslisten.
   function nachfrage(o) {
     if (typeof o === "string") o = { text: o };
     return new Promise(function (fertig) {
@@ -3630,13 +3770,23 @@
         if (liste.length > 6) { var mehr = document.createElement("li"); mehr.className = "frage-mehr"; mehr.textContent = "und " + (liste.length - 6) + " weitere"; ul.appendChild(mehr); }
         blatt.appendChild(ul);
       }
-      var wahl = [];
+      var wahl = [], gewaehlt, such = null;
       if (o.wahl) {
         var wl = document.createElement("div"); wl.className = "falt-gruppe frage-wahl";
         o.wahl.forEach(function (z) {
           wl.appendChild(z);
-          if (z.href) { wahl.push(z); z.addEventListener("click", function () { schliessen(true); }); }
+          if (z.href || z._wert !== undefined) { wahl.push(z); z.addEventListener("click", function () { gewaehlt = z._wert; schliessen(true); }); }
         });
+        if (o.suche) {
+          such = document.createElement("input"); such.type = "search"; such.className = "frage-feld frage-suche";
+          such.placeholder = o.suche; such.setAttribute("aria-label", o.suche);
+          var glatt = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+          such.addEventListener("input", function () {
+            var q = glatt(such.value).trim();
+            o.wahl.forEach(function (z) { z.classList.toggle("versteckt", !!q && !z._immer && glatt(z.textContent).indexOf(q) < 0); });
+          });
+          blatt.appendChild(such);
+        }
         blatt.appendChild(wl);
       }
       var feld = null, e = o.eingabe;
@@ -3670,14 +3820,14 @@
         hg.classList.remove("offen"); blatt.classList.remove("offen");
         setTimeout(function () { hg.remove(); blatt.remove(); }, 260);
         try { if (vorher && vorher.focus) vorher.focus({ preventScroll: true }); } catch (e) {}
-        fertig(feld ? (ok ? feld.value : null) : !!ok);
+        fertig(feld ? (ok ? feld.value : null) : ok && gewaehlt !== undefined ? gewaehlt : !!ok);
         if (ok && navigator.vibrate && art !== "gefahr" && navigator.userActivation && navigator.userActivation.isActive) { try { navigator.vibrate(10); } catch (e) {} }
       }
       function taste(e) {
         if (e.key === "Escape") { e.preventDefault(); schliessen(false); }
         else if (e.key === "Tab") {
           // Fokus bleibt im Blatt
-          var reih = wahl.concat([feld, o.nein === false ? null : nein, o.ja === false ? null : ja]).filter(Boolean);
+          var reih = [such].concat(wahl, [feld, o.nein === false ? null : nein, o.ja === false ? null : ja]).filter(Boolean);
           var erst = reih[0], letzt = reih[reih.length - 1];
           if (document.activeElement === letzt && !e.shiftKey) { e.preventDefault(); erst.focus(); }
           else if (document.activeElement === erst && e.shiftKey) { e.preventDefault(); letzt.focus(); }

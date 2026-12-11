@@ -127,6 +127,14 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Spiel der großen Karte steht in `el("held")._spiel` und fehlt deshalb in
   der Woche und unter „Danach“. Auf der eigenen Karte steht „Anrufen“
   (`anrufKnopf()`), auf der eines Kollegen weiter „Teilen“.
+* **Spiel abgeben** (seit Fassung 371, „Kann nicht, jemand übernimmt“ auf der
+  Spielseite): eine Gespann-Korrektur wie unter „Korrigieren“, darf also nur,
+  wer `darf("korrekturen")` hat. Hing schon eine Rechnung am Spiel, schreibt
+  `rechnungBeimAbgeben()` sie mit derselben Nummer auf das nächste eigene
+  Spiel um, wenn das noch keine hat, sonst entfällt sie. Fehlt dabei die
+  Anschrift, holt das nächste PDF sie nach (`felder.anschrift_offen`).
+  Auswahl im Blatt: `nachfrage({ wahl, suche })`, eine Zeile mit `_wert`
+  liefert diesen Wert.
 
 ## Prüfen
 
