@@ -2603,6 +2603,38 @@ def test_doppelte_namen():
         pruefe(not doppelt, datei + ": jeder Name einmal", ", ".join(doppelt))
 
 
+def test_feste_stufen():
+    """Fassung 369: Schrift in sieben, Ecken in vier Stufen. Davor lagen acht
+    Namen und rund dreissig freie Werte dazwischen. Wer hier anschlaegt,
+    nimmt --s-... oder --radius-... statt einer Zahl; die Ausnahmen unten
+    haben je einen Grund."""
+    print("\nFeste Stufen fuer Schrift und Ecken")
+    import io
+    with io.open(os.path.join(os.path.dirname(HIER), "docs", "index.html"), encoding="utf-8") as f:
+        css = f.read()
+    css = re.sub(r"/\*.*?\*/", "", css[css.index("<style"):css.index("</style>")], flags=re.S)
+    # Grosse Zahlen, Zeichen in Extras, Druck, grosse Handyschrift, und
+    # .wk-spiel: "17:00" muss bei 320 px in ein Siebtel der Breite
+    frei = re.compile(r"\.(held|frage|rb-|tafel|scanner|abz-(zeichen|vorschau)|steckbrief-zahl|saison-zu|kal-blatt"
+                      r"|bogen|wk-spiel|mg-weitere-zeile|zahl b)|als-tickets|data-grosstext|data-schrift|^body$|^html$")
+    schrift, ecken = [], []
+    for sel, regel in re.findall(r"([^{}]*)\{([^{}]*)\}", css):
+        sel = sel.strip()
+        for w in re.findall(r"font-size:\s*([\d.]+(?:rem|px|em))", regel):
+            # 16 px in Feldern: darunter zoomt das iPhone beim Antippen
+            if w != "16px" and not frei.search(sel):
+                schrift.append(sel[-60:] + " " + w)
+        for w in re.findall(r"border-radius:\s*([\d.]+)px\s*[;!]", regel + ";"):
+            # Bis 3 px sind es duenne Balken, darueber ist es eine Ecke
+            if float(w) > 3 and not re.search(r"eisbahn|tafel|tuer|schiefer|klebeband|bogen|stempel|saison-eis|als-tickets|sk-", sel):
+                ecken.append(sel[-60:] + " " + w + "px")
+    pruefe(not schrift, "Schriftgroessen nur aus --s-...", "; ".join(schrift[:5]))
+    pruefe(not ecken, "Ecken nur aus --radius-...", "; ".join(ecken[:5]))
+    fehlt = sorted({v for v in re.findall(r"var\((--(?:s|radius)-[\w-]+)", css)
+                    if not re.search(re.escape(v) + r"\s*:", css)})
+    pruefe(not fehlt, "jede benutzte Stufe gibt es", ", ".join(fehlt))
+
+
 def test_schema_stand():
     """Fassung 353: Datenbank, schema.sql und App muessen denselben Stand
     nennen - sonst meldet der Adminbereich einen Rueckstand, den es nicht
@@ -2801,7 +2833,7 @@ def main():
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
                  test_tresor, test_push_meldungen, test_wochenbericht, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
-                 test_doppelte_namen, test_schema_stand, test_probe_zeile, test_portal, test_kalender_ablage):
+                 test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_portal, test_kalender_ablage):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

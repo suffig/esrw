@@ -89,6 +89,21 @@ Ein Selektorvergleich findet das nicht. Wer den Präfix doch anfassen
 will, misst vorher – Regel für Regel, in jedem Thema und jeder
 Fensterbreite.
 
+### Feste Stufen (seit Fassung 369)
+
+Schrift: `--s-xs` 12, `--s-s` 13, `--s-m` 14, `--s-l` 16, `--s-xl` 20,
+`--s-2xl` 24, `--s-3xl` 28 px bei normaler Handyschrift. Nach Aufgabe: xs
+Marke, s Nebenzeile, m Text und Paarung in Karten, l Name einer Zeile, xl
+Seitentitel. Ecken: `--radius-xs` 4, `--radius-s` 8, `--radius-m` 12,
+`--radius` 20, `--radius-pille`; innen immer kleiner als außen. Eine Zahl
+statt einer Stufe meldet `test_feste_stufen` in `test_esrw.py`, dort stehen
+auch die Ausnahmen mit Grund.
+
+Vor dem Umstellen gemessen: `getComputedStyle` zählt auch die CSS-Variablen
+auf, und zwar bei jedem Browserstart in anderer Reihenfolge. Wer zwei
+Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
+„anders“.
+
 ### Muster für Seiten (seit Fassung 368)
 
 * **Liste zum Aufklappen**: Überschrift `.falt-titel`, darunter eine Karte
