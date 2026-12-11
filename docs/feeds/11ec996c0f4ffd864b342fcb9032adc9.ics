@@ -84,44 +84,6 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
  rum Westfalen":geo:51.49525,7.458288
 END:VEVENT
 BEGIN:VEVENT
-UID:fc1f87bbfb057c43ac13e826f73c473a7fc4f635@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T070000Z
-DTEND:20261213T103000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 08:00 Uhr\, Anstoß 09:00 Uhr in Eissporthalle Bergk
- amen.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
-GEO:51.602578;7.626858
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
- äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
- ergkamen":geo:51.602578,7.626858
-END:VEVENT
-BEGIN:VEVENT
-UID:83a28a6c65f6ea16a5ff8d5f5bfe505bc719b20f@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T170000Z
-DTEND:20261213T203000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 18:00 Uhr\, Anstoß 19:00 Uhr in Rheiner Eissporthal
- le.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Rheiner Eissporthalle\, Kopernikusstraße 34\, 48429 Rheine
-GEO:52.281013;7.455599
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheiner Eissporthalle, Kop
- ernikusstraße 34, 48429 Rheine";X-APPLE-RADIUS=100;X-TITLE="Rheiner Eissp
- orthalle":geo:52.281013,7.455599
-END:VEVENT
-BEGIN:VEVENT
 UID:kalender-umzug-familie@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

@@ -90,56 +90,6 @@ DESCRIPTION:In einer Stunde an der Halle - 🟥 Senioren RLW: Eisadler Dort
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:6aced296364607074e235d1637b806ff10156844@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T070000Z
-DTEND:20261213T103000Z
-SUMMARY:▦ U13 LL: ESV Grizzlys Bergkamen – Eisadler Dortmund
-DESCRIPTION:Treffpunkt 08:00 Uhr\, Anstoß 09:00 Uhr. Das Gespann steht in 
- der App: www.esrw.app
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
-GEO:51.602578;7.626858
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
- äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
- ergkamen":geo:51.602578,7.626858
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ U13 LL: ESV Grizzlys Bergkam
- en – Eisadler Dortmund
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
-UID:f8161a723beb54b0e07a5e87511129841f9c4be5@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T170000Z
-DTEND:20261213T203000Z
-SUMMARY:▦ Senioren LL: ESC Rheine – EHC Troisdorf
-DESCRIPTION:Treffpunkt 18:00 Uhr\, Anstoß 19:00 Uhr. Das Gespann steht in 
- der App: www.esrw.app
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Rheiner Eissporthalle\, Kopernikusstraße 34\, 48429 Rheine
-GEO:52.281013;7.455599
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheiner Eissporthalle, Kop
- ernikusstraße 34, 48429 Rheine";X-APPLE-RADIUS=100;X-TITLE="Rheiner Eissp
- orthalle":geo:52.281013,7.455599
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren LL: ESC Rheine – 
- EHC Troisdorf
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

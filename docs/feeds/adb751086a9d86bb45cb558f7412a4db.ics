@@ -71,6 +71,31 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ U13 RLA: Iserlohner EC – K
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
+UID:fe5385771694c1443a5f55d8a092319a0e9af734@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T114531Z
+LAST-MODIFIED:20261211T114531Z
+DTSTART:20261213T070000Z
+DTEND:20261213T103000Z
+SUMMARY:▦ U13 LL: ESV Grizzlys Bergkamen – Eisadler Dortmund
+DESCRIPTION:Treffpunkt 08:00 Uhr\, Anstoß 09:00 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissporthalle Bergkamen\, Häupenweg 29\, 59192 Bergkamen
+GEO:51.602578;7.626858
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
+ äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
+ ergkamen":geo:51.602578,7.626858
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+DESCRIPTION:In einer Stunde an der Halle - ▦ U13 LL: ESV Grizzlys Bergkam
+ en – Eisadler Dortmund
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
 UID:5edfbee7bd672e38cd4bf3da0b6400e216d0e269@esrw.de
 SEQUENCE:0
 DTSTAMP:20261124T193041Z

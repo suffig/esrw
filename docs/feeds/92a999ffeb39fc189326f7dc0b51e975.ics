@@ -72,31 +72,6 @@ DESCRIPTION:In einer Stunde an der Halle - ▦ U15 LL: Ratinger Ice Aliens
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:b05c2e10b6a688f838eba289edd788f864eff497@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T180000Z
-DTEND:20261213T213000Z
-SUMMARY:▦ U17 RL: Ratinger Ice Aliens – TuS Wiehl
-DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr. Das Gespann steht in 
- der App: www.esrw.app
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissporthalle Ratingen\, Am Sandbach 12\, 40878 Ratingen
-GEO:51.295808;6.834624
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Ratingen, Am
-  Sandbach 12, 40878 Ratingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle Ra
- tingen":geo:51.295808,6.834624
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ U17 RL: Ratinger Ice Aliens 
- – TuS Wiehl
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
 UID:kalender-umzug@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211
