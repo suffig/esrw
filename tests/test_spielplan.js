@@ -1677,6 +1677,12 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(wer.map(function (a) { return a.slug + ":" + a.status; }).join(), "bert:kann,dora:kann,anna:kann,cem:nicht", "Portal: frei zuerst, dann wer schon pfeift, Absagen am Ende");
   gleich(wer[2].notiz + "|" + wer[2].pfeift.length + "|" + wer[1].dabei + "|" + wer[1].pfeift.length, "ab 14 Uhr|1|true|0", "Portal: Notiz vom Tag gilt weiter, das eigene Spiel ist kein Konflikt");
   gleich(Q.antworten({ id: "o", beginn: null }, je, {}, pl, null).length, 0, "Portal: ohne Termin keine Antwort vom Tag");
+  // Fassung 368: Bullyzeiten zum Tag. Die Datenbank schickt sie mit Sekunden.
+  var bz = {}, um = Q.antworten; bz[tag] = [{ slug: "anna", status: "kann", notiz: "", von: "14:30:00", bis: null }, { slug: "bert", status: "kann", notiz: "", von: "15:00:00", bis: "20:00:00" },
+    { slug: "cem", status: "kann", notiz: "", von: null, bis: "14:30:00" }, { slug: "dora", status: "kann", notiz: "", von: null, bis: null }, { slug: "emil", status: "nicht", notiz: "", von: "15:00:00", bis: null }];
+  gleich(um(s, bz, {}, {}, null).map(function (a) { return a.slug + ":" + a.status; }).join(), "anna:kann,cem:kann,dora:kann,emil:nicht", "Portal: außerhalb der Bullyzeiten ist der Tag geblockt");
+  var offenes = Object.assign({}, s, { zeit_offen: true });
+  gleich(um(offenes, bz, {}, {}, null).filter(function (a) { return a.slug === "bert"; })[0].notiz, "Bully 15:00 bis 20:00", "Portal: ohne Uhrzeit stehen die Bullyzeiten dabei");
   gleich([{ beginn: "2026-12-12T00:00:00+01:00", zeit_offen: true, liga: "U9", heim: "A" }, { beginn: null, liga: "U9", heim: "B" }, { beginn: "2026-12-12T18:00:00+01:00", liga: "U9", heim: "C" }]
     .sort(Q.ordnen).map(function (x) { return x.heim; }).join(""), "CAB", "Portal: ohne Uhrzeit ans Ende des Tages, ohne Termin ganz ans Ende");
 })();
@@ -1744,6 +1750,26 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(kurz(Q.sieben(leute, "U13 LL", R)), "anna,bert,dora,emil,frida||0", "Am Spiel: offene Liga zeigt alle und fragt niemanden");
   gleich(kurz(Q.sieben(leute, "DNL I Quali 1", R)), "emil||2", "Am Spiel: niemand ausgewählt, also nur wer eingeteilt ist");
   gleich(kurz(Q.sieben(leute, "U11 LL", null)), "anna,bert,dora,emil,frida||0", "Am Spiel: ohne die Tabellen wie bisher");
+})();
+
+// Fassung 368: zwei Spiele an einem Tag - zum zweiten faehrt man von der
+// ersten Halle weiter. Dieselben Faelle stehen in test_esrw.py.
+(function () {
+  function sp(tag, um, halle) { return { id: tag + um, beginn: "2026-10-" + tag + "T" + um + ":00", paarung: "A - B", halle: halle }; }
+  var a = sp("24", "12:00", "Halle A"), b = sp("24", "15:00", "Halle B"), c = sp("24", "20:00", "Halle C"), d = sp("25", "11:00", "Halle D");
+  var alle = [d, b, a, c];
+  P.setze({ daten: { spiele: [] }, korrekturen: {} });
+  gleich(P.spielAmTag(alle, a), null, "erstes Spiel des Tages: nichts davor");
+  gleich((P.spielAmTag(alle, c) || {}).halle, "Halle B", "davor zaehlt das letzte, nicht das erste");
+  gleich((P.spielAmTag(alle, a, true) || {}).halle, "Halle B", "danach zaehlt das naechste");
+  gleich(P.spielAmTag(alle, d), null, "das Spiel vom Vortag zaehlt nicht");
+  P.setze({ korrekturen: { "2415:00": { abgesagt: true } } });
+  gleich((P.spielAmTag(alle, c) || {}).halle, "Halle A", "ein abgesagtes Spiel ist kein Startpunkt");
+  P.setze({ korrekturen: {} });
+  function um(h, m) { return new Date(2026, 9, 24, h, m); }
+  gleich(P.abfahrtText({ von: null }, um(16, 20)), "Losfahren um 16:20", "von zuhause");
+  gleich(P.abfahrtText({ von: a }, um(16, 20)), "Weiterfahrt um 16:20", "von der ersten Halle");
+  gleich(P.abfahrtText({ von: a }, um(14, 10)), "Gleich nach dem ersten Spiel weiter", "das erste Spiel laeuft da noch");
 })();
 
 // Fassung 363: die App und der stuendliche Lauf muessen denselben Namen fuer

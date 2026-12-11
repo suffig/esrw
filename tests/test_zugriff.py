@@ -23,6 +23,11 @@ KONTEN = {  # Name -> (Kennung, admin, freigeschaltet, Rechte)
     "Mitglied": ("00000000-0000-0000-0000-000000000003", False, True, []),
     "Kollege": ("00000000-0000-0000-0000-000000000004", False, True, []),
     "Wartend": ("00000000-0000-0000-0000-000000000005", False, False, ["portal"]),
+    # v87: nur fuer die Statistik - mit Recht und Kennzeichen, nur mit einem davon
+    "Leitung": ("00000000-0000-0000-0000-000000000006", False, True, ["archiv"]),
+    "Archivar": ("00000000-0000-0000-0000-000000000007", False, True, ["archiv"]),
+    "Selbsternannt": ("00000000-0000-0000-0000-000000000008", False, True, []),
+    "Wartleitung": ("00000000-0000-0000-0000-000000000009", False, False, ["archiv"]),
 }
 TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen", "portal_aenderungen",
             "portal_ligen", "portal_liga_sr")
@@ -74,6 +79,8 @@ def main():
         kollege = KONTEN["Kollege"][0]
         db.execute("insert into public.portal_tage (user_id, datum, slug, status) values (%s, current_date + 3, 'kollege', 'kann')", (kollege,))
         db.execute("insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's1', 'kollege', 'kann')", (kollege,))
+        db.execute("update public.profile set obmann = true where slug in ('leitung','selbsternannt','wartleitung')")
+        db.execute("insert into public.statistik_person (slug, daten) values ('mitglied', '{}'), ('kollege', '{}')")
         db.execute("set session_replication_role = origin")
 
         def als(wer, sql, werte=()):
@@ -94,6 +101,14 @@ def main():
                 r, f = als(wer, "select * from public." + t)
                 aus.append(0 if f else len(r))
             return aus
+
+        print("\nStatistik anderer (v87)")
+        for wer, n in (("Betreiber", 2), ("Leitung", 2), ("Archivar", 0), ("Selbsternannt", 0), ("Wartleitung", 0),
+                       ("Mitglied", 1), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select slug from public.statistik_person")
+            pruefe((0 if f else len(r)) == n, "%s liest %d von 2" % (wer or "Ohne Konto", n), (r, f))
+        r, f = als("Mitglied", "select slug from public.statistik_person")
+        pruefe(r == [("mitglied",)], "und zwar die eigene", (r, f))
 
         melden = "insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's2', %s, 'kann')"
         for an, deb in ((False, False), (False, True), (True, False), (True, True)):
@@ -129,6 +144,14 @@ def main():
             pruefe(bool(f), "niemand meldet sich unter fremdem Namen", r)
             r, f = als("Kollege", "delete from public.portal_meldungen")
             pruefe(r == 1, "zuruecknehmen geht immer", (r, f))
+            # v88: Tag mit Bullyzeiten
+            zeit = "insert into public.portal_tage (user_id, datum, slug, status, von, bis) values (%s, current_date + 5, %s, 'kann', %s, %s)"
+            r, f = als("Betreiber", zeit, (KONTEN["Betreiber"][0], "betreiber", "19:00", None))
+            pruefe(r == 1, "der Betreiber traegt Bullyzeiten ein", (r, f))
+            r, f = als("Mitglied", zeit, (uid, "mitglied", "10:00", "20:00"))
+            pruefe((r == 1) if an else bool(f), "ein Mitglied " + ("auch" if an else "nicht"), (r, f))
+            r, f = als("Betreiber", zeit, (KONTEN["Betreiber"][0], "betreiber", "20:00", "10:00"))
+            pruefe(f == "CheckViolation", "das Ende liegt nicht vor dem Anfang", (r, f))
             for sql in ("delete from public.portal_meldungen", "update public.portal_tage set status = 'nicht'"):
                 r, f = als("Mitglied", sql)
                 pruefe(r == 0, "fremde Antworten bleiben stehen", (r, f))

@@ -328,7 +328,7 @@ window.Mitglieder = (function () {
       "#mitglieder/info", "Mehr → Info"],
     ["stammdaten", "Stammdaten pflegen", "Telefonliste, Hallen, Vereine, Spielzeiten, Hallen-Hinweise als offiziell markieren",
       "#mitglieder/admin", "Hier unter „Hallen und Zuordnung“, „Telefonliste“, „Spielzeiten“"],
-    ["archiv", "Alle Spiele sehen", "Das ganze Archiv aller Kollegen statt nur der eigenen Spiele",
+    ["archiv", "Alle Spiele sehen", "Das ganze Archiv aller Kollegen statt nur der eigenen Spiele. Trägt das Konto das Kennzeichen „Obmann“, auch deren Statistik.",
       "#archiv", "Mehr → Archiv, Schalter „Alle Spiele aller Kollegen“"],
     ["freischalten", "Konten freischalten", "Neue Anmeldungen freischalten und Einladungen anlegen. Rechte vergeben kann weiterhin nur der Betreiber.",
       "#mitglieder/admin", "Hier unter „Freischaltung“"],
@@ -379,7 +379,19 @@ window.Mitglieder = (function () {
       var rolle = session ? portalRolle() : "";
       var debAn = !!ctx.funktionGlobal("portal_deb");   // wie portal_deb_sichtbar() in v84
       return !rolle ? null : { rolle: rolle, an: !portalAus(), debAn: debAn, deb: debAn || istAdminAn(), admin: istAdminAn(), archiv: darf("archiv"), sb: sb, uid: session.user.id, slug: (profil && profil.slug) || "",
-        h: h, skelett: skelett, fehlerText: fehlerText, tabelleFehlt: tabelleFehlt };
+        h: h, skelett: skelett, fehlerText: fehlerText, tabelleFehlt: tabelleFehlt, tageSpeichern: tageSpeichern };
+    });
+  }
+  // Eine Zeile je Tag, mit Bullyzeiten (v88). Ohne die Spalten laesst sich
+  // nur der ganze Tag speichern: ein Fenster darf nicht still wegfallen,
+  // sonst stuende jemand frueher als frei da, als er kann.
+  function tageSpeichern(zeilen) {
+    function senden(z) { return Promise.resolve(sb.from("portal_tage").upsert(z, { onConflict: "user_id,datum" })); }
+    return senden(zeilen).then(function (r) {
+      if (!r.error || !/PGRST204|42703/.test(r.error.code || "")) return r;
+      spalteFehlt("portal_tage.von", 88, "Bullyzeiten in der Verfügbarkeit");
+      if (zeilen.some(function (z) { return z.von || z.bis; })) return { error: { message: "Uhrzeiten gehen erst, wenn schema.sql (v88) eingespielt ist." } };
+      return senden(zeilen.map(function (z) { var n = Object.assign({}, z); delete n.von; delete n.bis; return n; }));
     });
   }
   // Alles, was den Betreiberbereich oeffnet
@@ -1208,7 +1220,8 @@ window.Mitglieder = (function () {
     }).catch(function () { return false; });
   }
   // Statistik je Person (v64). Die Zugriffsregel gibt jedem nur die
-  // eigene Zeile, dem Betreiber (Recht "archiv") alle.
+  // eigene Zeile, dem Betreiber und dem Obmann mit dem Recht "archiv" alle
+  // (v87).
   function statistikLaden() {
     return bereit().then(function () {
       if (!sb || !session) return null;
@@ -1286,12 +1299,16 @@ window.Mitglieder = (function () {
     zaehler().then(zaehlerAnzeigen);
   }
 
+  // Fassung 368: Profil und "Rechnung schreiben" sind eine Seite fuer sich,
+  // der Pfeil im Kopf fuehrt zurueck. Die Reiter daneben sagten dort nichts.
+  function reiterZeigen(an) { if (wurzel) wurzel.classList.toggle("ohne-reiter", !an); }
   function zeigeReiter(name) {
     // Aus den Einstellungen gerufen, bevor es den Mitgliederbereich gibt:
     // dorthin gehen statt in eine Huelle zeichnen, die noch fehlt
     if (!inhalt && !wurzel) { location.hash = "#mitglieder/" + name; return; }
     reiter = name;
     if (!inhalt) rahmen();
+    blattAllein(null);
     // Adresse mitfuehren, damit Zurueck und die Leiste unten stimmen
     // Die Spielmappe hat eine Unteradresse je Spiel (#mitglieder/notizen/<kennung>) - die bleibt stehen
     try { if (location.hash.indexOf("#mitglieder") === 0 && location.hash !== "#mitglieder/" + name && location.hash.indexOf("#mitglieder/" + name + "/") !== 0) history.replaceState(null, "", "#mitglieder/" + name); } catch (e) {}
@@ -1511,7 +1528,7 @@ window.Mitglieder = (function () {
     var adresse = adressFeld({ wert: p.heimat || "", lat: p.heimat_lat, lon: p.heimat_lon, standort: true });
     var heimat = adresse.feld;
     var teilen = h("input", { type: "checkbox" });
-    sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) { teilen.checked = !!(r.data); }).catch(function () {});
+    sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) { teilen.checked = !!(r.data); werteNeu(); }).catch(function () {});
     // Nummer und Anschrift fuer die Kollegen stehen in derselben Maske -
     // sonst pflegt man dieselbe Adresse an zwei Stellen.
     var telefon = h("input", { type: "tel", placeholder: "z. B. 0171 2345678", autocomplete: "tel" });
@@ -1550,11 +1567,13 @@ window.Mitglieder = (function () {
 
     // "So sehen dich die Kollegen" - damit die Schalter nicht geraten werden
     var vorschau = h("div", { class: "telefon-liste profil-vorschau" });
+    var sichtbarZeile = null, teilenZeile = null, kmZeile = null, obmannZeile = null;
     function vorschauNeu() {
       leeren(vorschau);
       var zeigtBild = bildZeigen.checked && bildStand;
       var zeigtTel = telefonZeigen.checked && telefon.value.trim();
       var zeigtAdr = adresseZeigen.checked && heimat.value.trim();
+      if (sichtbarZeile) sichtbarZeile._wert.textContent = "Name" + (zeigtBild ? ", Bild" : "") + (zeigtTel ? ", Nummer" : "") + (zeigtAdr ? ", Anschrift" : "");
       if (!zeigtBild && !zeigtTel && !zeigtAdr) {
         vorschau.appendChild(h("p", { class: "meta", style: "margin:0",
           text: "Die Kollegen sehen von dir nur deinen Namen aus der Einteilung." }));
@@ -1597,8 +1616,19 @@ window.Mitglieder = (function () {
     var satzHinrueck = h("input", { type: "text", inputmode: "decimal",
       value: satzText(p.satz_hinrueck != null ? p.satz_hinrueck : (kmStd.satz_hinrueck || 0.30)) });
 
+    // Was rechts in den Zeilen unter "Weiteres" steht
+    function werteNeu() {
+      if (teilenZeile) teilenZeile._wert.textContent = teilen.checked ? "an" : "aus";
+      if (kmZeile) kmZeile._wert.textContent = satzText(zahl((modell.value === "einfach" ? satzEinfach : satzHinrueck).value) || 0) + " € je km";
+      if (obmannZeile) {
+        obmannZeile._wert.textContent = obmann.value.trim() || "fehlt";
+        obmannZeile._wert.classList.toggle("achtung", !obmann.value.trim());
+      }
+    }
+    [teilen, modell, satzEinfach, satzHinrueck, obmann].forEach(function (f) { f.addEventListener("input", werteNeu); f.addEventListener("change", werteNeu); });
+
     var speichernKnopf = h("button", { type: "submit", class: "mg-haupt", text: "Speichern" });
-    var form = h("form", { class: "mg-form", onsubmit: function (e) {
+    var form = h("form", { class: "mg-form", id: "profil-form", onsubmit: function (e) {
       e.preventDefault();
       if (!istObmann && !fest && !auswahl.value) { meldung("Bitte deinen Namen wählen.", "warn"); return; }
       if (!adresse.leer() && !adresse.gueltig()) {
@@ -1686,46 +1716,60 @@ window.Mitglieder = (function () {
           if (wartehinweis()) return;
         }
         if (seite) { ladeEinsaetze().catch(function () {}); kontoNeu(); return; }
-        ladeEinsaetze().then(function () { rahmen(); zeigeReiter(zurueck ? "konto" : "abrechnung"); });
+        ladeEinsaetze().then(function () { rahmen(); zeigeReiter(zurueck ? "profil" : "abrechnung"); });
       });
     } }, [
-      h("h4", { text: zurueck ? "Mein Profil" : "Wer bist du?" }),
-      zurueck ? h("p", { class: "meta", style: "margin:0 0 8px", text: "Alles an einer Stelle: Name, Anschrift, Nummer. Abrechnung, Rechnung und die Liste der Kollegen nehmen sich die Angaben von hier." }) : null,
-      istObmann ? null : h("label", { text: "Dein Name auf esrw.de" }),
+      zurueck ? null : h("h4", { text: "Wer bist du?" }),
       istObmann ? h("p", { class: "meta", style: "margin:0 0 4px" }, [
         h("b", { text: "Obmann" }),
         h("span", { text: ": Du pfeifst nicht selbst und stehst in keiner Einteilung. "
           + "Deshalb braucht dein Konto keinen Namen aus der Liste." })])
-      : fest ? h("p", { class: "meta", style: "margin:0 0 4px" }, [
-        h("b", { text: p.name || p.slug }),
-        h("span", { text: ": Dein Name gehört zu deinem Konto. Ändern kann ihn nur der Betreiber, "
-          + "damit Abrechnung und Statistik stimmen." })]) : auswahl,
-      fn("bild") ? h("div", { class: "profil-bildzeile" }, [
+      : fest ? null : h("label", { text: "Dein Name auf esrw.de" }),
+      istObmann || fest ? null : auswahl,
+      fn("bild") || fest ? h("div", { class: "profil-bildzeile" }, [
         bildVorschau,
         h("div", {}, [
-          h("button", { type: "button", class: "mg-neben", text: bildStand ? "Bild ändern" : "Bild wählen",
-                        onclick: function () { bildWahl.click(); } }),
-          bildWeg,
-          h("small", { class: "meta", style: "display:block;margin-top:4px",
-                       text: "Wird auf 128 Pixel verkleinert und liegt in deinem Profil." })
+          fest ? h("b", { class: "profil-name", text: p.name || p.slug, title: "Dein Name gehört zu deinem Konto. Ändern kann ihn nur der Betreiber." }) : null,
+          fn("bild") ? h("button", { type: "button", class: "textknopf", text: bildStand ? "Bild ändern" : "Bild wählen",
+                        onclick: function () { bildWahl.click(); } }) : null,
+          fn("bild") ? bildWeg : null
         ]),
         bildWahl
       ]) : null,
-      h("label", { text: "Rufname, wie dich die Kollegen ansprechen (optional)" }), rufname,
-      h("label", { text: "Heimatadresse, Startpunkt für die Strecke zur Halle" }),
+      h("label", { text: "Rufname" }), rufname,
+      h("label", { text: "Heimatadresse" }),
       adresse.box,
-      h("label", { class: "mg-check", style: "margin-top:8px" }, [teilen, " Wohnort für Fahrgemeinschaften teilen. Kollegen sehen nur den Ort und die Lage auf etwa einen Kilometer, keine Adresse. Dann schlägt „Zusammen fahren“ vor, wer auf dem Weg liegt."]),
-      h("label", { text: "Handynummer für die Kollegen (freiwillig, jederzeit löschbar)" }), telefon,
-      telHinweis,
-      istObmann ? null : h("p", { class: "regeln-kopf", style: "margin:14px 0 2px", text: "Was die Kollegen sehen" }),
-      (istObmann || !fn("bild")) ? null : h("label", { class: "mg-check" }, [bildZeigen, " Profilbild zeigen"]),
-      istObmann ? null : h("label", { class: "mg-check", style: "margin-top:4px" }, [telefonZeigen, " Handynummer zeigen"]),
-      istObmann ? null : h("label", { class: "mg-check", style: "margin-top:4px" }, [adresseZeigen, " Anschrift zeigen"]),
-      istObmann ? null : h("p", { class: "meta", style: "margin:8px 0 4px", text: "Nur Freigeschaltete sehen das, und nur, was hier angehakt ist. So sieht es aus:" }),
-      istObmann ? null : vorschau,
-      fn("obmann") ? h("label", { text: "E-Mail des Obmanns (für Fragen und Absagen von der Spielseite, optional)" }) : null,
-      fn("obmann") ? obmann : null,
-      h("label", { text: "Kilometermodell" }), modell,
+      h("label", { text: "Handynummer (freiwillig)" }), telefon,
+      speichernKnopf
+    ]);
+    ziel.appendChild(h("div", { class: "melde karte" }, [form]));
+
+    // Fassung 368: der Rest steht zugeklappt darunter. Die Felder gehoeren
+    // zum selben Formular - "Speichern" sichert immer alles, egal welcher
+    // der Knoepfe angetippt wird (form="profil-form").
+    function mitSpeichern(rumpf) {
+      return [h("div", { class: "mg-form" }, rumpf.concat([
+        h("button", { type: "submit", form: "profil-form", class: "mg-haupt", text: "Speichern" })]))];
+    }
+    var weiteres = h("div", { class: "falt-gruppe" });
+    ziel.appendChild(h("p", { class: "falt-titel", text: "Weiteres" }));
+    ziel.appendChild(weiteres);
+    if (!istObmann) {
+      sichtbarZeile = faltZeile(null, "Was Kollegen sehen", "", mitSpeichern([
+        h("p", { class: "meta", text: "Nur Freigeschaltete sehen das, und nur, was hier angehakt ist." }),
+        fn("bild") ? h("label", { class: "mg-check" }, [bildZeigen, " Profilbild zeigen"]) : null,
+        h("label", { class: "mg-check" }, [telefonZeigen, " Handynummer zeigen"]),
+        telHinweis,
+        h("label", { class: "mg-check" }, [adresseZeigen, " Anschrift zeigen"]),
+        h("p", { class: "meta", text: "So sieht es aus:" }),
+        vorschau]));
+      weiteres.appendChild(sichtbarZeile);
+    }
+    teilenZeile = faltZeile(null, "Fahrgemeinschaft", "", mitSpeichern([
+      h("label", { class: "mg-check" }, [teilen, " Wohnort für Fahrgemeinschaften teilen. Kollegen sehen nur den Ort und die Lage auf etwa einen Kilometer, keine Adresse. Dann schlägt „Zusammen fahren“ vor, wer auf dem Weg liegt."])]));
+    weiteres.appendChild(teilenZeile);
+    kmZeile = faltZeile(null, "Kilometer", "", mitSpeichern([
+      h("label", { text: "Modell" }), modell,
       h("div", { class: "mg-felder mg-zwei" }, [
         h("label", {}, ["€ je km, einfache Strecke", satzEinfach]),
         h("label", {}, ["€ je km, hin und zurück", satzHinrueck])
@@ -1734,30 +1778,27 @@ window.Mitglieder = (function () {
         "(gilt seit 01.01.2026), Reisekosten 0,30 € je gefahrenem km. Welches Modell für dich " +
         "passt, sagt dir dein Steuerberater, die Sätze lassen sich jederzeit ändern." }),
       h("p", { class: "meta", text: "Die Adresse liegt in deinem Profil bei Supabase und ist für niemanden sonst " +
-        "lesbar. Für die Streckenberechnung gehen nur Koordinaten an den Routendienst (OSRM), keine Adresse." }),
-      speichernKnopf,
-      zurueck ? h("button", { type: "button", class: "mg-neben", text: "Zurück", onclick: function () { if (seite) kontoNeu(); else zeigeReiter("konto"); } }) : null
-    ]);
-    ziel.appendChild(h("div", { class: "melde karte" }, [form]));
+        "lesbar. Für die Streckenberechnung gehen nur Koordinaten an den Routendienst (OSRM), keine Adresse." })]));
+    weiteres.appendChild(kmZeile);
+    if (fn("obmann")) {
+      obmannZeile = faltZeile(null, "E-Mail des Obmanns", "", mitSpeichern([
+        h("p", { class: "meta", text: "Für Fragen und Absagen von der Spielseite." }), obmann]));
+      weiteres.appendChild(obmannZeile);
+    }
     // Was nur die Rechnung braucht, steht darunter - aber auf derselben Seite.
     if (zurueck && fn("abrechnung")) {
       var rd = rechnungDaten();
-      var rdBox = h("details", { class: "melde karte tausch" }, [
-        h("summary", {}, [rd.verein || rd.sr_nummer ? "Rechnungsdaten ✓ · " + (rd.verein || "") + (rd.sr_nummer ? " (" + rd.sr_nummer + ")" : "") : "Rechnungsdaten: Verein, Schiedsrichternummer, Nummernkreis"])
-      ]);
-      rdBox.appendChild(stammdatenFormular(function () { zeigeReiter("profil"); }));
-      ziel.appendChild(rdBox);
+      var rdZeile = faltZeile(null, "Rechnungsdaten", rd.sr_nummer ? (rd.verein || "") + " (" + rd.sr_nummer + ")" : "unvollständig",
+        [stammdatenFormular(function () { zeigeReiter("profil"); })]);
+      rdZeile._wert.classList.toggle("achtung", !rd.sr_nummer);
+      weiteres.appendChild(rdZeile);
     }
-    if (zurueck && !istObmann && ctx.abzeichenStand && ctx.abzeichenStand().global) ziel.appendChild(abzeichenProfil());
-    // Das Konto und der Weg hinaus. Stand frueher auf jedem Reiter oben;
-    // hierher gehoert es, denn das ist die Profilseite - genau die, zu
-    // der der Avatar im Kopf fuehrt.
-    if (session && session.user) {
-      ziel.appendChild(h("div", { class: "melde karte mg-konto-fuss" }, [
-        h("span", {}, [h("b", { text: "Angemeldet" }), h("small", { text: session.user.email })]),
-        h("button", { type: "button", class: "textknopf", text: "Abmelden", onclick: abmelden })
-      ]));
+    if (zurueck && !istObmann && ctx.abzeichenStand && ctx.abzeichenStand().global) {
+      weiteres.appendChild(faltZeile(null, "Abzeichen", ctx.abzeichenStand().an ? "an" : "aus", [abzeichenProfil()]));
     }
+    // Das Konto und der Weg hinaus: hierher fuehrt das Zeichen im Kopf.
+    if (session && session.user) weiteres.appendChild(faltKnopf("Abmelden", session.user.email, abmelden));
+    vorschauNeu(); werteNeu();
   }
 
   // ------------------------------------------------------------ Strecken
@@ -6286,6 +6327,19 @@ window.Mitglieder = (function () {
   // Entwurfszeile). Danach richtet sich, wo es gezeichnet wird - das Blatt
   // soll dort aufgehen, wo getippt wurde.
   var abrechnungZiel = null, abrechnungPanel = null, panelUnten = false, zielLeise = false;
+  // Blaetter, die die Seite fuer sich haben. app.js schreibt den Namen in
+  // den Kopf und laesst den Pfeil daneben das Blatt schliessen.
+  var BLATT_ALLEIN = { rechnung: "Rechnung", lauf: "Rechnungen" }, blattJetzt = null;
+  function blattAllein(name) {
+    var neu = name !== blattJetzt;
+    blattJetzt = name;
+    reiterZeigen(!name && reiter !== "profil" && reiter !== "melden");
+    if (!neu) return;
+    document.dispatchEvent(new CustomEvent("mg-blatt", { detail: name ? { titel: BLATT_ALLEIN[name], zu: function () {
+      abrechnungPanel = null; rendereAbrechnung(); window.scrollTo(0, 0);
+    } } : null }));
+    if (name) window.scrollTo(0, 0);
+  }
   function panelOeffnen(name, vonUnten) {
     abrechnungPanel = abrechnungPanel === name ? null : name;
     panelUnten = !!vonUnten;
@@ -6927,7 +6981,6 @@ window.Mitglieder = (function () {
       // Eingang abhakt, stand nirgends. Abgehakt wird je Rechnung, nicht
       // je Spiel: eine Zahlung deckt alle Spiele darauf.
       tun = ["Zahlungseingang abhaken", function () { panelOeffnen("rechnungen", false); }];
-      nachTun = "Je Rechnung „Bezahlt“ antippen, sobald das Geld auf dem Konto ist.";
     } else if (st === "unbezahlt") {
       satz = n === 1 ? "Ein Spiel ist noch nicht abgehakt." : n + " Spiele sind noch nicht abgehakt.";
       betrag = summeVon(liste);
@@ -6950,16 +7003,19 @@ window.Mitglieder = (function () {
     // ohne Rechnung (bar bezahlt, vom Verband ueberwiesen) und fuer den
     // Eingang einer Sammelzahlung. Alle bekommen dieselbe Uhrzeit; daran
     // erkennt abhaken_zuruecknehmen() (schema.sql v68) den Durchgang.
-    if (st === "fehlt" && n > 1 && !schrittModus) box.appendChild(h("button", { type: "button", class: "mg-neben mg-schrittweise-start",
+    // Fassung 368: ein Hauptknopf, alles andere leise in einer Zeile. Der
+    // Absatz darunter ist weg: dass eine Karte aufgeht, sagt ihr Pfeil.
+    if (st === "fehlt" && n > 1 && !schrittModus) box.appendChild(h("button", { type: "button", class: "textknopf mg-schrittweise-start",
       text: "Schritt für Schritt", onclick: function () {
         schrittModus = true; schrittWeg = {}; schrittLetzte = null; rendereAbrechnung(); } }));
     var abhakbar = liste.filter(nichtAbgehakt);
-    if (abhakbar.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-alleabhaken",
-      text: "Alle " + abhakbar.length + (st === "fehlt" ? " ohne Rechnung abhaken" : " abhaken"), onclick: function () { alleAbhaken(abhakbar); } }));
+    if (abhakbar.length > 1) box.appendChild(h("button", { type: "button", class: "textknopf mg-alleabhaken",
+      title: "Für bar bezahlte oder vom Verband überwiesene Spiele, ohne Rechnung",
+      text: "Alle " + abhakbar.length + " abhaken", onclick: function () { alleAbhaken(abhakbar); } }));
     var vorschlaege = st === "fehlt" || st === "abrechnen" ? [] : liste.filter(function (sp) {
       return new Date(sp.beginn) < new Date() && gerechnetText(einsaetze[sp.kennung]) && !hatLuecke(sp);
     });
-    if (vorschlaege.length > 1) box.appendChild(h("button", { type: "button", class: "mg-neben mg-allebestaetigen",
+    if (vorschlaege.length > 1) box.appendChild(h("button", { type: "button", class: "textknopf mg-allebestaetigen",
       text: "Alle " + vorschlaege.length + " Vorschläge bestätigen", onclick: function () { alleBestaetigen(vorschlaege); } }));
     // Fassung 341: in "Abrechnen" stand an jeder Karte "Bestätigen" und
     // man tippte sie einzeln durch. Ein zweiter grosser Knopf unter
@@ -6969,26 +7025,6 @@ window.Mitglieder = (function () {
       if (vorAb.length > 1) box.appendChild(h("button", { type: "button", class: "textknopf mg-allebestaetigen-leise",
         text: "Alle " + vorAb.length + " Beträge als geprüft vermerken", onclick: function () { alleBestaetigen(vorAb); } }));
     }
-    if (st === "fehlt") box.appendChild(h("small", { class: "meta mg-wischtipp",
-      text: "Oder eine Karte unten antippen, gespeichert wird sofort. Gibt es für ein Spiel "
-        + "kein Geld oder keine Rechnung: „Ohne Rechnung abhaken“ an der Karte." }));
-    if (st === "abrechnen") box.appendChild(h("small", { class: "meta mg-wischtipp",
-      text: "Bar bezahlt oder ohne Papier? „Ohne Rechnung abhaken“ an der Karte." }));
-    // Der Weg zurueck zur ganzen Saison. Stand bis Fassung 277 als
-    // eigene Zeile ueber diesem Kasten und wiederholte nur die Zahl, die
-    // schon am Schritt steht. Hier drin, weil stufenZahlenNachfuehren()
-    // diesen Kasten nach jeder Eingabe neu baut - eine Zeile daneben
-    // stuende danach noch mit der alten Zahl da.
-    var alleN = saisonSpiele(gewaehlteSaison).length;
-    if (alleN > n) box.appendChild(h("div", { class: "mg-arbeitsfuss" }, [
-      h("span", { text: n + " von " + alleN + " Spielen der Saison" }),
-      h("button", { type: "button", class: "textknopf", text: "Alle zeigen",
-        onclick: function () {
-          anfangGesetzt = true;
-          nurOffene = false; nurUnbezahlt = false; nurOhneRechnung = false;
-          nurUnterwegs = false; nurErledigt = false;
-          rendereAbrechnung();
-        } })]));
     return box;
   }
 
@@ -7177,6 +7213,7 @@ window.Mitglieder = (function () {
 
   function rendereAbrechnung() {
     leeren(inhalt);
+    if (!BLATT_ALLEIN[abrechnungPanel]) blattAllein(null);
     if (abrechnungPanel !== "rechnungen") rgZurueck = null;
     var spiele = saisonSpiele(gewaehlteSaison);
     rechnungsstandLaden();
@@ -7530,10 +7567,21 @@ window.Mitglieder = (function () {
       panel.insertBefore(h("button", { type: "button", class: "mg-blatt-zu",
         "aria-label": "Schließen", title: "Schließen", text: "×",
         onclick: function () { abrechnungPanel = null; rendereAbrechnung(); } }), panel.firstChild);
+      // Fassung 368: eine Rechnung schreibt man auf einer Seite fuer sich.
+      // Ueber dem Formular standen Saison, drei Schritte und Ablage,
+      // darunter noch einmal alle Spiele.
+      if (BLATT_ALLEIN[abrechnungPanel]) {
+        leeren(inhalt); inhalt.appendChild(panel); blattAllein(abrechnungPanel);
+        return;
+      }
       inhalt.appendChild(panel);
     }
     // Die Zeile am Listenende - in beiden Darstellungen, Karten wie Zeilen.
     function weitereAnhaengen() {
+      // Der Weg zur ganzen Saison stand bis Fassung 367 mit Zahlen im
+      // Kasten oben. Gesucht wird er, wenn die Liste zu Ende ist.
+      if (ak && liste.length < spiele.length) inhalt.appendChild(h("button", { type: "button", class: "textknopf mg-allezeigen",
+        text: "Alle Spiele der Saison zeigen ›", onclick: function () { anfangGesetzt = true; alleAus(); rendereAbrechnung(); window.scrollTo(0, 0); } }));
       // Der Abschluss des Vorgangs steht da, wo man nach dem Durchgehen
       // der Liste ankommt - und nicht unter "Seltener gebraucht".
       inhalt.appendChild(h("button", { type: "button",
@@ -8322,7 +8370,7 @@ window.Mitglieder = (function () {
           rolleBadge((sp.rolle || "") + (sp.system >= 3 ? " · " + sp.system + "er" : ""))
         ]),
         h("div", { class: "paarung", text: ctx.amStueck((sp.liga ? sp.liga + ": " : "") + sp.paarung) }),
-        h("div", { class: "mg-summe" }, [
+        h("div", { class: "mg-summe" + (vergangen ? " mit-kamera" : "") }, [
           h("span", { class: "meta mg-betrag-kurz" + (b.betrag == null && vergangen ? " fehlt" : ""),
             text: b.betrag != null ? euro(b.betrag) + (e.km != null ? " · " + dezimal(e.km) + " km" : "") : "Betrag fehlt" }),
           // Nur, wo nach dem Bestaetigen nichts mehr fehlt: an einer Karte
@@ -8356,16 +8404,14 @@ window.Mitglieder = (function () {
       var rk = h("button", { type: "button", class: "mg-haupt", text: "Rechnung schreiben",
         title: "Rechnung für dieses Spiel mit eigener Nummer, Anschrift aus der Vereinsliste" });
       rk.addEventListener("click", function () { einzelRechnung(sp, rk); });
-      zeile.insertBefore(h("div", { class: "mg-kartenrechnung" }, [rk,
-        h("button", { type: "button", class: "mg-neben", text: "Ohne Rechnung abhaken",
-          title: "Kein Papier nötig (bar bezahlt, vom Verband überwiesen), das Spiel ist erledigt",
-          onclick: function () { ohneRechnungAbhaken(sp); } })]), details);
-    } else if (aufRechnung && zuPruefen(sp) && ohneRechnungMoeglich(sp)) {
-      zeile.insertBefore(h("div", { class: "mg-kartenrechnung" }, [
-        h("button", { type: "button", class: "mg-neben", text: "Ohne Rechnung abhaken",
-          title: "Für dieses Spiel kommt keine Rechnung, es verschwindet aus „Prüfen“",
-          onclick: function () { ohneRechnungAbhaken(sp); } })]), details);
+      zeile.insertBefore(h("div", { class: "mg-kartenrechnung" }, [rk]), details);
     }
+    // Fassung 368: "Ohne Rechnung abhaken" stand an jeder Karte. Gebraucht
+    // wird es selten - es liegt jetzt darin, neben "Vormerken".
+    var ohneRg = aufRechnung && ohneRechnungMoeglich(sp) ? h("div", { class: "zweit" }, [
+      h("button", { type: "button", text: "Ohne Rechnung abhaken",
+        title: "Kein Papier nötig (bar bezahlt, vom Verband überwiesen), das Spiel ist erledigt",
+        onclick: function () { ohneRechnungAbhaken(sp); } })]) : null;
     details.appendChild(h("div", { class: "meta", text: (sp.halle || "Halle unbekannt") +
         (vorschlag && vorschlag.art === "route" ? " · " + dezimal(vorschlag.km) + " km Straße" : "")
         + (ctx.spielNr ? " · Spiel-ID " + ctx.spielNr(sp.kennung) : "") }));
@@ -8389,7 +8435,7 @@ window.Mitglieder = (function () {
       // Die Nebensachen in einer Zeile, als Textknoepfe. Vorher drei
       // volle Kaesten untereinander, 150 px, so laut wie der Hauptknopf.
       h("div", { class: "mg-kartenaktionen" },
-        [rechnungZeile(sp), bezahltZeile(sp), ausfallZeile(sp)].filter(Boolean)),
+        [rechnungZeile(sp), ohneRg || bezahltZeile(sp), ausfallZeile(sp)].filter(Boolean)),
       sp.privat ? h("div", { class: "zweit" }, [h("button", { type: "button", style: "color:var(--rot)", text: "Eintrag löschen", onclick: function weiter() {
         if (!gefragt(weiter, this, arguments)("Dieses selbst eingetragene Spiel samt Abrechnung und Belegen löschen?")) return;
         var belege = (einsaetze[sp.kennung] || {}).belege || [];
@@ -8808,8 +8854,135 @@ window.Mitglieder = (function () {
     }).catch(function () { return {}; });
   }
 
-  function zeigeVerfuegbarkeit() {
+  // Fassung 368: je Woche und Tag, mit den Uhrzeiten, zu denen das Bully
+  // liegen darf. Ohne Eintrag ist ein Tag geblockt. Steht in portal_tage und
+  // ist damit zu sehen wie das Portal: bis es freigeschaltet wird nur fuer
+  // Admins, alle anderen haben weiter den Kalender.
+  var freiModus = "woche", freiMontag = null;
+  function montagVon(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); return tagePlus(x, -((x.getDay() + 6) % 7)); }
+  function fensterText(z) {
+    var v = (z.von || "").slice(0, 5), b = (z.bis || "").slice(0, 5);
+    return v && b ? "Bully " + v + " bis " + b : v ? "Bully ab " + v : b ? "Bully bis " + b : "ganzer Tag";
+  }
+  // Was beim Einschalten eines Tages vorgeschlagen wird: die Zeiten, die
+  // zuletzt an diesem Wochentag galten
+  function fensterVorschlag(tage, datum) {
+    var wt = new Date(datum + "T12:00:00").getDay(), alt = Object.keys(tage).sort().filter(function (k) {
+      return k !== datum && tage[k].status === "kann" && new Date(k + "T12:00:00").getDay() === wt; });
+    var vor = alt.filter(function (k) { return k < datum; }).pop() || alt[0];
+    return vor ? { von: tage[vor].von || null, bis: tage[vor].bis || null } : { von: null, bis: null };
+  }
+  function zeigeWoche() {
     leeren(inhalt);
+    var kopf = h("div", { class: "modus frei-modus", role: "tablist", "aria-label": "Ansicht" }, [["woche", "Je Woche"], ["kalender", "Bisherige"]].map(function (k) {
+      return h("button", { type: "button", role: "tab", class: freiModus === k[0] ? "aktiv" : "", "aria-selected": freiModus === k[0] ? "true" : "false", text: k[1],
+        onclick: function () { freiModus = k[0]; zeigeVerfuegbarkeit(); } });
+    }));
+    inhalt.appendChild(kopf);
+    if (freiModus !== "woche") return false;
+    var platz = h("div", {}, [skelett(2)]), tage = {}, kette = Promise.resolve(), dieseWoche = montagVon(new Date()), heute = isoTag(new Date());
+    inhalt.appendChild(platz);
+    if (!freiMontag || freiMontag < dieseWoche) freiMontag = dieseWoche;
+    var person = ctx.personMit(profil.slug), spieleAm = {};
+    ((person && person.spiele) || []).forEach(function (s) { var k = isoTag(new Date(s.beginn)); (spieleAm[k] = spieleAm[k] || []).push(s); });
+    function wocheAb(mo) { var t = []; for (var i = 0; i < 7; i++) t.push(isoTag(tagePlus(mo, i))); return t; }
+    function freie(mo) { return wocheAb(mo).filter(function (k) { return tage[k] && tage[k].status === "kann"; }); }
+    function laden() {
+      return Promise.resolve(sb.from("portal_tage").select("*").eq("user_id", session.user.id).order("datum")).then(function (r) {
+        if (r.error) throw r.error;
+        tage = {}; (r.data || []).forEach(function (z) { tage[z.datum] = z; });
+        zeichnen();
+      }).catch(function (e) {
+        leeren(platz);
+        platz.appendChild(h("p", { class: "achtung", text: tabelleFehlt(e) ? "Die Tabelle fehlt noch. Bitte supabase/schema.sql (v88) einmal ganz ausführen." : "Nicht ladbar: " + fehlerText(e) }));
+      });
+    }
+    // Angezeigt wird sofort, gespeichert der Reihe nach. Geht es schief,
+    // gilt wieder, was auf dem Server steht.
+    function sichern(fn) {
+      kette = kette.then(fn).then(function (r) { if (r && r.error) throw r.error; })
+        .catch(function (e) { meldung("Nicht gespeichert: " + fehlerText(e), "warn"); return laden(); });
+    }
+    function zeile(datum, fenster) {
+      return { user_id: session.user.id, slug: profil.slug, datum: datum, status: "kann", notiz: (tage[datum] && tage[datum].notiz) || "",
+        von: fenster.von || null, bis: fenster.bis || null, geaendert: new Date().toISOString() };
+    }
+    function setzen(zeilen) { zeilen.forEach(function (z) { tage[z.datum] = z; }); sichern(function () { return tageSpeichern(zeilen); }); }
+    function blocken(liste) {
+      liste.forEach(function (k) { delete tage[k]; });
+      sichern(function () { return sb.from("portal_tage").delete().eq("user_id", session.user.id).in("datum", liste); });
+    }
+    function tagZeile(datum) {
+      var d = new Date(datum + "T12:00:00"), an = !!tage[datum] && tage[datum].status === "kann", vorbei = datum < heute, id = "frei-" + datum;
+      var stand = h("small", { text: an ? fensterText(tage[datum]) : "geblockt" });
+      var schalter = h("input", { type: "checkbox", id: id, "aria-label": WT[d.getDay()] + " " + d.getDate() + "." + (d.getMonth() + 1) + ". verfügbar" });
+      schalter.checked = an; schalter.disabled = vorbei;
+      schalter.addEventListener("change", function () {
+        if (schalter.checked) setzen([zeile(datum, fensterVorschlag(tage, datum))]); else blocken([datum]);
+        zeichnen(id);
+      });
+      var teile = [h("label", { class: "fw-kopf" }, [h("span", {}, [h("b", { text: WT[d.getDay()] + " " + d.getDate() + "." + (d.getMonth() + 1) + "." }), stand]), schalter])];
+      (spieleAm[datum] || []).forEach(function (s) { teile.push(h("p", { class: "fw-spiel", text: ctx.amStueck("Du pfeifst " + uhr(new Date(s.beginn)) + (s.halle ? " · " + s.halle : "")) })); });
+      if (an && !vorbei) {
+        var von = h("input", { type: "time", step: "900", value: (tage[datum].von || "").slice(0, 5) }), bis = h("input", { type: "time", step: "900", value: (tage[datum].bis || "").slice(0, 5) });
+        // Neu gezeichnet wird hier nicht: beim Tippen der Uhrzeit meldet das
+        // Feld jede Stelle einzeln und verloere dabei den Cursor
+        var geaendert = function () {
+          if (von.value && bis.value && bis.value < von.value) { stand.textContent = "„bis“ liegt vor „ab“"; stand.className = "fw-falsch"; return; }
+          stand.className = ""; setzen([zeile(datum, { von: von.value, bis: bis.value })]); stand.textContent = fensterText(tage[datum]);
+        };
+        von.addEventListener("change", geaendert); bis.addEventListener("change", geaendert);
+        teile.push(h("div", { class: "fw-zeiten" }, [h("label", {}, ["Bully ab", von]), h("label", {}, ["bis", bis])]));
+      }
+      return h("div", { class: "fw-tag" + (an ? " an" : "") + (vorbei ? " vorbei" : "") }, teile);
+    }
+    function zeichnen(fokus) {
+      var mo = freiMontag, so = tagePlus(mo, 6), da = freie(mo), davor = freie(tagePlus(mo, -7));
+      function blaettern(n, text) {
+        var b = h("button", { type: "button", class: "wk-pfeil" + (n > 0 ? " vor" : ""), "aria-label": text, onclick: function () { freiMontag = tagePlus(freiMontag, n); zeichnen(); } }, [ctx.ikone("i-back")]);
+        if (n < 0 && mo <= dieseWoche) b.disabled = true;
+        return b;
+      }
+      leeren(platz);
+      platz.appendChild(h("div", { class: "karte fw" }, [
+        h("div", { class: "fw-woche" }, [blaettern(-7, "Woche zurück"),
+          h("span", {}, [h("b", { text: "KW " + ctx.kalenderwoche(mo) }), h("small", { text: mo.getDate() + "." + (mo.getMonth() + 1) + ". bis " + so.getDate() + "." + (so.getMonth() + 1) + "." })]),
+          blaettern(7, "Woche vor")])
+      ].concat(wocheAb(mo).map(tagZeile))));
+      // Gefuellt werden nur Tage ohne Eintrag, nichts wird ueberschrieben
+      function uebernehmen(quelle, ziele) {
+        var neu = [];
+        ziele.forEach(function (z) { quelle.forEach(function (k) {
+          var t = isoTag(tagePlus(z, (new Date(k + "T12:00:00").getDay() + 6) % 7));
+          if (t >= heute && !(tage[t] && tage[t].status === "kann")) neu.push(zeile(t, tage[k]));
+        }); });
+        if (neu.length) setzen(neu);
+        kurzMeldung(neu.length ? neu.length + (neu.length === 1 ? " Tag" : " Tage") + " übernommen ✓" : "Da steht schon überall etwas.", neu.length ? "gut" : "warn");
+        zeichnen();
+      }
+      var kn = [];
+      if (davor.length) kn.push(faltKnopf("Wie die Woche davor", davor.length + (davor.length === 1 ? " Tag" : " Tage"), function () { uebernehmen(davor, [mo]); }));
+      if (da.length) {
+        kn.push(faltKnopf("Auch für die 4 Wochen danach", "", function () { uebernehmen(da, [7, 14, 21, 28].map(function (n) { return tagePlus(mo, n); })); }));
+        kn.push(faltKnopf("Ganze Woche blocken", "", function () {
+          var alt = da.filter(function (k) { return k >= heute; }).map(function (k) { return tage[k]; });
+          if (!alt.length) return;
+          blocken(alt.map(function (z) { return z.datum; })); zeichnen();
+          mitRueckgaengig("Woche geblockt", function () { setzen(alt); if (platz.isConnected) zeichnen(); });
+        }));
+      }
+      if (kn.length) platz.appendChild(h("div", { class: "falt-gruppe" }, kn));
+      platz.appendChild(h("p", { class: "meta frei-wer", text: "Ohne Eintrag ist ein Tag geblockt. Es zählt die Uhrzeit vom Bully, ein leeres Feld heißt offen." +
+        (portalAus() ? " Diese Ansicht sehen nur Admins." : " Das sehen nur Obleute und Admins.") }));
+      var f = fokus && document.getElementById(fokus); if (f) f.focus({ preventScroll: true });
+    }
+    laden();
+    return true;
+  }
+
+  function zeigeVerfuegbarkeit() {
+    if (portalRolle() && profil.slug) { if (zeigeWoche()) return; } else leeren(inhalt);
+    var kopf = inhalt.firstChild;
     inhalt.appendChild(skelett(2));
     var heute = isoTag(new Date());
     sb.from("sperren").select("*").eq("user_id", session.user.id).gte("datum", heute).order("datum").then(function (r) {
@@ -8817,33 +8990,21 @@ window.Mitglieder = (function () {
       var meine = {};
       (r.data || []).forEach(function (z) { meine[z.datum] = z; });
       leeren(inhalt);
-      inhalt.appendChild(h("p", { class: "meta", text: "Trag ein, wann du nicht kannst oder gern ein Spiel hättest. " +
-        "Kollegen sehen das in ihren Tauschoptionen; der Obmann sieht es nicht automatisch." }));
+      if (kopf) inhalt.appendChild(kopf);
 
       // Meine Spiele je Tag, zur Orientierung
       var person = ctx.personMit(profil.slug), spieleAm = {};
       if (person) person.spiele.forEach(function (s) { if (!s.vergangen) spieleAm[isoTag(new Date(s.beginn))] = (spieleAm[isoTag(new Date(s.beginn))] || 0) + 1; });
 
-      // Naechste 4 Wochenenden als Schnellzeile; der Rest im Mini-Kalender
-      var tage = [], d = new Date(); d.setHours(12, 0, 0, 0);
-      for (var i = 0; i < 28; i++) {
-        var t = tagePlus(d, i);
-        if (t.getDay() === 0 || t.getDay() === 6) tage.push(isoTag(t));
-      }
-      Object.keys(meine).forEach(function (k) { if (tage.indexOf(k) < 0) tage.push(k); });
-      tage.sort();
-
-      var liste = h("div", { class: "karte", style: "padding:4px 14px" });
-      tage.forEach(function (tag) { liste.appendChild(sperreZeile(tag, meine[tag] && meine[tag].status, spieleAm[tag] || 0)); });
-      inhalt.appendChild(liste);
-
+      // Fassung 368: die Liste der Wochenenden ist weg, sie stand im
+      // Kalender darunter noch einmal.
+      inhalt.appendChild(miniKalender(meine, spieleAm));
       var von = h("input", { type: "date", min: heute }), bis = h("input", { type: "date", min: heute });
       // "bis" faengt bei "von" an: der Kalender springt sonst auf heute, und
       // wer den Urlaub im Maerz eintraegt, blaettert zweimal
       von.addEventListener("change", function () { bis.min = von.value || heute; if (bis.value && bis.value < von.value) bis.value = von.value; });
       var art = h("select", { class: "mg-select" }, [h("option", { value: "nein", text: "kann nicht" }), h("option", { value: "gern", text: "hätte gern ein Spiel" }), h("option", { value: "", text: "wieder frei" })]);
-      inhalt.appendChild(h("div", { class: "melde karte" }, [h("div", { class: "mg-form" }, [
-        h("h4", { text: "Zeitraum eintragen" }),
+      inhalt.appendChild(h("div", { class: "falt-gruppe" }, [faltZeile(null, "Zeitraum eintragen", "Urlaub, Prüfung …", [h("div", { class: "mg-form" }, [
         h("p", { class: "meta", style: "margin:0", text: "Urlaub, Prüfungen, Dienstreise: von wann bis wann, alle Tage dazwischen. Ein einzelner Tag: nur „von“ ausfüllen." }),
         h("div", { class: "mg-felder" }, [h("label", {}, ["von", von]), h("label", {}, ["bis (optional)", bis])]),
         art,
@@ -8857,8 +9018,8 @@ window.Mitglieder = (function () {
           tage.forEach(function (tag) { kette = kette.then(function () { return sperreSetzen(tag, art.value, true); }); });
           kette.then(function () { kurzMeldung(tage.length + (tage.length === 1 ? " Tag" : " Tage") + " eingetragen ✓", "gut"); zeigeVerfuegbarkeit(); });
         } })
-      ])]));
-      inhalt.appendChild(miniKalender(meine, spieleAm));
+      ])])]));
+      inhalt.appendChild(h("p", { class: "meta frei-wer", text: "Kollegen sehen das in ihren Tauschoptionen, der Obmann nicht automatisch." }));
     }).catch(function (e) { leeren(inhalt); inhalt.appendChild(h("p", { class: "achtung", text: "Nicht ladbar: " + fehlerText(e) })); });
   }
 
@@ -8869,11 +9030,15 @@ window.Mitglieder = (function () {
     return lauf.then(function (r) { if (r.error) meldung(fehlerText(r.error), "warn"); else if (!leise) kurzMeldung("Gespeichert ✓", "gut"); });
   }
 
-  // Zwei Monate als Raster: eigene Sperrtage farbig, Tipp wechselt frei -> nicht -> gern -> frei
+  // Zwei Monate als Raster, mehr, wenn weiter hinten etwas eingetragen ist:
+  // eigene Sperrtage farbig, Tipp wechselt frei -> nicht -> gern -> frei
   function miniKalender(meine, spieleAm) {
-    var box = h("div", { class: "melde karte" }, [h("h4", { text: "Überblick" }), h("p", { class: "meta", style: "margin:0 0 8px", text: "Tipp auf einen Tag: frei → nicht → gern → frei. Punkt = eigenes Spiel." })]);
+    var box = h("div", { class: "melde karte frei-kalender" }, [h("p", { class: "frei-legende" }, [
+      h("span", {}, [h("i", { class: "nein" }), "kann nicht"]), h("span", {}, [h("i", { class: "gern" }), "hätte gern"]), h("span", {}, [h("i", { class: "punkt" }), "eigenes Spiel"])])]);
     var heute = new Date(); heute.setHours(0, 0, 0, 0);
-    for (var m = 0; m < 2; m++) {
+    var letzter = Object.keys(meine).sort().pop(), monate = 2;
+    if (letzter) { var ld = new Date(letzter + "T12:00:00"); monate = Math.min(12, Math.max(2, (ld.getFullYear() - heute.getFullYear()) * 12 + ld.getMonth() - heute.getMonth() + 1)); }
+    for (var m = 0; m < monate; m++) {
       var start = new Date(heute.getFullYear(), heute.getMonth() + m, 1), ende = new Date(start.getFullYear(), start.getMonth() + 1, 0);
       box.appendChild(h("div", { class: "monat-kopf", style: "margin:8px 0 4px" }, [h("b", { text: start.toLocaleDateString("de-DE", { month: "long", year: "numeric" }) })]));
       var raster = h("div", { class: "monat mini" });
@@ -8888,6 +9053,7 @@ window.Mitglieder = (function () {
           if (d >= heute) z.addEventListener("click", function () {
             var neu = !st ? "nein" : st === "nein" ? "gern" : "";
             sperreSetzen(key, neu, true).then(zeigeVerfuegbarkeit);
+            if (neu === "nein" && spieleAm[key]) kurzMeldung("An dem Tag bist du eingeteilt. Abmelden läuft über den Obmann.", "warn");
           });
           raster.appendChild(z);
         })(tag);
@@ -8907,24 +9073,6 @@ window.Mitglieder = (function () {
     });
     return feld;
   }
-  function sperreZeile(tag, status, spiele) {
-    var d = new Date(tag + "T12:00:00");
-    var knoepfe = h("div", { class: "mg-untertabs", style: "margin:0" });
-    function knopf(wert, text) {
-      return h("button", { type: "button", class: (status || "") === wert ? "aktiv" : "", text: text, onclick: function () {
-        sperreSetzen(tag, wert).then(zeigeVerfuegbarkeit);
-      } });
-    }
-    knoepfe.appendChild(knopf("", "frei")); knoepfe.appendChild(knopf("nein", "nicht")); knoepfe.appendChild(knopf("gern", "gern"));
-    var konflikt = status === "nein" && spiele > 0;
-    return h("div", { class: "sperre" }, [
-      h("span", {}, [datumLang(d),
-        spiele ? h("small", { class: "meta", text: spiele + (spiele === 1 ? " Spiel" : " Spiele") }) : null,
-        konflikt ? h("small", { class: "achtung", style: "display:block;margin-top:4px", text: "Du bist an dem Tag eingeteilt. Die Abmeldung läuft über den Obmann, hier landet nur der Hinweis für Kollegen." }) : null]),
-      knoepfe
-    ]);
-  }
-
   // ----------------------------------------------------------------- Konto
 
   function zeigeKonto() { leeren(inhalt); kontoInhalt(inhalt, false); }
@@ -8937,25 +9085,41 @@ window.Mitglieder = (function () {
     }).catch(function (e) { leeren(container); container.appendChild(h("p", { class: "achtung", text: fehlerText(e) })); });
   }
   function kontoNeu() { if (kontoZiel && kontoZiel.isConnected) kontoRendern(kontoZiel); else zeigeReiter("konto"); }
+  // Fassung 368: eine Zeile je Einstellung, rechts der Stand, antippen
+  // klappt sie auf. Vorher lagen hier sieben Karten untereinander, jede mit
+  // einem Absatz. Dieselben Klassen wie in index.html (.falt).
+  function faltZeile(id, titel, wert, rumpf, zusatz) {
+    var w = h("span", { class: "falt-wert", text: wert || "" });
+    var d = h("details", { class: "falt" + (zusatz ? " " + zusatz : ""), id: id || null }, [
+      h("summary", { class: "falt-kopf" }, [h("b", { text: titel }), w]),
+      h("div", { class: "falt-inhalt" }, rumpf)]);
+    d._wert = w;
+    return d;
+  }
+  // Eine Zeile, die nichts aufklappt, sondern gleich etwas tut
+  function faltKnopf(titel, wert, aktion, zusatz) {
+    return h("button", { type: "button", class: "falt-kopf" + (zusatz ? " " + zusatz : ""), onclick: aktion },
+      [h("b", { text: titel }), h("span", { class: "falt-wert", text: wert || "" })]);
+  }
   function kontoInhalt(inhalt, seite) {
-    var ueber = h("div", { class: "melde karte" }, [h("h4", { text: "Dein Konto" }), skelett(1)]);
-    inhalt.appendChild(ueber);
-    kontoUebersicht(ueber, function () { zeigeEinrichtung(seite ? "seite" : true); });
-    inhalt.appendChild(h("div", { class: "melde karte", id: seite ? "konto-profil" : null }, [
-      h("h4", { text: "Mein Profil" }),
-      h("p", { text: "Name, Anschrift, Handynummer, Kilometermodell und die Rechnungsdaten, alles an einer Stelle. Auch über das Zeichen oben rechts erreichbar." }),
-      h("button", { type: "button", class: "haupt", text: "Profil bearbeiten", onclick: function () { zeigeEinrichtung(seite ? "seite" : true); } })
-    ]));
-    // Rechnungsdaten stehen im Profil - hier nur der Weg dorthin.
+    var gruppe = h("div", { class: "falt-gruppe" });
+    inhalt.appendChild(h("p", { class: "falt-titel", text: "Konto" }));
+    inhalt.appendChild(gruppe);
+    gruppe.appendChild(h("a", { class: "falt-kopf", href: "#mitglieder/profil", id: seite ? "konto-profil" : null },
+      [h("b", { text: "Profil" }), h("span", { class: "falt-wert", text: profil.name || profil.slug || "" })]));
+    var ueber = h("div", {}, [skelett(1)]);
+    gruppe.appendChild(faltZeile(null, "Übersicht", profil.admin ? "Admin" : profil.freigeschaltet ? "freigeschaltet" : "wartet", [ueber]));
+    kontoUebersicht(ueber, function () { location.hash = "mitglieder/profil"; });
     if (fn("push")) {
-      var pushBox = h("div", { class: "melde karte", id: seite ? "konto-push" : null }, [h("h4", {}, [ikone("i-bell"), " Push-Benachrichtigungen ", h("span", { class: "status", text: "" })]), h("p", { text: "prüfe …" })]);
-      inhalt.appendChild(pushBox);
+      var pushZeile = faltZeile(seite ? "konto-push" : null, "Push auf diesem Gerät", "", [h("p", { text: "prüfe …" })]);
+      var pushBox = pushZeile.querySelector(".falt-inhalt");
+      pushZeile._wert.className = "status"; pushBox._status = pushZeile._wert;
+      gruppe.appendChild(pushZeile);
       pushRendern(pushBox);
     }
 
     var neueMail = h("input", { type: "email", placeholder: "neue@adresse.de", autocomplete: "email" });
-    inhalt.appendChild(h("div", { class: "melde karte" }, [
-      h("h4", { text: "E-Mail-Adresse ändern" }),
+    gruppe.appendChild(faltZeile(null, "E-Mail-Adresse", session.user.email, [
       h("p", { text: "Aktuell: " + session.user.email + ". Nach dem Ändern kommt an beide Adressen eine Bestätigungsmail; erst wenn beide Links angetippt sind, gilt die neue." }),
       h("div", { class: "mg-form" }, [enterTippt(neueMail)]),
       h("button", { type: "button", class: "haupt", text: "Adresse ändern", onclick: function () {
@@ -8964,8 +9128,7 @@ window.Mitglieder = (function () {
       } })
     ]));
     var pw = h("input", { type: "password", placeholder: "Neues Passwort (mind. 8 Zeichen)", autocomplete: "new-password", minlength: "8" });
-    inhalt.appendChild(h("div", { class: "melde karte" }, [
-      h("h4", { text: "Passwort ändern" }),
+    gruppe.appendChild(faltZeile(null, "Passwort", "", [
       h("div", { class: "mg-form" }, [enterTippt(pw)]),
       h("button", { type: "button", class: "haupt", text: "Passwort ändern", onclick: function () {
         if (pw.value.length < 8) { meldung("Mindestens 8 Zeichen.", "warn"); return; }
@@ -8973,22 +9136,29 @@ window.Mitglieder = (function () {
       } })
     ]));
     if (passkeyMoeglich()) {
-      var pkBox = h("div", { class: "melde karte", id: seite ? "konto-passkey" : null }, [h("h4", { text: "Passkey" }), skelett(1)]);
-      inhalt.appendChild(pkBox);
-      passkeysRendern(pkBox);
+      var pk = faltZeile(seite ? "konto-passkey" : null, "Passkey", "", [skelett(1)]);
+      gruppe.appendChild(pk);
+      passkeysRendern(pk.querySelector(".falt-inhalt"), pk._wert);
     }
 
-    inhalt.appendChild(h("div", { class: "melde karte", id: seite ? "konto-daten" : null }, [
-      h("h4", { text: "Daten" }),
+    // Auf der Einstellungsseite steht unten schon eine Gruppe "Daten" mit
+    // der Sicherung - dort gehoert der Rest hin.
+    var unten = seite && document.getElementById("konto-unten");
+    if (unten) Array.prototype.forEach.call(unten.querySelectorAll(".vom-konto"), function (z) { z.remove(); });
+    else {
+      unten = h("div", { class: "falt-gruppe" });
+      inhalt.appendChild(h("p", { class: "falt-titel", text: "Daten" })); inhalt.appendChild(unten);
+    }
+    unten.insertBefore(faltZeile(seite ? "konto-daten" : null, "Meine Daten", "ZIP oder JSON", [
       h("p", { text: "Alles, was du hier einträgst, liegt in deinem Supabase-Konto und ist nur für dich lesbar. Ausgenommen sind Gesuche, Angebote, Verfügbarkeiten, Hallen-Hinweise, Mitfahrten und eine freigegebene Handynummer, die alle Mitglieder sehen. " +
         "Abrechnung als CSV gibt es im Reiter Abrechnung." }),
       h("div", { class: "zweit" }, [
         h("button", { type: "button", text: "Alles als ZIP (mit Belegen)", onclick: datenExportZip }),
-        h("button", { type: "button", text: "Nur JSON", onclick: datenExport }),
-        h("button", { type: "button", text: "Abmelden", onclick: function () { abmelden(); if (seite) kontoNeu(); } }),
-        h("button", { type: "button", style: "color:var(--warn)", text: "Konto löschen", onclick: kontoLoeschen })
+        h("button", { type: "button", text: "Nur JSON", onclick: datenExport })
       ])
-    ]));
+    ], "vom-konto"), unten.firstChild);
+    unten.appendChild(faltKnopf("Abmelden", "", function () { abmelden(); if (seite) kontoNeu(); }, "vom-konto"));
+    unten.appendChild(faltKnopf("Konto löschen", "", kontoLoeschen, "vom-konto gefahr"));
   }
 
   // ---- Passkey (Fassung 338) ----------------------------------------------
@@ -9011,11 +9181,11 @@ window.Mitglieder = (function () {
       : code === "webauthn_challenge_expired" ? "Das hat zu lange gedauert. Bitte noch einmal."
       : fehlerText(e), "warn");
   }
-  function passkeysRendern(box) {
+  function passkeysRendern(box, wert) {
     var api = sb.auth.passkey;
     function zeichnen(liste, fehler) {
       leeren(box);
-      box.appendChild(h("h4", { text: "Passkey" }));
+      if (wert) wert.textContent = liste && liste.length ? String(liste.length) : "keiner";
       box.appendChild(h("p", { text: liste && liste.length
         ? "Du kannst dich mit Face ID, Fingerabdruck oder Geräte-PIN anmelden, ohne Passwort."
         : "Statt Passwort: Face ID, Fingerabdruck oder Geräte-PIN. Einmal hier anlegen, danach auf der Anmeldeseite „Mit Passkey anmelden“." }));
@@ -9029,7 +9199,7 @@ window.Mitglieder = (function () {
             if (!gefragt(entfernen, this, arguments)({ titel: "Passkey entfernen?", text: "Mit „" + (p.friendly_name || "diesem Passkey") + "“ kannst du dich dann nicht mehr anmelden. Im Schlüsselbund des Geräts löschst du ihn selbst.", ja: "Entfernen", art: "gefahr" })) return;
             api.delete({ passkeyId: p.id }).then(function (r) {
               if (r && r.error) { passkeyFehler(r.error); return; }
-              kurzMeldung("Passkey entfernt.", ""); passkeysRendern(box);
+              kurzMeldung("Passkey entfernt.", ""); passkeysRendern(box, wert);
             }).catch(passkeyFehler);
           } })
         ]));
@@ -9040,7 +9210,7 @@ window.Mitglieder = (function () {
           sb.auth.registerPasskey().then(function (r) {
             k.disabled = false;
             if (r && r.error) { passkeyFehler(r.error); return; }
-            kurzMeldung("Passkey angelegt ✓ Ab jetzt geht die Anmeldung ohne Passwort.", "gut"); passkeysRendern(box);
+            kurzMeldung("Passkey angelegt ✓ Ab jetzt geht die Anmeldung ohne Passwort.", "gut"); passkeysRendern(box, wert);
           }).catch(function (e) { k.disabled = false; passkeyFehler(e); });
         } }));
     }
@@ -9058,7 +9228,7 @@ window.Mitglieder = (function () {
                   ["Heimatadresse", profil.heimat ? "hinterlegt ✓" : "fehlt (für Strecken und Abfahrt)", !profil.heimat && bearbeiten ? bearbeiten : null],
                   fn("obmann") ? ["Obmann-E-Mail", profil.obmann_email || "fehlt (für Mails aus der App)"] : null].filter(Boolean);
     function rendern() {
-      leeren(box); box.appendChild(h("h4", { text: "Dein Konto" }));
+      leeren(box);
       var liste = h("div", { class: "status-liste", style: "padding:0" });
       // Fassung 341: was fehlt, laesst sich gleich hier nachtragen
       zeilen.forEach(function (z) { liste.appendChild(h("div", {}, [h("span", { text: z[0] }),
@@ -9301,7 +9471,7 @@ window.Mitglieder = (function () {
   }
 
   function pushRendern(box) {
-    var status = box.querySelector(".status"), text = box.querySelector("p");
+    var status = box._status || box.querySelector(".status"), text = box.querySelector("p");
     function setze(lage, txt, knopfText, aktion) {
       status.className = "status " + (lage === "an" ? "an" : "aus");
       status.textContent = lage === "an" ? "an" : lage === "aus" ? "aus" : "nicht möglich";
@@ -9460,7 +9630,7 @@ window.Mitglieder = (function () {
   function pushWarnung(box, abo, fehler) {
     var alt = box.querySelector(".push-warnung");
     if (alt) alt.remove();
-    var marke = box.querySelector(".status");
+    var marke = box._status || box.querySelector(".status");
     if (marke) { marke.className = "status aus"; marke.textContent = "gestört"; }
     var nochmal = h("button", { type: "button", class: "anfrage", text: "Nochmal versuchen" });
     nochmal.addEventListener("click", function () {
@@ -10923,7 +11093,7 @@ window.Mitglieder = (function () {
   // naechsten Wechsel veraltet. Wer drueben etwas Neues braucht, traegt es hier ein.
   function adminKern() {
     return {
-      RECHTE: RECHTE, SCHEMA_SOLL: SCHEMA_SOLL, WT: WT, adressFeld: adressFeld, anzeigeName: anzeigeName,
+      RECHTE: RECHTE, fremdeStatistik: fremdeStatistik, SCHEMA_SOLL: SCHEMA_SOLL, WT: WT, adressFeld: adressFeld, anzeigeName: anzeigeName,
       betreiberNeu: betreiberNeu, cache: cache, darf: darf, datenbankBefund: datenbankBefund, datum: datum,
       datumLang: datumLang, echteKennung: echteKennung, eingabeBlatt: eingabeBlatt, euro: euro,
       fehlerText: fehlerText, gebuehrenAbweichungLaden: gebuehrenAbweichungLaden,
@@ -10968,7 +11138,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 86;
+  var SCHEMA_SOLL = 88;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.
@@ -12392,6 +12562,14 @@ window.Mitglieder = (function () {
   function darfKorrigieren() { return ladeProfil().then(function () { return darf("korrekturen"); }).catch(function () { return false; }); }
   // Fuer app.js: das ganze Archiv statt nur der eigenen Spiele.
   function darfAlleSpiele() { return ladeProfil().then(function () { return darf("archiv"); }).catch(function () { return false; }); }
+  // Statistik anderer Schiedsrichter: nur Betreiber und Obmann (Fassung 368).
+  // Das Recht "archiv" gehoert dazu, weil sich jeder bei der Registrierung
+  // selbst Obmann nennen kann - das Recht vergibt nur der Betreiber.
+  // Dieselbe Frage beantwortet fremde_statistik() in schema.sql v87.
+  function fremdeStatistik() {
+    return darf("archiv") && (istAdminAn() || !!profil.obmann || (!!profil.admin && testAn()));
+  }
+  function darfFremdeStatistik() { return ladeProfil().then(fremdeStatistik).catch(function () { return false; }); }
   // Hat das Konto ueberhaupt Adminrechte (unabhaengig vom Modus)? Fuer den Schalter oben.
   function adminRecht() { return ladeProfil().then(function () { return !!(profil && profil.admin); }).catch(function () { return false; }); }
   function korrekturSpeichern(kennung, obj) {
@@ -12919,6 +13097,25 @@ window.Mitglieder = (function () {
     }).catch(function () { return null; });
   }
 
+  // Fassung 368: zwei Spiele an einem Tag - von der ersten Halle zur
+  // zweiten. Gemerkt unter "A → B" neben den Wegen von zuhause, damit die
+  // Abfahrt-Nachricht (push_senden.py) denselben Wert nimmt.
+  function weiterfahrt(von, nach) {
+    return bereit().then(function (st) {
+      if (!st.eingerichtet || !session) return null;
+      return ladeProfil().then(function () {
+        var k = von + " → " + nach, g = streckeGespeichert(k), H = (ctx.daten && ctx.daten.hallen) || {};
+        if (g && g.minuten) return g;
+        if (!profil || !H[von] || !H[nach]) return null;
+        return osrmRoute([H[von], H[nach]]).then(function (r) {
+          var s = { km: Math.round(r.km * 10) / 10, minuten: Math.round(r.min), art: "route", am: new Date().toISOString() };
+          profil.strecken = Object.assign({}, profil.strecken || {}); profil.strecken[k] = s;
+          return sb.from("profile").upsert({ id: session.user.id, strecken: profil.strecken }).then(function () { return s; });
+        });
+      });
+    }).catch(function () { return null; });
+  }
+
   // In der Abrechnung entsteht Geld, und Geld gehoert geprueft. Die
   // Rechenfunktionen liegen in dieser IIFE - herausloesen wuerde sie
   // verdoppeln, und der Test pruefte dann eine Kopie. Also diese Luke:
@@ -12983,7 +13180,7 @@ window.Mitglieder = (function () {
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
            kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
-           darfAlleSpiele: darfAlleSpiele, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
+           darfAlleSpiele: darfAlleSpiele, darfFremdeStatistik: darfFremdeStatistik, weiterfahrt: weiterfahrt, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
            // die Abrechnungskarte kein Weg mehr.
            ausfallZeile: ausfallZeile, dokumenteZeile: dokumenteZeile };

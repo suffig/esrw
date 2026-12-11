@@ -1421,7 +1421,11 @@ window.AdminTeil = function (kern) {
       // Wirkt auf die Termine aller Kollegen - kein delegierbares Recht.
       ["betrieb", "Betrieb", "i-clock", betriebRendern, null,
        "Vorlauf, Termindauer und wie weit zurück gelesen wird"]
-    ].filter(function (b) { return istAdminAn() || (b[4] && darf(b[4])); });
+    ].filter(function (b) {
+      // Zahlen je Kollege sind dessen Statistik: nur Betreiber und Obmann
+      if (b[0] === "einsaetze") return kern.fremdeStatistik();
+      return istAdminAn() || (b[4] && darf(b[4]));
+    });
   }
   // Reihenfolge nach Haeufigkeit des Gebrauchs, nicht alphabetisch.
   var ADMIN_GRUPPEN = [

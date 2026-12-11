@@ -89,6 +89,23 @@ Ein Selektorvergleich findet das nicht. Wer den Präfix doch anfassen
 will, misst vorher – Regel für Regel, in jedem Thema und jeder
 Fensterbreite.
 
+### Muster für Seiten (seit Fassung 368)
+
+* **Liste zum Aufklappen**: Überschrift `.falt-titel`, darunter eine Karte
+  `.falt-gruppe` mit Zeilen. Eine Zeile ist `details.falt` mit
+  `summary.falt-kopf` (Name links als `b`, Stand rechts als `.falt-wert`)
+  oder, wenn sie nur wohin führt, ein `a`/`button` mit `.falt-kopf`. In
+  `mitglieder.js` bauen das `faltZeile()` und `faltKnopf()`, in `app.js`
+  `statZeile()`. Der Pfeil kommt aus dem CSS. Einzelheiten gehören in die
+  Zeile, nicht als weitere Karte auf die Seite.
+* **Blatt als eigene Seite**: Rechnung und Rechnungslauf stehen allein
+  (`BLATT_ALLEIN` in `mitglieder.js`). `blattAllein()` meldet Titel und
+  Rückweg an `app.js` (Ereignis `mg-blatt`), der Pfeil im Kopf schließt
+  dann das Blatt statt die Seite.
+* **Spielseite nach dem eigenen Spiel**: `karteAbschnitt(titel)` sortiert nach
+  `RANG`. Eine neue Karte dort braucht einen Eintrag in der Liste, sonst
+  landet sie ganz unten.
+
 ## Prüfen
 
 * `node --check docs/*.js`, `python tests/test_esrw.py`,
@@ -329,6 +346,15 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
   bleibt alles beim `DATEN_SCHLUESSEL`. Die Statistik je Person steht in
   `statistik_person` (v64), nicht mehr in `daten.json`, sobald der
   Workflow dort schreiben kann.
+* **Fremde Statistik sehen nur Betreiber und Obmann** (seit Fassung 368,
+  Vorgabe des Betreibers): `fremde_statistik()` in v87 und
+  `fremdeStatistik()` in `mitglieder.js` verlangen das Kennzeichen `obmann`
+  **und** das Recht `archiv`. Das Kennzeichen allein gibt man sich bei der
+  Anmeldung selbst, es schützt nichts.
+* **Zwei Spiele an einem Tag**: zum zweiten fährt man ab der ersten Halle.
+  Wer eine Abfahrtszeit zeigt, fragt `wegZumSpiel(s)` (`app.js`), nie
+  `Mitglieder.abfahrt()` allein. Der Weg liegt unter `"A → B"` in
+  `profile.strecken`; `spiel_davor()` in `push_senden.py` rechnet gleich.
 * Rollen, Ligen, Hallen, `erste` und `letzte` in der Statistik zählen seit
   Fassung 365 **über alle Saisons**, sonst verschwänden Abzeichen am 1. Juli.
   Was nur eine Saison meint (Saison-Rückblick, Sammelkarte), nimmt
@@ -381,6 +407,12 @@ Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
 * Läuft ein Spiel oder ist es vorbei, lässt der DEB Uhrzeit und Halle
   weg. `ergaenzt()` behält dann, was schon bekannt war – sonst stünde
   jeden Abend eine „Verlegung“ da, die keine ist.
+* **Verfügbarkeit je Woche** (seit 368, v88): `von` und `bis` an
+  `portal_tage`, gemeint ist die Uhrzeit vom Bully. Ohne Zeile ist der Tag
+  geblockt, leere Zeiten heißen offen. `zeigeWoche()` in `mitglieder.js`
+  zeichnet sie, `imFenster()` in `portal.js` wertet sie aus. Zu sehen ist sie
+  wie das Portal; alle anderen haben weiter den Kalender (`sperren`), den
+  Kollegen in den Tauschoptionen sehen.
 * Wird ein Spiel verlegt, gilt eine frühere Antwort nicht mehr
   (`ueberholt()` in `portal.js`): sie zählt nicht als „kann“ und die
   Person wird noch einmal gefragt.

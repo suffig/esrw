@@ -482,6 +482,20 @@ def ohne_ausgeblendete(daten, raus):
     return daten
 
 
+def spiel_davor(spiele, beginn):
+    """Das letzte eigene Spiel am selben Tag vor diesem (Fassung 368) - von
+    dort faehrt man weiter, nicht von zuhause. Wie spielAmTag() in app.js."""
+    davor = None
+    for s in spiele:
+        try:
+            b = datetime.fromisoformat(s["beginn"]).astimezone(BERLIN)
+        except (KeyError, ValueError):
+            continue
+        if b < beginn and b.date() == beginn.date() and not abgesagt(s) and (davor is None or b > davor[0]):
+            davor = (b, s)
+    return davor[1] if davor else None
+
+
 def erinnerungen(person, profil, jetzt, schon):
     """Spieltag- und Abfahrt-Erinnerungen fuer eine Person. Liefert
     (schluessel, nutzlast)-Paare, die noch nicht verschickt wurden."""
@@ -505,8 +519,14 @@ def erinnerungen(person, profil, jetzt, schon):
         if beginn.date() != jetzt.date() and jetzt < ab_wann:
             continue
         kennung = s["beginn"] + "|" + s["paarung"]
-        strecke = strecken.get(s.get("halle") or "") or {}
+        # Den Weg von Halle zu Halle legt die App unter "A → B" ab. Fehlt er,
+        # steht lieber keine Abfahrt da als die von zuhause.
+        davor = spiel_davor(person.get("spiele", []), beginn)
+        strecke = strecken.get("%s → %s" % (davor.get("halle"), s.get("halle")) if davor else s.get("halle") or "") or {}
+        if davor and davor.get("halle") == s.get("halle"):
+            strecke = {}
         minuten = strecke.get("minuten")
+        fort = "Weiterfahrt" if davor else "Losfahren"
         if minuten:
             minuten = mit_puffer(minuten, puffer, reserve)
         abfahrt = treff - timedelta(minutes=minuten) if minuten else None
@@ -522,8 +542,8 @@ def erinnerungen(person, profil, jetzt, schon):
                 beginn.strftime("%H:%M"), (s.get("liga") + ": ") if s.get("liga") else "",
                 s.get("paarung", ""), treff.strftime("%H:%M"), s.get("halle") or "Halle unbekannt")
             if abfahrt:
-                text += "\nAbfahrt ca. %s Uhr (%s km, %s%s)" % (
-                    abfahrt.strftime("%H:%M"), strecke.get("km", "?"),
+                text += "\n%s ca. %s Uhr (%s km, %s%s)" % (
+                    "Weiterfahrt" if davor else "Abfahrt", abfahrt.strftime("%H:%M"), strecke.get("km", "?"),
                     puffer_text(puffer, reserve),
                     (", %d Min. früher wegen %s" % (extra, grund)) if extra else "")
             w = wetter(s.get("koordinaten"), abfahrt or treff)
@@ -533,7 +553,7 @@ def erinnerungen(person, profil, jetzt, schon):
             # Am Spieltag zaehlt die Uhrzeit: "Heute 18:00 · Losfahren 16:20"
             # steht schon auf dem Sperrbildschirm, ohne die App zu oeffnen.
             if wann == "Heute" and abfahrt:
-                titel = "Heute %s Uhr · Losfahren %s" % (beginn.strftime("%H:%M"), abfahrt.strftime("%H:%M"))
+                titel = "Heute %s Uhr · %s %s" % (beginn.strftime("%H:%M"), fort, abfahrt.strftime("%H:%M"))
             else:
                 titel = "%s: %s als %s" % (wann, s.get("paarung", "Spiel"), s.get("rolle", "SR"))
             heraus.append((k, {"titel": titel,
@@ -545,7 +565,7 @@ def erinnerungen(person, profil, jetzt, schon):
         if abfahrt and beginn.date() == jetzt.date() and k not in schon:
             rest = (abfahrt - jetzt).total_seconds() / 60
             if 0 < rest <= ABFAHRT_FENSTER_MIN:
-                heraus.append((k, {"titel": "In ~%d Min. losfahren" % round(rest),
+                heraus.append((k, {"titel": ("In ~%d Min. weiterfahren" if davor else "In ~%d Min. losfahren") % round(rest),
                                    "text": "%s, Treffpunkt %s Uhr. %s km bis %s.%s" % (
                                        s.get("paarung", ""), treff.strftime("%H:%M"),
                                        strecke.get("km", "?"), s.get("halle") or "zur Halle",

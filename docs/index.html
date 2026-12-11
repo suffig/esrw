@@ -6372,6 +6372,167 @@
   .adress-feld > .adress-hinweis:not(:empty) { margin-top:6px; }
   /* Grosse Schrift: "Benachrichtigungen" und "abgelehnt" passen nicht nebeneinander */
   .melde h4:has(> .status) { flex-wrap:wrap; }
+
+  /* ===== Fassung 368: aufgeraeumte Seiten ===============================
+     Eine Kopfzeile statt zwei, Listen statt Kacheln, Seltenes zugeklappt.
+     Start bleibt, wie er ist: er traegt data-ansicht="detail". */
+
+  /* 1. Pfeil im Kopf. Die Zeile mit Zeichen, Untertitel und "Zurueck"
+     darunter entfaellt. */
+  .kopf-zurueck { flex:none; display:grid; place-items:center; width:40px; height:44px; margin:0 -4px 0 -10px; padding:0;
+    border:0; border-radius:var(--radius-m); background:none; color:var(--text); cursor:pointer; }
+  .kopf-zurueck.versteckt { display:none; }
+  .kopf-zurueck svg.i { width:22px; height:22px; }
+  .kopf-zurueck:active { background-color:color-mix(in srgb, var(--text) 10%, transparent); }
+  :root.mit-zurueck .kopf .logo { display:none; }
+  section:not(#gesperrt) > .profilzeile:has(> .zurueck) { display:none; }
+  #status > .profilzeile .kopf-i { display:none; }
+
+  /* 2. Fuss in einer Zeile */
+  :root:not([data-ansicht="detail"]):not(.abgemeldet) footer { display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
+    gap:0 7px; margin-top:22px; padding-top:0; border-top:0; }
+  :root:not([data-ansicht="detail"]):not(.abgemeldet) footer p { margin:0; }
+  :root:not([data-ansicht="detail"]):not(.abgemeldet) footer :is(#fuss, .fuss-lang, .hilfe-zeichen) { display:none; }
+  :root:not([data-ansicht="detail"]):not(.abgemeldet) footer .hilfe-seite { padding:0; border:0; background:none; box-shadow:none;
+    color:inherit; font-weight:500; text-decoration:underline; text-underline-offset:3px; }
+  :root:not([data-ansicht="detail"]):not(.abgemeldet) footer .hilfe-zeile::after { content:"·"; margin-left:7px; }
+
+  /* 3. Die Liste: "Mehr", Einstellungen, Konto, Profil */
+  .falt-titel { margin:22px 2px 8px; font-size:var(--s-xs); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  .falt-gruppe { margin:0; padding:0; overflow:hidden; background:var(--karte); border:1px solid var(--linie); border-radius:var(--radius-gross); }
+  :root[data-design="neu"] .falt-gruppe.einstellungen-liste { padding:0 14px; border:1px solid var(--linie); box-shadow:none; border-radius:var(--radius-gross); }
+  .falt-kopf { display:flex; align-items:center; gap:10px; width:100%; min-height:50px; box-sizing:border-box; margin:0; padding:6px 14px;
+    border:0; border-radius:0; background:none; box-shadow:none; color:var(--text); font:inherit; text-align:left; text-decoration:none;
+    list-style:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .falt-gruppe > .falt-kopf, .falt > .falt-kopf { min-height:50px; }
+  .falt-gruppe > * + * { border-top:1px solid var(--linie); }
+  .falt-kopf::-webkit-details-marker { display:none; }
+  .falt-kopf.versteckt { display:none; }
+  .falt-kopf > b { flex:1 0 auto; max-width:100%; min-width:0; font-size:1rem; font-weight:600; letter-spacing:0; }
+  .falt-kopf > svg.i { flex:none; width:20px; height:20px; color:var(--dim); }
+  .falt-kopf > :is(.falt-wert, .status) { flex:0 1 auto; min-width:0; margin:0; padding:0; border:0; background:none; color:var(--dim);
+    font-size:var(--s-l); font-weight:500; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .falt-kopf > :is(.falt-wert, .status):empty { display:none; }
+  .falt-kopf > .falt-wert:is(.achtung, .frisch), .falt-kopf > .status.aus { color:var(--warn); font-weight:600; }
+  .falt-kopf > .zaehler { flex:none; min-width:20px; box-sizing:border-box; padding:2px 7px; border-radius:var(--radius-pille);
+    background:var(--rot); color:#fff; font-size:var(--s-xs); font-weight:700; text-align:center; }
+  .falt-kopf > .zaehler.versteckt { display:none; }
+  .falt-kopf::after { content:""; flex:none; width:7px; height:7px; margin:0 3px 0 2px; border-right:2px solid var(--dim); border-bottom:2px solid var(--dim);
+    transform:rotate(-45deg); opacity:.75; }
+  details.falt > .falt-kopf::after { transform:translateY(-2px) rotate(45deg); transition:transform .15s; }
+  details.falt[open] > .falt-kopf::after { transform:translateY(2px) rotate(-135deg); }
+  .falt-kopf:focus-visible { outline:2px solid var(--akzent); outline-offset:-3px; border-radius:var(--radius-m); }
+  .falt-kopf:active { background-color:color-mix(in srgb, var(--text) 6%, transparent); }
+  .falt-kopf.gefahr > b { color:var(--warn); }
+  .falt-inhalt { padding:0 14px 14px; }
+  .falt-inhalt > :first-child { margin-top:0; }
+  .falt-inhalt > p { margin:0 0 10px; }
+  .falt-inhalt > p:not(.meta):not(.listen-kopf):not(.achtung) { font-size:var(--s-l); color:var(--dim); }
+  .falt-inhalt > .listen-kopf { margin:16px 0 4px; }
+  /* Was darin frueher eine Karte war, braucht keinen Rahmen mehr */
+  :root[data-design="neu"] .falt-inhalt > :is(.karte, .melde), :root[data-design="neu"] #push-verlauf > .karte {
+    margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
+  .falt-inhalt > .melde > h4:first-child { display:none; }
+  .falt-inhalt > :is(.haupt, .mg-haupt, .mg-neben) { width:100%; margin-top:12px; }
+  .falt-inhalt > .mg-form > :is(.haupt, .mg-haupt) { margin-top:12px; }
+  .falt-inhalt .mg-check { margin:10px 0; }
+  .falt-gruppe .such-weg, .falt-gruppe.such-weg, #einstellungen.sucht .falt-titel { display:none; }
+  #einstellungen.sucht .falt-gruppe { margin-bottom:12px; }
+  .falt-gruppe .hervor { box-shadow:inset 3px 0 0 var(--akzent); }
+  @media (min-width: 900px) {
+    .mehr-liste { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; align-items:start; }
+  }
+
+  /* 4. Profil */
+  .profil-bildzeile > div { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; min-width:0; }
+  .profil-bildzeile .profil-name { flex:1 0 100%; font-size:var(--s-3xl); line-height:1.25; }
+  .ohne-reiter > .mg-untertabs { display:none; }
+
+  /* 5. Abrechnung: schlichte Karte mit einem Hauptknopf, flachere Spielkarten */
+  :root[data-design="neu"] .mg-arbeitskopf:is(.stufe-fehlt, .stufe-abrechnen, .stufe-unterwegs, .stufe-unbezahlt) {
+    padding:14px; background-color:var(--karte); border:1px solid var(--linie); border-radius:var(--radius-gross); box-shadow:none; }
+  .mg-arbeitskopf > button.textknopf:is(.mg-schrittweise-start, .mg-alleabhaken, .mg-allebestaetigen) {
+    flex:1 1 auto; width:auto; min-height:44px; margin:0; padding:0 4px; border:0; background:none; box-shadow:none; font-size:var(--s-l); font-weight:600; }
+  .mg-allezeigen { display:block; min-height:44px; margin:4px auto 8px; }
+  :root[data-design="neu"] .mg-eintrag .mg-summe .mg-foto { margin-left:auto; padding:0 6px; border:0; background:none; box-shadow:none; }
+  :root[data-design="neu"] .mg-eintrag .mg-summe.mit-kamera .mg-auf { margin-left:0; }
+  :root[data-design="neu"] .ohne-reiter .mg-panel { margin-top:8px; padding:0; border:0; background:none; box-shadow:none; }
+  .ohne-reiter .mg-panel > .mg-blatt-zu { display:none; }
+
+  /* 6. Statistik: weisse Kacheln, Farbe nur noch in den Balken */
+  :root[data-design="neu"] #stat-person { width:100%; min-height:44px; margin:8px 0 12px; padding:0 34px 0 14px; border:1px solid var(--linie);
+    border-radius:var(--radius-m); background-color:var(--karte); color:var(--text); font:inherit; font-size:max(16px, 1rem); }
+  #statistik .zahl.karte[data-farbe] { background:var(--karte); }
+  #statistik .zahl.karte[data-farbe] > b { color:var(--text); }
+  #statistik .balken[data-farbe] { border-top:1px solid var(--linie); }
+  #statistik .balken[data-farbe] > h4 { color:var(--text); }
+  #statistik > .zahlen { margin-top:8px; }
+  .stat-zeilen { margin-top:12px; }
+  .stat-zeilen .balkenrahmen { height:8px; border-radius:var(--radius-xs); background:var(--linie); overflow:hidden; margin:2px 0 8px; }
+  .stat-zeilen .balkenrahmen i { display:block; height:100%; background:var(--akzent); border-radius:var(--radius-xs); }
+
+  /* 7. Archiv: eine Zahlenzeile, die Paarung fuer sich, die Rolle rechts */
+  #archiv .archiv-zahlen { display:flex; flex-wrap:wrap; gap:0 14px; margin:6px 2px 0; }
+  .archiv-zahlen > button { min-height:44px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:var(--dim); font:inherit;
+    font-size:var(--s-l); font-weight:500; text-decoration:underline; text-decoration-color:var(--linie); text-underline-offset:4px; cursor:pointer; }
+  .archiv-zahlen > button.an { color:var(--text); font-weight:700; text-decoration-color:currentColor; }
+  #archiv .archiv-monat { color:var(--dim); }
+  #archiv .archiv-liste .zeile { grid-template-columns:3.4em minmax(0, 1fr) auto; }
+  #archiv .archiv-liste .zeile .datum { color:var(--text); }
+  .archiv-rolle { color:var(--dim); font-size:var(--s-s); font-weight:600; line-height:1.6; }
+
+  /* 8. Spielplan: eine Werkzeugzeile, der Rest im Filterblatt */
+  #plan .schalterzeile { flex-wrap:nowrap; }
+  #plan #plan-heute { margin-left:auto; white-space:nowrap; }
+  .plan-mehr { margin-top:14px; }
+  #plan-filter-blatt #plan-zaehler { display:none; }
+  #plan-filter-blatt .zweit { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; }
+  #plan-filter-blatt .zweit > button { min-width:0; margin:0; padding-left:6px; padding-right:6px; }
+  /* Der Innenabstand des Blatts zaehlt beim Kleben mit: ohne den Ausgleich
+     schaute unter dem Knopf die naechste Zeile hervor */
+  .blatt-fertig { bottom:calc(-16px - env(safe-area-inset-bottom)); }
+
+  /* 9. Mitfahren */
+  .fahrt h4 > .fahrt-kopf { min-height:44px; padding:0; }
+  .fahrt-kopf > b { flex:1 1 auto; font-size:var(--s-2xl); font-weight:700; }
+  .fahrt > .fahrt-ohne { margin:10px 0 0; }
+  :root[data-design="neu"] .fahrt .mf-mein > .mf-zeile:has(> .mg-neben + .mg-neben) { display:flex; flex-flow:row wrap; gap:8px; }
+  :root[data-design="neu"] .fahrt .mf-mein > .mf-zeile > .mg-neben { flex:1 1 auto; min-width:0; padding-left:6px; padding-right:6px; }
+
+  /* 10. Verfuegbarkeit */
+  .frei-legende { display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 0 4px; color:var(--dim); font-size:var(--s-s); }
+  .frei-legende span { display:inline-flex; align-items:center; gap:6px; }
+  .frei-legende i { width:12px; height:12px; border-radius:4px; }
+  .frei-legende i.nein { background:var(--warn-bg); box-shadow:inset 0 0 0 1px var(--warn); }
+  .frei-legende i.gern { background:var(--gut-bg); box-shadow:inset 0 0 0 1px var(--gut); }
+  .frei-legende i.punkt { width:6px; height:6px; border-radius:50%; background:var(--text); }
+  .frei-kalender + .falt-gruppe { margin-top:12px; }
+  .frei-wer { margin:10px 2px 0; }
+
+  /* 11. Verfuegbarkeit je Woche */
+  .frei-modus { display:flex; margin:0 0 12px; }
+  :root[data-design="neu"] .frei-modus button { flex:1 1 0; min-height:44px; }
+  .karte.fw { padding:0 14px; }
+  .fw-woche { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; }
+  .fw-woche > span { display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .fw-woche small, .fw-kopf small { color:var(--dim); font-size:var(--s-m); }
+  .wk-pfeil { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:none; box-shadow:none; color:var(--text); cursor:pointer; }
+  .wk-pfeil.vor svg { transform:rotate(180deg); } .wk-pfeil:disabled { opacity:.3; cursor:default; }
+  .fw-tag { border-top:1px solid var(--linie); padding:4px 0; }
+  .fw-kopf { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; cursor:pointer; }
+  .fw-kopf > span { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px; }
+  .fw-kopf b { min-width:4.6em; font-weight:600; }
+  .fw-tag.an .fw-kopf small { color:var(--gut); }
+  .fw-kopf small.fw-falsch { color:var(--warn) !important; }
+  .fw-tag.vorbei .fw-kopf { cursor:default; } .fw-tag.vorbei .fw-kopf b { color:var(--dim); font-weight:500; }
+  .fw-spiel { margin:0 0 8px; color:var(--dim); font-size:var(--s-m); }
+  .fw-zeiten { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 0 10px; }
+  .fw-zeiten label { display:flex; flex-direction:column; gap:4px; color:var(--dim); font-size:var(--s-s); }
+  :root[data-design="neu"] .fw-zeiten input { width:100%; min-width:0; min-height:44px; box-sizing:border-box; margin:0; padding:0 12px;
+    border:1px solid var(--linie); border-radius:var(--radius-m); background-color:var(--karte); color:var(--text); font:inherit; font-size:max(16px, 1rem); }
+  :root[data-theme="dark"] .fw-zeiten input { color-scheme:dark; }
+  .fw + .falt-gruppe { margin-top:12px; }
+  #portal .pt-woche { margin:0 0 12px; }
 </style>
 </head>
 <body>
@@ -6418,6 +6579,7 @@
 
 <header class="kopf">
   <div class="marke">
+    <button type="button" class="kopf-zurueck versteckt" id="kopf-zurueck" title="Zurück" aria-label="Zurück"><svg class="i"><use href="#i-back"/></svg></button>
     <img src="logo-96.png" alt="" width="44" height="44" class="logo">
     <div>
       <h1 id="titel">ESRW App</h1>
@@ -6472,13 +6634,11 @@
         </span>
         <button type="button" class="filterknopf" id="plan-suche-knopf" title="Suchen" aria-label="Spielplan durchsuchen"><svg class="i"><use href="#i-suche"/></svg></button>
         <button type="button" class="filterknopf" id="plan-filter-knopf"><svg class="i"><use href="#i-list"/></svg> Filter <span class="zaehler versteckt" id="plan-filter-zahl"></span></button>
-        <a class="filterknopf" id="plan-aenderungen" href="#aenderungen"><svg class="i"><use href="#i-bell"/></svg> Änderungen <span class="zaehler versteckt" id="plan-aend-zahl"></span></a>
         <button type="button" class="textknopf" id="plan-heute">Heute ↓</button>
-        <span class="schalter" id="plan-zaehler"></span>
       </div>
       <div class="filterblatt karte blatt versteckt" id="plan-filter-blatt" role="dialog" aria-modal="true" aria-label="Filter">
         <div class="blatt-griff" aria-hidden="true"></div>
-        <div class="blatt-kopf"><b>Filter</b><button type="button" class="rund" id="plan-filter-zu" aria-label="Filter schließen">✕</button></div>
+        <div class="blatt-kopf"><b>Filter</b><span class="meta" id="plan-zaehler"></span><button type="button" class="rund" id="plan-filter-zu" aria-label="Filter schließen">✕</button></div>
         <h5>Schnell</h5>
         <div class="ligen schnell" id="plan-schnell">
       <span class="chip" data-schnell="wochenende">Dieses Wochenende</span><span class="chip" data-schnell="woche">Nächste 7 Tage</span><span class="chip" data-schnell="abends">Abends</span><span class="chip" data-schnell="frueh">Vormittags</span>
@@ -6491,6 +6651,10 @@
         <h5 id="plan-ligen-titel">Ligen</h5>
         <div class="ligen" id="plan-ligen"></div>
         <div class="zweit" style="margin-top:12px"><button type="button" id="plan-filter-leeren">Zurücksetzen</button><button type="button" id="plan-teilen">Teilen</button><button type="button" id="plan-drucken">Drucken</button></div>
+        <div class="falt-gruppe plan-mehr">
+          <a class="falt-kopf" id="plan-aenderungen" href="#aenderungen"><b>Änderungen</b><span class="zaehler versteckt" id="plan-aend-zahl"></span></a>
+          <button type="button" class="falt-kopf" id="plan-legende"><b>Farben erklärt</b></button>
+        </div>
         <div class="blatt-fertig"><button type="button" id="plan-filter-fertig">Fertig</button></div>
       </div>
     </div>
@@ -6614,7 +6778,7 @@
   <!-- Mehr: alles, was nicht in die Leiste passt -->
   <section id="mehr" class="versteckt">
     <div class="seitentitel"><h2>Mehr</h2></div>
-    <div class="menue karte" id="mehr-liste"></div>
+    <div class="mehr-liste" id="mehr-liste"></div>
   </section>
 
   <!-- Einstellungen -->
@@ -6623,44 +6787,92 @@
       <span><span class="kopf-i"><svg class="i"><use href="#i-key"/></svg></span><span><b>Einstellungen</b><small>Konto, App, Startseite, Leiste</small></span></span>
       <button class="textknopf zurueck" id="einstellungen-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
     </div>
-    <div class="sprungleiste versteckt" id="einstellungen-sprung"></div>
     <div id="konto-bereich"></div>
-    <h3 class="abschnitt">Aussehen<small>gilt für dieses Gerät, mit Konto auf allen</small></h3>
+    <p class="falt-titel">App</p>
+    <div class="falt-gruppe">
+      <details class="falt" id="falt-mitteilungen">
+        <summary class="falt-kopf"><b>Mitteilungen</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+    <div id="push-verlauf"></div>
+        </div>
+      </details>
+      <details class="falt" id="falt-aussehen">
+        <summary class="falt-kopf"><b>Aussehen</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+          <p class="meta">Gilt für dieses Gerät, mit Konto auf allen.</p>
     <div class="karte einstellungen-liste">
       <label>Schrift <span class="stufen" id="schrift"><button type="button" data-stufe="klein">A−</button><button type="button" data-stufe="normal">A</button><button type="button" data-stufe="gross">A+</button></span></label>
       <label>Farbe <span class="farben" id="akzent"><button type="button" data-akzent="logo" style="background:linear-gradient(135deg,#15161a 55%,#e30613 55%)" aria-label="Schwarz-Rot (Logo)"></button><button type="button" data-akzent="blau" style="background:#0f3d6e" aria-label="Blau"></button><button type="button" data-akzent="gruen" style="background:#1d6b3f" aria-label="Grün"></button><button type="button" data-akzent="rot" style="background:#a12a2a" aria-label="Rot"></button><button type="button" data-akzent="orange" style="background:#b55a12" aria-label="Orange"></button></span></label>
-      <label><span><b>Aussehen</b><small>„Abends“: von 19 bis 7 Uhr dunkel</small></span> <span class="stufen" id="thema-wahl"><button type="button" data-thema="">System</button><button type="button" data-thema="light">Hell</button><button type="button" data-thema="dark">Dunkel</button><button type="button" data-thema="abend">Abends</button></span></label>
+      <label><span><b>Hell oder dunkel</b><small>„Abends“: von 19 bis 7 Uhr dunkel</small></span> <span class="stufen" id="thema-wahl"><button type="button" data-thema="">System</button><button type="button" data-thema="light">Hell</button><button type="button" data-thema="dark">Dunkel</button><button type="button" data-thema="abend">Abends</button></span></label>
       <label>Kompakte Ansicht <input type="checkbox" id="kompakt"></label>
     </div>
-    <h3 class="abschnitt">Extras<small>Zum Spaß, jedes für sich einzuschalten</small></h3>
-    <div class="karte einstellungen-liste" id="extras-wahl"></div>
-    <h3 class="abschnitt">Kalender<small>Was in deinen Terminen steht und wann der Wecker klingelt</small></h3>
+        </div>
+      </details>
+      <details class="falt" id="falt-kalender">
+        <summary class="falt-kopf"><b>Kalender</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+          <p class="meta">Was in deinen Terminen steht und wann der Wecker klingelt.</p>
     <div class="karte einstellungen-liste" id="kalender-einst"></div>
-    <h3 class="abschnitt">Unterwegs<small>Route, Abfahrt und dein Ziel für die Saison</small></h3>
+        </div>
+      </details>
+      <details class="falt" id="falt-unterwegs">
+        <summary class="falt-kopf"><b>Unterwegs</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+          <p class="meta">Route, Abfahrt und dein Ziel für die Saison.</p>
     <div class="karte einstellungen-liste">
       <label>Karten-App <select id="karten-app"><option value="auto">automatisch</option><option value="apple">Apple Karten</option><option value="google">Google Maps</option></select></label>
       <div class="verkehr-block"><span><b>Puffer für Verkehr</b><small>Der Routendienst rechnet ohne Stau. Beides zusammen zieht die Abfahrt vor: auf Start, Spielseite, Push und Kalenderdatei.</small></span><div id="verkehr"></div></div>
       <label>Saisonziel <input type="number" id="ziel" min="1" max="200" placeholder="z. B. 40" style="width:6em"> Spiele</label>
     </div>
-    <button type="button" class="mg-neben fein-knopf" id="fein-knopf">Mehr einstellen …</button>
-    <h3 class="abschnitt fein">Startseite<small>Profil, nächstes Spiel und deine Spiele sind immer dabei</small></h3>
-    <div class="karte einstellungen-liste fein" id="start-bausteine"></div>
-    <h3 class="abschnitt fein">Reihenfolge auf Start<small>Was zuerst kommt, die Kopfkarte bleibt oben</small></h3>
-    <div class="karte einstellungen-liste fein" id="start-ordnung"></div>
-    <h3 class="abschnitt fein">Schnellzugriff<small>Welche Knöpfe unter der Kopfkarte stehen</small></h3>
-    <div class="karte einstellungen-liste fein" id="schnell-wahl"></div>
-    <h3 class="abschnitt fein">Leiste unten<small>Die drei mittleren Plätze frei belegen, „Start“ und „Mehr“ bleiben</small></h3>
-    <div class="karte einstellungen-liste fein" id="tab-wahl"></div>
-    <h3 class="abschnitt fein">Bereiche<small>Was du nicht brauchst, blendest du für dich aus, nur auf deinen Geräten</small></h3>
-    <div class="karte einstellungen-liste fein" id="bereiche"></div>
-    <h3 class="abschnitt fein">Sicherung<small>Einstellungen und Rechnungsdaten als Datei</small></h3>
-    <div class="karte einstellungen-liste fein">
+        </div>
+      </details>
+      <details class="falt" id="falt-start">
+        <summary class="falt-kopf"><b>Startseite</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+          <p class="meta">Profil, nächstes Spiel und deine Spiele sind immer dabei.</p>
+    <div class="karte einstellungen-liste" id="start-bausteine"></div>
+    <p class="listen-kopf">Reihenfolge</p>
+    <div class="karte einstellungen-liste" id="start-ordnung"></div>
+    <p class="listen-kopf">Knöpfe unter der Kopfkarte</p>
+    <div class="karte einstellungen-liste" id="schnell-wahl"></div>
+        </div>
+      </details>
+      <details class="falt" id="falt-leiste">
+        <summary class="falt-kopf"><b>Leiste unten</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+          <p class="meta">Die drei mittleren Plätze belegst du frei, „Start“ und „Mehr“ bleiben.</p>
+    <div class="karte einstellungen-liste" id="tab-wahl"></div>
+        </div>
+      </details>
+      <details class="falt" id="falt-bereiche">
+        <summary class="falt-kopf"><b>Bereiche</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+          <p class="meta">Was du nicht brauchst, blendest du für dich aus, nur auf deinen Geräten.</p>
+    <div class="karte einstellungen-liste" id="bereiche"></div>
+        </div>
+      </details>
+      <details class="falt" id="falt-extras">
+        <summary class="falt-kopf"><b>Extras</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+          <p class="meta">Zum Spaß, jedes für sich einzuschalten.</p>
+    <div class="karte einstellungen-liste" id="extras-wahl"></div>
+        </div>
+      </details>
+    </div>
+    <p class="falt-titel">Daten</p>
+    <div class="falt-gruppe" id="konto-unten">
+      <details class="falt" id="falt-sicherung">
+        <summary class="falt-kopf"><b>Sicherung</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+    <div class="karte einstellungen-liste">
       <label><span><b>Sicherung laden</b><small>Einstellungen, Rechnungsdaten und Profilangaben als Datei</small></span><button type="button" class="mg-neben" id="sicherung-raus">Laden</button></label>
       <label><span><b>Sicherung einlesen</b><small>Stellt wieder her, was in der Datei steht</small></span><button type="button" class="mg-neben" id="sicherung-rein">Datei wählen</button></label>
       <input type="file" accept="application/json,.json" class="versteckt" id="sicherung-datei">
     </div>
+        </div>
+      </details>
+    </div>
     <div id="adminzeile" class="versteckt"></div>
-    <div id="push-verlauf" class="versteckt"></div>
   </section>
 
   <!-- Regeln: Strafenmatrix und Durchfuehrungsbestimmungen -->
@@ -6705,9 +6917,10 @@
   <!-- Statistik (eigene Seite) -->
   <section id="statseite" class="versteckt">
     <div class="profilzeile karte">
-      <span><span class="avatar-gross" id="stat-avatar"></span><span><b id="stat-name"></b><small>Statistik aus dem Archiv</small></span></span>
+      <span><b>Statistik</b></span>
       <button class="textknopf zurueck" id="stat-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
     </div>
+    <select class="mg-select versteckt" id="stat-person" aria-label="Statistik von"></select>
     <div id="statistik"></div>
     <details id="saison" class="karte versteckt">
       <summary id="saison-titel">Alle Spiele im Archiv</summary>
@@ -6820,7 +7033,7 @@
   <footer>
     <p class="hilfe-zeile"><a id="hilfe-seite" class="hilfe-seite" href="tutorial/"><span class="hilfe-zeichen" aria-hidden="true">?</span>Hilfe zu dieser Seite</a></p>
     <p id="fuss"></p>
-    <p>Daten von <a id="quelle" href="https://www.esrw.de/einteilungen.html" target="_blank" rel="noopener">esrw.de</a>. Dort steht, was gilt.</p>
+    <p>Daten von <a id="quelle" href="https://www.esrw.de/einteilungen.html" target="_blank" rel="noopener">esrw.de</a><span class="fuss-lang">. Dort steht, was gilt.</span></p>
   </footer>
 </main>
 
@@ -6856,6 +7069,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=367"></script>
+<script src="app.js?v=368"></script>
 </body>
 </html>

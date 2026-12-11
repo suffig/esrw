@@ -4343,3 +4343,46 @@ drop policy if exists "Portal Ligen lesen"   on public.portal_ligen;
 drop policy if exists "Portal Auswahl lesen" on public.portal_liga_sr;
 
 select public.schema_stand_setzen(86);
+
+-- ======================================================================
+-- v87: Statistik anderer nur fuer Betreiber und Obmann
+-- ======================================================================
+--
+-- Seit v64 las jeder mit dem Recht "archiv" (Alle Spiele sehen) auch die
+-- Statistik aller Kollegen. Das soll nur noch der Betreiber und der Obmann
+-- (Vorgabe des Betreibers). Das Kennzeichen "obmann" allein reicht nicht:
+-- das gibt man sich bei der Anmeldung selbst. Es zaehlt nur zusammen mit
+-- dem Recht, und das vergibt der Betreiber. Die App fragt dasselbe in
+-- fremdeStatistik() (mitglieder.js).
+create or replace function public.fremde_statistik()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.ist_admin() or (public.darf_recht('archiv')
+    and coalesce((select obmann from public.profile where id = auth.uid()), false));
+$$;
+revoke all on function public.fremde_statistik() from public, anon;
+grant execute on function public.fremde_statistik() to authenticated;
+
+drop policy if exists "Statistik lesen" on public.statistik_person;
+create policy "Statistik lesen" on public.statistik_person for select to authenticated
+  using (slug = (select public.mein_slug()) or (select public.fremde_statistik()));
+
+select public.schema_stand_setzen(87);
+
+-- ======================================================================
+-- v88: Portal - Verfuegbarkeit je Tag mit Bullyzeiten
+-- ======================================================================
+--
+-- Kollegen tragen je Woche ein, an welchen Tagen sie koennen und von wann
+-- bis wann das Bully liegen darf. Ohne Zeile ist der Tag geblockt. Leer
+-- heisst offen: nur "von" ist "ab 19 Uhr", beides leer der ganze Tag.
+--
+-- Es sind Spalten an portal_tage und keine neue Tabelle, damit es eine
+-- Antwort je Tag gibt und nicht zwei, die sich widersprechen. Wer lesen und
+-- schreiben darf, steht unveraendert in v83: solange das Portal aus ist,
+-- nur der Betreiber.
+alter table public.portal_tage add column if not exists von time;
+alter table public.portal_tage add column if not exists bis time;
+alter table public.portal_tage drop constraint if exists portal_tage_fenster;
+alter table public.portal_tage add constraint portal_tage_fenster check (von is null or bis is null or von <= bis);
+
+select public.schema_stand_setzen(88);

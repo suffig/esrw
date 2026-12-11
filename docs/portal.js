@@ -181,10 +181,23 @@ window.Portal = (function () {
   // der zum Tag. "pfeift" sind die Spiele, fuer die jemand an dem Tag schon
   // eingeteilt ist, "dabei" heisst: genau fuer dieses, "alt": gemeldet,
   // bevor das Spiel verlegt wurde.
+  // Fassung 368: zu einem Tag gehoeren Bullyzeiten (v88). Ausserhalb davon
+  // ist er geblockt wie ein Tag ohne Eintrag. Steht die Uhrzeit des Spiels
+  // noch nicht fest, zaehlt der Tag, und die Zeiten stehen dabei.
+  function fenster(a) {
+    var v = (a.von || "").slice(0, 5), b = (a.bis || "").slice(0, 5);
+    return v && b ? "Bully " + v + " bis " + b : v ? "Bully ab " + v : b ? "Bully bis " + b : "";
+  }
+  function imFenster(a, spiel) {
+    if (a.status !== "kann" || spiel.zeit_offen || !fenster(a)) return true;
+    var t = uhr(spiel.beginn);
+    return (!a.von || t >= a.von.slice(0, 5)) && (!a.bis || t <= a.bis.slice(0, 5));
+  }
   function antworten(spiel, jeTag, jeSpiel, plan, eigenes, aend) {
     var je = {}, tag = spiel.beginn ? tagVon(spiel.beginn) : "";
     ((tag && jeTag[tag]) || []).forEach(function (a) {
-      je[a.slug] = { slug: a.slug, status: a.status, notiz: a.notiz || "", ganzerTag: true };
+      if (!imFenster(a, spiel)) return;
+      je[a.slug] = { slug: a.slug, status: a.status, notiz: [a.notiz, spiel.zeit_offen ? fenster(a) : ""].filter(Boolean).join(", "), ganzerTag: true };
     });
     (jeSpiel[spiel.id] || []).forEach(function (a) {
       var t = je[a.slug], alt = ueberholt(a, spiel, aend);
@@ -322,10 +335,12 @@ window.Portal = (function () {
     if (notiz !== undefined || !alt || alt.status !== status) {
       neu = { user_id: z.uid, slug: z.slug, status: status, notiz: notiz !== undefined ? notiz : "", geaendert: new Date().toISOString() };
       neu[spalte] = schluessel;
+      // Nur eine Notiz dazu laesst die Bullyzeiten stehen, "Ich kann" meint den ganzen Tag
+      if (istTag) { neu.von = (notiz !== undefined && alt && alt.von) || null; neu.bis = (notiz !== undefined && alt && alt.bis) || null; }
     }
     tab[schluessel] = (tab[schluessel] || []).filter(function (a) { return a.user_id !== z.uid; }).concat(neu ? [neu] : []);
     sichern(function () {
-      return neu ? z.sb.from(tabelle).upsert(neu, { onConflict: "user_id," + spalte })
+      return neu ? (istTag ? z.tageSpeichern([neu]) : z.sb.from(tabelle).upsert(neu, { onConflict: "user_id," + spalte }))
         : z.sb.from(tabelle).delete().eq("user_id", z.uid).eq(spalte, schluessel);
     });
   }
@@ -383,7 +398,7 @@ window.Portal = (function () {
     if (meine(meldungen, s.id) && !gueltig("spiel", s.id)) teile[1].appendChild(h("small", { class: "pt-warn",
       text: "Du hattest „" + (meine(meldungen, s.id).status === "kann" ? "Ich kann" : "Kann nicht") + "“ gesagt, bevor es verlegt wurde. Bitte noch einmal antworten." }));
     if (n) teile[1].appendChild(n);
-    return h("div", { class: "pt-spiel" }, teile.concat([wahl("spiel", s.id, tag && tag.status, neu)]));
+    return h("div", { class: "pt-spiel" }, teile.concat([wahl("spiel", s.id, tag && imFenster(tag, s) ? tag.status : "", neu)]));
   }
   // Turniere stehen auf esrw.de als "GSC Moers -"
   function kurz(e) { return uhr(e.beginn) + " " + String(e.paarung || "").replace(/\s+-\s*$/, ""); }
@@ -624,13 +639,18 @@ window.Portal = (function () {
         if (ohne) unter.push(ohne + " " + QUELLEN[quelle].ohne);
         // Nur wer fuer mindestens eines der Spiele infrage kommt
         var ganz = (tage[tag] || []).filter(function (a) {
-          return a.status === "kann" && liste.some(function (s) { return kommtInfrage(s.liga, a.slug, regeln); });
+          return a.status === "kann" && liste.some(function (s) { return imFenster(a, s) && kommtInfrage(s.liga, a.slug, regeln); });
         });
-        if (ganz.length) kinder.push(satz("Den ganzen Tag: ", ganz.map(function (a) { return name(a.slug) + (a.notiz ? " (" + a.notiz + ")" : ""); })));
+        if (ganz.length) kinder.push(satz("An dem Tag frei: ", ganz.map(function (a) {
+          var mehr = [fenster(a), a.notiz].filter(Boolean).join(", ");
+          return name(a.slug) + (mehr ? " (" + mehr + ")" : "");
+        })));
       }
       oben.appendChild(h("span", {}, [h("h3", { text: tag ? tagTitel(tag) : "Noch ohne Termin" }), h("small", { text: unter.join(", ") })]));
       if (teil === "frei" && tag) {
         oben.appendChild(wahl("tag", tag, "", neu));
+        var ich = meine(tage, tag), f = ich && ich.status === "kann" ? fenster(ich) : "";
+        if (f) kinder.push(satz("Nur ", [f]));
         var n = notizKnopf("tag", tag, neu); if (n) kinder.push(n);
         var schon = (einteilung[tag] || []).filter(function (e) { return dabei(e, z.slug); });
         if (schon.length) kinder.push(satz("Du pfeifst schon: ", schon.map(kurz)));
@@ -743,7 +763,8 @@ window.Portal = (function () {
       return;
     }
     if (teil === "frei") kinder.push(h("p", { class: "meta pt-erklaert", text: "Melde dich für einzelne Spiele oder den ganzen Tag"
-      + (z.deb ? ", der gilt für EHV und DEB" : "") + ". Das sehen nur Obleute und Admins. Es ersetzt nicht die Freischaltung bei esrw.de." }));
+      + (z.deb ? ", der gilt für EHV und DEB" : "") + ". Das sehen nur Obleute und Admins. Es ersetzt nicht die Freischaltung bei esrw.de." }),
+      h("div", { class: "falt-gruppe pt-woche" }, [h("a", { class: "falt-kopf", href: "#mitglieder/frei" }, [h("b", { text: "Meine Verfügbarkeit" }), h("span", { class: "falt-wert", text: "je Woche" })])]));
     var feld = h("input", { type: "search", placeholder: "Verein, Liga, Halle …", "aria-label": "Spiele durchsuchen", autocomplete: "off", spellcheck: "false" });
     feld.value = suche;
     feld.addEventListener("input", function () { suche = feld.value; zeigeBis = 60; listeZeichnen(); });
@@ -796,6 +817,6 @@ window.Portal = (function () {
   }
 
   return { zeige: zeige, pruefstand: { altersklasse: altersklasse, vereinswoerter: vereinswoerter, gleichesWort: gleichesWort, passung: passung,
-                                       zuordnen: zuordnen, antworten: antworten, tagVon: tagVon, ordnen: ordnen, gruppeVon: gruppeVon,
+                                       zuordnen: zuordnen, antworten: antworten, tagVon: tagVon, ordnen: ordnen, gruppeVon: gruppeVon, imFenster: imFenster,
                                        ligaKern: ligaKern, kommtInfrage: kommtInfrage, sieben: sieben, ueberholt: ueberholt, aenderungsText: aenderungsText } };
 })();

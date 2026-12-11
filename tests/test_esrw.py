@@ -1927,6 +1927,25 @@ def test_push_erinnerungen():
     pruefe("30 Min" in abf["titel"], "und sagt, wie lange es noch hin ist", abf["titel"])
     pruefe(abf["tag"] == "abfahrt", "die Marke trennt sie von der Spieltag-Meldung")
 
+    # Fassung 368: zweites Spiel am selben Tag. Bis 367 stand auch dort die
+    # Abfahrt von zuhause, waehrend man noch in der ersten Halle war.
+    def zwei(erste, strecken, uhr=(16, 0)):
+        p = {"slug": "ich", "spiele": [spiel(12, halle=erste), spiel(18)]}
+        r = P.erinnerungen(p, {"einstellungen": {"pushvorlauf": "0"}, "strecken": strecken},
+                           datetime(2026, 10, 24, *uhr, tzinfo=P.BERLIN), {})
+        return dict((k.split("|")[0], n) for k, n in r)
+    heim = {"Eishalle": {"minuten": 30, "km": 25}}
+    z = zwei("Halle A", dict(heim, **{"Halle A → Eishalle": {"minuten": 40, "km": 33}}))
+    pruefe(z.get("abfahrt", {}).get("titel") == "In ~20 Min. weiterfahren", "zweites Spiel: weiter ab der ersten Halle", z.get("abfahrt"))
+    pruefe("Weiterfahrt 16:20" in z["spieltag"]["titel"] and "33 km" in z["spieltag"]["text"], "auch im Titel zum Spieltag", z["spieltag"])
+    z = zwei("Eishalle", heim)
+    pruefe("abfahrt" not in z and "bfahrt" not in z["spieltag"]["text"], "zwei Spiele in derselben Halle: keine Abfahrt", z)
+    z = zwei("Halle A", heim)
+    pruefe("abfahrt" not in z and "bfahrt" not in z["spieltag"]["text"], "Weg zwischen den Hallen unbekannt: keine falsche Zeit", z)
+    ab = dict(spiel(12, halle="Halle A"), korrektur={"abgesagt": True})
+    z = P.erinnerungen({"slug": "ich", "spiele": [ab, spiel(18)]}, mitStrecke, kurzDavor, {})
+    pruefe(any(n["titel"] == "In ~30 Min. losfahren" for _, n in z), "das erste ist abgesagt: wieder von zuhause", z)
+
     # Zu frueh ist zu frueh: um 12:00 liegt die Abfahrt viereinhalb
     # Stunden weg, das Fenster sind 45 Minuten.
     frueh = datetime(2026, 10, 24, 12, 0, tzinfo=P.BERLIN)
@@ -2750,6 +2769,11 @@ def test_portal():
         v83, v84 = f.read().split("-- v83:")[1].split("-- v84:")
     v84, v85 = v84.split("-- v85:")
     v85, v86 = v85.split("-- v86:")
+    v86, v87 = v86.split("-- v87:")
+    v87, v88 = v87.split("-- v88:")
+    pruefe("darf_recht('archiv')" in v87 and "select obmann from" in v87 and v87.count('create policy "Statistik lesen"') == 1,
+           "fremde Statistik: Betreiber, oder Recht und Kennzeichen zusammen")
+    pruefe("create policy" not in v88 and "add column if not exists von" in v88, "Bullyzeiten aendern nicht, wer etwas sieht")
     pruefe(all('drop policy if exists "%s"' % n in v86 for n in ("Portal Ligen lesen", "Portal Auswahl lesen")) and "create policy" not in v86,
            "fuer welche Liga jemand infrage kommt, liest nur der Obmann")
     pruefe("to anon" not in v85 and "using (true)" not in v85 and v85.count("enable row level security") == 2, "die Auswahl je Liga hat RLS")

@@ -65,7 +65,9 @@
       // absichtlich abgeschaltet
       if (e.matches(".pt-spiel")) return;
       if (!da(e) || e.querySelector("svg") || /[\u203a\u25be\u25b8\u2304]/.test(e.textContent)) return;
-      var hat = ["::after", "::before"].some(function (p) { var c = getComputedStyle(e, p).content; return c && !/^(none|normal|"")$/.test(c); });
+      var hat = ["::after", "::before"].some(function (p) { var z = getComputedStyle(e, p), c = z.content;
+        // ein Pfeil darf auch aus zwei Raendern gezeichnet sein
+        return c && !/^(none|normal)$/.test(c) && (c !== '""' || (parseFloat(z.borderRightWidth) > 0 && parseFloat(z.width) > 0)); });
       if (!hat && !(stil(e).display === "list-item" && stil(e).listStyleType !== "none")) fund("Aufklapper ohne Pfeil", name(e) + ort(e));
     });
 
@@ -91,7 +93,7 @@
       for (var j = 1; j < kinder.length; j++) {
         var o = kinder[j - 1], u = kinder[j];
         // Zeilen einer Liste stehen dicht, dort trennt der Strich
-        if (u.matches(".reihe-knopf") && o.matches(".reihe-knopf")) continue;
+        if (u.matches(".reihe-knopf, .falt-kopf") && o.matches(".reihe-knopf, .falt-kopf")) continue;
         var paar = u.matches(KNOPF) && (o.matches(KNOPF) || o.matches(".mg-form, .mg-felder")) || (u.matches(".karte") && o.matches(".karte"));
         // Ein Absatz gleich unter einem Kasten, "1 Admin" in der Kontenliste.
         // Stehen Knoepfe darin, bringt deren Tippflaeche den Abstand mit.
