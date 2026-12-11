@@ -106,24 +106,6 @@ GEO:50.967548;7.135355
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergisch Gla
  dbach, Saaler Mühle 100, 51429 Bergisch Gladbach";X-APPLE-RADIUS=100;X-TI
  TLE="Eissporthalle Bergisch Gladbach":geo:50.967548,7.135355
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ Senioren BZL: ESV Bergisch G
- ladbach 1b – TuS Wiehl 1b · Eissporthalle Bergisch Gladbach
-END:VALARM
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-P1D
-DESCRIPTION:Morgen Spiel - ▦ Senioren BZL: ESV Bergisch Gladbach 1b – T
- uS Wiehl 1b · Eissporthalle Bergisch Gladbach
-END:VALARM
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT2H
-DESCRIPTION:In zwei Stunden an der Halle - ▦ Senioren BZL: ESV Bergisch G
- ladbach 1b – TuS Wiehl 1b · Eissporthalle Bergisch Gladbach
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:8523a3217e4e7ce78341ecdeb5fc2563942d6609@esrw.de
