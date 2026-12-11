@@ -27,23 +27,42 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Rheinlandhalle Krefeld, We
  le Krefeld":geo:51.339877,6.540168
 END:VEVENT
 BEGIN:VEVENT
-UID:5a40e45d905eac53ab177be30a81291f962d186d@esrw.de
+UID:9d6b9ff171f51754cc9bd6822084b457ea8f3943@esrw.de
 SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261212T073000Z
-DTEND:20261212T110000Z
+DTSTAMP:20261211T113045Z
+LAST-MODIFIED:20261211T113045Z
+DTSTART:20261212T160000Z
+DTEND:20261212T193000Z
 SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 08:30 Uhr\, Anstoß 09:30 Uhr in Eissporthalle Solin
- gen.
+DESCRIPTION:Treffpunkt 17:00 Uhr\, Anstoß 18:00 Uhr in Eissportzentrum Gre
+ frath.
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
-LOCATION:Eissporthalle Solingen\, Brühler Straße 20\, 42657 Solingen
-GEO:51.165932;7.086769
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
- ühler Straße 20, 42657 Solingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthal
- le Solingen":geo:51.165932,7.086769
+LOCATION:Eissportzentrum Grefrath\, Stadionstraße 161\, 47929 Grefrath
+GEO:51.348547;6.341019
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath, 
+ Stadionstraße 161, 47929 Grefrath";X-APPLE-RADIUS=100;X-TITLE="Eissportze
+ ntrum Grefrath":geo:51.348547,6.341019
+END:VEVENT
+BEGIN:VEVENT
+UID:334bf6be0a80aa799b7a48e22a01fcdf9e733167@esrw.de
+SEQUENCE:0
+DTSTAMP:20261211T113045Z
+LAST-MODIFIED:20261211T113045Z
+DTSTART:20261212T183000Z
+DTEND:20261212T220000Z
+SUMMARY:Eishockey: Schiedsrichter-Einsatz
+DESCRIPTION:Treffpunkt 19:30 Uhr\, Anstoß 20:30 Uhr in Eissportzentrum Gre
+ frath.
+URL:https://www.esrw.de/einteilungen.html
+CATEGORIES:Eishockey,Schiedsrichter
+TRANSP:OPAQUE
+LOCATION:Eissportzentrum Grefrath\, Stadionstraße 161\, 47929 Grefrath
+GEO:51.348547;6.341019
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath, 
+ Stadionstraße 161, 47929 Grefrath";X-APPLE-RADIUS=100;X-TITLE="Eissportze
+ ntrum Grefrath":geo:51.348547,6.341019
 END:VEVENT
 BEGIN:VEVENT
 UID:3c8be785942f92c5f528c04b1f19b310b07d0972@esrw.de
