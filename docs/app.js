@@ -1891,7 +1891,8 @@
   }
 
   // knapp: unter "Danach" auf Start. Dass man selbst dabei ist, weiss man
-  // dort, und die Zeile "Details, Route, Tausch" stand an jedem Spiel.
+  // dort. Die Zeile "Details, Route, Tausch" an jedem Spiel ist seit Fassung
+  // 373 ganz weg: auf einem fremden Profil sagt es die Ueberschrift schon.
   function karte(s, fuer, knapp) {
     var beginn = new Date(s.beginn), treff = new Date(s.treffpunkt);
     var karteEl = document.createElement("div");
@@ -1921,10 +1922,11 @@
     paarung.className = "paarung"; paarung.textContent = amStueck(s.paarung);
     d.appendChild(paarung);
 
+    // Fassung 373: die ganze Karte fuehrt zum Spiel. Als Link fing die Halle
+    // mit ihrer 44-px-Flaeche zu viele Tipps ab, die dem Spiel galten; zur
+    // Hallenseite geht es von der Spielseite aus.
     var wo = document.createElement("span");
-    wo.appendChild(document.createTextNode(amStueck("Treffpunkt " + uhr(treff) + " Uhr · ")));
-    wo.appendChild(hallenLink(s.halle));
-    if (s.system >= 3) wo.appendChild(document.createTextNode(amStueck(" · " + s.system + "er-System")));
+    wo.textContent = amStueck("Treffpunkt " + uhr(treff) + " Uhr · " + (s.halle || "Halle unbekannt") + (s.system >= 3 ? " · " + s.system + "er-System" : ""));
     d.appendChild(mitIkone("i-pin", wo));
     if (!s.ort) { var w = document.createElement("div"); w.className = "achtung"; w.textContent = "Halle nicht automatisch erkannt, bitte selbst prüfen." + (s.ort_hinweis ? " Laut esrw.de in " + s.ort_hinweis + "." : ""); d.appendChild(w); }
 
@@ -1939,11 +1941,6 @@
     var kz = korrekturZeile(s); if (kz) d.appendChild(kz);
     else if (s.manuell) { var mz = document.createElement("div"); mz.className = "geaendert"; mz.textContent = "✎ Angelegt" + vonWem(s); d.appendChild(mz); }
     if (s.korrektur && s.korrektur.abgesagt) d.classList.add("abgesagt");
-    if (!knapp) {
-      var mehr = document.createElement("div"); mehr.className = "meta"; mehr.style.marginTop = "6px"; mehr.style.color = "var(--akzent)";
-      mehr.textContent = funktionsText([[null, "Details"], [null, "Route"], ["tausch", "Tausch"], ["notizen", "Notiz"]]) + " \u203a";
-      d.appendChild(mehr);
-    }
     karteEl.classList.add("tippbar");
     karteEl.addEventListener("click", function (ev) { if (ev.target.closest("a, button") || karteEl._gewischt) return; location.hash = "spiel/" + encodeURIComponent(kennungVon(s)); });
     // Rollen-Kante: eigene Rolle (Start) oder meine Rolle in der Besetzung (Spielplan)
@@ -3371,13 +3368,9 @@
     var s = kommend[0], d = new Date(s.beginn); ziel._spiel = s;
     var tag = new Date(d); tag.setHours(0, 0, 0, 0);
     var diff = Math.round((tag - heute) / 86400000);
+    // Am Spieltag zaehlt der Ring darunter. Ein Countdown auch hier stand
+    // doppelt da und blieb auf dem Stand beim Oeffnen stehen (bis Fassung 372).
     var wann = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : "In " + diff + " Tagen";
-    if (diff === 0) {
-      var min = Math.round((new Date(s.treffpunkt) - Date.now()) / 60000);
-      if (min <= 0) wann = new Date(s.beginn) < Date.now() ? "Läuft" : "Jetzt hin";
-      else if (min < 60) wann = "Treffpunkt in " + min + " Min.";
-      else wann = "Treffpunkt in " + Math.floor(min / 60) + " Std. " + (min % 60) + " Min.";
-    }
 
     var h = document.createElement("div"); h.className = "held";
     var heuteModus = diff === 0 && new Date(s.beginn).getTime() + 3 * 3600000 > Date.now();
