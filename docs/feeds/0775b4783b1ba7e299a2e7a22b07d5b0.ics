@@ -14,9 +14,9 @@ DTSTAMP:20261203T143048Z
 LAST-MODIFIED:20261203T143048Z
 DTSTART:20261213T053000Z
 DTEND:20261213T090000Z
-SUMMARY:⚠ ▦ U9 LL Grün: SV Brackwede
-DESCRIPTION:Geändert: Näheres in der App\n\nTreffpunkt 06:30 Uhr\, Ansto
- ß 07:30 Uhr. Das Gespann steht in der App: www.esrw.app
+SUMMARY:▦ U9 LL Grün: SV Brackwede
+DESCRIPTION:Treffpunkt 06:30 Uhr\, Anstoß 07:30 Uhr. Das Gespann steht in 
+ der App: www.esrw.app
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -28,8 +28,7 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Oetker Eisbahn Bielefeld,
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U9 LL Grün: SV Brackwed
- e
+DESCRIPTION:In einer Stunde an der Halle - ▦ U9 LL Grün: SV Brackwede
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
