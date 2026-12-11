@@ -1,32 +1,44 @@
-// Klicktest in zwei Teilen.
+// Klicktest in drei Teilen.
 //
 // 1. Ansehen: alle Seiten bei 375 px, einmal als Mitglied, einmal als
 //    Betreiber. Schlaegt fehl bei Fehlern im Seitencode (pageerror,
 //    "Uncaught", "is not defined", "is not a function") und bei
 //    waagerechtem Ueberlauf. Zu kleine Tippflaechen werden nur genannt -
 //    gemessen ohne ::after, das wuerde die Kopfknoepfe falsch melden.
-// 2. Antippen (Fassung 358, durchtippen.js): auf jeder Seite jeden Knopf
+// 2. Layout (Fassung 366, layout.js): alle Seiten in vier Breiten, hell und
+//    dunkel, dazu einmal mit grosser Handyschrift. Findet schiefe Reihen, klebende und abgeschnittene Knoepfe,
+//    Auswahlfelder ohne Pfeil und Text, den man kaum lesen kann.
+// 3. Antippen (Fassung 358, durchtippen.js): auf jeder Seite jeden Knopf
 //    einmal, als Betreiber mit allen Extras, als Mitglied ohne und ohne
 //    Konto. Findet Fehler, die erst beim Tippen kommen, und was dabei aus
-//    dem Bild rutscht.
+//    dem Bild rutscht. Der Layout-Waechter sieht dabei jeden Zustand an.
 //
 // Warum: node --check und die Rechentests sehen keinen freien Namen und
 // keinen Fehler, der erst beim Aufruf einer Seite kommt. "seit is not
 // defined" lag zwoelf Fassungen lang draussen, "Hinweis zur Abrechnung
 // nachlesen" warf, bis es ein Mitglied meldete.
 //
-// Aufruf: node tests/klicktest/klicktest.mjs <ordner>
-// <ordner> ist die mit attrappe.py vorbereitete Kopie von docs/.
+// Aufruf: node tests/klicktest/klicktest.mjs <ordner> [layout [#seite]]
+// <ordner> ist die mit attrappe.py vorbereitete Kopie von docs/. Mit
+// "layout" laeuft nur der zweite Teil, auf Wunsch nur fuer eine Seite.
 import { chromium } from "playwright";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
 const ORDNER = path.resolve(process.argv[2] || "");
-const ZIELE = ["#start", "#spielplan", "#kollegen", "#statistik", "#archiv", "#aenderungen", "#karte",
+// "#spielplan" und "#kollegen" standen bis Fassung 365 hier. Die App kennt
+// beide nicht und zeigt dann den Start: der Spielplan war nie im Test.
+const ZIELE = ["#start", "#plan", "#mitglieder/kollegen", "#statistik", "#archiv", "#aenderungen", "#karte",
   "#karte/meine", "#mitglieder/abrechnung", "#mitglieder/info", "#mitglieder/notizen", "#mehr",
   "#einstellungen", "#mitfahren", "#regeln", "#rechner", "#spiel/s0", "#spiel/s10",
   "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#portal/ligen", "#mitglieder/admin", "#start"];
+const BEREICHE = ["freischaltung", "funktionen", "korrekturen", "einsaetze", "saison", "hallen", "zeiten", "push", "datenbank", "abzeichen"];
+// Was der Layout-Waechter zusaetzlich ansieht
+const AUCH = ["#karte/pucks", "#mitglieder/tausch", "#mitglieder/frei", "#mitglieder/profil", "#halle/sporthalle-nord", "#kollege-zwei",
+  "#mitteilungen", "#status", "#suche"].concat(BEREICHE.map((b) => "#mitglieder/admin/" + b));
+const WAECHTER = fs.readFileSync(new URL("./layout.js", import.meta.url), "utf8");
+const NUR_LAYOUT = process.argv[3] === "layout", NUR_SEITE = process.argv[4] || "";
 const SCHLIMM = /Uncaught|ReferenceError|TypeError|is not defined|is not a function|Cannot read prop/;
 if (!fs.existsSync(path.join(ORDNER, "index.html"))) {
   console.error("Aufruf: node tests/klicktest/klicktest.mjs <Kopie von docs/, vorbereitet mit attrappe.py>");
@@ -49,13 +61,13 @@ const GAST = { name: "Ohne Konto", konto: false, admin: false, extras: [], funkt
 const LAEUFE = [
   [BETREIBER, ["#mitglieder/admin"]],
   [BETREIBER, ["#mitglieder/abrechnung", "#statistik"]],
-  [BETREIBER, ["#einstellungen", "#kollegen"]],
+  [BETREIBER, ["#einstellungen", "#mitglieder/kollegen"]],
   [BETREIBER, ["", "#spiel/s10", "#spiel/s0", "#karte/stempel"]],
-  [BETREIBER, ["#spielplan", "#archiv", "#aenderungen", "#mitfahren"]],
+  [BETREIBER, ["#plan", "#archiv", "#aenderungen", "#mitfahren"]],
   [BETREIBER, ["#mitglieder/tausch", "#mitglieder/info", "#mitglieder/notizen", "#mitglieder/profil"]],
   [BETREIBER, ["#mitglieder/frei", "#rechnung/s4", "#halle/sporthalle-nord", "#karte/pucks"]],
   [BETREIBER, ["#portal", "#portal/deb", "#portal/ligen"]],
-  [BETREIBER, ["#regeln", "#rechner", "#mehr", "#mitteilungen", "#jahr", "#kollege-zwei"]],
+  [BETREIBER, ["#regeln", "#rechner", "#mehr", "#mitteilungen", "#kollege-zwei"]],
   [MITGLIED, ["", "#mitglieder/abrechnung", "#mehr"]],
   [MITGLIED, ["#einstellungen", "#statistik", "#spiel/s10"]],
   // Ohne Konto zeigt jede Adresse dieselbe Anmeldeseite
@@ -76,12 +88,15 @@ const server = http.createServer((frage, antwort) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const BASIS = `http://localhost:${server.address().port}/`;
 
-const fehler = [], hinweise = [];
+const fehler = [], hinweise = [], layout = new Map();
 const browser = await chromium.launch();
 
 async function oeffnen(rolle, opt) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2,
     isMobile: true, hasTouch: true, locale: "de-DE", timezoneId: "Europe/Berlin", ...opt });
+  // Der Layout-Waechter kommt so auch in den Rahmen, in dem getippt wird.
+  // Nachladen per eval verbietet dort die Inhaltsregel der App, zu Recht.
+  await ctx.addInitScript({ content: WAECHTER });
   const seite = await ctx.newPage();
   seite.on("pageerror", (e) => fehler.push(`${rolle.name}: ${e.message}`));
   seite.on("console", (m) => { if (m.type() === "error" && SCHLIMM.test(m.text())) fehler.push(`${rolle.name}: ${m.text()}`); });
@@ -136,7 +151,7 @@ async function oeffnen(rolle, opt) {
 }
 
 // ------------------------------------------------------------- 1. Ansehen
-for (const rolle of [MITGLIED, BETREIBER]) {
+for (const rolle of NUR_LAYOUT ? [] : [MITGLIED, BETREIBER]) {
   const { ctx, seite } = await oeffnen(rolle);
   await seite.goto(BASIS);
   await seite.waitForTimeout(3500);
@@ -147,23 +162,56 @@ for (const rolle of [MITGLIED, BETREIBER]) {
       const klein = [].slice.call(document.querySelectorAll("button, a[href], input, select, summary"))
         .filter((e) => { const r = e.getBoundingClientRect(); return e.offsetParent && r.height && r.height < 40; })
         .map((e) => (e.textContent || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 30));
-      return { breit: document.documentElement.scrollWidth, fenster: window.innerWidth, klein };
+      return { ansicht: document.documentElement.getAttribute("data-ansicht"), breit: document.documentElement.scrollWidth, fenster: window.innerWidth, klein };
     });
     if (m.breit > m.fenster + 1) fehler.push(`${rolle.name} ${ziel}: waagerechter Ueberlauf (${m.breit} > ${m.fenster} px)`);
+    // Eine unbekannte Adresse zeigt den Start, und alles sieht gut aus
+    if (rolle.admin && m.ansicht === "detail" && ziel !== "#start") fehler.push(`${ziel}: diese Adresse kennt die App nicht, sie zeigt den Start`);
     if (m.klein.length) hinweise.push(`${rolle.name} ${ziel}: ${m.klein.length} Tippflaeche(n) unter 40 px: ${m.klein.slice(0, 4).join(" | ")}`);
   }
   await ctx.close();
 }
-console.log(`Angesehen: ${ZIELE.length} Seiten x 2 Rollen.`);
+if (!NUR_LAYOUT) console.log(`Angesehen: ${ZIELE.length} Seiten x 2 Rollen.`);
 
-// ------------------------------------------------------------ 2. Antippen
+// -------------------------------------------------------------- 2. Layout
+// Derselbe Fund in mehreren Breiten ist eine Zeile
+function layoutFund(wo, f, art) {
+  const k = wo + f.replace(/-?\d+([.,]\d+)?/g, "#");
+  if (!layout.has(k)) layout.set(k, { text: `${wo}: ${f}`, arten: new Set() });
+  layout.get(k).arten.add(art);
+}
+async function ausmessen([breite, thema, schrift]) {
+  const { ctx, seite } = await oeffnen(BETREIBER, { viewport: { width: breite, height: breite > 700 ? 900 : 812 }, deviceScaleFactor: 1,
+    isMobile: breite < 700, hasTouch: breite < 700, colorScheme: thema, reducedMotion: "reduce", serviceWorkers: "block" });
+  await seite.goto(BASIS); await seite.waitForTimeout(3500);
+  for (const ziel of [...new Set(ZIELE.concat(AUCH))].filter((z) => !NUR_SEITE || z.includes(NUR_SEITE))) {
+    await seite.evaluate((h) => { location.hash = h; }, ziel);
+    await seite.waitForTimeout(1500);
+    const funde = await seite.evaluate((gross) => {
+      // Grosse Textgroesse am Handy, so wie grossTextPruefen() sie erkennt
+      if (gross) { document.documentElement.style.fontSize = gross + "px"; document.documentElement.setAttribute("data-grosstext", ""); }
+      document.querySelectorAll("main details").forEach((d) => { d.open = true; });
+      document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* laeuft endlos */ } });
+      // Zum Messen nur die Seite, ohne die Meldung, die gerade verblasst
+      const t = document.getElementById("toast"); if (t) t.textContent = "";
+      return window.LAYOUT();
+    }, schrift || 0);
+    funde.forEach((f) => layoutFund(ziel, f, `${breite}${thema === "dark" ? " dunkel" : ""}${schrift ? " grosse Schrift" : ""}`));
+  }
+  await ctx.close();
+}
+const masse = [320, 375, 768, 1200].flatMap((b) => [[b, "light"], [b, "dark"]]).concat([[375, "light", 21]]);
+await Promise.all(Array.from({ length: 4 }, async () => { while (masse.length) await ausmessen(masse.shift()); }));
+console.log("Layout gemessen: 320, 375, 768 und 1200 px, hell und dunkel, dazu 375 px mit grosser Schrift.");
+
+// ------------------------------------------------------------ 3. Antippen
 const TIPPEN = fs.readFileSync(new URL("./durchtippen.js", import.meta.url), "utf8");
 let klicks = 0;
 async function antippen([rolle, seiten]) {
   // Ohne Service Worker: er hielte Dateien des ersten Ladens fest
   const { ctx, seite } = await oeffnen(rolle, { serviceWorkers: "block" });
   const ende = Date.now() + MINUTEN_JE_LAUF * 60000;
-  let stand = { stand: "Start", funde: [], seiten: [], klicks: 0 };
+  let stand = { stand: "Start", funde: [], layout: [], seiten: [], klicks: 0 };
   try {
     await seite.evaluate(TIPPEN);
     await seite.evaluate(([s, n]) => {
@@ -173,7 +221,7 @@ async function antippen([rolle, seiten]) {
     while (!stand.fertig && Date.now() < ende) {
       await seite.waitForTimeout(1000);
       const neu = await Promise.race([
-        seite.evaluate(() => { const d = window.DURCHTIPPEN; return !d ? { weg: true } : { fertig: d.fertig, stand: d.stand, funde: d.funde, seiten: d.seiten, klicks: d.klicks }; }),
+        seite.evaluate(() => { const d = window.DURCHTIPPEN; return !d ? { weg: true } : { fertig: d.fertig, stand: d.stand, funde: d.funde, layout: d.layout, seiten: d.seiten, klicks: d.klicks }; }),
         new Promise((r) => setTimeout(() => r(null), 45000))]);
       if (!neu) { fehler.push(`${rolle.name} ${stand.stand}: die Seite antwortet nicht mehr`); break; }
       // "Zurueck" zaehlt auch die Seite vor der App mit (bis Fassung 356)
@@ -184,17 +232,19 @@ async function antippen([rolle, seiten]) {
     if (!stand.fertig && Date.now() >= ende) hinweise.push(`${rolle.name} ${seiten.join(" ")}: nicht fertig in ${MINUTEN_JE_LAUF} Minuten, zuletzt ${stand.stand}`);
   } catch (e) { fehler.push(`${rolle.name} ${stand.stand}: Lauf abgerissen, ${e.message.split("\n")[0]}`); }
   stand.funde.forEach((f) => fehler.push(`${rolle.name} ${f}`));
+  stand.layout.forEach((f) => { const i = f.indexOf(": "); layoutFund(f.slice(0, i), f.slice(i + 2), "375 beim Antippen"); });
   klicks += stand.klicks;
   console.log(`Angetippt, ${rolle.name}: ${stand.seiten.join(", ")}`);
   await ctx.close();
 }
-const reihe = LAEUFE.slice();
+const reihe = NUR_LAYOUT ? [] : LAEUFE.slice();
 await Promise.all(Array.from({ length: NEBENEINANDER }, async () => { while (reihe.length) await antippen(reihe.shift()); }));
 await browser.close();
 server.close();
 
-console.log(`\nKlicktest: ${klicks} Knoepfe angetippt, ${EXTRAS.length} Extras, ${FUNKTIONEN.length} Funktionen.`);
+if (!NUR_LAYOUT) console.log(`\nKlicktest: ${klicks} Knoepfe angetippt, ${EXTRAS.length} Extras, ${FUNKTIONEN.length} Funktionen.`);
 if (hinweise.length) { console.log("\nHinweise (kein Fehler):"); hinweise.forEach((h) => console.log("  - " + h)); }
+layout.forEach((l) => fehler.push(`Layout ${l.text} [${[...l.arten].join(", ")}]`));
 const einzeln = [...new Set(fehler)];
 if (einzeln.length) {
   console.log(`\n${einzeln.length} Fehler:`);
@@ -202,5 +252,5 @@ if (einzeln.length) {
   fs.writeFileSync("klicktest_alarm.txt", `Klicktest: ${einzeln.length} Fehler auf den Seiten\n` + einzeln.slice(0, 60).map((f) => "  * " + f).join("\n") + "\n");
   process.exit(1);
 }
-console.log("\nKeine Fehler, kein Ueberlauf.");
+console.log("\nKeine Fehler, kein Ueberlauf, nichts schief.");
 process.exit(0);

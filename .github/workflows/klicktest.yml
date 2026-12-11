@@ -2,7 +2,9 @@ name: Klicktest
 
 # Nach jeder Freigabe einmal alle Seiten oeffnen und seit Fassung 358 auf
 # jeder Seite jeden Knopf antippen (tests/klicktest/). Laeuft gegen eine
-# Kopie von docs/ mit Testdaten - ohne Supabase, ohne Secrets. Findet er
+# Kopie von docs/ mit Testdaten - ohne Supabase, ohne Secrets. Seit Fassung
+# 366 misst er dazu das Aussehen (layout.js): vier Breiten, hell und dunkel,
+# schiefe Reihen, Felder ohne Pfeil, kaum lesbarer Text. Findet er
 # einen Fehler im Seitencode, abgeschnittene Knoepfe oder waagerechten
 # Ueberlauf, entsteht ein Issue mit dem Label "klicktest"; GitHub schickt
 # dafuer eine E-Mail. Die Seite selbst ist dann schon draussen - der Lauf

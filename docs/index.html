@@ -1729,8 +1729,8 @@
      Die Farbe geht von gruen (leicht) nach rot (schwer) - so sieht man
      mit einem Blick, wie hart es werden kann. */
   :root {
-    --straf-2:#1d8a4a; --straf-22:#0f7f8c; --straf-5:#c27803; --straf-spd:#7c4dbe;
-    --straf-5spd:#d35400; --straf-ms:#c02626;
+    --straf-2:#14693a; --straf-22:#0b6670; --straf-5:#8a5500; --straf-spd:#6f3fb3;
+    --straf-5spd:#a84300; --straf-ms:#b01f1f;
   }
   :root[data-theme="dark"] {
     --straf-2:#5fd18f; --straf-22:#4fc9d8; --straf-5:#f0b35a; --straf-spd:#b48cf0;
@@ -2270,7 +2270,7 @@
      ================================================================== */
   :root[data-design="neu"] {
     --bg:#f4f5f7; --karte:#fff; --linie:#e4e7ec;
-    --text:#14181f; --dim:#687283;
+    --text:#14181f; --dim:#5f6878;
     --akzent:#111418; --akzent-hell:#f0f1f3; --akzent-text:#fff;
     --held-1:#111418; --held-2:#20262f;
     --schatten:none;
@@ -3973,12 +3973,12 @@
      --fh (helle Flaeche); was daran haengt, nimmt nur diese beiden. */
   :root { --blau:#1a5fd0; --blau-hell:#e4ecfb; }
   [data-farbe="blau"]    { --f:#1a5fd0; --fh:#e4ecfb; }
-  [data-farbe="gruen"]   { --f:#1d8a4a; --fh:#e3f4ea; }
-  [data-farbe="orange"]  { --f:#c2620f; --fh:#fdeedd; }
+  [data-farbe="gruen"]   { --f:#17763f; --fh:#e3f4ea; }
+  [data-farbe="orange"]  { --f:#a8520a; --fh:#fdeedd; }
   [data-farbe="rot"]     { --f:#d11a2a; --fh:#fde7e9; }
   [data-farbe="lila"]    { --f:#7b3fd0; --fh:#efe6fb; }
-  [data-farbe="tuerkis"] { --f:#0b7f7f; --fh:#dff3f3; }
-  [data-farbe="gelb"]    { --f:#a87900; --fh:#fdf3d6; }
+  [data-farbe="tuerkis"] { --f:#086f6f; --fh:#dff3f3; }
+  [data-farbe="gelb"]    { --f:#856000; --fh:#fdf3d6; }
   [data-farbe="pink"]    { --f:#c2336f; --fh:#fbe4ee; }
   [data-farbe="grau"]    { --f:var(--dim); --fh:var(--akzent-hell); }
   @media (prefers-color-scheme: dark) {
@@ -4054,7 +4054,7 @@
      und LSR schwarz bzw. grau und unterschieden sich auf einen Blick
      nicht. Auf der Kopfkarte (held) bleibt die rote Marke. */
   :root[data-design="neu"] .rolle.SR, :root[data-design="neu"] .chip b { background:var(--blau-hell); color:var(--blau); }
-  :root[data-design="neu"] .rolle.LSR, :root[data-design="neu"] .chip b.LSR { background:#dff3f3; color:#0b7f7f; }
+  :root[data-design="neu"] .rolle.LSR, :root[data-design="neu"] .chip b.LSR { background:#dff3f3; color:#086a6a; }
   :root[data-design="neu"] .chip b.HSR { background:var(--rot-hell); color:var(--rot); }
   @media (prefers-color-scheme: dark) {
     :root[data-design="neu"]:not([data-theme="light"]) .rolle.SR, :root[data-design="neu"]:not([data-theme="light"]) .chip b { background:var(--blau-hell); color:var(--blau); }
@@ -5379,7 +5379,7 @@
   #aenderungen .aend-feld b { font-weight:800; }
   #aenderungen .aend-plus { color:var(--warn); font-weight:700; font-size:var(--s-xs); display:inline; }
   #aenderungen .aend-wo { display:block; margin-top:6px; color:var(--dim); font-size:var(--s-m); font-weight:500; }
-  #aenderungen .aend-status { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:var(--radius-pille);
+  #aenderungen .aend-status { display:inline-block; padding:1px 8px; border-radius:var(--radius-pille);
     background:var(--akzent-hell); color:var(--akzent); font-size:var(--s-xs); font-weight:700; white-space:nowrap; }
   #aenderungen .aend-status.bald { background:var(--warn-bg); color:var(--warn); }
   #aenderungen .aend-status.vorbei { background:transparent; color:var(--dim); box-shadow:inset 0 0 0 1px var(--linie); }
@@ -6236,6 +6236,140 @@
     #statistik .stat-gruppe > .sk-platz { grid-row:span 3; }
     #statistik .stat-gruppe > .sk-platz ~ .stat-karte:last-child:nth-child(even) { grid-column:auto; }
   }
+
+  /* ===== Fassung 366: Lesbarkeit und kleine Schirme ====================
+     Gefunden vom Layout-Waechter (tests/klicktest/layout.js). Er misst
+     Kontrast, Reihen und Raender in vier Breiten, hell und dunkel. */
+
+  /* Weiss auf dem hellen Rot des dunklen Themas hatte 3,5 : 1 */
+  :root { --rot-voll:var(--rot); }
+  :root[data-theme="dark"] { --rot-voll:#e0222d; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rot-voll:#e0222d; } }
+  .leiste .punkt.zahl, .zaehler, .mg-untertabs .zaehler, .filterknopf .zaehler, #plan-aenderungen .zaehler,
+  .lage-zeile.offen .lage-zahl, :root[data-design="neu"] .held .rolle, :root[data-design="neu"]:not([data-theme="light"]) .held .rolle,
+  :root[data-design="neu"][data-theme="dark"] .held .rolle, .spiel-kopf .grosse-pillen span.rolle { background-color:var(--rot-voll); }
+  .mg-untertabs button.aktiv .zaehler { color:var(--rot-voll); }
+  /* Das Kuerzel HSR: Rot auf Rosa, eine Stufe dunkler */
+  :root:not([data-theme="dark"]) .rolle.HSR, :root[data-design="neu"]:not([data-theme="dark"]) .chip b.HSR { color:#c60511; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) .rolle.HSR, :root[data-design="neu"]:not([data-theme]) .chip b.HSR { color:var(--rot); } }
+  :root .held .rolle.HSR { color:#fff; }
+
+  /* Fahrzeit und Strecke standen grau auf der dunklen Kopfkarte */
+  :root[data-design="neu"] .held .losfahren-text small { color:rgba(255,255,255,.8); }
+  .held .abfahrt.losfahren > svg.i { margin-top:5px; }
+  /* main schneidet seitlich ab, der Schatten endete als harte Kante */
+  :root, :root[data-akzent] { --held-schatten:0 14px 22px -18px rgba(0,0,0,.6); }
+  /* ... und die Streifen rechts begannen mit einer senkrechten Kante */
+  .held::before { -webkit-mask-image:linear-gradient(to right, transparent, #000 70%); mask-image:linear-gradient(to right, transparent, #000 70%); }
+
+  /* Vorbei heisst blasser, nicht unleserlich */
+  .spiel.war, .zeile.war { opacity:.85; }
+  .wk-tag.war { opacity:1; background:transparent; box-shadow:inset 0 0 0 1px var(--linie); }
+  .wk-tag.war > b { color:var(--dim); }
+  .monat .zelle.war { opacity:.75; }
+  .verlauf-namen span.kommt { opacity:.85; }
+  .sr-feld.s2 { color:var(--text); }
+  :root[data-theme="dark"] .sr-feld.s2 { color:var(--karte); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sr-feld.s2 { color:var(--karte); } }
+
+  /* Auswahlfelder unter 16 px: das iPhone zoomt beim Antippen hinein */
+  :root[data-design="neu"] #archiv .archiv-selects select, :root[data-design="neu"] #archiv .archiv-admin select,
+  :root[data-design="neu"] #portal .archiv-selects select,
+  :root[data-design="neu"] .mg-kopfzeile .mg-select, :root[data-design="neu"] .ort-zuordnen-zeile select,
+  :root[data-design="neu"] .einstellungen-liste select, :root[data-design="neu"] .pt-innen select { font-size:max(16px, 1rem); }
+  :root[data-design="neu"] .ort-zuordnen-zeile select, :root[data-design="neu"] .ort-zuordnen-zeile button { height:46px; }
+  :root[data-design="neu"] #portal .archiv-selects select, :root[data-design="neu"] .pt-innen select {
+    background-image:linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position:calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size:5px 5px; background-repeat:no-repeat; padding-right:26px; }
+
+  /* Dokumente zur Liga: lange Namen brachen nicht um und schoben den
+     Pfeil aus der Karte */
+  .regeln-dokumente { grid-template-columns:minmax(0, 1fr); }
+  .regeln-dokumente .reihe-knopf > span:not(.pfeil) { min-width:0; overflow-wrap:anywhere; hyphens:auto; }
+
+  /* Bis 340 px: kleine iPhones und "Anzeigezoom" */
+  .spiel.zeit-links { grid-template-columns:3.8em minmax(0, 1fr); }
+  .farben { flex-wrap:wrap; }
+  @media (max-width: 340px) {
+    .spiel.zeit-links { grid-template-columns:3.3em minmax(0, 1fr); column-gap:10px; }
+    .wk-spiel { font-size:.62rem; letter-spacing:-.02em; }
+    .wk-tage { gap:3px; }
+    .wk-fuss .textknopf { font-size:var(--s-m); padding:0; }
+  }
+
+  /* Kein einzelnes Wort in der letzten Zeile, Ueberschriften gleichmaessig.
+     Wer das nicht kennt (iOS vor 17.5), bricht um wie bisher. */
+  .paarung, h1, h2, h3, h4, .reihe-knopf b, .zeile-titel { text-wrap:balance; }
+  p, small, .meta, .leer, li { text-wrap:pretty; }
+
+  /* Die Leiste im Spielplan bleibt beim Rollen oben und braucht dafuer eine
+     Flaeche. Ganz oben lag sie als Kasten auf dem Verlauf des Kopfes. */
+  @supports (animation-timeline: scroll()) {
+    @keyframes leiste-flaeche { from { background-color:transparent; } to { background-color:var(--bg); } }
+    .filterleiste { animation:leiste-flaeche linear both; animation-timeline:scroll(root); animation-range:0 90px; }
+  }
+  .menue-gruppe:first-child { margin-top:8px; }
+  /* Kleinigkeiten aus dem Durchgang: Knoepfe in der Verfuegbarkeit sassen
+     3 px zu hoch, die Leiste im Spielplan 2 px zu weit rechts, vor "Ohne
+     Rechnung abhaken" stand eine leere Zeile */
+  .sperre .mg-untertabs { padding-bottom:0; }
+  .mg-form > h4 { margin-bottom:0; }
+  #plan .filterleiste .schalterzeile { margin-left:0; margin-right:0; }
+  :root[data-design="neu"] .mg-eintrag .mg-kartenrechnung { margin:0 0 -10px; }
+  /* Der Platz fuer das x im Suchfeld: erst, wenn eins da ist. Vorher
+     schnitt er den Hinweis im leeren Feld ab. */
+  :root[data-design="neu"] .such-feld:not(.hat-text) > input[type="search"]:placeholder-shown { padding-right:12px; }
+  .mg-arbeitsfuss { margin-bottom:-8px; }
+  main select { text-overflow:ellipsis; } input::placeholder { text-overflow:ellipsis; } input:placeholder-shown { text-overflow:ellipsis; }
+  /* Am Tablet ist der Inhalt 760 px breit, die Kopfzeile blieb bei 640: das
+     Logo stand eingerueckt ueber den Karten */
+  @media (min-width: 700px) and (max-width: 899px) { .kopf, .leiste div { max-width:760px; } }
+  /* Aufklapper ohne Pfeil sahen aus wie Textfelder ("Zeitraum, Sortierung,
+     Suche"). :where hat keine Spezifitaet: wer schon ein Zeichen hat,
+     behaelt seins. */
+  :where(details.tausch > summary)::after { content:"›"; flex:none; margin-left:auto; padding:0 4px; color:var(--dim);
+    font-size:var(--s-2xl); line-height:1; transform:rotate(90deg); transition:transform .15s; }
+  :where(details.tausch[open] > summary)::after { transform:rotate(-90deg); }
+  /* Leer, nahm aber seinen Abstand: die Monatssumme stand 12 px zu weit links */
+  .mg-monat > .mg-monat-aktion:empty { display:none; }
+  /* Mit grosser Handyschrift lief der Wert ueber seine Beschriftung */
+  .stat-fakten { grid-template-columns:minmax(min-content,1fr) auto; }
+  .stat-fakten dd { white-space:normal; text-wrap:balance; }
+  /* ---- Gefunden vom Layout-Waechter beim Antippen: Zustaende, die man
+     erst nach einem Tipp sieht ---- */
+  /* "Nr. ändern": Feld ohne Gestaltung, "Übernehmen" breiter als sein Knopf */
+  .nummer-aendern { margin-top:10px; }
+  .nummer-aendern > .zweit { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin:0 0 6px; }
+  :root[data-design="neu"] .nummer-aendern > .zweit > input { grid-column:1 / -1; width:100%; box-sizing:border-box; min-height:46px;
+    padding:8px 14px; font:inherit; font-size:max(16px, 1rem); color:var(--text); background:var(--bg); border:1px solid var(--linie); border-radius:var(--radius-m); }
+  :root[data-design="neu"] .nummer-aendern > .zweit > button { width:100%; min-height:44px; margin:0; padding:8px; }
+  /* "Problem melden": die Karte hatte keinen Innenabstand */
+  :root[data-design="neu"] .karte.melden { padding:14px; }
+  .karte.melden > .meta:first-child { margin-top:0; }
+  /* Mitfahrt: der Eintrag erbte die kleine Schrift der Beschriftung */
+  :root[data-design="neu"] .mf-label input { font-size:max(16px, 1rem); }
+  /* Noch nicht verdiente Abzeichen: das Zeichen blass, nicht die Schrift */
+  .abz-stueck:not(.da) { opacity:1; }
+  .abz-stueck:not(.da) .abz-zeichen { opacity:.5; }
+  .abz-stueck:not(.da) b { color:var(--dim); }
+  :where(.abz-anpassen > summary)::after { content:"›"; flex:none; margin-left:auto; padding:0 4px; color:var(--dim);
+    font-size:var(--s-2xl); line-height:1; transform:rotate(90deg); transition:transform .15s; }
+  :where(.abz-anpassen[open] > summary)::after { transform:rotate(-90deg); }
+  .wk-spiel.abgesagt { opacity:1; color:var(--dim); background:transparent; box-shadow:inset 0 0 0 1px var(--linie); }
+  :root[data-design="neu"] .mg-regel-neu :is(input, select, button) { height:46px; min-height:46px; box-sizing:border-box; padding-top:0; padding-bottom:0; }
+  .mg-arbeitskopf > .mg-neben { white-space:normal; }
+  .mg-summe button.mg-status.gerechnet, .mg-summe button.mg-status.mg-rgchip { min-height:34px; box-sizing:border-box; padding-top:4px; padding-bottom:4px; }
+  .tour-fuss > button { height:48px; }
+  :root[data-design="neu"] .einsatz-wahl:not(#portal *) select.mg-select { padding-left:8px; padding-right:22px !important; }
+  .melde.karte > details.tausch + .meta { margin-top:10px; }
+  .status-liste span:last-child { text-wrap:balance; }
+  /* Schriftstufe "A−": Felder bleiben bei 16 px, sonst zoomt das iPhone */
+  html[data-schrift="klein"]:root:root :is(select, textarea, input:not([type="checkbox"]):not([type="radio"])) { font-size:16px; }
+  /* Rechnungsliste: Platz fuer die Lupe war da, die Lupe nicht */
+  .rg-filter-zeile .such-feld::before { display:block; }
+  /* "Termin beginnt" brach um, weil das Feld daneben breiter war als sein Text */
+  :root[data-design="neu"] .einstellungen-liste label > select.mg-select { flex:0 0 auto; width:auto; max-width:50%; }
+  .adress-feld > input + .adress-hinweis { margin-top:6px; }
 </style>
 </head>
 <body>
@@ -6720,6 +6854,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=365"></script>
+<script src="app.js?v=366"></script>
 </body>
 </html>

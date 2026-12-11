@@ -152,7 +152,23 @@ Fensterbreite.
   Betreiber mit allen Extras, als Mitglied ohne, einmal ohne Konto. Er
   meldet Fehler, „undefined“ im Text, Überlauf und abgeschnittene Knöpfe.
   Extras und Funktionen liest er selbst aus `app.js`; eine neue **Seite**
-  gehört von Hand in `LAEUFE`.
+  gehört von Hand in `LAEUFE` und in `ZIELE` oder `AUCH`.
+* **Eine Adresse, die es nicht gibt, zeigt den Start.** `#spielplan` und
+  `#kollegen` standen bis Fassung 365 im Klicktest – richtig heißen sie
+  `#plan` und `#mitglieder/kollegen`. Beide Seiten waren nie geprüft, und
+  der Test war grün. Seit 366 meldet er eine solche Adresse als Fehler.
+* **Der Layout-Wächter** (`tests/klicktest/layout.js`, seit Fassung 366)
+  misst jede Seite bei 320, 375, 768 und 1200 px, hell und dunkel, einmal mit
+  großer Handyschrift und beim Antippen jeden Zustand: schiefe Reihen, klebende oder ungestaltete Knöpfe,
+  Auswahlfelder und Aufklapper ohne Pfeil, abgeschnittene Hinweise in
+  Feldern, Schrift in Feldern unter 16 px (dann zoomt das iPhone), Kontrast
+  unter 3:1, Kopfzeile und Inhalt nicht bündig. Nur diesen Teil, auf Wunsch
+  für eine Seite: `node tests/klicktest/klicktest.mjs <ordner> layout [#seite]`.
+  Was Absicht ist, bekommt dort eine Ausnahme mit Grund.
+* Paarungen, Uhrzeiten und Zeilen mit „·“ gehen vor dem Anzeigen durch
+  `amStueck()` (`app.js`, im Mitgliederbereich `ctx.amStueck`): keine Zeile
+  beginnt mit dem Trenner, „17:00 Uhr“ und „50 km“ bleiben zusammen. Nur für
+  die Anzeige – nie für Schlüssel, Suche oder das, was gespeichert wird.
 * **„Nicht bezahlt“ heißt nicht „offen“.** Seit Fassung 358 gibt es
   entfallene Rechnungen (`felder.entfallen`): kein Geld, aber auch keine
   Forderung. Wer wissen will, ob noch Geld kommt, fragt

@@ -1361,7 +1361,7 @@ window.Mitglieder = (function () {
   function adressFeld(werte) {
     werte = werte || {};
     var feld = h("input", { type: "text", value: werte.wert || "", autocomplete: "off", enterkeyhint: "search",
-      placeholder: werte.platzhalter || "Straße und Hausnummer, dann Ort, z. B. „Curtiusstr. 25 Essen“" });
+      placeholder: werte.platzhalter || "etwa „Curtiusstr. 25 Essen“" });
     feld.setAttribute("autocorrect", "off"); feld.setAttribute("spellcheck", "false");
     var liste = h("div", { class: "adress-liste versteckt" });
     var hinweis = h("p", { class: "meta adress-hinweis", text: werte.wert ? "übernommen ✓" : "" });
@@ -1515,7 +1515,7 @@ window.Mitglieder = (function () {
     // Nummer und Anschrift fuer die Kollegen stehen in derselben Maske -
     // sonst pflegt man dieselbe Adresse an zwei Stellen.
     var telefon = h("input", { type: "tel", placeholder: "z. B. 0171 2345678", autocomplete: "tel" });
-    var telHinweis = h("input", { type: "text", placeholder: "Hinweis (optional), z. B. „lieber WhatsApp“", maxlength: "80" });
+    var telHinweis = h("input", { type: "text", placeholder: "Hinweis, etwa „lieber WhatsApp“", maxlength: "80" });
     var bildZeigen = h("input", { type: "checkbox" });
     var telefonZeigen = h("input", { type: "checkbox" });
     var adresseZeigen = h("input", { type: "checkbox" });
@@ -4318,7 +4318,7 @@ window.Mitglieder = (function () {
   // kurz selbst zum Formular.
   function nummerAendern(rg, zeile) {
     if (!zeile || zeile.querySelector(".nummer-aendern")) return;
-    var feld = h("input", { type: "text", value: rg.nummer || "", style: "width:9em" });
+    var feld = h("input", { type: "text", class: "mg-feld", "aria-label": "Rechnungsnummer", value: rg.nummer || "" });
     var hinweis = h("small", { class: "meta" });
     function pruefen() {
       var wert = feld.value.trim();
@@ -4331,7 +4331,7 @@ window.Mitglieder = (function () {
       return !!wert && !doppelt;
     }
     feld.addEventListener("input", pruefen);
-    var speichernKnopf = h("button", { type: "button", class: "anfrage", text: "Übernehmen" });
+    var speichernKnopf = h("button", { type: "button", class: "mg-haupt", text: "Übernehmen" });
     speichernKnopf.addEventListener("click", function () {
       if (!pruefen()) return;
       var wert = feld.value.trim();
@@ -4351,7 +4351,7 @@ window.Mitglieder = (function () {
     });
     var box = h("div", { class: "nummer-aendern" }, [
       h("div", { class: "zweit" }, [feld, speichernKnopf,
-        h("button", { type: "button", class: "textknopf", text: "Abbrechen",
+        h("button", { type: "button", class: "mg-neben", text: "Abbrechen",
           onclick: function () { box.remove(); } })]),
       hinweis,
       h("small", { class: "meta", text: "Ändert nur den Eintrag hier. Ein schon verschicktes PDF trägt weiter die alte Nummer." })
@@ -8318,10 +8318,10 @@ window.Mitglieder = (function () {
       h("div", { class: "mg-kopf", onclick: function (ev) { if (ev.target.closest("input, button, a, label")) return; if (zeile._gewischt) return; if (auswahlModus) { wahl.checked = !wahl.checked; wahl.dispatchEvent(new Event("change")); return; } details.classList.toggle("versteckt"); zeile.classList.toggle("offen", !details.classList.contains("versteckt")); } }, [
         h("div", { class: "mg-wahlfeld" + (auswahlModus ? "" : " versteckt") }, [wahl]),
         h("div", { class: "kopfzeile" }, [
-          h("span", { class: "datum", text: datum(d) + " · " + uhr(d) + " Uhr" + (zeitzuschlag(sp) ? " · +20 %" : "") + (sp.privat ? " · selbst eingetragen" : "") }),
+          h("span", { class: "datum", text: ctx.amStueck(datum(d) + " · " + uhr(d) + " Uhr" + (zeitzuschlag(sp) ? " +20 %" : "") + (sp.privat ? " · selbst eingetragen" : "")) }),
           rolleBadge((sp.rolle || "") + (sp.system >= 3 ? " · " + sp.system + "er" : ""))
         ]),
-        h("div", { class: "paarung", text: (sp.liga ? sp.liga + ": " : "") + sp.paarung }),
+        h("div", { class: "paarung", text: ctx.amStueck((sp.liga ? sp.liga + ": " : "") + sp.paarung) }),
         h("div", { class: "mg-summe" }, [
           h("span", { class: "meta mg-betrag-kurz" + (b.betrag == null && vergangen ? " fehlt" : ""),
             text: b.betrag != null ? euro(b.betrag) + (e.km != null ? " · " + dezimal(e.km) + " km" : "") : "Betrag fehlt" }),
@@ -8631,7 +8631,7 @@ window.Mitglieder = (function () {
           var dd = new Date(s.beginn);
           return h("option", { value: String(i), text: datum(dd) + " " + uhr(dd) + " · " + (s.liga ? s.liga + " " : "") + s.paarung });
         }));
-        var text = h("input", { type: "text", placeholder: "Hinweis (optional), z. B. „Tausch gegen Nachmittagsspiel gern“", maxlength: "200" });
+        var text = h("input", { type: "text", placeholder: "Hinweis, etwa „gern nachmittags“", maxlength: "200" });
         var knopf = h("button", { type: "button", class: "mg-haupt", text: "In die Tauschbörse stellen", onclick: function () {
           var s = kommend[parseInt(wahl.value, 10)];
           knopf.disabled = true;
@@ -8651,7 +8651,7 @@ window.Mitglieder = (function () {
           h("option", { value: "14", text: "die nächsten 14 Tage" }),
           h("option", { value: "0", text: "alles, was ansteht" })
         ]);
-        var grund = h("input", { type: "text", maxlength: "200", placeholder: "Grund (optional), z. B. „krank, melde mich, wenn es besser ist“" });
+        var grund = h("input", { type: "text", maxlength: "200", placeholder: "Grund, etwa „krank“" });
         function betroffene() {
           var n = parseInt(tage.value, 10) || 0;
           var bis = n ? Date.now() + n * 86400000 : Infinity;

@@ -15,8 +15,8 @@
   // Was den Test selbst beendet: abmelden, Konto loeschen, neu laden
   var NICHT = /Abmelden|Konto löschen|App neu laden|Cache/i;
   var KNOEPFE = "button, summary, [role=button], input[type=checkbox], input[type=radio], select, a[href^='#']";
-  var D = window.DURCHTIPPEN = { funde: [], seiten: [], stand: "", klicks: 0, fertig: false };
-  var rahmen = null, geladen = 0, schon = {};
+  var D = window.DURCHTIPPEN = { funde: [], layout: [], seiten: [], stand: "", klicks: 0, fertig: false };
+  var rahmen = null, geladen = 0, schon = {}, gemessen = {};
 
   function warte(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function fund(was) {
@@ -98,6 +98,16 @@
       if (!e.offsetParent || !e.textContent.trim() || e.clientWidth < 2) return;
       if (w.getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 2)
         fund("Beschriftung abgeschnitten: " + name(e) + " braucht " + e.scrollWidth + " von " + e.clientWidth + " px");
+    });
+    // Der Layout-Waechter (layout.js) sieht jeden Zustand einmal an: die
+    // aufgeklappten Bereiche, Blaetter und Formulare kennt sonst niemand.
+    // "Teilen" unter "Zeitraum, Sortierung, Suche" stand ungestaltet da.
+    if (!w.LAYOUT) return;
+    var marke = doc.querySelectorAll("*").length + "/" + (doc.body.innerText || "").length;
+    if (gemessen[marke]) return; gemessen[marke] = 1;
+    w.LAYOUT().forEach(function (f) {
+      var k = D.stand.split(" → ")[0] + f.replace(/-?\d+([.,]\d+)?/g, "#"); if (schon[k]) return;
+      schon[k] = 1; D.layout.push(D.stand + ": " + f);
     });
   }
 

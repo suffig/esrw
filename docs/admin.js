@@ -765,7 +765,7 @@ window.AdminTeil = function (kern) {
       box.appendChild(h("label", { class: "meta", text: "Sätze für Spiele der Saison" }));
       box.appendChild(wahl);
     }
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
+    box.appendChild(h("p", { class: "meta", style: "margin:8px 0", text:
       "Vorgabe ist die Gebührenordnung in gebuehren.json ("
       + ((kern.gebuehrenOrdnung && kern.gebuehrenOrdnung.stand) || kern.gebuehren.stand || "ohne Stand")
       + "). Hier änderst du einzelne Sätze, ohne die Datei anzufassen. Was du änderst, gilt für "
@@ -1902,7 +1902,7 @@ window.AdminTeil = function (kern) {
         var zeile = h("div", { class: "sperre" + (z.vergangen ? " dringend" : "") }, [
           h("span", {}, [h("b", { text: heim }), h("small", { class: "meta", style: "display:block", text: sagt }),
             vor ? h("small", { class: "hallen-vorschlag", text: "Vorschlag: " + vor.halle + " (" + vor.grund + ")" }) : null].filter(Boolean)),
-          h("span", { style: "display:flex;gap:6px;align-items:center" }, [wahl, h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
+          h("span", { class: "ort-zuordnen-zeile" }, [wahl, h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
             if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
             var knopf = this, halle = wahl.value; knopf.disabled = true;
             Promise.resolve(kern.sb.from("vereine_extra").upsert({ verein: heim, halle: halle, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" })).then(function (r) {
