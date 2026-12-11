@@ -8,25 +8,6 @@ X-WR-TIMEZONE:Europe/Berlin
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 X-PUBLISHED-TTL:PT1H
 BEGIN:VEVENT
-UID:c40a907d44b06ba992cd7470d61e1e16c2fc226b@esrw.de
-SEQUENCE:0
-DTSTAMP:20261123T193045Z
-LAST-MODIFIED:20261123T193045Z
-DTSTART:20261204T180000Z
-DTEND:20261204T213000Z
-SUMMARY:▦ Senioren RLW: Eisadler Dortmund – Dinslakener Kobras
-DESCRIPTION:Treffpunkt 19:00 Uhr\, Anstoß 20:00 Uhr. Das Gespann steht in 
- der App: www.esrw.app
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:Eissportzentrum Westfalen\, Strobelallee 33\, 44139 Dortmund
-GEO:51.49525;7.458288
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Westfalen,
-  Strobelallee 33, 44139 Dortmund";X-APPLE-RADIUS=100;X-TITLE="Eissportzent
- rum Westfalen":geo:51.49525,7.458288
-END:VEVENT
-BEGIN:VEVENT
 UID:cd3e82e60d3fb4e4ec9b31b7de1a33884ea3dac8@esrw.de
 SEQUENCE:0
 DTSTAMP:20261123T193045Z
