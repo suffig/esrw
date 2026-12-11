@@ -28,26 +28,6 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="beta FINANZ Eissportarena
  a FINANZ Eissportarena Hamm":geo:51.686934,7.886138
 END:VEVENT
 BEGIN:VEVENT
-UID:2ec179d23846f3a3de91b5ae68af2d13cb5db05b@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T080000Z
-DTEND:20261213T113000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 09:00 Uhr\, Anstoß 10:00 Uhr in PreZero Rheinlandha
- lle Duisburg.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:PreZero Rheinlandhalle Duisburg\, Margaretenstr. 17-19\, 47055 Dui
- sburg
-GEO:51.405718;6.780082
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
- sburg, Margaretenstr. 17-19, 47055 Duisburg";X-APPLE-RADIUS=100;X-TITLE="P
- reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
-END:VEVENT
-BEGIN:VEVENT
 UID:kalender-umzug-familie@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

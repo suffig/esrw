@@ -27,26 +27,6 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eishalle Brehmstraße, Bre
  hmstraße":geo:51.242557,6.802144
 END:VEVENT
 BEGIN:VEVENT
-UID:e3bbd9d96741f626c03bc5369bed23fbbe5805da@esrw.de
-SEQUENCE:0
-DTSTAMP:20261124T193041Z
-LAST-MODIFIED:20261124T193041Z
-DTSTART:20261213T080000Z
-DTEND:20261213T113000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 09:00 Uhr\, Anstoß 10:00 Uhr in PreZero Rheinlandha
- lle Duisburg.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:PreZero Rheinlandhalle Duisburg\, Margaretenstr. 17-19\, 47055 Dui
- sburg
-GEO:51.405718;6.780082
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
- sburg, Margaretenstr. 17-19, 47055 Duisburg";X-APPLE-RADIUS=100;X-TITLE="P
- reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
-END:VEVENT
-BEGIN:VEVENT
 UID:kalender-umzug-familie@esrw.app
 DTSTAMP:20261211T000000Z
 DTSTART;VALUE=DATE:20261211

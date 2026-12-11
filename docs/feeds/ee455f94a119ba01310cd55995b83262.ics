@@ -84,26 +84,6 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Grefrath,
  ntrum Grefrath":geo:51.348547,6.341019
 END:VEVENT
 BEGIN:VEVENT
-UID:c1246e4fa7a3c6a454b541291399709cd8d73939@esrw.de
-SEQUENCE:1
-DTSTAMP:20261211T113045Z
-LAST-MODIFIED:20261211T113045Z
-DTSTART:20261212T140000Z
-DTEND:20261212T173000Z
-SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 15:00 Uhr\, Anstoß 16:00 Uhr in PreZero Rheinlandha
- lle Duisburg.
-URL:https://www.esrw.de/einteilungen.html
-CATEGORIES:Eishockey,Schiedsrichter
-TRANSP:OPAQUE
-LOCATION:PreZero Rheinlandhalle Duisburg\, Margaretenstr. 17-19\, 47055 Dui
- sburg
-GEO:51.405718;6.780082
-X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="PreZero Rheinlandhalle Dui
- sburg, Margaretenstr. 17-19, 47055 Duisburg";X-APPLE-RADIUS=100;X-TITLE="P
- reZero Rheinlandhalle Duisburg":geo:51.405718,6.780082
-END:VEVENT
-BEGIN:VEVENT
 UID:bad497e887e786d2b6574fa0780bb4e7dfe493e1@esrw.de
 SEQUENCE:0
 DTSTAMP:20261211T140054Z
