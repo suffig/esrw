@@ -8,9 +8,10 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-11b", punkte: [
+  var NEUIGKEITEN = { version: "2026-12-11c", punkte: [
     "Dein Kalender ist umgezogen und liegt jetzt besser geschützt. Bitte einmal neu abonnieren, auf Start steht wie",
-    "Aufgeräumt: Einstellungen, Profil, Abrechnung, Archiv und „Mehr“ zeigen weniger auf einmal, Einzelheiten klappst du auf",
+    "Aufgeräumt: Start zeigt oben dein nächstes Spiel, darunter „Zu erledigen“ und die weiteren Spiele. Auch die anderen Seiten zeigen weniger auf einmal",
+    "Anrufen direkt von Start: Pfeifst du mit mehreren, fragt die App, wen. Teilen steht auf der Spielseite",
     "Zwei Spiele an einem Tag: Für das zweite rechnet die App die Fahrt ab der ersten Halle",
     "Ist dein Spiel vorbei, stehen auf der Spielseite Abrechnung und Dokumente oben",
     "Schon vor 2026/27 gepfiffen? Unter Statistik trägst du die Spiele früherer Saisons nach"
@@ -1053,26 +1054,21 @@
     box.classList.remove("versteckt");
     el("onboarding-weg").onclick = function () { schreiben("onboarding-weg", "1"); box.classList.add("versteckt"); };
   }
-  // Zeigt die Einrichtungs-Checkliste gerade? Eine Stelle fuer beide,
-  // die davon abhaengen - sonst stuende eine zugeklappte Kalenderkarte
-  // neben einer unsichtbaren Checkliste, und zum Kalender fuehrte
-  // nichts mehr.
+  // Steht "Erste Schritte" unter "Zu erledigen"?
   function einrichtungSichtbar(meins) {
     if (!meins || !startEinstellung("einrichtung") || startEinstellung("ruhig")) return false;
     var weg = lesen("einrichtung-weg");
     return !(weg && Date.now() - parseInt(weg, 10) < 14 * 86400000);
   }
-  function kalenderBoxStand(meins) {
+  function kalenderBoxStand() {
     var abo = lesen("abo-geklickt") === "1";
     var box = el("kalender-box");
-    // Offen nur, wenn nichts anderes zum Kalender fuehrt. Gemessen bei
-    // 375 px: die offene Karte ist 649 px hoch, die Checkliste daneben
-    // 189 - zusammen so viel wie naechstes Spiel und Spieleliste. Die
-    // Checkliste hat einen Knopf, der hierher fuehrt und aufklappt;
-    // zwei Wege zum selben Ziel braucht niemand.
-    if (!box._gesetzt) { box.open = !abo && !einrichtungSichtbar(meins); box._gesetzt = true; }
-    var lage = ("Notification" in window) ? Notification.permission : "";
-    el("kalender-stand").textContent = (abo ? (lesen("abo-umzug") ? "abonniert ✓" : "umgezogen, bitte neu abonnieren") : "noch nicht abonniert") + (lage === "granted" ? " · Mitteilungen an" : "");
+    // Seit Fassung 370 eine Zeile am Ende von Start und nie von selbst
+    // offen: ist noch nichts abonniert, steht der Schritt oben unter "Zu
+    // erledigen", und hier sagt es der Stand in Orange.
+    var umzug = abo && !lesen("abo-umzug"), stand = el("kalender-stand");
+    stand.textContent = !abo ? "nicht abonniert" : umzug ? "neu abonnieren" : "abonniert";
+    stand.classList.toggle("achtung", !abo || umzug);
     // aktuell zur Zeit des Aufklappens, nicht beim Einhaengen: das
     // toggle-Ereignis kommt verzoegert, und wer inzwischen nach "Zusammen
     // fahren" gewechselt hat, hat keine Person mehr (Fassung 284).
@@ -1092,7 +1088,7 @@
     schreiben("abo-geklickt", "1");
     setTimeout(function () {
       var meins = !!(profil && aktuell && profil.slug === aktuell.slug);
-      kalenderBoxStand(meins); onboardingStand(); if (aktuell) zeigeUmzug(aktuell, meins);
+      kalenderBoxStand(); onboardingStand(); if (aktuell) zeigeUmzug(aktuell, meins);
     }, 500);
   }
   function zeigeUmzug(p, meins) {
@@ -1125,7 +1121,7 @@
     }
     var fertig = document.createElement("button"); fertig.type = "button"; fertig.className = "mg-neben";
     fertig.textContent = stand === "neu" ? "Ist gelöscht" : "Habe ich schon";
-    fertig.addEventListener("click", function () { schreiben("abo-umzug", "fertig"); zeigeUmzug(p, meins); kalenderBoxStand(meins); });
+    fertig.addEventListener("click", function () { schreiben("abo-umzug", "fertig"); zeigeUmzug(p, meins); kalenderBoxStand(); });
     reihe.appendChild(fertig); box.appendChild(reihe);
     var fam = document.createElement("p"); fam.className = "meta";
     fam.appendChild(document.createTextNode("Nutzt deine Familie deinen Kalender? Dann braucht sie den neuen Link. "));
@@ -1215,29 +1211,29 @@
   // Eingeklappt: eine Zeile "Neu in der App - 4 Neuerungen". Aufgeklappt
   // stand die Liste ueber dem naechsten Spiel, bis man "Verstanden" fand.
   function zeigeNeu() {
-    var box = el("neu");
+    aufgabe("neu", neuZeile());
+  }
+  function neuZeile() {
     // Neulinge bekommen das Onboarding, nicht die Aenderungsliste
-    if (!profil || !profil.slug) { schreiben("neu-gesehen", NEUIGKEITEN.version); box.classList.add("versteckt"); return; }
-    if (lesen("neu-gesehen") === NEUIGKEITEN.version) { box.classList.add("versteckt"); return; }
     // Fassung 342: Auf diesem Geraet noch nie geoeffnet - dann ist alles neu,
     // und die Liste stand neben "Erste Schritte" als zweite Aufgabe.
-    if (!lesen("neu-gesehen")) { schreiben("neu-gesehen", NEUIGKEITEN.version); box.classList.add("versteckt"); return; }
-    var ul = el("neu-liste"); ul.innerHTML = "";
+    if (!profil || !profil.slug || !lesen("neu-gesehen")) { schreiben("neu-gesehen", NEUIGKEITEN.version); return null; }
+    if (lesen("neu-gesehen") === NEUIGKEITEN.version) return null;
+    // Am Spieltag zaehlt das Spiel - "Neu in der App" kommt morgen wieder
+    if (el("held")._heute || (aktuell && aktuell.slug !== profil.slug)) return null;
+    var zeile = mitZeichen(statZeile("Neu in der App", String(NEUIGKEITEN.punkte.length)), "i-bell");
+    var ul = document.createElement("ul"); ul.className = "neu-liste";
     NEUIGKEITEN.punkte.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
-    var auf = el("neu-auf"), zahlN = NEUIGKEITEN.punkte.length;
-    if (auf) {
-      el("neu-zahl").textContent = zahlN + (zahlN === 1 ? " Neuerung" : " Neuerungen");
-      box.classList.remove("offen"); auf.setAttribute("aria-expanded", "false");
-      auf.onclick = function () { var o = box.classList.toggle("offen"); auf.setAttribute("aria-expanded", o ? "true" : "false"); };
-    }
-    var alt = box.querySelector(".neu-mehr"); if (alt) alt.remove();
+    zeile._inhalt.appendChild(ul);
+    var fuss = document.createElement("div"); fuss.className = "falt-fuss";
     if (NEUIGKEITEN.mehr) {
-      var p = document.createElement("p"); p.className = "meta neu-mehr";
-      var a = document.createElement("a"); a.href = NEUIGKEITEN.mehr; a.textContent = "Alles Schritt für Schritt in der Anleitung ›";
-      p.appendChild(a); box.appendChild(p);
+      var a = document.createElement("a"); a.className = "textknopf"; a.href = NEUIGKEITEN.mehr; a.textContent = "Zur Anleitung ›";
+      fuss.appendChild(a);
     }
-    box._offen = true; if (!el("detail").classList.contains("versteckt")) box.classList.remove("versteckt");
-    el("neu-weg").onclick = function () { schreiben("neu-gesehen", NEUIGKEITEN.version); box._offen = false; box.classList.add("versteckt"); };
+    var weg = document.createElement("button"); weg.type = "button"; weg.className = "textknopf"; weg.textContent = "Verstanden";
+    weg.addEventListener("click", function () { schreiben("neu-gesehen", NEUIGKEITEN.version); aufgabe("neu", null); });
+    fuss.appendChild(weg); zeile._inhalt.appendChild(fuss);
+    return zeile;
   }
 
   var letzterStand = null;
@@ -1894,7 +1890,9 @@
     return r;
   }
 
-  function karte(s, fuer) {
+  // knapp: unter "Danach" auf Start. Dass man selbst dabei ist, weiss man
+  // dort, und die Zeile "Details, Route, Tausch" stand an jedem Spiel.
+  function karte(s, fuer, knapp) {
     var beginn = new Date(s.beginn), treff = new Date(s.treffpunkt);
     var karteEl = document.createElement("div");
     karteEl.className = "spiel karte zeit-links" + (s.vergangen ? " war" : "") + (s.aenderung ? " neu" : "");
@@ -1930,9 +1928,10 @@
     d.appendChild(mitIkone("i-pin", wo));
     if (!s.ort) { var w = document.createElement("div"); w.className = "achtung"; w.textContent = "Halle nicht automatisch erkannt, bitte selbst prüfen." + (s.ort_hinweis ? " Laut esrw.de in " + s.ort_hinweis + "." : ""); d.appendChild(w); }
 
-    if (s.gespann && s.gespann.length) {
+    var leute = (s.gespann || []).filter(function (k) { return !knapp || !k || k.slug !== fuer.slug; });
+    if (leute.length) {
       var g = document.createElement("div"); g.className = "chips" + (fuer ? "" : " klein");
-      s.gespann.forEach(function (k) { if (!k || (!k.name && !k.slug)) return; var c = chip(k, s.system >= 3); if (!fuer) { var tn = Array.prototype.filter.call(c.childNodes, function (n) { return n.nodeType === 3; })[0]; if (tn) tn.textContent = (k.name || "").split(",")[0]; } g.appendChild(c); });
+      leute.forEach(function (k) { if (!k || (!k.name && !k.slug)) return; var c = chip(k, s.system >= 3); if (!fuer) { var tn = Array.prototype.filter.call(c.childNodes, function (n) { return n.nodeType === 3; })[0]; if (tn) tn.textContent = (k.name || "").split(",")[0]; } g.appendChild(c); });
       d.appendChild(g);
     }
     if (s.hinweis) { var hw = document.createElement("div"); hw.className = "achtung"; hw.textContent = "⚠ " + s.hinweis; d.appendChild(hw); }
@@ -1940,9 +1939,11 @@
     var kz = korrekturZeile(s); if (kz) d.appendChild(kz);
     else if (s.manuell) { var mz = document.createElement("div"); mz.className = "geaendert"; mz.textContent = "✎ Angelegt" + vonWem(s); d.appendChild(mz); }
     if (s.korrektur && s.korrektur.abgesagt) d.classList.add("abgesagt");
-    var mehr = document.createElement("div"); mehr.className = "meta"; mehr.style.marginTop = "6px"; mehr.style.color = "var(--akzent)";
-    mehr.textContent = funktionsText([[null, "Details"], [null, "Route"], ["tausch", "Tausch"], ["notizen", "Notiz"]]) + " \u203a";
-    d.appendChild(mehr);
+    if (!knapp) {
+      var mehr = document.createElement("div"); mehr.className = "meta"; mehr.style.marginTop = "6px"; mehr.style.color = "var(--akzent)";
+      mehr.textContent = funktionsText([[null, "Details"], [null, "Route"], ["tausch", "Tausch"], ["notizen", "Notiz"]]) + " \u203a";
+      d.appendChild(mehr);
+    }
     karteEl.classList.add("tippbar");
     karteEl.addEventListener("click", function (ev) { if (ev.target.closest("a, button") || karteEl._gewischt) return; location.hash = "spiel/" + encodeURIComponent(kennungVon(s)); });
     // Rollen-Kante: eigene Rolle (Start) oder meine Rolle in der Besetzung (Spielplan)
@@ -2838,7 +2839,9 @@
     box.appendChild(kopf);
     var satz = document.createElement("p"); satz.className = "wk-satz";
     if (w.anzahl) {
-      satz.textContent = w.anzahl + (w.anzahl === 1 ? " Spiel" : " Spiele") + (w.mit.length ? " · mit " + mitText(w.mit) : "");
+      // Mit wem, steht bei jedem kommenden Spiel ohnehin. Nur die letzte
+      // Woche hat keine Zeilen darunter.
+      satz.textContent = w.anzahl + (w.anzahl === 1 ? " Spiel" : " Spiele") + (wochenVersatz < 0 && w.mit.length ? " · mit " + mitText(w.mit) : "");
     } else {
       var naechstes = (p.spiele || []).filter(function (s) { return new Date(s.beginn) >= tagePlus(mo, 7) && !istGeloescht(s); })[0];
       satz.textContent = "Frei" + (naechstes ? " · nächstes Spiel am " + datumKurz(new Date(naechstes.beginn)) : "");
@@ -2873,8 +2876,12 @@
     // Darunter je kommendes Spiel eine Zeile: wann losfahren und mit wem
     // im Auto. Die Abfahrt kommt aus der gemerkten Strecke (Konto), die
     // Mitfahrten aus "Zusammen fahren" - beides nachgereicht.
-    var kommende = [];
-    w.tage.forEach(function (t) { t.spiele.forEach(function (s) { if (new Date(s.beginn) >= new Date() && !istAbgesagt(kennungVon(s))) kommende.push(s); }); });
+    // Das naechste Spiel steht schon auf der grossen Karte, mit allem, was
+    // hier stuende.
+    var kommende = [], oben = el("held")._spiel;
+    w.tage.forEach(function (t) { t.spiele.forEach(function (s) {
+      if (new Date(s.beginn) >= new Date() && !istAbgesagt(kennungVon(s)) && !(oben && kennungVon(oben) === kennungVon(s))) kommende.push(s);
+    }); });
     if (kommende.length) {
       var fahrten = document.createElement("div"); fahrten.className = "wk-fahrten";
       kommende.slice(0, 4).forEach(function (s) {
@@ -3048,17 +3055,10 @@
           t.forEach(function (x) { var sp = document.createElement("span"); sp.textContent = x.termin.split("-").reverse().slice(0, 2).join(".") + ". · " + x.titel; sp.style.display = "block"; k.appendChild(sp); });
           box.appendChild(k); ziel.appendChild(box);
         });
-        // Eine Zeile ueber die ganze Breite: im Raster der Uebersicht
-        // (drei Spalten) stand "1 Konto wartet auf Freischalt…" abgeschnitten
-        var adminTeile = [];
-        if (z.wartend) adminTeile.push(z.wartend + (z.wartend === 1 ? " Konto wartet" : " Konten warten") + " auf Freischaltung");
-        if (z.probleme) adminTeile.push(z.probleme + (z.probleme === 1 ? " gemeldetes Problem offen" : " gemeldete Probleme offen"));
-        if (z.datenbankText) adminTeile.push(z.datenbankText);
-        if (adminTeile.length) {
-          var hw = document.createElement("a"); hw.href = "#mitglieder/admin"; hw.className = "hinweis warn admin-hinweis"; hw.style.display = "flex";
-          hw.appendChild(ikone("i-shield")); var t2 = document.createElement("span");
-          t2.textContent = adminTeile.join(" · ") + " ›"; hw.appendChild(t2); ziel.appendChild(hw);
-        }
+        var pflege = "#mitglieder/admin";
+        aufgabe("konten", z.wartend ? aufgabeZeile("i-user", "Konten freischalten", String(z.wartend), pflege, true) : null);
+        aufgabe("probleme", z.probleme ? aufgabeZeile("i-info", "Gemeldete Probleme", String(z.probleme), pflege, true) : null);
+        aufgabe("datenbank", z.datenbankText ? aufgabeZeile("i-shield", "Datenbank", "Schema einspielen", pflege, true) : null);
       }).catch(function () {});
   }
 
@@ -3210,7 +3210,8 @@
 
   function zeigeHeld(p) {
     var ziel = el("held");
-    ziel.innerHTML = "";
+    // _spiel: steht oben und fehlt deshalb in "Diese Woche" und "Danach"
+    ziel.innerHTML = ""; ziel._spiel = null; ziel._heute = false;
     if (istEigen(p.slug)) saisonMotivZeigen(ziel);
     if (istEigen(p.slug)) aendBanner(ziel);
     var heute = new Date(); heute.setHours(0, 0, 0, 0);
@@ -3220,7 +3221,7 @@
       return t >= heute;
     });
     if (!kommend.length) { if (istEigen(p.slug)) sommerpauseKarte(ziel, p); return; }
-    var s = kommend[0], d = new Date(s.beginn);
+    var s = kommend[0], d = new Date(s.beginn); ziel._spiel = s;
     var tag = new Date(d); tag.setHours(0, 0, 0, 0);
     var diff = Math.round((tag - heute) / 86400000);
     var wann = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : "In " + diff + " Tagen";
@@ -3233,11 +3234,8 @@
 
     var h = document.createElement("div"); h.className = "held";
     var heuteModus = diff === 0 && new Date(s.beginn).getTime() + 3 * 3600000 > Date.now();
-    if (heuteModus) {
-      h.classList.add("heute");
-      // Am Spieltag zaehlt das Spiel - "Neu in der App" kommt morgen wieder
-      el("neu").classList.add("versteckt"); el("neu")._offen = false;
-    }
+    ziel._heute = heuteModus;
+    if (heuteModus) h.classList.add("heute");
     // Spieltag-Modus: nur das Spiel, sonst nichts. Er haengt allein am
     // Schalter unter Einstellungen -> Startseite und ist von Haus aus
     // aus - ohne ihn gibt es weder den Modus noch den Knopf dazu.
@@ -3283,16 +3281,23 @@
       var r = document.createElement("a"); r.href = kartenLink(s.ort);
       r.target = "_blank"; r.rel = "noopener"; r.appendChild(ikone("i-route")); r.appendChild(document.createTextNode("Route")); ak.appendChild(r);
     }
-    var tl = document.createElement("a"); tl.href = "#"; tl.appendChild(ikone("i-teilen"));
-    tl.appendChild(document.createTextNode(navigator.share ? "Teilen" : "Kopieren"));
-    tl.addEventListener("click", function (ev) {
-      ev.preventDefault(); ev.stopPropagation();
-      var text = spielText(s);
-      if (navigator.share) navigator.share({ text: text }).catch(function () {});
-      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spiel kopiert ✓", "gut"); }, function () { kopierBlatt("Spiel", text); });
-    });
-    ak.appendChild(tl);
-    h.appendChild(ak);
+    // Fassung 370: auf der eigenen Karte "Anrufen" statt "Teilen" - geteilt
+    // wird auf der Spielseite. Auf dem Profil eines Kollegen bleibt Teilen.
+    if (!meinSpiel) {
+      var tl = document.createElement("a"); tl.href = "#"; tl.appendChild(ikone("i-teilen"));
+      tl.appendChild(document.createTextNode(navigator.share ? "Teilen" : "Kopieren"));
+      tl.addEventListener("click", function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var text = spielText(s);
+        if (navigator.share) navigator.share({ text: text }).catch(function () {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Spiel kopiert ✓", "gut"); }, function () { kopierBlatt("Spiel", text); });
+      });
+      ak.appendChild(tl);
+    } else if (sitzungVorhanden() && funktion("gespann")) {
+      var rufbar = andere.filter(function (g) { return g.slug; });
+      if (rufbar.length) ak.appendChild(anrufKnopf(s, rufbar));
+    }
+    if (ak.childNodes.length) h.appendChild(ak);
     if (spieltagErlaubt(heuteModus, meinSpiel)) {
       // Ein Knopf, zwei Richtungen: rein in den Spieltag-Modus und wieder
       // heraus. Die Karte wird dabei nicht neu aufgebaut.
@@ -3318,7 +3323,7 @@
       h.appendChild(umschalter);
     }
     var meins = !!(profil && profil.slug === p.slug);
-    // Heute: Countdown bis Abfahrt/Treffpunkt, Kollegen anrufen, Checkliste direkt darunter
+    // Heute: Countdown bis Abfahrt/Treffpunkt, Checkliste direkt darunter
     var heuteBox = el("heute"); heuteBox.innerHTML = "";
     if (heuteModus) {
       var cd = document.createElement("div"); cd.className = "countdown";
@@ -3342,15 +3347,6 @@
       }
       countdown(); h._timer = setInterval(countdown, 30000);
       h._abfahrtSetzen = function (t) { abfahrtZeit = t; countdown(); };
-      if (meins && sitzungVorhanden() && funktion("gespann")) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
-        if (!st.eingerichtet || !st.session) return;
-        return window.Mitglieder.extrasLaden([s]).then(function () {
-          if (!h.isConnected) return;
-          window.Mitglieder.kontakteFuer(s).forEach(function (k) {
-            var a1 = document.createElement("a"); a1.className = "kontakt"; a1.href = k.tel; a1.appendChild(ikone("i-users")); a1.appendChild(document.createTextNode(k.vorname + " anrufen")); ak.appendChild(a1);
-          });
-        });
-      }).catch(function () {});
       if (meins && funktion("checkliste")) {
         var cb = document.createElement("div"); cb.className = "karte abschnitt-karte";
         var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Checkliste für heute")); cb.appendChild(hh);
@@ -3421,6 +3417,49 @@
   // "Bin unterwegs" / "Bin da" (Fassung 323): am Spieltag, ab fuenf
   // Stunden vor dem Treffpunkt bis eine Stunde nach Spielbeginn. Kein
   // Standort, nur der Stand - und nur das Gespann sieht ihn (v65).
+  // Fassung 370: ein Kollege mit Nummer - dann ist der Knopf selbst der
+  // Anruf. Sind es mehrere, fragt ein Blatt, wen. Wer keine Nummer
+  // freigegeben hat, steht grau dabei, sonst sucht man den Namen vergeblich.
+  function anrufKnopf(s, kollegen) {
+    var a = document.createElement("a"); a.href = "#"; a.appendChild(ikone("i-telefon"));
+    a.appendChild(document.createTextNode("Anrufen"));
+    function laden() {
+      return ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
+        return st.eingerichtet && st.session ? window.Mitglieder.nummernFuer(s) : null;
+      }).catch(function () { return null; });
+    }
+    var lauf = laden().then(function (n) {
+      if (n && kollegen.length === 1 && n[kollegen[0].slug]) a.href = n[kollegen[0].slug];
+      return n;
+    });
+    a.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      if (a.getAttribute("href") !== "#") return;
+      ev.preventDefault();
+      // Beim ersten Versuch kein Netz: der Tipp ist der zweite
+      lauf = lauf.then(function (n) { return n || laden(); });
+      lauf.then(function (n) { anrufBlatt(kollegen, n); });
+    });
+    return a;
+  }
+  function anrufBlatt(kollegen, nummern) {
+    if (!nummern) { toast("Nummern nicht geladen, bitte mit Netz noch einmal versuchen", "warn"); return; }
+    var da = kollegen.filter(function (g) { return nummern[g.slug]; }).length;
+    nachfrage({ titel: da ? "Wen möchtest du anrufen?" : "Noch keine Nummer da",
+      text: da ? "" : "Ihre Nummer geben Kollegen selbst frei: im Profil unter „Was Kollegen sehen“ → „Handynummer zeigen“.",
+      ja: false, nein: "Schließen",
+      wahl: kollegen.map(function (g) {
+        var tel = nummern[g.slug], z = document.createElement(tel ? "a" : "div"); z.className = "falt-kopf" + (tel ? "" : " ohne");
+        if (tel) z.href = tel;
+        var av = document.createElement("i"); av.className = "avatar"; av.textContent = initialen(g.name || g.slug);
+        av.style.backgroundColor = farbeFuer(g.slug); av.setAttribute("data-slug", g.slug); bildAnwenden(av, g.slug); z.appendChild(av);
+        var b = document.createElement("b"); b.textContent = (g.name || namenAusSlug(g.slug)).split(",").reverse().join(" ").trim(); z.appendChild(b);
+        var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = tel ? g.rolle || "" : "keine Nummer"; z.appendChild(w);
+        if (tel) z.appendChild(ikone("i-telefon"));
+        return z;
+      }) });
+  }
+
   function heldStatus(h, ak, s) {
     var treff = new Date(s.treffpunkt), beginn = new Date(s.beginn), jetzt = Date.now();
     if (jetzt < treff.getTime() - 5 * 3600000 || jetzt > beginn.getTime() + 3600000) return;
@@ -3557,6 +3596,8 @@
   // nein: false blendet "Abbrechen" aus; vorJa(feld) laeuft noch im Tipp
   // (Kopieren braucht den), false haelt das Blatt offen.
   // art "gefahr" faerbt den Knopf rot - von selbst bei Loeschen & Co.
+  // wahl: fertige Zeilen (.falt-kopf) zum Antippen; ein Link darin
+  // schliesst das Blatt. Dazu ja: false, dann bleibt nur ein Knopf.
   function nachfrage(o) {
     if (typeof o === "string") o = { text: o };
     return new Promise(function (fertig) {
@@ -3589,6 +3630,15 @@
         if (liste.length > 6) { var mehr = document.createElement("li"); mehr.className = "frage-mehr"; mehr.textContent = "und " + (liste.length - 6) + " weitere"; ul.appendChild(mehr); }
         blatt.appendChild(ul);
       }
+      var wahl = [];
+      if (o.wahl) {
+        var wl = document.createElement("div"); wl.className = "falt-gruppe frage-wahl";
+        o.wahl.forEach(function (z) {
+          wl.appendChild(z);
+          if (z.href) { wahl.push(z); z.addEventListener("click", function () { schliessen(true); }); }
+        });
+        blatt.appendChild(wl);
+      }
       var feld = null, e = o.eingabe;
       if (e) {
         feld = document.createElement(e.mehrzeilig ? "textarea" : "input");
@@ -3604,7 +3654,9 @@
       var reihe = document.createElement("div"); reihe.className = "frage-knoepfe";
       var nein = document.createElement("button"); nein.type = "button"; nein.className = "frage-nein"; nein.textContent = o.nein || "Abbrechen";
       var ja = document.createElement("button"); ja.type = "button"; ja.className = "frage-ja"; ja.textContent = jaText;
-      if (o.nein === false) { nein.style.display = "none"; reihe.style.gridTemplateColumns = "1fr"; }
+      if (o.nein === false) nein.style.display = "none";
+      if (o.ja === false) ja.style.display = "none";
+      if (o.nein === false || o.ja === false) reihe.style.gridTemplateColumns = "1fr";
       reihe.appendChild(nein); reihe.appendChild(ja); blatt.appendChild(reihe);
       if (feld && e.pruefen) {
         var pruefen = function () { ja.disabled = !e.pruefen(feld.value); };
@@ -3625,7 +3677,7 @@
         if (e.key === "Escape") { e.preventDefault(); schliessen(false); }
         else if (e.key === "Tab") {
           // Fokus bleibt im Blatt
-          var reih = [feld, o.nein === false ? null : nein, ja].filter(Boolean);
+          var reih = wahl.concat([feld, o.nein === false ? null : nein, o.ja === false ? null : ja]).filter(Boolean);
           var erst = reih[0], letzt = reih[reih.length - 1];
           if (document.activeElement === letzt && !e.shiftKey) { e.preventDefault(); erst.focus(); }
           else if (document.activeElement === erst && e.shiftKey) { e.preventDefault(); letzt.focus(); }
@@ -3644,7 +3696,7 @@
         hg.classList.add("offen"); blatt.classList.add("offen");
         // Bei Gefahr steht der Fokus auf Abbrechen - ein Enter loescht nichts
         if (feld) { feld.focus({ preventScroll: true }); if (e.nurLesen) feld.select(); }
-        else (art === "gefahr" ? nein : ja).focus({ preventScroll: true });
+        else (wahl[0] || (art === "gefahr" || o.ja === false ? nein : ja)).focus({ preventScroll: true });
       });
     });
   }
@@ -3705,61 +3757,74 @@
   // "1 Rechnung offen", "Halle bewerten". Bis 324 stand jedes davon als
   // eigene Karte untereinander, und am Spieltag rutschte das naechste
   // Spiel aus dem Blick.
-  function aufgabeChip(leiste, text, klein, ziel, farbe, vorher) {
-    var a = document.createElement("a"); a.className = "aufgabe-chip"; a.href = ziel;
-    a.setAttribute("data-farbe", farbe || "orange");
+  // ---- "Zu erledigen" auf Start (Fassung 370)
+  //
+  // Eine Liste statt Pillen, Karte "Erste Schritte" und Karte "Neu in der
+  // App". Jede Zeile hat ihren festen Platz und wird einzeln gesetzt oder
+  // weggenommen: die Quellen antworten verschieden schnell, und beim stillen
+  // Nachladen soll nichts springen oder zuklappen.
+  var AUFGABEN = ["halle", "abrechnen", "rechnungen", "konten", "probleme", "datenbank", "einrichtung", "neu"];
+  function aufgabe(name, zeile) {
+    var liste = el("aufgaben-liste");
+    function platz(n) { return liste.querySelector(':scope > [data-aufgabe="' + n + '"]'); }
+    var alt = platz(name);
+    if (zeile) {
+      zeile.setAttribute("data-aufgabe", name);
+      if (alt && alt.open) zeile.open = true;
+      var danach = AUFGABEN.slice(AUFGABEN.indexOf(name) + 1).map(platz).filter(Boolean)[0] || null;
+      liste.insertBefore(zeile, danach);
+    }
+    if (alt) alt.remove();
+    el("aufgaben").classList.toggle("versteckt", !liste.children.length);
+    // Neues zu lesen ist keine Aufgabe - allein steht es ohne Ueberschrift
+    el("aufgaben-titel").classList.toggle("versteckt", liste.children.length === 1 && !!platz("neu"));
+  }
+  function mitZeichen(zeile, zeichen) {
+    var kopf = zeile.classList.contains("falt-kopf") ? zeile : zeile.firstChild;
+    kopf.insertBefore(ikone(zeichen), kopf.firstChild);
+    return zeile;
+  }
+  function aufgabeZeile(zeichen, titel, wert, ziel, dringend, vorher) {
+    var a = document.createElement("a"); a.className = "falt-kopf"; a.href = ziel;
     if (vorher) a.addEventListener("click", vorher);
-    a.appendChild(document.createElement("i"));
-    var t = document.createElement("span");
-    var b = document.createElement("b"); b.textContent = text; t.appendChild(b);
-    if (klein) { var s = document.createElement("small"); s.textContent = klein; t.appendChild(s); }
-    a.appendChild(t);
-    leiste.appendChild(a);
-    return a;
+    var b = document.createElement("b"); b.textContent = titel; a.appendChild(b);
+    var w = document.createElement("span"); w.className = "falt-wert" + (dringend ? " achtung" : ""); w.textContent = wert || ""; a.appendChild(w);
+    return mitZeichen(a, zeichen);
   }
   function zeigeNachtrag(p) {
-    var ziel = el("nachtrag");
+    var ziel = el("nachtrag"), lauf = ziel._lauf = {};
     ziel.innerHTML = "";
-    // Direkt unter der Spieltagskarte, vor der Checkliste - nicht in
-    // #nachtrag, das am Spieltag erst unter der Checkliste steht.
-    var leiste = el("aufgaben");
-    if (!leiste) { leiste = document.createElement("div"); leiste.id = "aufgaben"; leiste.className = "aufgaben-leiste"; }
-    leiste.innerHTML = "";
-    var heldEl = el("held");
-    if (heldEl && heldEl.parentNode && leiste.previousSibling !== heldEl) heldEl.parentNode.insertBefore(leiste, heldEl.nextSibling);
-    if (!profil || profil.slug !== p.slug) leiste.innerHTML = "";
+    if (!profil || profil.slug !== p.slug) { AUFGABEN.forEach(function (n) { aufgabe(n, null); }); return; }
     // Halle bewerten: das eigene Spiel der letzten drei Tage, wenn die
     // Halle von mir noch keine Bewertung hat
-    if (profil && profil.slug === p.slug && funktion("hallen") && sitzungVorhanden()) {
-      var jetztMs = Date.now();
-      var frisch = (p.spiele || []).filter(function (s) {
-        var t = new Date(s.beginn).getTime(); return s.halle && t < jetztMs - 3600000 && t > jetztMs - 3 * 86400000;
-      }).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; })[0];
-      if (frisch) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
-        return st.eingerichtet && st.session && window.Mitglieder.meineBewertungen ? window.Mitglieder.meineBewertungen() : null;
-      }).then(function (hallen) {
-        if (!hallen || hallen[frisch.halle] || !leiste.isConnected) return;
-        aufgabeChip(leiste, "Halle bewerten", frisch.halle, "#spiel/" + encodeURIComponent(kennungVon(frisch)), "gelb",
-          function () { bewertenSprung = true; });
-      }).catch(function () {});
-    }
+    var jetztMs = Date.now();
+    var frisch = funktion("hallen") && sitzungVorhanden() && (p.spiele || []).filter(function (s) {
+      var t = new Date(s.beginn).getTime(); return s.halle && t < jetztMs - 3600000 && t > jetztMs - 3 * 86400000;
+    }).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; })[0];
+    if (!frisch) aufgabe("halle", null);
+    else ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
+      return st.eingerichtet && st.session && window.Mitglieder.meineBewertungen ? window.Mitglieder.meineBewertungen() : null;
+    }).then(function (hallen) {
+      if (ziel._lauf !== lauf) return;
+      aufgabe("halle", !hallen || hallen[frisch.halle] ? null
+        : aufgabeZeile("i-pin", "Halle bewerten", frisch.halle, "#spiel/" + encodeURIComponent(kennungVon(frisch)), false,
+          function () { bewertenSprung = true; }));
+    }).catch(function () {});
     if (profil && profil.slug === p.slug && funktion("statistik")) {
       var mk = meilensteinKarte(p); if (mk) ziel.appendChild(mk);
       var rh = rueckblickHinweis(p); if (rh) ziel.appendChild(rh);
     }
-    if (!profil || profil.slug !== p.slug || !funktion("abrechnung")) return;
-    var lauf = ziel._lauf = {};
+    if (!funktion("abrechnung")) { aufgabe("abrechnen", null); aufgabe("rechnungen", null); return; }
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
       if (!st.eingerichtet || !st.session) return;
       return window.Mitglieder.offeneAbrechnungen(p.slug, 21);
     }).then(function (offen) {
       if (ziel._lauf !== lauf) return;
-      if (offen && offen.length) {
-        var mit = offen.filter(function (o) { return o.betrag != null; }), summe = 0;
-        mit.forEach(function (o) { summe += o.betrag; });
-        aufgabeChip(leiste, offen.length === 1 ? "1 Spiel abrechnen" : offen.length + " Spiele abrechnen",
-          summe ? euroText(summe) + " warten" : "", "#mitglieder/abrechnung", "orange");
-      }
+      var summe = 0;
+      (offen || []).forEach(function (o) { summe += o.betrag || 0; });
+      aufgabe("abrechnen", !offen || !offen.length ? null
+        : aufgabeZeile("i-euro", offen.length === 1 ? "1 Spiel abrechnen" : offen.length + " Spiele abrechnen",
+          summe ? euroText(summe) : "", "#mitglieder/abrechnung", true));
       lauf.offenN = offen && offen.length ? offen.length : 0;
       // Danach: Rechnungen, auf die seit ueber 30 Tagen kein Geld kam.
       return window.Mitglieder && window.Mitglieder.offeneRechnungen
@@ -3767,11 +3832,11 @@
     }).then(function (rg) {
       if (ziel._lauf !== lauf) return;
       appSymbolZahl((lauf.offenN || 0) + (rg && rg.length ? rg.length : 0));
-      if (!rg || !rg.length) return;
-      var summe = 0; rg.forEach(function (x) { summe += x.betrag; });
-      aufgabeChip(leiste, rg.length === 1 ? "1 Rechnung offen" : rg.length + " Rechnungen offen",
-        euroText(summe) + " · über 30 Tage", "#mitglieder/abrechnung", "rot",
-        function () { if (window.Mitglieder && window.Mitglieder.geldZeigen) window.Mitglieder.geldZeigen(); });
+      var summe = 0; (rg || []).forEach(function (x) { summe += x.betrag; });
+      aufgabe("rechnungen", !rg || !rg.length ? null
+        : aufgabeZeile("i-clock", rg.length === 1 ? "1 Rechnung offen" : rg.length + " Rechnungen offen",
+          euroText(summe) + " · 30 Tage", "#mitglieder/abrechnung", true,
+          function () { if (window.Mitglieder && window.Mitglieder.geldZeigen) window.Mitglieder.geldZeigen(); }));
     }).catch(function () {});
   }
 
@@ -5886,6 +5951,45 @@
 
   // ------------------------------------------------------------ Ansichten
 
+  // Fassung 370: die weiteren eigenen Spiele in einer Karte. Das naechste
+  // steht oben und hier nicht noch einmal.
+  function zeigeDanach(ziel, p, kommend) {
+    var oben = el("held")._spiel, weitere = kommend.filter(function (s) { return s !== oben; });
+    if (!weitere.length) return;
+    var t = document.createElement("p"); t.className = "falt-titel"; t.textContent = oben ? "Danach" : "Deine nächsten Spiele"; ziel.appendChild(t);
+    var liste = document.createElement("div"); liste.className = "spiel-liste"; ziel.appendChild(liste);
+    function dazu(s) { liste.appendChild(karte(s, p, true)); }
+    // Mit 40 Einteilungen war die Startseite 6900 px lang, und der Rest
+    // stand weiter unten als jeder scrollt.
+    var sofort = weitere.length > START_SPIELE + 1 ? START_SPIELE : weitere.length;
+    weitere.slice(0, sofort).forEach(dazu);
+    if (sofort === weitere.length) return;
+    var alle = document.createElement("button"); alle.type = "button"; alle.className = "textknopf liste-mehr";
+    alle.textContent = "Noch " + (weitere.length - sofort) + " Spiele zeigen";
+    alle.addEventListener("click", function () { alle.remove(); weitere.slice(sofort).forEach(dazu); });
+    liste.appendChild(alle);
+  }
+  // Die Zeilen am Ende: was man selten braucht. Der Kalender und "Startseite
+  // anpassen" stehen fest im Markup, der Rest kommt dazu.
+  function startListe(gewesen) {
+    var liste = el("start-liste"), alt = el("start-vergangene"), offen = !!(alt && alt.open);
+    [alt, el("start-woche-teilen")].forEach(function (e) { if (e) e.remove(); });
+    if (gewesen.length && startEinstellung("vergangene")) {
+      var v = statZeile("Vergangene Spiele", String(gewesen.length)); v.id = "start-vergangene"; v._inhalt.className = "spiel-liste";
+      v.addEventListener("toggle", function () {
+        if (v.open && !v._inhalt.childNodes.length) gewesen.forEach(function (s) { v._inhalt.appendChild(karte(s)); });
+      });
+      if (offen) v.open = true;
+      liste.insertBefore(v, liste.firstChild);
+    }
+    if (wocheText()) {
+      var w = statZeile(navigator.share ? "Woche teilen" : "Woche kopieren", "", wocheTeilen); w.id = "start-woche-teilen";
+      liste.insertBefore(w, el("start-anpassen"));
+    }
+    var da = START_BAUSTEINE.filter(function (b) { return !b[4] || funktion(b[4]); });
+    el("start-anpassen").querySelector(".falt-wert").textContent = da.filter(function (b) { return startEinstellung(b[0]); }).length + " von " + da.length;
+  }
+
   function zeigePerson(p, stillesNachladen) {
     aktuell = p;
     ansicht("detail");
@@ -5904,7 +6008,7 @@
     el("uebernehmen").onclick = function () { profilSetzen(p); toast("„Start“ zeigt jetzt " + p.name, "gut"); };
     el("wechseln").classList.toggle("versteckt", !meins || kontoGebunden());
     var pz = el("detail").querySelector(".spalte-haupt > .profilzeile"), haupt = pz && pz.parentNode;
-    if (haupt) { if (meins) haupt.insertBefore(pz, el("start-anpassen")); else haupt.insertBefore(pz, haupt.firstChild); }
+    if (haupt) { if (meins) haupt.insertBefore(pz, el("start-liste")); else haupt.insertBefore(pz, haupt.firstChild); }
     // Beim eigenen Profil wiederholt die Zeile nur, was oben rechts im
     // Kopf steht. Sie bleibt genau dann, wenn sie etwas kann, was der
     // Kopf nicht kann: ein fremdes Profil benennen, oder - ohne Konto -
@@ -5917,7 +6021,7 @@
       pz.classList.toggle("versteckt", stumm);
     }
     zeigeKollege(p, meins);
-    pinKnopf(p); kalenderSpalte();
+    pinKnopf(p);
     // Die Adresse der Kalenderdatei haengt am Schluessel - erst ausrechnen
     feedBereit(p.slug).then(function () {
       el("abo").href = aboAdresse(p.slug);
@@ -5929,28 +6033,29 @@
     zeigeEinrichtung(p, meins);
     zeigeUebersicht(p);
     zeigeNachtrag(p);
+    if (meins) zeigeNeu();
     zeigeWochenkarte(p, meins);
     zeigeGruss(p, meins);
     var ziel = el("spiele"); ziel.innerHTML = "";
     var kommend = p.spiele.filter(function (s) { return !s.vergangen; });
     var gewesen = p.spiele.filter(function (s) { return s.vergangen; }).reverse();
-    var meinProfil = !!(profil && profil.slug === p.slug);
-    var h = document.createElement("h3"); h.className = "abschnitt";
-    // Auf einem fremden Profil standen seine Spiele unter "Deine
-    // naechsten Spiele".
-    h.textContent = meinProfil ? "Deine nächsten Spiele"
-                               : "Nächste Spiele von " + (p.name.split(",")[1] || p.name).trim();
-    var hs = document.createElement("small");
-    hs.textContent = "Tipp für " + funktionsText([[null, "Route"], ["tausch", "Tausch"], ["notizen", "Notiz"], ["checkliste", "Checkliste"]]);
-    h.appendChild(hs); ziel.appendChild(h);
-    var istIch = !!(profil && profil.slug === p.slug);
+    if (!meins) {
+      var h = document.createElement("h3"); h.className = "abschnitt";
+      // Auf einem fremden Profil standen seine Spiele unter "Deine
+      // naechsten Spiele".
+      h.textContent = "Nächste Spiele von " + (p.name.split(",")[1] || p.name).trim();
+      var hs = document.createElement("small");
+      hs.textContent = "Tipp für " + funktionsText([[null, "Route"], ["tausch", "Tausch"], ["notizen", "Notiz"], ["checkliste", "Checkliste"]]);
+      h.appendChild(hs); ziel.appendChild(h);
+    }
     if (!kommend.length) {
-      var zuletzt = (istIch || fremdeErlaubt) && p.statistik && p.statistik.letzte;
+      var zuletzt = (meins || fremdeErlaubt) && p.statistik && p.statistik.letzte;
       ziel.appendChild(leerZustand(p.spiele.length || !zuletzt
         ? "Zurzeit keine Einteilung. Neue erscheinen hier von selbst."
         : "Zurzeit keine Einteilung, zuletzt im Einsatz am " + zuletzt.split("-").reverse().join(".") + ".",
         { label: "Spielplan ansehen", href: "#plan" }, "i-cal"));
     }
+    else if (meins) zeigeDanach(ziel, p, kommend);
     else {
       // Fuenf reichen fuer den Blick aufs Wochenende. Mit 40 Einteilungen
       // war die Startseite 6900 px lang, und der Rest stand weiter unten
@@ -5968,38 +6073,23 @@
         ziel.appendChild(alleK);
       }
     }
-    // Die naechsten sieben Tage weiterschicken - steht bei den Spielen,
-    // damit man es findet, wenn man gerade danach schaut.
-    if (istIch && wocheText()) {
-      var wz = document.createElement("p"); wz.className = "meta woche-teilen";
-      var wk = document.createElement("button"); wk.type = "button"; wk.className = "textknopf";
-      wk.className = "textknopf knopf-zeichen";
-      wk.appendChild(ikone("i-teilen"));
-      wk.appendChild(document.createTextNode(navigator.share ? " Woche teilen" : " Woche kopieren"));
-      wk.addEventListener("click", wocheTeilen);
-      wz.appendChild(wk); ziel.appendChild(wz);
-    }
-    if (gewesen.length && startEinstellung("vergangene")) {
+    el("start-liste").classList.toggle("versteckt", !meins);
+    if (meins) startListe(gewesen);
+    else if (gewesen.length && startEinstellung("vergangene")) {
       var box = document.createElement("details"); box.className = "karte zuletzt-box";
       var sum = document.createElement("summary"); sum.className = "abschnitt"; sum.textContent = "Vergangene Spiele (" + gewesen.length + ")"; box.appendChild(sum);
       box.addEventListener("toggle", function () {
         if (!box.open || box.childNodes.length !== 1) return;
         gewesen.forEach(function (s) { box.appendChild(karte(s)); });
-        void istIch;
       });
       ziel.appendChild(box);
     }
     if (!profil || profil.slug !== p.slug) zuletztMerken(p.slug);
-    zeigeMeldeKarte(); kalenderBoxStand(meins); onboardingStand(); zeigePins(p); startOrdnungAnwenden(); seitenTeile();
-    // Die Kalenderkarte abonniert den eigenen Feed - auf der Seite
-    // eines Kollegen hat sie nichts zu suchen, und mit 575 px war sie
-    // dort der groesste Block.
-    el("kalender-box").classList.toggle("versteckt",
-      !meins || (!startEinstellung("kalender") && lesen("abo-geklickt") === "1"));
+    zeigeMeldeKarte(); kalenderBoxStand(); onboardingStand(); zeigePins(p); startOrdnungAnwenden(); seitenTeile();
+    el("kalender-box").classList.toggle("versteckt", !startEinstellung("kalender") && lesen("abo-geklickt") === "1");
     // Woran man sieht, wo man ist: eine Kante an der Seite, nicht nur
     // eine graue Zeile ganz oben.
     el("detail").classList.toggle("fremdes-profil", !meins);
-    el("start-anpassen").classList.toggle("versteckt", !meins);
     el("abfahrt-ics").classList.add("versteckt");
     if (el("familie-kalender")) el("familie-kalender").classList.toggle("versteckt", !(profil && profil.slug === p.slug));
     if (profil && profil.slug === p.slug && sitzungVorhanden()) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
@@ -6186,73 +6276,51 @@
     });
   }
 
-  // "Erste Schritte": fehlende Schritte mit Direktlink, verschwindet, wenn alles da ist.
-  // Fassung 341: hiess "Alles eingerichtet?" und fuehrte "Wohnort teilen"
-  // als vierten Pflichtpunkt - der ist freiwillig und blieb dauerhaft
-  // offen. Dazu bietet die Karte den Rundgang an, statt dass er von
-  // selbst daneben aufgeht.
+  // "Erste Schritte": eine Zeile unter "Zu erledigen" mit dem naechsten
+  // offenen Schritt, aufgeklappt alle. Verschwindet, wenn alles da ist.
+  // Wohnort teilen gehoert nicht dazu, das ist freiwillig.
   function zeigeEinrichtung(p, meins) {
-    var box = el("einrichtung"); box.innerHTML = ""; box.className = "versteckt";
-    if (!einrichtungSichtbar(meins)) return;
-    var lauf = box._lauf = {};
+    var lauf = el("aufgaben")._einrichtung = {};
+    if (!einrichtungSichtbar(meins)) { aufgabe("einrichtung", null); return; }
     var punkte = [];
-    punkte.push({ ok: lesen("abo-geklickt") === "1", titel: "Kalender abonnieren", text: "Spiele automatisch im " + kalenderName(), href: "#", tu: function () { var kb = el("kalender-box"); if (kb) { kb.open = true; kb.scrollIntoView({ behavior: "smooth", block: "center" }); } } });
+    punkte.push({ ok: lesen("abo-geklickt") === "1", titel: "Kalender abonnieren", zeichen: "i-cal", text: "Spiele automatisch im " + kalenderName(), href: "#", tu: function () { var kb = el("kalender-box"); kb.open = true; kb.scrollIntoView({ behavior: "smooth", block: "start" }); } });
     var alsApp = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
     var pushOk = ("Notification" in window) && Notification.permission === "granted";
-    if (funktion("push")) punkte.push({ ok: pushOk, titel: alsApp ? "Push einschalten" : "Als App ablegen und Push einschalten", text: "Änderungen, Spieltag, Abfahrt", href: "#einstellungen" });
+    if (funktion("push")) punkte.push({ ok: pushOk, titel: "Push einschalten", zeichen: "i-bell", text: (alsApp ? "" : "Vorher als App ablegen. ") + "Änderungen, Spieltag, Abfahrt", href: "#einstellungen" });
     if (!sitzungVorhanden()) {
-      punkte.push({ ok: false, titel: "Konto anlegen", text: "Abrechnung, Spielmappe, Checkliste, Push auf allen Geräten", href: "#mitglieder" });
+      punkte.push({ ok: false, titel: "Konto anlegen", zeichen: "i-user", text: "Abrechnung, Spielmappe, Checkliste, Push auf allen Geräten", href: "#mitglieder" });
       rendern();
       return;
     }
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
-      if (!st.eingerichtet || !st.session) return null;
-      return Promise.all([window.Mitglieder.heimat(), null, window.Mitglieder.wohnortEigen ? window.Mitglieder.wohnortEigen() : null, window.Mitglieder.zaehler()]);
+      return st.eingerichtet && st.session ? window.Mitglieder.heimat().then(function (hm) { return { heimat: hm }; }) : null;
     }).then(function (r) {
-      if (!r || box._lauf !== lauf) return;
-      if (funktion("abrechnung")) punkte.push({ ok: !!r[0], titel: "Heimatadresse", text: "für Strecken, Abfahrtszeit, km in der Abrechnung", href: "#einstellungen" });
+      if (!r || el("aufgaben")._einrichtung !== lauf) return;
+      if (funktion("abrechnung")) punkte.push({ ok: !!r.heimat, titel: "Heimatadresse", zeichen: "i-home", text: "für Strecken, Abfahrtszeit, km in der Abrechnung", href: "#einstellungen" });
       rendern();
-    }).catch(function () { rendern(); });
+    }).catch(function () { if (el("aufgaben")._einrichtung === lauf) rendern(); });
     function rendern() {
       var offen = punkte.filter(function (x) { return !x.ok; });
-      if (!offen.length) { schreiben("einrichtung-weg", String(Date.now() + 365 * 86400000)); einstellungenSync(); return; }
-      box.className = "karte einrichtung";
-      var kz = document.createElement("div"); kz.className = "kopfzeile";
-      var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Erste Schritte: " + (punkte.length - offen.length) + " von " + punkte.length)); kz.appendChild(hh);
-      var zu = document.createElement("button"); zu.type = "button"; zu.className = "textknopf"; zu.textContent = "Später"; zu.addEventListener("click", function () { schreiben("einrichtung-weg", String(Date.now())); einstellungenSync(); box.className = "versteckt"; }); kz.appendChild(zu);
-      box.appendChild(kz);
-      var fort = document.createElement("div"); fort.className = "fortschritt"; var fi = document.createElement("i"); fi.style.width = Math.round((punkte.length - offen.length) / punkte.length * 100) + "%"; fort.appendChild(fi); box.appendChild(fort);
-      offen.forEach(function (x, i) {
-        // Nur der erste steht offen da, der Rest wartet hinter dem Knopf
-        // darunter - siehe den Kommentar dort.
-        var a = document.createElement("a"); a.className = "punkt" + (i ? " spaeter" : ""); a.href = x.href;
+      if (!offen.length) { schreiben("einrichtung-weg", String(Date.now() + 365 * 86400000)); einstellungenSync(); aufgabe("einrichtung", null); return; }
+      var zeile = mitZeichen(statZeile(offen[0].titel, (punkte.length - offen.length) + " von " + punkte.length), offen[0].zeichen);
+      offen.forEach(function (x) {
+        var a = document.createElement("a"); a.className = "schritt"; a.href = x.href;
         if (x.tu) a.addEventListener("click", function (ev) { ev.preventDefault(); x.tu(); });
-        var t = document.createElement("span"); var b = document.createElement("b"); b.textContent = x.titel; var sm = document.createElement("small"); sm.textContent = x.text; t.appendChild(b); t.appendChild(sm); a.appendChild(t);
-        var pf = document.createElement("span"); pf.className = "meta"; pf.textContent = "›"; a.appendChild(pf);
-        box.appendChild(a);
+        var b = document.createElement("b"); b.textContent = x.titel; a.appendChild(b);
+        var sm = document.createElement("small"); sm.textContent = x.text; a.appendChild(sm);
+        zeile._inhalt.appendChild(a);
       });
-      // Mit vier offenen Punkten war die Karte 390 von 812 Pixeln hoch -
-      // die halbe Startseite, bevor das erste Spiel kam. Und das ist kein
-      // kurzer Zustand: "Wohnort teilen" ist freiwillig, bleibt also
-      // womoeglich dauerhaft offen.
-      // Ein Schritt nach dem anderen ist ausserdem die freundlichere
-      // Ansage als eine Liste von vier Pflichten. Weggenommen wird
-      // nichts: ein Tipp, und alles steht wieder da.
-      if (offen.length > 1) {
-        var mehr = document.createElement("button");
-        mehr.type = "button"; mehr.className = "textknopf einrichtung-mehr";
-        mehr.textContent = "noch " + (offen.length - 1)
-          + (offen.length === 2 ? " weiterer Schritt" : " weitere Schritte");
-        mehr.addEventListener("click", function () { box.classList.add("alle"); mehr.remove(); });
-        box.appendChild(mehr);
-      }
+      var fuss = document.createElement("div"); fuss.className = "falt-fuss"; zeile._inhalt.appendChild(fuss);
+      // Der Rundgang wird angeboten, statt dass er von selbst daneben aufgeht
       if (sitzungVorhanden() && !lesen("tour-konto")) {
-        var rund = document.createElement("button");
-        rund.type = "button"; rund.className = "textknopf einrichtung-rundgang";
-        rund.textContent = "Kurzer Rundgang durch die App ›";
+        var rund = document.createElement("button"); rund.type = "button"; rund.className = "textknopf"; rund.textContent = "Kurzer Rundgang ›";
         rund.addEventListener("click", function () { tourOeffnen("konto"); rund.remove(); });
-        box.appendChild(rund);
+        fuss.appendChild(rund);
       }
+      var zu = document.createElement("button"); zu.type = "button"; zu.className = "textknopf"; zu.textContent = "Später";
+      zu.addEventListener("click", function () { schreiben("einrichtung-weg", String(Date.now())); einstellungenSync(); aufgabe("einrichtung", null); });
+      fuss.appendChild(zu);
+      aufgabe("einrichtung", zeile);
     }
   }
 
@@ -6744,8 +6812,7 @@
     var fuerLeiste = name === "spiel" && spielHerkunft ? spielHerkunft : name;
     var leisteReiter = name === "spiel" && spielHerkunft ? spielHerkunftReiter : reiter;
     hilfeSetzen(name, reiter);
-    if (name !== "auswahl" && name !== "detail") { el("onboarding").classList.add("versteckt"); el("onboarding-kurz").classList.add("versteckt"); el("neu").classList.add("versteckt"); }
-    else if (name === "detail" && el("neu")._offen) el("neu").classList.remove("versteckt");
+    if (name !== "auswahl" && name !== "detail") { el("onboarding").classList.add("versteckt"); el("onboarding-kurz").classList.add("versteckt"); }
     el("tab-meine").classList.toggle("aktiv", fuerLeiste === "auswahl" || fuerLeiste === "detail" || fuerLeiste === "spiel" || fuerLeiste === "statseite");
     // Die drei mittleren Plaetze: aktiv ist, wessen Ziel gerade offen ist
     var einer = false;
@@ -8236,7 +8303,7 @@
     var ausfuehrlich = [
       ["i-home", "Willkommen bei der ESRW App", "Diese App zeigt dir deine Schiedsrichter-Einteilungen von esrw.de, immer aktuell, mit Halle, Treffpunkt, Route und Gespann. Ein paar kurze Schritte, dann bist du startklar."],
       ["i-users", "Deinen Namen wählen", "Tippe unten in der Liste auf deinen Namen. Das ist dein Profil auf diesem Gerät, „Start“ zeigt dann deine Spiele.\nKollegen ansehen geht jederzeit über die Lupe oben."],
-      ["i-cal", "Kalender abonnieren", "Auf „Start“ findest du die Kalender-Karte: „Im Kalender abonnieren“ legt ein Abo im " + kalenderName() + " an. Neue oder geänderte Spiele kommen von allein aufs Handy, mit Wecker zum Treffpunkt.\nWas im Termin steht und wann der Wecker klingelt, stellst du dort unter „Anpassen“ selbst ein.", "#", "Zur Startseite"],
+      ["i-cal", "Kalender abonnieren", "Auf „Start“ steht ganz unten die Zeile „Kalender“: „Im Kalender abonnieren“ legt ein Abo im " + kalenderName() + " an. Neue oder geänderte Spiele kommen von allein aufs Handy, mit Wecker zum Treffpunkt.\nWas im Termin steht und wann der Wecker klingelt, stellst du dort unter „Anpassen“ selbst ein.", "#", "Zur Startseite"],
       ["i-bell", "Als App und Push", appAblegen().charAt(0).toUpperCase() + appAblegen().slice(1) + ". Danach unter Einstellungen „Push einschalten“: dann meldet sich die App bei neuen und geänderten Einteilungen, am Spieltag und zur Abfahrt.", "#einstellungen", "Zu den Einstellungen", "push"],
       ["i-key", "Konto (freiwillig)", "Mit Konto gibt es " + funktionsText([["abrechnung", "Abrechnung (km und Vergütung automatisch)"], ["notizen", "Spielmappe"], ["checkliste", "Checkliste"], ["info", "Ankündigungen"], ["push", "Push auf allen Geräten"]], "und") + ". Der Betreiber schaltet dich frei.", "#mitglieder", "Konto anlegen"],
       ["i-mehr", "Wo ist was", "Start: nächstes Spiel und deine Spiele · Spielplan: alle Spiele, Filter, Woche/Monat" + (funktion("abrechnung") ? " · Abrechnung" : "") + " · Mehr: " + funktionsText([["info", "Info"], ["statistik", "Statistik"], ["notizen", "Spielmappe"], [null, "Einstellungen"]]) + ".\nDiese Anleitung findest du jederzeit unter Mehr → Anleitung."]
@@ -8409,9 +8476,9 @@
     if (lesen("tour-konto") || !sitzungVorhanden() || !el("tour").classList.contains("versteckt")) return;
     if (location.hash && location.hash !== "#") { kontoTourWartet = true; return; }
     kontoTourWartet = false;
-    // Steht "Erste Schritte" da, bietet die Karte den Rundgang selbst an -
+    // Steht "Erste Schritte" da, bietet die Zeile den Rundgang selbst an -
     // zwei Dinge auf einmal waren zu viel fuer den ersten Besuch.
-    var es = el("einrichtung"); if (es && !es.classList.contains("versteckt")) return;
+    if (el("aufgaben-liste").querySelector('[data-aufgabe="einrichtung"]')) return;
     tourOeffnen("konto");
   }
   window.addEventListener("hashchange", function () { if (kontoTourWartet) setTimeout(kontoTourWennStart, 500); });
@@ -10382,14 +10449,6 @@
   }
   window.addEventListener("resize", seitenTeile);
   // Kalender-Box: auf breiten Bildschirmen in die rechte Spalte
-  function kalenderSpalte() {
-    var box = el("kalender-box"), seite = el("spalte-seite"), haupt = el("spiele").parentNode;
-    if (window.innerWidth >= 900) { if (box.parentNode !== seite) seite.insertBefore(box, seite.firstChild); return; }
-    // Handy: vor den Spielen, solange nicht abonniert - danach dahinter
-    var ziel = lesen("abo-geklickt") === "1" ? el("start-anpassen") : el("spiele");
-    if (box.nextSibling !== ziel || box.parentNode !== haupt) haupt.insertBefore(box, ziel);
-  }
-  window.addEventListener("resize", kalenderSpalte);
 
   // Fassung 343: "App neu laden" unter Mehr. Wer etwas Altes sieht, musste
   // bisher die App schliessen oder den Browser-Speicher leeren. Hier: Service
@@ -10518,7 +10577,7 @@
     ["ruhig", "Nur nächstes Spiel", "ganz ruhige Startseite: Kopfkarte und deine Spiele, sonst nichts", false],
     ["schnell", "Schnellzugriff", "eine Reihe Knöpfe unter der Kopfkarte, ohne das, was unten schon in der Leiste steht", false],
     ["vollbild", "Spieltag-Modus", "ist heute ein Spiel, füllt die Kopfkarte den Bildschirm, der Rest kommt auf Tipp. Ohne diesen Schalter bleibt die Startseite, wie sie ist", false],
-    ["einrichtung", "„Erste Schritte“", "zeigt fehlende Schritte (Kalender, Push, Heimatadresse) mit Direktlink", true],
+    ["einrichtung", "„Erste Schritte“", "unter „Zu erledigen“, was noch fehlt: Kalender, Push, Heimatadresse", true],
     ["danach", "„Danach“ auf der Karte oben", "das übernächste Spiel in einer Zeile", false],
     ["wetter", "Wetter auf der Karte oben", "zum Treffpunkt, mit Glättehinweis", true, "wetter"],
     ["abfahrt", "Abfahrtszeit auf der Karte oben", "braucht die Heimatadresse im Konto", true],
@@ -10526,8 +10585,8 @@
     ["termine", "Nächste Termine", "Ankündigungen mit Datum", true, "info"],
     ["radar", "Vertretungs-Radar", "offene Spiele und Gesuche in der Nähe (Login)", false, "tausch"],
     ["pins", "Angepinnte Kollegen", "Avatare unter dem Profil", true],
-    ["kalender", "Kalender-Karte", "Abo, Link und Mitteilungen, zugeklappt wenn abonniert", true],
-    ["vergangene", "Vergangene Spiele", "eingeklappt unter deinen Spielen", true]
+    ["kalender", "Kalender", "ganz unten: Abo, Link und Mitteilungen. Ohne Abo steht die Zeile immer da", true],
+    ["vergangene", "Vergangene Spiele", "ganz unten, zum Aufklappen", true]
   ];
   // Gibt es den Spieltag-Modus auf dieser Karte ueberhaupt? Eine
   // Stelle fuer Knopf und Ansicht, sonst laufen die beiden
@@ -10548,13 +10607,13 @@
     var std = START_BAUSTEINE.filter(function (b) { return b[0] === k; })[0]; return std ? std[3] : true;
   }
   // Reihenfolge der Bloecke auf Start (die uebrigen sitzen fest in der Kopfkarte)
-  var START_ORDNUNG = ["schnellzugriff", "einrichtung", "pins", "uebersicht", "radar", "nachtrag", "wochenkarte", "spiele", "kalender-box"];
-  var START_NAMEN = { schnellzugriff: "Schnellzugriff", einrichtung: "„Erste Schritte“", pins: "Angepinnte Kollegen", uebersicht: "Kacheln und Termine", radar: "Vertretungs-Radar", nachtrag: "Hinweis zur Abrechnung", wochenkarte: "Diese Woche", spiele: "Deine Spiele", "kalender-box": "Kalender-Karte" };
-  // Oben das naechste Spiel und genau eine Aufgabe, dann die Spiele.
-  // Einrichtung und Kalenderkarte stehen darunter - wichtig beim ersten
-  // Mal, danach nur noch im Weg. Wer selbst sortiert hat, behaelt seins.
+  // Seit Fassung 370 stehen "Erste Schritte" und Kalender fest: oben unter
+  // "Zu erledigen" und unten in der Liste. Wer sie sortiert hatte, behaelt
+  // die Reihenfolge der uebrigen.
+  var START_ORDNUNG = ["schnellzugriff", "pins", "uebersicht", "radar", "nachtrag", "wochenkarte", "spiele"];
+  var START_NAMEN = { schnellzugriff: "Schnellzugriff", pins: "Angepinnte Kollegen", uebersicht: "Nächste Termine", radar: "Vertretungs-Radar", nachtrag: "Meilensteine und Rückblick", wochenkarte: "Diese Woche", spiele: "Deine Spiele" };
   function startVorgabe() {
-    return ["nachtrag", "wochenkarte", "schnellzugriff", "pins", "uebersicht", "radar", "spiele", "einrichtung", "kalender-box"];
+    return ["nachtrag", "wochenkarte", "schnellzugriff", "pins", "uebersicht", "radar", "spiele"];
   }
   function startOrdnung() {
     var o = []; try { o = JSON.parse(lesen("start-ordnung") || "[]") || []; } catch (e) {}
@@ -10564,7 +10623,7 @@
   }
   function startOrdnungAnwenden() {
     var haupt = el("detail").querySelector(".spalte-haupt"); if (!haupt) return;
-    var anker = el("start-anpassen");
+    var anker = el("start-liste");
     startOrdnung().forEach(function (id) {
       var e = el(id);
       if (e && e.parentNode === haupt) haupt.insertBefore(e, anker);
@@ -10572,9 +10631,6 @@
     // Profilzeile bleibt ganz unten
     var pz = haupt.querySelector(":scope > .profilzeile");
     if (pz && profil && aktuell && profil.slug === aktuell.slug) haupt.insertBefore(pz, anker);
-    // Die Neuigkeiten unter die Spiele - eingeklappt, siehe zeigeNeu()
-    var nb = el("neu"), sp = el("spiele");
-    if (nb && sp && sp.parentNode === haupt) haupt.insertBefore(nb, sp.nextSibling);
   }
   function startOrdnungRendern() {
     var box = el("start-ordnung"); if (!box) return; box.innerHTML = "";

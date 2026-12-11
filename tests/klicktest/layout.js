@@ -94,6 +94,7 @@
         var o = kinder[j - 1], u = kinder[j];
         // Zeilen einer Liste stehen dicht, dort trennt der Strich
         if (u.matches(".reihe-knopf, .falt-kopf") && o.matches(".reihe-knopf, .falt-kopf")) continue;
+        if (u.parentNode.matches(".spiel-liste")) continue;
         var paar = u.matches(KNOPF) && (o.matches(KNOPF) || o.matches(".mg-form, .mg-felder")) || (u.matches(".karte") && o.matches(".karte"));
         // Ein Absatz gleich unter einem Kasten, "1 Admin" in der Kontenliste.
         // Stehen Knoepfe darin, bringt deren Tippflaeche den Abstand mit.

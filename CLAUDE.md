@@ -120,6 +120,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Spielseite nach dem eigenen Spiel**: `karteAbschnitt(titel)` sortiert nach
   `RANG`. Eine neue Karte dort braucht einen Eintrag in der Liste, sonst
   landet sie ganz unten.
+* **Start** (seit Fassung 370): große Karte, „Zu erledigen“, Diese Woche,
+  „Danach“, unten die Zeilen in `#start-liste`. Eine Aufgabe setzt
+  `aufgabe(name, zeile)` in `app.js` an ihren Platz aus `AUFGABEN`, `null`
+  nimmt sie weg: jede Quelle setzt nur ihre Zeile, nichts wird geleert. Das
+  Spiel der großen Karte steht in `el("held")._spiel` und fehlt deshalb in
+  der Woche und unter „Danach“. Auf der eigenen Karte steht „Anrufen“
+  (`anrufKnopf()`), auf der eines Kollegen weiter „Teilen“.
 
 ## Prüfen
 

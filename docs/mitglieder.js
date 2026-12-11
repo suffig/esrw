@@ -10072,7 +10072,13 @@ window.Mitglieder = (function () {
     return aus;
   }
   // Nummer eines Kollegen: selbst freigegeben (kontakte) vor Telefonliste des Betreibers
-  function nummerVon(slug) { return (slug && (cache.kontakte[slug] || cache.telefon[slug])) || null; }
+  // Eine Zeile in kontakte kann auch nur Anschrift oder Bild tragen. Bis
+  // Fassung 369 galt sie trotzdem als Nummer: der Knopf waehlte "tel:+", und
+  // die Nummer aus der Telefonliste stand dahinter und kam nie zum Zug.
+  function nummerVon(slug) {
+    var k = slug && [cache.kontakte[slug], cache.telefon[slug]].filter(function (x) { return x && x.telefon; })[0];
+    return k || null;
+  }
 
   function extrasLaden(spiele) {
     return bereit().then(function (st) {
@@ -10144,6 +10150,17 @@ window.Mitglieder = (function () {
       var k = nummerVon(g.slug); if (!k) return null;
       var l = telefonLink(k.telefon); return { name: g.name, vorname: (g.name.split(",")[1] || g.name).trim().split(" ")[0], tel: l.tel, wa: l.wa };
     }).filter(Boolean);
+  }
+  // Fuer "Anrufen" auf Start: { slug: "tel:..." }. null heisst nicht geladen
+  // (kein Netz, nicht freigeschaltet) - das ist etwas anderes als "niemand
+  // hat eine Nummer freigegeben".
+  function nummernFuer(spiel) {
+    return extrasLaden([spiel]).then(function (ok) {
+      if (!ok || !cache.geladen.kontakte) return null;
+      var aus = {};
+      (spiel.gespann || []).forEach(function (g) { var k = nummerVon(g.slug); if (k) aus[g.slug] = telefonLink(k.telefon).tel; });
+      return aus;
+    });
   }
   function hinweisAnzahl(halle) { return (cache.hallen[halle] || []).length; }
 
@@ -13178,7 +13195,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, darfFremdeStatistik: darfFremdeStatistik, weiterfahrt: weiterfahrt, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
