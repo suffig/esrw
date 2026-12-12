@@ -773,8 +773,8 @@
     hallen = haeufig(hallen);
     var strafen = [], doppelt = Object.keys(tage).filter(function (k) { return tage[k] > 1; }).length;
     function strafe(was, warum, n) { if (n) strafen.push({ was: was, warum: warum, n: n, min: 2 * n }); }
-    strafe("Unsportliche Uhrzeit", "Anstoß vor 9 Uhr", frueh);
-    strafe("Spielverzögerung", "Anstoß ab 20 Uhr", spaet);
+    strafe("Unsportliche Uhrzeit", "Bully vor 9 Uhr", frueh);
+    strafe("Spielverzögerung", "Bully ab 20 Uhr", spaet);
     strafe("Zu viele Spiele auf dem Eis", "mehrere an einem Tag", doppelt);
     if (hallen.length && hallen[0][1] > 4) strafe("Halten", hallen[0][1] + "-mal in derselben Halle", 1);
     var vorfaelle = [], monat = haeufig(monate)[0], ende = haeufig(enden)[0];

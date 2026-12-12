@@ -1710,7 +1710,8 @@ def test_push_nachrichten():
         {"kennung": "2026-12-12T17:00|A – B", "text": "Sa 12.12. 18:30 Uhr – HSR · LL · A – B",
          "felder": [{"feld": "Anstoß", "vorher": "17:00 Uhr", "nachher": "18:30 Uhr"}]}]}})
     pruefe(verlegt["titel"] == "Spiel verlegt", "Anstoss geaendert: verlegt", verlegt["titel"])
-    pruefe("Anstoß 17:00 → 18:30 Uhr" in verlegt["text"], "Vorher und Nachher im Text", verlegt["text"])
+    pruefe("Bully 17:00 → 18:30 Uhr" in verlegt["text"], "Vorher und Nachher im Text, altes Feld heisst jetzt Bully", verlegt["text"])
+    pruefe("Anstoß" not in verlegt["text"], "kein Anstoss im Push", verlegt["text"])
     pruefe(verlegt["url"].startswith("./#spiel/2026-12-12T17%3A00"), "Tipp oeffnet das Spiel", verlegt["url"])
     halle = P.aenderungs_nachricht("ich", {"geaendert": ["x"], "details": {"geaendert": [
         {"text": "t", "korrektur": True, "felder": [{"feld": "Halle", "vorher": "Alt", "nachher": "Neu"}]}]}})

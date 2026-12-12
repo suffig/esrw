@@ -8,11 +8,11 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-12", punkte: [
-    "Ersatz finden: Auf der Spielseite zeigt die App, wer an dem Tag frei ist und es schafft, nach Entfernung zur Halle, mit Anrufen und WhatsApp",
+  var NEUIGKEITEN = { version: "2026-12-12b", punkte: [
+    "Ersatz finden zeigt, wann und wo die Kollegen an dem Tag pfeifen. Wer morgens pfeift und bis abends heimkommt, zählt ab dem Wohnort",
     "Damit Kollegen dich dort mit Entfernung finden: Wohnort teilen unter Einstellungen → Profil. Sie sehen nur den Ort, keine Adresse",
-    "Im Spielplan öffnet ein Tipp auf die Zeile das Spiel, auch in Liste und Woche",
-    "Neues Extra unter Einstellungen → Extras: Kufenspuren auf Start"
+    "Kollegen neu geordnet: dein Gespann oben, auch ohne Nummer, alle anderen darunter",
+    "Überall Bully statt Anstoß, auch im Kalender"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -493,7 +493,7 @@
     var teile = [];
     if (k.abgesagt) teile.push("ABGESAGT");
     if (k.halle) teile.push("Halle: " + k.halle);
-    if (k.beginn) teile.push("Anstoß " + uhr(new Date(s.beginn)) + " Uhr");
+    if (k.beginn) teile.push("Bully " + uhr(new Date(s.beginn)) + " Uhr");
     if (k.treffpunkt) teile.push("Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr");
     if (k.hinweis) teile.push(k.hinweis);
     if (s.gespannBetreiber) teile.push("Gespann geändert");
@@ -2515,7 +2515,7 @@
         var z = document.createElement("div"); z.className = "eintrag";
         var namen = { neu: "Neu eingeteilt", geaendert: "Geändert", gespann: "Gespann gewechselt", entfallen: e.weiter ? "Nicht mehr eingeteilt" : "Abgesetzt" };
         var kopf = document.createElement("b"); kopf.textContent = (namen[e.art] || AEND_NAMEN[e.art] || e.art) + (e.name ? " · " + e.name : "") + (e.quelle ? " · " + e.quelle : ""); z.appendChild(kopf);
-        if (e.felder && e.felder.length) { var fl = document.createElement("span"); fl.className = "felder"; e.felder.forEach(function (f) { var sp = document.createElement("span"); var s1 = document.createElement("s"); s1.textContent = f.vorher; var b1 = document.createElement("b"); b1.textContent = f.nachher; sp.appendChild(document.createTextNode(f.feld + ": ")); sp.appendChild(s1); sp.appendChild(document.createTextNode(" → ")); sp.appendChild(b1); fl.appendChild(sp); }); z.appendChild(fl); }
+        if (e.felder && e.felder.length) { var fl = document.createElement("span"); fl.className = "felder"; e.felder.forEach(function (f) { var sp = document.createElement("span"); var s1 = document.createElement("s"); s1.textContent = f.vorher; var b1 = document.createElement("b"); b1.textContent = f.nachher; sp.appendChild(document.createTextNode(feldName(f.feld) + ": ")); sp.appendChild(s1); sp.appendChild(document.createTextNode(" → ")); sp.appendChild(b1); fl.appendChild(sp); }); z.appendChild(fl); }
         else if (e.was) { var w = document.createElement("div"); w.textContent = e.was; z.appendChild(w); }
         var d2 = new Date(e.stand); var sm = document.createElement("small"); sm.textContent = datumKurz(d2) + " " + uhr(d2) + " Uhr"; z.appendChild(sm);
         vl.appendChild(z);
@@ -2596,8 +2596,8 @@
     var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "wie erkannt (" + ((s._orig && s._orig.halle) || s.halle || "unbekannt") + ")"; halle.appendChild(o0);
     Object.keys(daten.adressen || {}).sort(function (a, b) { return a.localeCompare(b, "de"); }).forEach(function (n) { var o = document.createElement("option"); o.value = n; o.textContent = n; if (k.halle === n) o.selected = true; halle.appendChild(o); });
     feld("Halle", halle);
-    var beginn = document.createElement("input"); beginn.type = "datetime-local"; beginn.value = lokalInput(k.beginn); feld("Anstoß (leer = " + uhr(new Date((s._orig && s._orig.beginn) || s.beginn)) + " Uhr)", beginn);
-    var treff = document.createElement("input"); treff.type = "datetime-local"; treff.value = lokalInput(k.treffpunkt); feld("Treffpunkt (leer = " + (daten.vorlauf_minuten || 60) + " Min. vor Anstoß)", treff);
+    var beginn = document.createElement("input"); beginn.type = "datetime-local"; beginn.value = lokalInput(k.beginn); feld("Bully (leer = " + uhr(new Date((s._orig && s._orig.beginn) || s.beginn)) + " Uhr)", beginn);
+    var treff = document.createElement("input"); treff.type = "datetime-local"; treff.value = lokalInput(k.treffpunkt); feld("Treffpunkt (leer = " + (daten.vorlauf_minuten || 60) + " Min. vor dem Bully)", treff);
     var hinweis = document.createElement("input"); hinweis.type = "text"; hinweis.maxLength = 200; hinweis.placeholder = "z. B. „Nebenhalle, Eingang hinten“"; hinweis.value = k.hinweis || ""; feld("Hinweis für alle", hinweis);
     gespannFormular(s, form);
     var abgesagt = document.createElement("input"); abgesagt.type = "checkbox"; abgesagt.checked = !!k.abgesagt;
@@ -2638,13 +2638,14 @@
     var ich = (s.besetzung || []).filter(function (b) { return b.slug === profil.slug; })[0];
     if (!ich) return;
     function lesbar(name) { return String(name || "").split(",").reverse().join(" ").trim(); }
-    function zeile(wert, titel, rechts, p) {
+    function zeile(wert, titel, rechts, p, unter) {
       var z = document.createElement("button"); z.type = "button"; z.className = "falt-kopf"; z._wert = wert;
       if (p) {
         var av = document.createElement("i"); av.className = "avatar"; av.textContent = initialen(p.name || p.slug);
         av.style.backgroundColor = farbeFuer(p.slug); av.setAttribute("data-slug", p.slug); bildAnwenden(av, p.slug); z.appendChild(av);
       }
       var b = document.createElement("b"); b.textContent = titel; z.appendChild(b);
+      if (unter) { b.className = "mit-unter"; var u = document.createElement("small"); u.textContent = amStueck(unter); b.appendChild(u); }
       if (rechts) { var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = rechts; z.appendChild(w); }
       return z;
     }
@@ -2653,7 +2654,7 @@
     // sich trotzdem jeder.
     function waehlen(o) {
       var wahl = ersatzKandidaten(s, { slug: profil.slug }, o).map(function (r) {
-        return zeile({ slug: r.person.slug, name: r.person.name }, lesbar(r.person.name), ersatzKurz(r), r.person);
+        return zeile({ slug: r.person.slug, name: r.person.name }, lesbar(r.person.name), ersatzKurz(r), r.person, ersatzTag(r));
       });
       var fremd = zeile("_name", "Steht nicht in der Liste", ""); fremd._immer = true; wahl.push(fremd);
       return nachfrage({ titel: "Wer übernimmt?", text: amStueck(s.paarung + " · " + datumKurz(d) + " " + uhr(d) + " Uhr"),
@@ -4050,13 +4051,16 @@
     var h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
     return 2 * r * Math.asin(Math.sqrt(h));
   }
-  function naeheZu(person, hallenName) {
+  // Die naechste Halle, in der jemand schon gepfiffen hat - mit Namen,
+  // damit die Tauschoptionen sagen koennen, woher die Zahl kommt
+  function naeheMit(person, hallenName) {
     var ziel = daten.hallen && daten.hallen[hallenName];
     if (!ziel || !person.statistik || !person.statistik.hallen) return null;
     var beste = null;
-    person.statistik.hallen.forEach(function (paar) { var k = daten.hallen[paar[0]]; if (!k) return; var d = kmZwischen(k, ziel); if (beste === null || d < beste) beste = d; });
+    person.statistik.hallen.forEach(function (paar) { var k = daten.hallen[paar[0]]; if (!k) return; var d = kmZwischen(k, ziel); if (!beste || d < beste.km) beste = { km: d, halle: paar[0] }; });
     return beste;
   }
+  function naeheZu(person, hallenName) { var n = naeheMit(person, hallenName); return n ? n.km : null; }
   function vorname(name) { var t = name.split(","); return (t.length > 1 ? t[1] : t[0]).trim().split(" ")[0]; }
 
   function tauschOptionen(spiel, ich, sperren) {
@@ -4074,16 +4078,20 @@
       var gleicheHalle = amTag.some(function (s) { return s.halle && s.halle === spiel.halle; });
       var kenntHalle = !!(p.statistik && p.statistik.hallen && p.statistik.hallen.some(function (h) { return h[0] === spiel.halle; }));
       var warHSR = !!(p.statistik && p.statistik.rollen && p.statistik.rollen.HSR);
-      var km = naeheZu(p, spiel.halle);
+      var nah = naeheMit(p, spiel.halle), km = nah ? nah.km : null;
       var woche = p.spiele.filter(function (s) { return !s.vergangen && Math.abs(new Date(s.beginn) - new Date(spiel.beginn)) / 86400000 <= 3; }).length;
       var gruende = [], punkte = 0;
       if (sperre === "gern") { gruende.push("hat sich freigemeldet"); punkte += 5; }
       if (gleicheHalle) { gruende.push("am selben Tag in dieser Halle"); punkte += 4; }
       else if (frei) { gruende.push("kein Spiel an dem Tag"); punkte += 2; }
-      else if (passtDazu) { gruende.push("passt zeitlich zu seinem Spiel"); punkte += 1; }
+      else if (passtDazu) {
+        gruende.push("pfeift an dem Tag " + amTag.slice().sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; })
+          .map(function (s) { return "um " + uhr(new Date(s.beginn)) + (s.halle ? " in " + s.halle : ""); }).join(" und "));
+        punkte += 1;
+      }
       if (kenntHalle) { gruende.push("kennt die Halle"); punkte += 2; }
       if (spiel.rolle === "HSR" && warHSR) { gruende.push("war schon HSR"); punkte += 1; }
-      if (km !== null && km >= 2 && km <= 25) { gruende.push("spielt oft in der Nähe (~" + Math.round(km) + " km)"); punkte += 1; }
+      if (km !== null && km >= 2 && km <= 25) { gruende.push("pfiff schon in " + nah.halle + ", ~" + Math.round(km) + " km von hier"); punkte += 1; }
       else if (km !== null && km < 2) punkte += 1;
       if (woche === 0) { gruende.push("diese Woche frei"); punkte += 1; } else if (woche >= 3) punkte -= 1;
       if (frei || passtDazu) uebernehmen.push({ person: p, gruende: gruende, punkte: punkte, km: km, gern: sperre === "gern" });
@@ -4216,12 +4224,16 @@
   // hier bzw. nach meinem rechtzeitig beim naechsten. Die Fahrt zwischen zwei
   // Hallen ist geschaetzt (Luftlinie mal 1,3 bei 70 km/h, dazu 15 Minuten
   // fuers Umziehen) - fuer eine Liste aller Kollegen gibt es keine Routen,
-  // der OSRM-Server ist ein Gemeingut. Wer davor pfeift, faehrt ab der Halle
-  // los, alle anderen ab dem Wohnort, den sie selbst geteilt haben (v15).
+  // der OSRM-Server ist ein Gemeingut. Wer kurz davor pfeift, faehrt ab der
+  // Halle los, alle anderen ab dem Wohnort, den sie selbst geteilt haben
+  // (v15) - seit 375 auch, wer zwischen zwei Spielen heimkommt.
   function ersatzKm(a, b) { return kmZwischen(a, b) * 1.3; }
   function ersatzFahrMin(a, b) { return Math.round(ersatzKm(a, b) / 70 * 60) + 15; }
   function ersatzKmText(km) { return "ca. " + (km < 10 ? Math.max(1, Math.round(km)) : Math.round(km / 5) * 5) + " km"; }
-  // o: { hallen, wohnorte, sperren, dauer (Minuten ab Anstoss) }
+  // o: { hallen, wohnorte, sperren, dauer (Minuten ab dem Bully) }
+  // Ohne geteilten Wohnort laesst sich der Heimweg nicht rechnen: ab drei
+  // freien Stunden zwischen zwei Spielen faehrt man vermutlich heim.
+  var ERSATZ_HEIM_OHNE_ORT = 180;
   function ersatzPruefen(spiel, p, o) {
     o = o || {};
     var hallen = o.hallen || {}, sperren = o.sperren || {}, dauer = (o.dauer || 150) * 60000;
@@ -4229,10 +4241,10 @@
     var anstoss = new Date(spiel.beginn).getTime(), treff = new Date(spiel.treffpunkt || spiel.beginn).getTime(), ende = anstoss + dauer;
     var amTag = (p.spiele || []).filter(function (x) { return kennungVon(x) !== k && new Date(x.beginn).toDateString() === tag; })
       .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
-    var r = { person: p, moeglich: true, kurz: "", km: null, von: null, ort: "", naehe: null,
+    var r = { person: p, spiel: spiel, moeglich: true, kurz: "", km: null, von: null, ort: "", naehe: null, naeheSpiel: null,
+              davor: null, danach: null, konflikt: null, zuhause: false,
               frei: !amTag.length, gern: sperren[p.slug] === "gern", unsicher: false, linie: false };
     if (sperren[p.slug] === "nein") { r.moeglich = false; r.kurz = "abgemeldet"; return r; }
-    var davor = null;
     for (var i = 0; i < amTag.length; i++) {
       var x = amTag[i], xa = new Date(x.beginn).getTime(), xt = new Date(x.treffpunkt || x.beginn).getTime(), xh = hallen[x.halle] || null;
       var fahrt = ziel && xh ? ersatzFahrMin(xh, ziel) : null;
@@ -4240,17 +4252,25 @@
       if (fahrt === null) r.unsicher = true;
       var luft = (fahrt === null ? 60 : fahrt) * 60000;
       var passt = xa <= anstoss ? xa + dauer + luft <= treff : ende + luft <= xt;
-      if (!passt) { r.moeglich = false; r.kurz = "pfeift " + uhr(new Date(xa)); return r; }
-      if (xa <= anstoss) davor = x;
+      if (!passt) { r.moeglich = false; r.konflikt = x; r.kurz = xa < ende && anstoss < xa + dauer ? "gleichzeitig" : "zu knapp"; return r; }
+      if (xa <= anstoss) r.davor = x; else if (!r.danach) r.danach = x;
     }
-    var w = (o.wohnorte || {})[p.slug];
-    if (davor) { r.von = "halle"; r.ort = davor.halle || ""; if (ziel && hallen[davor.halle]) r.km = ersatzKm(hallen[davor.halle], ziel); }
-    else if (w && ziel) { r.von = "wohnort"; r.ort = w.ort || ""; r.km = ersatzKm([w.lat, w.lon], ziel); }
+    var w = (o.wohnorte || {})[p.slug], heim = w && w.lat != null && w.lon != null ? [w.lat, w.lon] : null, davor = r.davor;
+    // Morgens ein Spiel, abends meins: wer dazwischen heimkommt (hin, eine
+    // Stunde zu Hause, wieder los), faehrt ab dem Wohnort und nicht ab der
+    // Halle vom Vormittag.
+    if (davor) {
+      var dh = hallen[davor.halle] || null, luecke = (treff - new Date(davor.beginn).getTime() - dauer) / 60000;
+      r.zuhause = heim && ziel ? (dh ? ersatzFahrMin(dh, heim) : 60) + ersatzFahrMin(heim, ziel) + 60 <= luecke : luecke >= ERSATZ_HEIM_OHNE_ORT;
+    }
+    if (davor && !r.zuhause) { r.von = "halle"; r.ort = davor.halle || ""; if (ziel && hallen[davor.halle]) r.km = ersatzKm(hallen[davor.halle], ziel); }
+    else if (heim && ziel) { r.von = "wohnort"; r.ort = w.ort || ""; r.km = ersatzKm(heim, ziel); }
     // Ohne geteilten Wohnort nur ein Anhalt: die naechste Halle aus den
-    // eigenen Spielen im Datenfenster (die stehen fuer alle in den Daten)
+    // eigenen Spielen im Datenfenster (die stehen fuer alle in den Daten).
+    // Welches Spiel das war, steht in der Zeile dabei.
     if (r.km === null && ziel) (p.spiele || []).forEach(function (x) {
       var h = hallen[x.halle]; if (!h) return;
-      var d = ersatzKm(h, ziel); if (r.naehe === null || d < r.naehe) r.naehe = d;
+      var d = ersatzKm(h, ziel); if (r.naehe === null || d < r.naehe) { r.naehe = d; r.naeheSpiel = x; }
     });
     if (spiel.rolle === "HSR") {
       var rollen = (p.spiele || []).map(function (x) { return x.rolle; }).filter(Boolean);
@@ -4274,14 +4294,30 @@
     if (r.km !== null) return ersatzKmText(r.km);
     return r.frei ? "frei" : "passt";
   }
-  // Die Zeile unter dem Namen in "Ersatz finden"
-  function ersatzInfo(r) {
-    var t = [];
-    if (r.von === "halle") t.push("pfeift vorher in " + (r.ort || "einer anderen Halle") + (r.km !== null ? " · " + ersatzKmText(r.km) : ""));
-    else if (r.von === "wohnort") t.push((r.ort ? r.ort + " · " : "") + ersatzKmText(r.km));
-    else t.push("Wohnort nicht geteilt" + (r.naehe !== null ? " · pfeift sonst ab " + ersatzKmText(r.naehe) + " von hier" : ""));
+  // "pfeift vorher um 10:00 in X": am selben Tag mit Uhrzeit, sonst mit Datum
+  function ersatzSpielSatz(x, spiel, jetzt) {
+    var d = new Date(x.beginn), b = new Date(spiel.beginn), halle = x.halle ? " in " + x.halle : "";
+    if (d.toDateString() === b.toDateString()) return "pfeift " + (d.getTime() <= b.getTime() ? "vorher" : "danach") + " um " + uhr(d) + halle;
+    return (d.getTime() < (jetzt || Date.now()) ? "pfiff am " : "pfeift am ") + datumKurz(d) + halle;
+  }
+  // Unter dem Namen in "Wer uebernimmt?": nur die Spiele des Tages
+  function ersatzTag(r) {
+    if (!r.moeglich) return r.konflikt ? ersatzSpielSatz(r.konflikt, r.spiel) : "";
+    return [r.davor, r.danach].filter(Boolean).map(function (x) { return ersatzSpielSatz(x, r.spiel); }).join(" · ");
+  }
+  // Die Zeile unter dem Namen in "Ersatz finden": woher, wie weit und
+  // welches Spiel dahintersteht
+  function ersatzInfo(r, jetzt) {
+    var t = [], anhalt = r.von === null && r.naeheSpiel ? ", " + ersatzKmText(r.naehe) + " von hier" : "";
+    function satz(x, zusatz) { return ersatzSpielSatz(x, r.spiel, jetzt) + (x === r.naeheSpiel ? anhalt : "") + (zusatz || ""); }
+    if (r.von === "halle") t.push(satz(r.davor) + (r.km !== null ? " · " + ersatzKmText(r.km) : ""));
+    else {
+      t.push(r.von === "wohnort" ? (r.ort ? r.ort + " · " : "") + ersatzKmText(r.km) : "Wohnort nicht geteilt");
+      if (anhalt && r.naeheSpiel !== r.davor && r.naeheSpiel !== r.danach) t.push(satz(r.naeheSpiel));
+      if (r.davor) t.push(satz(r.davor, r.von === "wohnort" ? ", dazwischen zu Hause" : ", dazwischen wohl zu Hause"));
+    }
+    if (r.danach) t.push(satz(r.danach));
     if (r.gern) t.push("hat sich freigemeldet");
-    if (!r.frei && r.von !== "halle") t.push("pfeift an dem Tag später");
     if (r.unsicher) t.push("Fahrzeit unbekannt");
     if (r.linie) t.push("zuletzt nur Linie");
     return t.join(" · ");
@@ -5090,8 +5126,8 @@
     ["dnl", "Große Bühne", "ein Spiel in DNL, Oberliga oder DFEL", "⭐", abzDnl, 1],
     ["doppel", "Doppelschicht", "zwei Spiele an einem Tag", "✌️", function (s) { return s.doppel || 0; }, 1],
     ["doppel10", "Dauerbrenner", "10 Tage mit zwei Spielen", "🔥", function (s) { return s.doppel || 0; }, 10],
-    ["frueh", "Frühaufsteher", "10 Spiele mit Anstoß vor 12 Uhr", "🌅", function (s) { return (s.stunden || [])[0] || 0; }, 10],
-    ["nacht", "Nachteule", "25 Spiele mit Anstoß ab 19 Uhr", "🦉", function (s) { return (s.stunden || [])[3] || 0; }, 25],
+    ["frueh", "Frühaufsteher", "10 Spiele mit Bully vor 12 Uhr", "🌅", function (s) { return (s.stunden || [])[0] || 0; }, 10],
+    ["nacht", "Nachteule", "25 Spiele mit Bully ab 19 Uhr", "🦉", function (s) { return (s.stunden || [])[3] || 0; }, 25],
     ["wochenende", "Wochenendheld", "50 Spiele am Samstag oder Sonntag", "📅", abzSaSo, 50],
     ["saisons3", "Treue Seele", "in drei Saisons dabei", "💙", abzSaisons, 3],
     ["partner25", "Teamplayer", "mit 25 verschiedenen Kollegen im Gespann", "🤝", function (s) { return (s.anzahl || {}).partner || 0; }, 25],
@@ -5130,8 +5166,8 @@
     ["duo50", "Unzertrennlich", "50 Spiele mit demselben Kollegen", "🫂", function (s) { return abzMax(s.partner); }, 50],
     ["doppel25", "Doppelpack", "25 Tage mit zwei Spielen", "⚡", function (s) { return s.doppel || 0; }, 25],
     ["doppel50", "Akku voll", "50 Tage mit zwei Spielen", "🔋", function (s) { return s.doppel || 0; }, 50],
-    ["nacht100", "Nachtschicht", "100 Spiele mit Anstoß ab 19 Uhr", "🌙", function (s) { return (s.stunden || [])[3] || 0; }, 100],
-    ["frueh50", "Frühschicht", "50 Spiele mit Anstoß vor 12 Uhr", "☕", function (s) { return (s.stunden || [])[0] || 0; }, 50],
+    ["nacht100", "Nachtschicht", "100 Spiele mit Bully ab 19 Uhr", "🌙", function (s) { return (s.stunden || [])[3] || 0; }, 100],
+    ["frueh50", "Frühschicht", "50 Spiele mit Bully vor 12 Uhr", "☕", function (s) { return (s.stunden || [])[0] || 0; }, 50],
     ["wochenende150", "Wochenendkrieger", "150 Spiele am Samstag oder Sonntag", "🗓️", abzSaSo, 150],
     ["ligen15", "Ligenkenner", "in 15 verschiedenen Ligen gepfiffen", "🧠", function (s) { return (s.anzahl || {}).ligen || (s.ligen_alle || []).length; }, 15],
     ["dnl10", "Spitzenklasse", "10 Spiele in DNL, Oberliga oder DFEL", "🌠", abzDnl, 10],
@@ -5146,9 +5182,9 @@
     ["dezember20", "Adventsdienst", "20 Spiele im Dezember", "🎄", function (s) { return (s.monate || [])[11] || 0; }, 20],
     ["januar20", "Neujahrsläufer", "20 Spiele im Januar", "🎆", function (s) { return (s.monate || [])[0] || 0; }, 20],
     ["maerz20", "Playoff-Zeit", "20 Spiele im März", "🥊", function (s) { return (s.monate || [])[2] || 0; }, 20],
-    ["mittag50", "Mittagsschicht", "50 Spiele mit Anstoß zwischen 12 und 16 Uhr", "🍽️", function (s) { return (s.stunden || [])[1] || 0; }, 50],
-    ["vorabend50", "Vorabendprogramm", "50 Spiele mit Anstoß zwischen 16 und 19 Uhr", "📺", function (s) { return (s.stunden || [])[2] || 0; }, 50],
-    ["nacht250", "Mitternachtsmeister", "250 Spiele mit Anstoß ab 19 Uhr", "🌌", function (s) { return (s.stunden || [])[3] || 0; }, 250],
+    ["mittag50", "Mittagsschicht", "50 Spiele mit Bully zwischen 12 und 16 Uhr", "🍽️", function (s) { return (s.stunden || [])[1] || 0; }, 50],
+    ["vorabend50", "Vorabendprogramm", "50 Spiele mit Bully zwischen 16 und 19 Uhr", "📺", function (s) { return (s.stunden || [])[2] || 0; }, 50],
+    ["nacht250", "Mitternachtsmeister", "250 Spiele mit Bully ab 19 Uhr", "🌌", function (s) { return (s.stunden || [])[3] || 0; }, 250],
     ["werktag50", "Feierabendschicht", "50 Spiele von Montag bis Freitag", "🌆", function (s) { var w = s.wochentage || []; return (w[0] || 0) + (w[1] || 0) + (w[2] || 0) + (w[3] || 0) + (w[4] || 0); }, 50],
     ["freitag25", "Freitagsheld", "25 Spiele am Freitag", "🎉", function (s) { return (s.wochentage || [])[4] || 0; }, 25],
     ["samstag100", "Samstagsstammgast", "100 Spiele am Samstag", "🎳", function (s) { return (s.wochentage || [])[5] || 0; }, 100],
@@ -5902,7 +5938,7 @@
       box.appendChild(reihe);
     }
     if (hatW) saeulen("Wochentag · alle Saisons", w, TAGE);
-    if (hatS) saeulen("Anstoß", st, ZEIT);
+    if (hatS) saeulen("Bully", st, ZEIT);
     return box;
   }
   // Spiele je Saison als Saeulen von alt nach neu; die laufende Saison ist
@@ -7114,8 +7150,8 @@
     det.appendChild(sum);
     function listeFuellen(liste) {
       while (det.childNodes.length > 1) det.removeChild(det.lastChild);
-      sum.textContent = liste.length === 1 ? "Ein gemeinsames Spiel, schon gepfiffen"
-                                           : liste.length + " gemeinsame Spiele, schon gepfiffen";
+      sum.textContent = liste.length === 1 ? "1 Spiel schon zusammen gepfiffen"
+                                           : liste.length + " Spiele schon zusammen gepfiffen";
       liste.forEach(function (s) { det.appendChild(gemeinsamZeile(s)); });
       det.classList.toggle("versteckt", !liste.length);
     }
@@ -7334,7 +7370,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -8068,6 +8104,7 @@
     // Die Pipeline schreibt manchmal den ganzen Satz in "was", und der
     // faengt dann mit dem Spiel an - das stuende sonst zweimal da.
     if (was && spiel && was.indexOf(spiel) === 0) was = was.slice(spiel.length).replace(/^[\s:\u2013-]+/, "");
+    was = was.replace(/Anstoß/g, "Bully");
     return { aenderung: was || AEND_SATZ[e.art] || "Geändert", spielText: spiel };
   }
   var aendFilter = null, aendDaten = null, aendGesehen = 0;
@@ -8121,7 +8158,7 @@
         });
         (r[1] || []).forEach(function (k) {
           var s = spielZu(k.kennung);
-          var teile = []; if (k.abgesagt) teile.push("abgesagt"); if (k.halle) teile.push("Halle: " + k.halle); if (k.beginn) teile.push("Anstoß " + uhr(new Date(k.beginn)) + " Uhr"); if (k.treffpunkt) teile.push("Treffpunkt " + uhr(new Date(k.treffpunkt)) + " Uhr"); if (k.hinweis) teile.push(k.hinweis);
+          var teile = []; if (k.abgesagt) teile.push("abgesagt"); if (k.halle) teile.push("Halle: " + k.halle); if (k.beginn) teile.push("Bully " + uhr(new Date(k.beginn)) + " Uhr"); if (k.treffpunkt) teile.push("Treffpunkt " + uhr(new Date(k.treffpunkt)) + " Uhr"); if (k.hinweis) teile.push(k.hinweis);
           // Nur das Gespann geaendert (Spiel abgegeben): das steht schon als
           // Wechsel im Protokoll, leer hiess es "Vom Betreiber korrigiert"
           if (!teile.length) return;
@@ -8291,7 +8328,7 @@
     var text = liste.map(function (e) {
       var d = new Date(e.zeit);
       var was = e.felder && e.felder.length
-        ? e.felder.map(function (x) { return x.feld + ": " + x.vorher + " → " + x.nachher; }).join(", ")
+        ? e.felder.map(function (x) { return feldName(x.feld) + ": " + x.vorher + " → " + x.nachher; }).join(", ")
         : (e.was || "");
       return (AEND_NAMEN[e.art] || e.art) + " · " + e.titel + (was ? "\n   " + was : "") + "\n   " + datumKurz(d) + " " + uhr(d) + " Uhr";
     }).join("\n");
@@ -8386,7 +8423,7 @@
   // Marke "GEAENDERT" und der Satz aus der Pipeline - was genau anders
   // ist, musste man sich aus den Feldern zusammensuchen.
   var AEND_IKONE = { neu: "i-plus", angelegt: "i-plus", geaendert: "i-swap", gespann: "i-users", entfallen: "i-x", abgesagt: "i-x", korrektur: "i-shield" };
-  var AEND_FELD_TITEL = { "Anstoß": "Spiel verlegt", "Datum": "Spiel verlegt", "Halle": "Andere Halle", "Treffpunkt": "Neuer Treffpunkt",
+  var AEND_FELD_TITEL = { "Bully": "Spiel verlegt", "Anstoß": "Spiel verlegt", "Datum": "Spiel verlegt", "Halle": "Andere Halle", "Treffpunkt": "Neuer Treffpunkt",
     "Rolle": "Andere Rolle", "Gespann": "Gespann geändert", "Ansetzung": "Paarung geändert" };
   // "Sa 12.12. 17:00 Uhr – HSR · LL · A – B": die Rolle steht vorn und
   // gilt nur fuer die eine Person, deren Eintrag es ist
@@ -8398,6 +8435,9 @@
     var i = n.indexOf(",");
     return i > 0 ? (n.slice(i + 1).trim() + " " + n.slice(0, i).trim()).trim() : n;
   }
+  // Bis Fassung 374 hiess das Feld im Protokoll Anstoss (mit sz); die alten
+  // Eintraege bleiben, angezeigt wird Bully.
+  function feldName(n) { return n === "Anstoß" ? "Bully" : String(n || ""); }
   function dauerKurz(min) {
     var h = Math.floor(min / 60), m = min % 60;
     return h ? h + " Std." + (m ? " " + m + " Min." : "") : m + " Min.";
@@ -8415,7 +8455,7 @@
       var t = Math.round((Date.UTC(+dn[3], dn[2] - 1, +dn[1]) - Date.UTC(+dv[3], dv[2] - 1, +dv[1])) / 86400000);
       if (t) plus = (Math.abs(t) === 1 ? "1 Tag" : Math.abs(t) + " Tage") + (t > 0 ? " später" : " früher");
     }
-    return { feld: (f && f.feld) || "", vorher: v, nachher: n, plus: plus };
+    return { feld: feldName(f && f.feld), vorher: v, nachher: n, plus: plus };
   }
   function aendUeberschrift(e) {
     if (e.art === "neu") return "Neu eingeteilt" + (e.rollen && e.rollen.length === 1 && e.rollen[0] ? " als " + e.rollen[0] : "");
@@ -8425,7 +8465,7 @@
     if (e.art === "gespann") return "Gespann geändert";
     var f = e.felder || [];
     var namen = f.map(function (x) { return x.feld; });
-    if (namen.indexOf("Datum") >= 0 || namen.indexOf("Anstoß") >= 0) return "Spiel verlegt";
+    if (namen.indexOf("Datum") >= 0 || namen.indexOf("Bully") >= 0 || namen.indexOf("Anstoß") >= 0) return "Spiel verlegt";
     if (f.length) return AEND_FELD_TITEL[f[0].feld] || f[0].feld + " geändert";
     if (e.art === "korrektur") return "Vom Betreiber korrigiert";
     var a = String(e.aenderung || "");
@@ -8447,7 +8487,7 @@
     if (e.art === "neu" || e.art === "angelegt") return "neu";
     if (e.art === "entfallen" && e.weiter) return "raus";
     if (e.art === "entfallen" || e.art === "abgesagt") return "weg";
-    if ((e.felder || []).some(function (f) { return f.feld === "Anstoß" || f.feld === "Datum"; })) return "verlegt";
+    if ((e.felder || []).some(function (f) { return f.feld === "Bully" || f.feld === "Anstoß" || f.feld === "Datum"; })) return "verlegt";
     return "anders";
   }
   function aendZusammenfassung(liste) {
@@ -8517,7 +8557,7 @@
   // den an, der sie hat. Vermerkt wird nur, was die App wirklich gezeigt
   // hat: die Spielseite, eine sichtbare Zeile der Aenderungen oder das
   // Banner, wenn es genau diese eine Aenderung nennt.
-  var GESEHEN_FELDER = ["Datum", "Anstoß", "Treffpunkt", "Halle"];
+  var GESEHEN_FELDER = ["Datum", "Bully", "Anstoß", "Treffpunkt", "Halle"];
   function istVerlegung(e) {
     return !!e && e.art === "geaendert" && (e.felder || []).some(function (f) { return GESEHEN_FELDER.indexOf(f.feld) >= 0; });
   }
@@ -13015,6 +13055,7 @@
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
+      ersatzTag: ersatzTag, ersatzSpielSatz: ersatzSpielSatz,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,

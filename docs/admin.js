@@ -607,9 +607,9 @@ window.AdminTeil = function (kern) {
   // docs/ und ist fuer den Browser nicht erreichbar.
   var BETRIEB = [
     ["vorlauf_minuten", "Vorlauf", "Minuten",
-     "So lange vor dem Anstoß ist Treffpunkt. Dort beginnt der Kalendertermin, außer ein Kollege hat ihn auf den Anpfiff gelegt."],
+     "So lange vor dem Bully ist Treffpunkt. Dort beginnt der Kalendertermin, außer ein Kollege hat ihn auf den Anpfiff gelegt."],
     ["spieldauer_minuten", "Termindauer", "Minuten",
-     "So lange nach dem Anstoß endet der Kalendertermin, Spiel samt Nachbereitung. Gilt auch für Tausch und Überschneidungen."],
+     "So lange nach dem Bully endet der Kalendertermin, Spiel samt Nachbereitung. Gilt auch für Tausch und Überschneidungen."],
     ["vergangene_tage", "Rückblick", "Tage",
      "So weit zurück liest der Lauf die Seite der vergangenen Einteilungen. Dort kommen Spiele nach, die vorher niemand gesehen hat."]
   ];
@@ -1374,7 +1374,7 @@ window.AdminTeil = function (kern) {
       ["spiel", "Spiel anlegen", "i-cal", spielAnlegenRendern, "spiele",
        "Spiele nachtragen, die auf esrw.de fehlen, und gemeldete Ausfälle"],
       ["korrekturen", "Korrekturen", "i-note", korrekturenRendern, "korrekturen",
-       "Halle, Anstoß, Treffpunkt, Hinweis, Absage, Gespann"],
+       "Halle, Bully, Treffpunkt, Hinweis, Absage, Gespann"],
       // Haengt Eintraege aller Kollegen um - kein delegierbares Recht.
       ["doppelt", "Doppelte Spiele", "i-cal", doppelteRendern, null,
        "Doppelt angelegte Ansetzungen und mögliche Verlegungen"],
@@ -1824,7 +1824,7 @@ window.AdminTeil = function (kern) {
     var mehr = h("button", { type: "button", class: "textknopf", text: "+ weitere Person", onclick: function () { if (zeilen.length < 4) personZeile(); } });
     var speichern = h("button", { type: "button", class: "anfrage", text: "Spiel anlegen", onclick: function () {
       var hm = heim.value.trim(), g = gast.value.trim();
-      if (!hm || !beginn.value) { meldung("Heim und Anstoß sind Pflicht.", "warn"); return; }
+      if (!hm || !beginn.value) { meldung("Heim und Bully sind Pflicht.", "warn"); return; }
       var bes = zeilen.map(function (z) { return z[0].value ? { name: z[0].value, rolle: z[1].value } : null; }).filter(Boolean);
       speichern.disabled = true;
       kern.sb.from("spiele_manuell").insert({ beginn: new Date(beginn.value).toISOString(), treffpunkt: treff.value ? new Date(treff.value).toISOString() : null, liga: liga.value.trim() || null, paarung: g ? hm + " – " + g : hm, halle: halle.value || null, hinweis: hinweis.value.trim() || null, besetzung: bes, von: kern.profil.name || kern.profil.slug }).select()
@@ -1838,7 +1838,7 @@ window.AdminTeil = function (kern) {
     } });
     var form = h("div", { class: "mg-form" }, [
       h("p", { class: "meta", style: "margin:0 0 6px", text: "Für Spiele, die auf esrw.de fehlen: Freundschaftsspiele, Turniere, Lehrgänge. Die Schiedsrichter sehen es wie jedes andere Spiel (Kalender, Push, Abrechnung)." }),
-      h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Liga", liga]), h("label", {}, ["Anstoß", beginn])]),
+      h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Liga", liga]), h("label", {}, ["Bully", beginn])]),
       h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Heim", heim]), h("label", {}, ["Gast", gast])]),
       h("label", { text: "Halle" }), halle,
       h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Treffpunkt (leer = Vorlauf)", treff]), h("label", {}, ["Hinweis", hinweis])]),
@@ -2757,7 +2757,7 @@ window.AdminTeil = function (kern) {
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-note"), " Korrekturen"]));
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Was du an einzelnen Spielen geändert hast: Halle, Anstoß, Treffpunkt, Hinweis, Absage, Gespann. "
+      "Was du an einzelnen Spielen geändert hast: Halle, Bully, Treffpunkt, Hinweis, Absage, Gespann. "
       + "Das gilt auch nach dem nächsten Lauf von esrw.de, bis du es hier oder auf der Spielseite verwirfst." }));
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
@@ -2788,7 +2788,7 @@ window.AdminTeil = function (kern) {
         var teile = [];
         if (k.abgesagt) teile.push("abgesagt");
         if (k.halle) teile.push("Halle: " + k.halle);
-        if (k.beginn) teile.push("Anstoß geändert");
+        if (k.beginn) teile.push("Bully geändert");
         if (k.treffpunkt) teile.push("Treffpunkt geändert");
         if (k.hinweis) teile.push("Hinweis");
         if (k.besetzung && k.besetzung.length) {

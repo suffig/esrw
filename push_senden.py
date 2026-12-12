@@ -124,9 +124,11 @@ FELD_TITEL = {"Halle": "Andere Halle", "Treffpunkt": "Neuer Treffpunkt", "Rolle"
 
 
 def feld_kurz(f):
-    """{"feld": "Anstoß", "vorher": "17:00 Uhr", "nachher": "18:30 Uhr"}
-    -> "Anstoß 17:00 → 18:30 Uhr"."""
+    """{"feld": "Bully", "vorher": "17:00 Uhr", "nachher": "18:30 Uhr"}
+    -> "Bully 17:00 → 18:30 Uhr". Bis Fassung 374 hiess das Feld "Anstoß"."""
     feld, v, n = f.get("feld", ""), str(f.get("vorher") or ""), str(f.get("nachher") or "")
+    if feld == "Anstoß":
+        feld = "Bully"
     if v.endswith(" Uhr") and n.endswith(" Uhr"):
         v = v[:-4]
     return ("%s %s → %s" % (feld, v, n) if v else "%s %s" % (feld, n)).strip()
@@ -134,7 +136,7 @@ def feld_kurz(f):
 
 def aenderungs_titel(felder, korrektur=False):
     namen = [f.get("feld") for f in felder or []]
-    if "Datum" in namen or "Anstoß" in namen:
+    if "Datum" in namen or "Bully" in namen or "Anstoß" in namen:
         t = "Spiel verlegt"
     elif namen:
         t = FELD_TITEL.get(namen[0], "%s geändert" % namen[0])

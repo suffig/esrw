@@ -1558,9 +1558,9 @@ def pruefe_konflikte(termine, cfg):
         # Anschlusszeit reicht - lieber schweigen als falsch warnen.
         elif beide_bekannt and not gleiche_halle and b["treffpunkt"] < a["ende"]:
             luecke = int((b["anstoss"] - a["anstoss"]).total_seconds() // 60)
-            a["hinweis"] = ("Danach %s in %s, nur %d Min bis zum nächsten Anstoß"
+            a["hinweis"] = ("Danach %s in %s, nur %d Min bis zum nächsten Bully"
                             % (b["paarung"], b["halle_name"] or "anderer Halle", luecke))
-            b["hinweis"] = ("Davor %s in %s, nur %d Min nach dem vorigen Anstoß"
+            b["hinweis"] = ("Davor %s in %s, nur %d Min nach dem vorigen Bully"
                             % (a["paarung"], a["halle_name"] or "anderer Halle", luecke))
 
 
@@ -1907,7 +1907,7 @@ def umzugs_kalender(termine, familie, cfg, stand, einst=None):
                 k["gespann_roh"] = None
                 # Der Text nennt, wer dazukam und wer wegfiel
                 k["aenderung"] = "Näheres in der App" if t.get("aenderung") else None
-                k["beschreibung"] = "Treffpunkt %s Uhr, Anstoß %s Uhr. Das Gespann steht in der App: www.esrw.app" % (
+                k["beschreibung"] = "Treffpunkt %s Uhr, Bully %s Uhr. Das Gespann steht in der App: www.esrw.app" % (
                     t["treffpunkt"].strftime("%H:%M"), t["anstoss"].strftime("%H:%M"))
             noch.append(k)
     text = ("Dieser Kalender ist umgezogen. " + (
@@ -2614,7 +2614,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
                     zeilen.append("!! ABGESAGT - laut Betreiber findet das Spiel nicht statt !!")
                 teile = [t for t in (
                     ("Halle: " + korrektur["halle"]) if korrektur["halle"] else "",
-                    ("Anstoß " + anstoss.strftime("%H:%M") + " Uhr") if korrektur["beginn"] else "",
+                    ("Bully " + anstoss.strftime("%H:%M") + " Uhr") if korrektur["beginn"] else "",
                     ("Treffpunkt " + treffpunkt.strftime("%H:%M") + " Uhr") if korrektur["treffpunkt"] else "",
                     korrektur["hinweis"] or "") if t]
                 if teile:
@@ -2791,7 +2791,7 @@ def aenderungs_details(vorher, jetzt):
     alt_beginn = (vorher.get("beginn") or "")[11:16]
     neu_beginn = jetzt["anstoss"].isoformat()[11:16]
     if alt_beginn and alt_beginn != neu_beginn:
-        details.append({"feld": "Anstoß", "vorher": alt_beginn + " Uhr", "nachher": neu_beginn + " Uhr"})
+        details.append({"feld": "Bully", "vorher": alt_beginn + " Uhr", "nachher": neu_beginn + " Uhr"})
     alt_tag = (vorher.get("beginn") or "")[:10]
     if alt_tag and alt_tag != jetzt["anstoss"].isoformat()[:10]:
         details.append({"feld": "Datum", "vorher": ".".join(reversed(alt_tag.split("-"))), "nachher": jetzt["anstoss"].strftime("%d.%m.%Y")})
@@ -3335,7 +3335,7 @@ def main():
             k["paarung"] = ""
             k["titel"] = "Eishockey: Schiedsrichter-Einsatz"
             k["aenderung"] = None
-            k["beschreibung"] = "Treffpunkt %s Uhr, Anstoß %s Uhr%s." % (
+            k["beschreibung"] = "Treffpunkt %s Uhr, Bully %s Uhr%s." % (
                 t["treffpunkt"].strftime("%H:%M"), t["anstoss"].strftime("%H:%M"),
                 (" in " + t["halle_name"]) if t.get("halle_name") else "")
             familie.append(k)

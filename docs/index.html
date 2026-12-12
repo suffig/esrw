@@ -6288,6 +6288,10 @@
   .frage-wahl > .falt-kopf::after { display:none; }
   .frage-wahl > .falt-kopf.ohne { cursor:default; color:var(--dim); }
   .frage-wahl .avatar { width:32px; height:32px; }
+  /* Fassung 375: unter dem Namen, wann und wo jemand an dem Tag pfeift */
+  .frage-wahl > .falt-kopf > b.mit-unter { flex:1 1 auto; overflow-wrap:anywhere; }
+  .frage-wahl > .falt-kopf > b.mit-unter + .falt-wert { flex:none; }
+  .frage-wahl > .falt-kopf > b.mit-unter > small { display:block; margin-top:2px; font-size:var(--s-s); font-weight:400; color:var(--dim); }
   .frage-wahl > a.falt-kopf > svg.i { color:var(--akzent); }
 
   /* Spielplan ab 1200 px: im Raster bekam nur die rechte Karte einer Reihe
@@ -6320,6 +6324,29 @@
   .held.mit-kufen { isolation:isolate; }
   .held .kufen { position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
   .held .kufen .kufe { fill:none; stroke:#fff; stroke-linecap:round; }
+  /* ===== Fassung 375: Reiter Kollegen ===============================
+     Abschnitte wie auf den anderen Seiten, eine Zeile je Kollege: Bild
+     und Name fuehren aufs Profil, Nummer und Anschrift stehen eingerueckt
+     unter dem Namen. Eigene Klassen - telefon-zeile tragen zwanzig
+     Schichten, und Pflege und Profilvorschau benutzen sie weiter. */
+  .kollegen-suche { margin-top:4px; }
+  .kollegen-stand { margin:8px 2px 0; }
+  .kollegen-gruppe { padding:0 14px; }
+  .kollegen-zeile { padding:10px 0; }
+  .kollegen-kopf { display:flex; align-items:center; gap:12px; min-height:44px; color:inherit; text-decoration:none; }
+  .kollegen-kopf .avatar-klein { width:40px; height:40px; margin:0; font-size:var(--s-s); color:#fff; }
+  .kollegen-kopf .vitrine { margin:0 0 0 auto; flex:none; }
+  .kollegen-name { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; }
+  .kollegen-name > b { font-size:var(--s-l); font-weight:600; overflow-wrap:anywhere; }
+  .kollegen-name > small { margin-top:1px; font-size:var(--s-s); color:var(--dim); }
+  .kollegen-wert { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin:4px 0 0 52px; }
+  .kollegen-wert > span:first-child { flex:1 1 7em; min-width:0; font-size:var(--s-m); color:var(--dim);
+    font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .kollegen-wege { display:flex; gap:6px; flex:none; margin-left:auto; }
+  :root[data-design="neu"] .kollegen-wege > .ikon-knopf { width:44px; height:44px; }
+  .kollegen-ohne > .falt-inhalt { padding-bottom:4px; }
+  .kollegen-ohne .kollegen-zeile { padding:6px 0; }
+  .kollegen-ohne .kollegen-zeile + .kollegen-zeile { border-top:1px solid var(--linie); }
 </style>
 </head>
 <body>
@@ -6853,6 +6880,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=374"></script>
+<script src="app.js?v=375"></script>
 </body>
 </html>

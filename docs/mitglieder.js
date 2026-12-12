@@ -320,7 +320,7 @@ window.Mitglieder = (function () {
   // nicht selbst, braucht keinen Namen. Was jemand darf, kreuzt der
   // Betreiber je Person an - auch bei einem, der weiter selbst pfeift.
   var RECHTE = [
-    ["korrekturen", "Einteilungen korrigieren", "Halle, Anstoß, Treffpunkt, Hinweis, Absage und das Gespann ändern",
+    ["korrekturen", "Einteilungen korrigieren", "Halle, Bully, Treffpunkt, Hinweis, Absage und das Gespann ändern",
       "#mitglieder/admin", "Hier unter „Korrekturen“ und auf jeder Spielseite"],
     ["spiele", "Spiele und Ausfälle", "Spiele von Hand anlegen, die auf esrw.de fehlen, und gemeldete Ausfälle abarbeiten",
       "#mitglieder/admin", "Hier unter „Spiel anlegen“"],
@@ -6562,7 +6562,7 @@ window.Mitglieder = (function () {
     } });
     return h("div", { class: "melde karte", style: "margin:8px 0" }, [h("h4", { text: "Spiel selbst eintragen" }),
       h("p", { class: "meta", text: "Für Spiele, die nicht auf esrw.de stehen (andere Verbände, Turniere, Freundschaftsspiele). Nur du siehst es, in deiner Abrechnung, mit km, Vergütung und Verpflegung." }),
-      h("div", { class: "mg-form" }, [h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Datum und Anstoß", beginn]), h("label", {}, ["Liga", liga])]), paarung, halle, rolle, h("div", { class: "zweit" }, [speichern, h("button", { type: "button", class: "mg-neben", text: "Abbrechen", onclick: zurueck })])])]);
+      h("div", { class: "mg-form" }, [h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Datum und Bully", beginn]), h("label", {}, ["Liga", liga])]), paarung, halle, rolle, h("div", { class: "zweit" }, [speichern, h("button", { type: "button", class: "mg-neben", text: "Abbrechen", onclick: zurueck })])])]);
   }
 
   // Merkt sich, ob das zuletzt geoeffnete Blatt von unten kam (aus dem
@@ -9585,7 +9585,7 @@ window.Mitglieder = (function () {
     var arten = [
       ["Spieltag", "Morgen: " + s.paarung + " als " + (s.rolle || "SR"), hm(b) + " Uhr " + liga + s.paarung + "\nTreffpunkt " + hm(tr) + " Uhr · " + halle + "\nAbfahrt ca. " + hm(new Date(tr.getTime() - 45 * 60000)) + " Uhr (Beispiel)"],
       ["Abfahrt", "In ~15 Min. losfahren", s.paarung + ", Treffpunkt " + hm(tr) + " Uhr. Route zu " + halle + "."],
-      ["Einteilung", "Einteilung: 1 geändert", "Geändert: " + s.paarung + "\n   Anstoß " + hm(new Date(b.getTime() - 1800000)) + " → " + hm(b)],
+      ["Einteilung", "Einteilung: 1 geändert", "Geändert: " + s.paarung + "\n   Bully " + hm(new Date(b.getTime() - 1800000)) + " → " + hm(b)],
       ["Woche", "Deine Woche: 1 Spiel", ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][b.getDay()] + " " + hm(b) + " " + liga + s.paarung + " · " + halle],
       ["Sammel", "3 Mitteilungen", "• Deine Woche: 1 Spiel\n• Spiel abrechnen?\n• Max bietet Mitfahrt · " + halle]
     ];
@@ -10142,18 +10142,45 @@ window.Mitglieder = (function () {
     return karte;
   }
 
-  // Reiter "Kollegen": die Liste, wie jeder Freigeschaltete sie sieht.
+  // Reiter "Kollegen". Fassung 375: Abschnitte wie auf den anderen Seiten
+  // (Ueberschrift, darunter eine Karte), eine Zeile je Kollege mit Farbe,
+  // und wer keine Nummer hat, steht zugeklappt darunter - sein Profil gibt
+  // es trotzdem, und die Suche findet ihn auch.
+  function kollegenZeile(z, suche) {
+    var titel = z.rufname ? z.name + " (" + z.rufname + ")" : z.name;
+    var bild = bildZeichen(z.name, z.slug, z.bild, "avatar-klein");
+    if (!z.bild && z.slug && ctx.farbeFuer) bild.style.backgroundColor = ctx.farbeFuer(z.slug);
+    var name = h("span", { class: "kollegen-name" }, [h("b", { text: titel })]);
+    var unter = z.kommt
+      ? (z.naechstes ? "am " + datumLang(new Date(z.naechstes)).replace(/(\d{2}\.\d{2})\.\d{4}/, "$1.") + " zusammen" : "kommt zusammen")
+        + (z.kommt > 1 ? " · noch " + (z.kommt - 1) + " weitere" : "")
+      : z.war ? (z.war === 1 ? "1 Spiel zusammen" : z.war + " Spiele zusammen") : "";
+    if (z.ohne && suche) unter = unter ? unter + " · keine Nummer" : "keine Nummer freigegeben";
+    else if (!z.ohne && !z.telefon && !z.anschrift) unter = unter || (z.bild ? "nur das Bild freigegeben" : "keine Angaben");
+    if (unter) name.appendChild(h("small", { text: unter }));
+    if (z.hinweis) name.appendChild(h("small", { class: "kollegen-hinweis", text: z.hinweis }));
+    // Ohne Slug (eine Nummer aus der Telefonliste ohne Profil) kein Link:
+    // ein Link ins Leere waere schlimmer als keiner
+    var kopf = z.slug
+      ? h("a", { class: "kollegen-kopf", href: "#" + z.slug, title: "Profil von " + titel + " ansehen" }, [bild, name])
+      : h("div", { class: "kollegen-kopf" }, [bild, name]);
+    var vz = ctx && ctx.vitrineZeichen ? ctx.vitrineZeichen(z.slug) : null;
+    if (vz) kopf.appendChild(vz);
+    var zeile = h("div", { class: "kollegen-zeile" }, [kopf]);
+    if (z.telefon) zeile.appendChild(h("div", { class: "kollegen-wert" }, [
+      h("span", { text: z.telefon }), h("span", { class: "kollegen-wege" }, telefonWege(z.telefon))]));
+    if (z.anschrift) zeile.appendChild(h("div", { class: "kollegen-wert" }, [
+      h("span", { text: z.anschrift }), h("span", { class: "kollegen-wege" }, anschriftWege(z.anschrift))]));
+    return zeile;
+  }
   function zeigeTelefonbuch() {
-    var karte = h("div", { class: "melde karte" });
-    var kopf = h("p", { class: "meta lade-zeile", style: "margin:0 0 8px" }, [
-      h("i", { class: "lade-punkt" }), "Kollegen werden geladen …"]);
-    var suche = h("input", { type: "search", class: "mg-suche", placeholder: "Name oder Ort suchen …" });
-    var liste = h("div", { class: "telefon-liste" }, [skelett(2)]);
-    karte.appendChild(h("h4", {}, [ikone("i-users"), " Kollegen"]));
-    karte.appendChild(kopf);
-    karte.appendChild(suche);
-    karte.appendChild(liste);
-    inhalt.appendChild(karte);
+    var suche = h("input", { type: "search", class: "mg-suche kollegen-suche", placeholder: "Name oder Ort suchen …" });
+    suche.setAttribute("aria-label", "Kollegen suchen");
+    var stand = h("p", { class: "meta lade-zeile kollegen-stand" }, [h("i", { class: "lade-punkt" }), "Kollegen werden geladen …"]);
+    var liste = h("div", { class: "kollegen-liste" }, [skelett(2)]);
+    inhalt.appendChild(suche);
+    inhalt.appendChild(stand);
+    inhalt.appendChild(liste);
 
     if (fn("mitfahren")) inhalt.appendChild(h("p", { class: "meta mg-fuss mit-verweis" }, [
       "Deine eigene Nummer und Anschrift stehen im Profil. ",
@@ -10166,67 +10193,83 @@ window.Mitglieder = (function () {
       text: "Die Liste pflegt der Betreiber. Deine eigenen Angaben gibst du selbst frei, sie gehen dann vor." }));
 
     telefonbuchLaden().then(function (d) {
-      if (!karte.isConnected) return;
+      if (!liste.isConnected) return;
       leeren(liste);
       if (d.fehler) {
-        kopf.textContent = "";
+        stand.textContent = "";
+        suche.remove();
         liste.appendChild(h("p", { class: "achtung", text: "Telefonliste nicht ladbar: " + fehlerText(d.fehler) }));
         return;
       }
-      var gespann = gespannSlugs();
-      var alle = telefonbuchZeilen(d, gespann);
-      // Fassung 342: "von 4 Kollegen" zaehlte einen selbst mit
-      var gesamt = ((ctx.daten && ctx.daten.personen) || []).filter(function (x) { return !profil || x.slug !== profil.slug; }).length;
+      var gespann = gespannSlugs(), ich = profil && profil.slug;
+      // Die eigene Nummer steht im Profil; in der Liste zaehlte sie bis 374
+      // bei "4 Nummern" mit, bei "von 10 Kollegen" aber nicht (seit 342).
+      var alle = telefonbuchZeilen(d, gespann).filter(function (z) { return !ich || z.slug !== ich; });
+      var drin = {};
+      alle.forEach(function (z) { drin[z.slug] = 1; });
+      var personen = ((ctx.daten && ctx.daten.personen) || []).filter(function (x) { return x.slug && x.slug !== ich; });
+      var ohne = personen.filter(function (x) { return !drin[x.slug]; }).map(function (x) {
+        var g = gespann[x.slug] || {};
+        return { slug: x.slug, name: x.name, telefon: "", anschrift: "", ohne: true, kommt: g.kommt || 0, war: g.war || 0, naechstes: g.naechstes || null };
+      }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "de"); });
       var mitNr = alle.filter(function (z) { return z.telefon; }).length;
       var mitAdr = alle.filter(function (z) { return z.anschrift; }).length;
-      kopf.textContent = mitNr + (mitNr === 1 ? " Nummer" : " Nummern")
-        + (mitAdr ? ", " + mitAdr + (mitAdr === 1 ? " Anschrift" : " Anschriften") : "")
-        + (gesamt ? " von " + gesamt + " Kollegen" : "") + ".";
+      stand.textContent = (personen.length ? mitNr + " von " + personen.length + " Kollegen mit Nummer" : mitNr + (mitNr === 1 ? " Nummer" : " Nummern"))
+        + (mitAdr ? ", " + mitAdr + " mit Anschrift" : "") + ".";
+      function abschnitt(titel, zeilen, suchend) {
+        if (!zeilen.length) return;
+        liste.appendChild(h("p", { class: "falt-titel", text: titel }));
+        liste.appendChild(h("div", { class: "falt-gruppe kollegen-gruppe" }, zeilen.map(function (z) { return kollegenZeile(z, suchend); })));
+      }
       function zeichne() {
         var q = suche.value.trim().toLowerCase();
-        var treffer = alle.filter(function (z) {
-          return !q || (z.name + " " + (z.anschrift || "")).toLowerCase().indexOf(q) >= 0;
-        });
         leeren(liste);
-        if (!treffer.length) {
-          if (alle.length) liste.appendChild(h("p", { class: "leer", text: "Niemand gefunden." }));
-          else liste.appendChild(h("div", { class: "leer" }, [
-            h("p", { text: "Noch hat niemand eine Nummer freigegeben." }),
-            fn("mitfahren") ? h("button", { type: "button", class: "mg-neben", text: "Meine Nummer freigeben",
-              onclick: function () {
-                zeigeReiter("profil");
-                // Das Feld steht weit unten im Profil - gleich dorthin
-                setTimeout(function () {
-                  var tel = inhalt.querySelector("input[type=tel]");
-                  if (tel) { tel.scrollIntoView({ block: "center" }); tel.focus({ preventScroll: true }); }
-                }, 300);
-              } }) : null]));
+        if (q) {
+          var treffer = alle.concat(ohne).filter(function (z) {
+            return (z.name + " " + (z.rufname || "") + " " + (z.anschrift || "")).toLowerCase().indexOf(q) >= 0;
+          });
+          if (!treffer.length) liste.appendChild(h("p", { class: "leer", text: "Niemand gefunden." }));
+          abschnitt(treffer.length === 1 ? "1 Treffer" : treffer.length + " Treffer", treffer, true);
           return;
         }
-        // Gespann zuerst, mit einer Zwischenzeile - danach der Rest
-        var kommt = treffer.filter(function (z) { return z.kommt; });
-        var war = treffer.filter(function (z) { return !z.kommt && z.war; });
-        var rest = treffer.filter(function (z) { return !z.kommt && !z.war; });
-        if ((kommt.length || war.length) && !q) {
-          if (kommt.length) {
-            liste.appendChild(h("p", { class: "listen-kopf", text: "Demnächst mit dir im Gespann" }));
-            kommt.forEach(function (z) { liste.appendChild(telefonZeile(z)); });
-          }
-          if (war.length) {
-            liste.appendChild(h("p", { class: "listen-kopf", text: "Zuletzt zusammen" }));
-            war.forEach(function (z) { liste.appendChild(telefonZeile(z)); });
-          }
-          if (rest.length) {
-            liste.appendChild(h("p", { class: "listen-kopf", text: "Alle anderen" }));
-            rest.forEach(function (z) { liste.appendChild(telefonZeile(z)); });
-          }
-          return;
+        if (!alle.length) liste.appendChild(h("div", { class: "leer" }, [
+          h("p", { text: "Noch hat niemand eine Nummer freigegeben." }),
+          fn("mitfahren") ? h("button", { type: "button", class: "mg-neben", text: "Meine Nummer freigeben",
+            onclick: function () {
+              zeigeReiter("profil");
+              // Das Feld steht weit unten im Profil - gleich dorthin
+              setTimeout(function () {
+                var tel = inhalt.querySelector("input[type=tel]");
+                if (tel) { tel.scrollIntoView({ block: "center" }); tel.focus({ preventScroll: true }); }
+              }, 300);
+            } }) : null]));
+        // Wer demnaechst mit einem auf dem Eis steht, steht oben - auch ohne
+        // Nummer: das Gespann will man vollstaendig sehen, nicht nur die
+        // Haelfte mit Telefon. Reihenfolge wie in telefonbuchZeilen().
+        function folge(a, b) {
+          if (!!b.kommt !== !!a.kommt) return (b.kommt ? 1 : 0) - (a.kommt ? 1 : 0);
+          if (a.naechstes && b.naechstes && a.naechstes !== b.naechstes) return a.naechstes - b.naechstes;
+          if ((b.war || 0) !== (a.war || 0)) return (b.war || 0) - (a.war || 0);
+          return String(a.name).localeCompare(String(b.name), "de");
         }
-        treffer.forEach(function (z) { liste.appendChild(telefonZeile(z)); });
+        var dabei = alle.concat(ohne).filter(function (z) { return z.kommt || z.war; }).sort(folge);
+        var kommt = dabei.filter(function (z) { return z.kommt; });
+        var war = dabei.filter(function (z) { return !z.kommt; });
+        var rest = alle.filter(function (z) { return !z.kommt && !z.war; });
+        var ohneRest = ohne.filter(function (z) { return !z.kommt && !z.war; });
+        abschnitt("Demnächst mit dir im Gespann", kommt, true);
+        abschnitt("Zuletzt zusammen", war, true);
+        abschnitt(kommt.length || war.length ? "Alle anderen" : "Mit Nummer", rest);
+        if (ohneRest.length) {
+          liste.appendChild(h("p", { class: "falt-titel", text: "Ohne Nummer" }));
+          liste.appendChild(h("div", { class: "falt-gruppe" }, [
+            faltZeile(null, ohneRest.length === 1 ? "1 Kollege" : ohneRest.length + " Kollegen", "",
+              ohneRest.map(function (z) { return kollegenZeile(z); }), "kollegen-ohne")]));
+        }
       }
       suche.addEventListener("input", zeichne);
       // Ein Suchfeld ueber einer leeren Liste sucht nichts
-      if (!alle.length) suche.remove();
+      if (!alle.length && !ohne.length) suche.remove();
       zeichne();
     });
   }

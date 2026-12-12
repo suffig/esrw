@@ -771,7 +771,7 @@ var SPIEL = "So. 02.11. 18:00 Uhr – U17 Oberliga: TuS Probe - SV Muster";
 // Aenderung. Angezeigt gehoert es andersherum - sonst liest man bei
 // jeder Zeile erst an der Spielkennung vorbei.
 var g = P.aendZerlegen({ art: "geaendert", text: SPIEL, was: "Anstoß 18:00 statt 17:00" });
-gleich(g.aenderung, "Anstoß 18:00 statt 17:00", "oben steht, was sich geaendert hat");
+gleich(g.aenderung, "Bully 18:00 statt 17:00", "oben steht, was sich geaendert hat - alter Text mit Bully");
 gleich(g.spielText, SPIEL, "darunter das Spiel");
 
 // Schreibt die Pipeline das Spiel in "was" mit hinein, stuende es
@@ -1399,6 +1399,9 @@ gleich(P.aendOhneRolle("Sa 12.12. 17:00 Uhr – LL · A – B"), "Sa 12.12. 17:0
 gleich(P.aendName("Mustermann, Max"), "Max Mustermann", "Vorname zuerst");
 var FT = P.aendFeldText({ feld: "Anstoß", vorher: "17:00 Uhr", nachher: "18:30 Uhr" });
 gleich(FT.vorher + "|" + FT.nachher + "|" + FT.plus, "17:00|18:30 Uhr|1 Std. 30 Min. später", "Anstoß mit Abstand");
+gleich(FT.feld, "Bully", "altes Feld Anstoss heisst jetzt Bully");
+gleich(P.aendUeberschrift({ art: "geaendert", felder: [{ feld: "Bully" }] }), "Spiel verlegt", "Bully geaendert: verlegt");
+pruefe(P.istVerlegung({ art: "geaendert", felder: [{ feld: "Bully" }] }), "Bully ist eine Verlegung");
 gleich(P.aendFeldText({ feld: "Treffpunkt", vorher: "16:15 Uhr", nachher: "16:00 Uhr" }).plus, "15 Min. früher", "früher");
 gleich(P.aendFeldText({ feld: "Datum", vorher: "05.12.2026", nachher: "12.12.2026" }).plus, "7 Tage später", "Datum eine Woche später");
 gleich(P.aendFeldText({ feld: "Halle", vorher: "Alt", nachher: "Neu" }).plus, "", "Halle ohne Abstand");
@@ -1804,9 +1807,10 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   var r = {};
   leute.forEach(function (p) { r[p.slug] = P.ersatzPruefen(spiel, p, o); });
   gleich(r.a.moeglich, false, "Ersatz: Spiel davor weit weg - schafft es nicht");
-  gleich(P.ersatzKurz(r.a), "pfeift 14:00", "Ersatz: rechts steht, wann er pfeift");
+  gleich(P.ersatzKurz(r.a), "zu knapp", "Ersatz: rechts steht, warum es nicht geht - Uhrzeit und Halle stehen darunter");
+  gleich(P.ersatzKurz(r.i), "gleichzeitig", "Ersatz: zur selben Zeit heisst gleichzeitig");
   gleich(r.b.moeglich, true, "Ersatz: Spiel davor in der Naehe - schafft es");
-  gleich(P.ersatzInfo(r.b), "pfeift vorher in Halle N · ca. 7 km", "Ersatz: kommt von der Halle davor");
+  gleich(P.ersatzInfo(r.b), "pfeift vorher um 15:00 in Halle N · ca. 7 km", "Ersatz: kommt von der Halle davor, mit Uhrzeit");
   gleich(r.c.moeglich, false, "Ersatz: Spiel danach zu knapp");
   gleich(r.i.moeglich, false, "Ersatz: pfeift zur selben Zeit");
   gleich(r.j.moeglich, false, "Ersatz: Halle davor ohne Lage, eine Stunde reicht nicht");
@@ -1816,13 +1820,33 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(r.m.frei, true, "Ersatz: das eigene Spiel zaehlt nicht als Spiel am Tag");
   gleich(P.ersatzInfo(r.d), "Dorf · ca. 30 km · zuletzt nur Linie", "Ersatz: ab dem Wohnort, HSR-Spiel fuer einen Linesman");
   gleich(P.ersatzInfo(r.g), "Gdorf · ca. 1 km · hat sich freigemeldet", "Ersatz: freigemeldet steht dabei");
-  gleich(P.ersatzInfo(r.e), "Wohnort nicht geteilt · pfeift sonst ab ca. 7 km von hier", "Ersatz: ohne Wohnort die naechste Halle als Anhalt");
+  var JETZT = new Date("2026-10-20T12:00:00").getTime();
+  gleich(P.ersatzInfo(r.e, JETZT), "Wohnort nicht geteilt · pfiff am Sa. 17.10. in Halle N, ca. 7 km von hier", "Ersatz: ohne Wohnort die naechste Halle als Anhalt, mit Tag und Halle");
+  gleich(P.ersatzInfo(r.e, new Date("2026-10-01T12:00:00").getTime()), "Wohnort nicht geteilt · pfeift am Sa. 17.10. in Halle N, ca. 7 km von hier", "Ersatz: Anhalt in der Zukunft heisst pfeift");
+  gleich(P.ersatzInfo(r.k), "Wohnort nicht geteilt · pfeift vorher um 13:00 in Irgendwo, dazwischen wohl zu Hause · Fahrzeit unbekannt", "Ersatz: drei Stunden frei, ohne Wohnort wohl zu Hause");
+  gleich(P.ersatzTag(r.a), "pfeift vorher um 14:00 in Halle W", "Ersatz: in der Auswahl steht, welches Spiel im Weg ist");
+  gleich(P.ersatzTag(r.b), "pfeift vorher um 15:00 in Halle N", "Ersatz: in der Auswahl das Spiel davor");
+  gleich(P.ersatzTag(r.g), "", "Ersatz: frei, keine Unterzeile");
   gleich(P.ersatzKurz(r.e), "frei", "Ersatz: ohne Entfernung frei");
   var folge = leute.filter(function (p) { return p.slug !== "m"; }).map(function (p) { return r[p.slug]; })
     .sort(P.ersatzFolge).map(function (x) { return x.person.slug; }).join("");
   gleich(folge, "gbdekacfij", "Ersatz: nah vor fern, ohne Entfernung danach, wer nicht kann ans Ende");
   gleich(P.ersatzKmText(23), "ca. 25 km", "Ersatz: ab 10 km auf fuenf gerundet");
   gleich(P.ersatzKmText(0.2), "ca. 1 km", "Ersatz: nie 0 km");
+
+  // Fassung 375: morgens ein Spiel, abends meins - wer dazwischen heimkommt,
+  // faehrt ab dem Wohnort. Wird es knapp, bleibt es die Halle davor.
+  var o2 = { hallen: hallen, dauer: 150, wohnorte: { h: { ort: "Hdorf", lat: 51.02, lon: 7.0 }, n: { ort: "Ndorf", lat: 51.02, lon: 7.0 } } };
+  var rh = P.ersatzPruefen(spiel, { slug: "h", name: "Test, H", spiele: [sp("h1", "2026-10-24T10:00:00", "2026-10-24T09:15:00", "Halle W")] }, o2);
+  gleich(rh.moeglich + "|" + rh.von + "|" + rh.zuhause, "true|wohnort|true", "Ersatz: morgens weit weg, abends hier - ab dem Wohnort");
+  gleich(P.ersatzInfo(rh), "Hdorf · ca. 3 km · pfeift vorher um 10:00 in Halle W, dazwischen zu Hause", "Ersatz: Wohnort, und das Spiel am Morgen steht dabei");
+  var rn = P.ersatzPruefen(spiel, { slug: "n", name: "Test, N", spiele: [sp("n1", "2026-10-24T15:00:00", "2026-10-24T14:15:00", "Halle N")] }, o2);
+  gleich(rn.von + "|" + P.ersatzInfo(rn), "halle|pfeift vorher um 15:00 in Halle N · ca. 7 km", "Ersatz: zu knapp fuer zu Hause - ab der Halle davor, auch mit Wohnort");
+  var rq = P.ersatzPruefen(spiel, { slug: "q", name: "Test, Q", spiele: [sp("q1", "2026-10-24T23:00:00", "2026-10-24T22:30:00", "Halle N")] }, o2);
+  gleich(rq.moeglich + "|" + P.ersatzInfo(rq), "true|Wohnort nicht geteilt · pfeift danach um 23:00 in Halle N, ca. 7 km von hier", "Ersatz: Spiel danach mit Uhrzeit und Halle");
+  var rf = P.ersatzPruefen(spiel, { slug: "h", name: "Test, H", spiele: [sp("h1", "2026-10-24T10:00:00", "2026-10-24T09:15:00", "Halle W"), sp("h2", "2026-10-24T23:00:00", "2026-10-24T22:30:00", "Halle N")] }, o2);
+  gleich(P.ersatzInfo(rf), "Hdorf · ca. 3 km · pfeift vorher um 10:00 in Halle W, dazwischen zu Hause · pfeift danach um 23:00 in Halle N", "Ersatz: davor und danach");
+  gleich(P.ersatzTag(rf), "pfeift vorher um 10:00 in Halle W · pfeift danach um 23:00 in Halle N", "Ersatz: Auswahl mit beiden Spielen");
 
   P.setze({ profil: { slug: "ich" }, korrekturen: { k1: { besetzung: [{ slug: "x", name: "X", rolle: "SR", statt: { slug: "ich", name: "Ich" } }, { slug: "y", name: "Y", rolle: "SR" }] } } });
   gleich((P.abgabeVonMir({ id: "k1" }) || {}).index, 0, "Abgegeben: die eigene Abgabe wird gefunden");

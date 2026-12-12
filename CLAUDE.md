@@ -159,12 +159,27 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   dasselbe Gespann wie eine reine Gespann-Korrektur, löscht der Lauf sie
   (`besetzung_korrigieren(…, erledigt)`), danach gilt wieder esrw.de. Wer sich
   so zurückholt, bekommt keinen Push über sich selbst (`selbst` auch bei „neu“).
+* **Reiter Kollegen** (seit Fassung 375): `zeigeTelefonbuch()` baut
+  Abschnitte (`falt-titel` und Karte) aus `kollegenZeile()`. Gespann oben,
+  auch wer keine Nummer hat; der Rest ohne Nummer zugeklappt, die Suche
+  findet alle. `telefonZeile()` bleibt für die Pflege und die Vorschau im
+  Profil – wer die Liste ändert, ändert nicht beide.
+* **Bully, nicht Anstoß** (seit Fassung 375): in allem, was man sieht, auch
+  in Kalender und Push. Bezeichner und Schlüssel (`t["anstoss"]`, die
+  Einstellung `beginn: "anstoss"`) bleiben. Ältere Protokolleinträge tragen
+  das Feld noch als „Anstoß“: `feldName()` in `app.js` und `feld_kurz()`
+  in `push_senden.py` zeigen es als Bully, alle Abfragen nehmen beide.
 * **Ersatz finden** (seit Fassung 374, Funktion `ersatz`): `ersatzPruefen()`
   und `ersatzFolge()` in `app.js` rechnen ohne DOM und stehen im
   Spielplantest. Frei heißt: kein Spiel, das sich überschneidet, und
   rechtzeitig vom Spiel davor bzw. zum Spiel danach (Luftlinie × 1,3 bei
   70 km/h plus 15 Minuten, ohne Lage einer Halle 60 Minuten). Ausgangspunkt
   ist die Halle davor, sonst der selbst geteilte Wohnort (`wohnorte`, v15).
+  Seit 375 auch dann der Wohnort, wenn zwischen dem Spiel davor und dem
+  Treffpunkt Zeit für Heimweg, eine Stunde zu Hause und Hinweg bleibt
+  (`zuhause`; ohne Wohnort ab drei Stunden, `ERSATZ_HEIM_OHNE_ORT`).
+  `ersatzInfo()` nennt das Spiel dahinter mit Uhrzeit und Halle
+  (`ersatzSpielSatz()`), die Auswahl dasselbe über `ersatzTag()`.
   Keine Route je Kollege: der OSRM-Server ist ein Gemeingut. Die Daten holt
   `ersatzDaten()` in `mitglieder.js` mit denselben Ladern wie
   `extrasLaden()`; die Auswahl „Wer übernimmt?“ sortiert gleich. Gespann und
