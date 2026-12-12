@@ -15,7 +15,7 @@ LAST-MODIFIED:20261211T140054Z
 DTSTART:20261219T143000Z
 DTEND:20261219T180000Z
 SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 15:30 Uhr\, Anstoß 16:30 Uhr in Kölnarena 2.
+DESCRIPTION:Treffpunkt 15:30 Uhr\, Bully 16:30 Uhr in Kölnarena 2.
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -33,7 +33,7 @@ LAST-MODIFIED:20261211T140054Z
 DTSTART:20261219T171500Z
 DTEND:20261219T204500Z
 SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 18:15 Uhr\, Anstoß 19:15 Uhr in Kölnarena 2.
+DESCRIPTION:Treffpunkt 18:15 Uhr\, Bully 19:15 Uhr in Kölnarena 2.
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
@@ -51,8 +51,7 @@ LAST-MODIFIED:20261211T140054Z
 DTSTART:20261220T151500Z
 DTEND:20261220T184500Z
 SUMMARY:Eishockey: Schiedsrichter-Einsatz
-DESCRIPTION:Treffpunkt 16:15 Uhr\, Anstoß 17:15 Uhr in Eissporthalle Wiehl
- .
+DESCRIPTION:Treffpunkt 16:15 Uhr\, Bully 17:15 Uhr in Eissporthalle Wiehl.
 URL:https://www.esrw.de/einteilungen.html
 CATEGORIES:Eishockey,Schiedsrichter
 TRANSP:OPAQUE
