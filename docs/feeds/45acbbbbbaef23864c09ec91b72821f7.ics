@@ -44,12 +44,6 @@ GEO:51.165932;7.086769
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Solingen, Br
  ühler Straße 20, 42657 Solingen";X-APPLE-RADIUS=100;X-TITLE="Eissporthal
  le Solingen":geo:51.165932,7.086769
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ DFEL2 Nord: EC Bergisch Land
-  – Sharks Woman Mechelen
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:16d3bdc2f562dd95a18cf06bad8e3069b52c8244@esrw.de
