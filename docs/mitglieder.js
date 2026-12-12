@@ -10590,8 +10590,10 @@ window.Mitglieder = (function () {
 
       // Gespann-Notizen: nur fuer die, die im Spiel stehen
       if (istIch && mitChat) {
-        innen.appendChild(h("h4", { text: "Gespann-Notizen (sehen nur die Kollegen im Spiel)" }));
-        if (!kommentare.length) innen.appendChild(h("p", { class: "meta", text: "Noch nichts. „Ich bringe die Pucks“, „Parke hinten“, „Bin 10 Min. später“. Die Kollegen bekommen Push." }));
+        // Der Titel brach in zwei Zeilen, wer mitliest, steht darunter
+        innen.appendChild(h("h4", { text: "Gespann-Chat" }));
+        innen.appendChild(h("p", { class: "meta", text: "Lesen nur die Kollegen in diesem Spiel, sie bekommen Push."
+          + (kommentare.length ? "" : " Zum Beispiel „Ich bringe die Pucks“ oder „Bin 10 Min. später“.") }));
         // Verlauf wie ein kleiner Chat: eigene Nachrichten rechts, neue markiert
         var gelesenBis = 0; try { gelesenBis = parseInt(localStorage.getItem("gespann-gelesen:" + kennung) || "0", 10) || 0; } catch (e) {}
         var verlauf = h("div", { class: "gespann-verlauf" });
@@ -11915,7 +11917,7 @@ window.Mitglieder = (function () {
     }
     inhalt.appendChild(h("div", { class: "karte melden" }, [
       h("p", { class: "meta", text: "Etwas stimmt nicht oder geht nicht? Ein Bildschirmfoto hilft am meisten. "
-        + "Dazu kommen von selbst: die Seite (" + seite + "), die Fassung " + fassung + " und dein Gerät." }),
+        + "Dazu kommen von selbst: die Seite (" + seite + "), die Version " + fassung + " und dein Gerät." }),
       h("div", { class: "mg-form" }, [feld]), wahl, vorschau,
       h("div", { class: "zweit" }, [anhaengen, senden])
     ]));

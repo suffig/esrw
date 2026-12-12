@@ -1413,7 +1413,7 @@ window.AdminTeil = function (kern) {
       ["abo", "Abo", "i-euro", aboRendern, null,
        "Kosten und Grenzen des Supabase-Plans"],
       ["fehler", "App-Fehler", "i-bell", fehlerRendern, null,
-       "Was bei Mitgliedern schiefging, mit Seite, Fassung und Gerät"],
+       "Was bei Mitgliedern schiefging, mit Seite, Version und Gerät"],
       ["probleme", "Gemeldete Probleme", "i-chat", problemeRendern, null,
        "Was Mitglieder unter „Problem melden“ schicken, mit Bildschirmfoto"],
       ["abzeichen", "Abzeichen", "i-check", abzeichenRendern, "funktionen",
@@ -3125,7 +3125,7 @@ window.AdminTeil = function (kern) {
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-chat"), " Gemeldete Probleme"]));
     box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Was Mitglieder unter Mehr → „Problem melden“ schicken. Seite und Fassung hängt die App an." }));
+      "Was Mitglieder unter Mehr → „Problem melden“ schicken. Seite und Version hängt die App an." }));
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
     function frage(felder) { return kern.sb.from("rueckmeldungen").select(felder).order("zeit", { ascending: false }).limit(200); }
@@ -3228,7 +3228,7 @@ window.AdminTeil = function (kern) {
             h("summary", {}, [h("b", { class: "fehler-text", text: g.meldung }),
               h("small", { text: g.zeilen.length + "× · " + Object.keys(g.leute).length + " Person(en) · zuletzt "
                 + new Date(letzte.zeit || letzte.angelegt || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-                + " · Fassung " + Object.keys(g.fassungen).join(", ") })])]);
+                + " · Version " + Object.keys(g.fassungen).join(", ") })])]);
           det.appendChild(h("p", { class: "meta", text: "Seite " + (letzte.seite || "?") + " · " + (letzte.geraet || "") }));
           if (letzte.stapel) det.appendChild(h("pre", { class: "fehler-stapel", text: letzte.stapel }));
           det.appendChild(h("button", { type: "button", class: "mg-neben", text: "Erledigt, alle " + g.zeilen.length + " löschen", onclick: function () {

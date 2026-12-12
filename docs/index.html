@@ -6347,6 +6347,20 @@
   .kollegen-ohne > .falt-inhalt { padding-bottom:4px; }
   .kollegen-ohne .kollegen-zeile { padding:6px 0; }
   .kollegen-ohne .kollegen-zeile + .kollegen-zeile { border-top:1px solid var(--linie); }
+
+  /* ===== Version 1.01: Durchgang ======================================
+     Die Karte "Tauschoptionen" traegt den Titel schon selbst. Die
+     Tippflaechen-Regel :root[data-design="neu"] summary hat dieselbe
+     Spezifitaet wie das Ausblenden weiter oben, steht aber spaeter - so
+     stand "Tauschoptionen" zweimal untereinander. */
+  :root[data-design="neu"] .abschnitt-karte .tausch > summary,
+  :root[data-design="neu"] .abschnitt-karte .extras > summary { display:none; }
+  /* Vorbei heisst leiser, nicht unlesbar: mit .62 lag der Kontrast bei 2,6 : 1 */
+  #aenderungen .aend-zeile.vorbei { opacity:.86; }
+  .checkliste > .meta.versteckt { display:none; }
+  /* Die grosse Karte ist in beiden Themen dunkel: das Warn-Orange des
+     hellen Themas lag dort bei 2,6 : 1. Hier gilt das des dunklen. */
+  .held .wetter.warnt, .spiel-kopf .wetter.warnt { color:#e6a76b; }
 </style>
 </head>
 <body>
@@ -6880,6 +6894,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=375"></script>
+<script src="app.js?v=1.01"></script>
 </body>
 </html>

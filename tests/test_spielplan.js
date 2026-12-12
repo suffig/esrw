@@ -1449,6 +1449,12 @@ gleich(P.ligaKurz("DNL Division 1"), "DNL Div. 1", "Division gekuerzt");
 gleich(P.ligaKurz("Frauen Pokal Gr.A"), "Frauen Pokal A", "Gruppe faellt weg");
 gleich(P.ligaKurz("Senioren Pokal NRW"), "Sen. Pokal NRW", "Senioren lang gekuerzt");
 gleich(P.ligaKurz(""), "", "leer bleibt leer");
+// Version 1.01: "U15 Regionalliga" endete in der Plankarte mit "..."
+gleich(P.ligaKurz("U15 Regionalliga"), "U15 RL", "Regionalliga wie bei esrw.de");
+gleich(P.ligaKurz("Landesliga Herren"), "LL Herren", "Landesliga gekuerzt");
+gleich(P.ligaKurz("U13 Bezirksliga"), "U13 BZL", "Bezirksliga gekuerzt");
+gleich(P.ligaKurz("Frauen Bundesliga"), "Frauen BL", "Bundesliga gekuerzt");
+gleich(P.ligaKurz("U17 Oberliga"), "U17 Oberliga", "kurz genug bleibt");
 
 // ---------------------------------------------------------- Sommerpause
 console.log("\nSommerpause");

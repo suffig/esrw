@@ -925,6 +925,31 @@ def test_besetzung_korrektur():
     pruefe(erl3 == [], "Korrektur mit Halle: bleibt, auch bei gleichem Gespann", str(erl3))
 
 
+def test_versionsnummer():
+    """Seit Version 1.01 traegt die App eine Versionsnummer statt der
+    Fassung. app.js?v= in index.html und VERSION in sw.js sind dieselbe
+    Zahl - zaehlt nur eine hoch, behaelt der Service Worker alte Dateien
+    oder die Anzeige unter Mehr luegt."""
+    print("\nVersionsnummer")
+    wurzel = os.path.dirname(HIER)
+    with open(os.path.join(wurzel, "docs", "index.html"), encoding="utf-8") as f:
+        html = f.read()
+    with open(os.path.join(wurzel, "docs", "sw.js"), encoding="utf-8") as f:
+        worker = f.read()
+    with open(os.path.join(wurzel, "docs", "app.js"), encoding="utf-8") as f:
+        code = f.read()
+    seite = re.search(r'app\.js\?v=([0-9.]+)"', html)
+    sw = re.search(r'const VERSION = "v([0-9.]+)"', worker)
+    pruefe(bool(seite) and re.match(r"^\d+\.\d{2}$", seite.group(1)) is not None,
+           "app.js?v= traegt eine Versionsnummer wie 1.01", seite.group(1) if seite else "fehlt")
+    pruefe(bool(seite and sw) and seite.group(1) == sw.group(1),
+           "index.html und sw.js nennen dieselbe Version",
+           "%s / %s" % (seite.group(1) if seite else "?", sw.group(1) if sw else "?"))
+    # Die Anzeige liest die Zahl aus dem Script-Tag: ohne Punkt im Muster
+    # stuende unter Mehr "Version 1".
+    pruefe("v=(\\d+(?:\\.\\d+)*)" in code, "APP_VERSION liest die Nummer mit Punkt")
+
+
 def test_csp():
     """Die Seite erlaubt nur Skripte aus Dateien (Content-Security-Policy).
     Ein Skript direkt in index.html wird vom Browser stillschweigend
@@ -2909,7 +2934,7 @@ def main():
                  test_konflikte, test_hash_migration, test_ausgaben, test_faltung,
                  test_escape, test_ics, test_saison, test_aenderungstext, test_abgeben_aenderungen, test_saisonarchiv,
                  test_korrektur_uid, test_gespannwechsel, test_ehemalige,
-                 test_besetzung_korrektur, test_csp,
+                 test_besetzung_korrektur, test_versionsnummer, test_csp,
                  test_rechnungsvorlage, test_sicherung, test_erinnerungszeit, test_zurueckspielen, test_obmann_rechte,
                  test_kalenderwuensche, test_vereinsnamen, test_seitenumbau,
                  test_funktionstexte, test_dunkles_thema, test_kennungen, test_verlegt,

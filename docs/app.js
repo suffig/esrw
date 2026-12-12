@@ -5,22 +5,21 @@
 
   var basis = location.href.split("#")[0].split("?")[0].replace(/index\.html$/, "").replace(/\/?$/, "/");
 
-  // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
+  // Wird einmal je Version gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-12b", punkte: [
-    "Ersatz finden zeigt, wann und wo die Kollegen an dem Tag pfeifen. Wer morgens pfeift und bis abends heimkommt, zählt ab dem Wohnort",
-    "Damit Kollegen dich dort mit Entfernung finden: Wohnort teilen unter Einstellungen → Profil. Sie sehen nur den Ort, keine Adresse",
-    "Kollegen neu geordnet: dein Gespann oben, auch ohne Nummer, alle anderen darunter",
-    "Überall Bully statt Anstoß, auch im Kalender"
+  var NEUIGKEITEN = { version: "1.01", punkte: [
+    "Die App hat jetzt Versionsnummern. Das hier ist 1.01, die Nummer steht unter Mehr → App neu laden",
+    "Aufgeräumt: Tauschoptionen ohne doppelte Überschrift, Gespann-Chat mit kurzem Titel, Ligen im Spielplan stehen ganz da",
+    "Unter Mehr heißt der kurze Rundgang jetzt „Rundgang“, die ausführliche Anleitung „Anleitung“"
   ], mehr: "tutorial/" };
-  // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
+  // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=1.01). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
   // und beim naechsten Freigeben unter einer neuen.
   var APP_VERSION = (function () {
     try {
       var s = document.currentScript || document.querySelector('script[src*="app.js"]');
-      var t = s && s.src && s.src.match(/[?&]v=(\d+)/);
+      var t = s && s.src && s.src.match(/[?&]v=(\d+(?:\.\d+)*)/);
       return t ? t[1] : "0";
     } catch (e) { return "0"; }
   })();
@@ -718,8 +717,8 @@
   function fassungWartetZeigen() {
     fassungWartet = true;
     var s = el("stand"); if (!s) return;
-    s.className = "stand neu-fassung"; s.textContent = "Neue Fassung · antippen";
-    s.title = "Antippen lädt die neue Fassung der App";
+    s.className = "stand neu-fassung"; s.textContent = "Neue Version · antippen";
+    s.title = "Antippen lädt die neue Version der App";
   }
   // Tipp auf die Stand-Anzeige holt frische Daten
   el("stand").addEventListener("click", function () {
@@ -1387,8 +1386,12 @@
   function ligaKurz(liga) {
     var t = String(liga || "").trim();
     if (t.length <= 12) return t;
-    return t.replace(/\bDivision\s*/i, "Div. ").replace(/\s*\bGr(?:uppe|\.)\s*/i, " ")
+    t = t.replace(/\bDivision\s*/i, "Div. ").replace(/\s*\bGr(?:uppe|\.)\s*/i, " ")
       .replace(/\bSenioren\b/, "Sen.").replace(/\s{2,}/g, " ").trim();
+    // Version 1.01: so kuerzt esrw.de selbst ("U15 RLA", "Senioren RLW").
+    // Ungekuerzt endete "U15 Regionalliga" in der Plankarte mit "...".
+    if (t.length > 12) t = t.replace(/Regionalliga/, "RL").replace(/Bundesliga/, "BL").replace(/Landesliga/, "LL").replace(/Bezirksliga/, "BZL");
+    return t;
   }
   function ligaPille(liga) {
     var l = document.createElement("span"); l.className = "liga"; l.textContent = ligaKurz(liga);
@@ -2443,7 +2446,7 @@
         // kommen aus dem Konto, aendern kann man sie vorher trotzdem.
         var rl = document.createElement("a"); rl.className = "zeile-link"; rl.href = "#rechnung/" + encodeURIComponent(kennungVon(s));
         rl.appendChild(ikone("i-note"));
-        rl.appendChild(document.createTextNode("Rechnung schreiben (PDF fürs Formular)"));
+        rl.appendChild(document.createTextNode("Rechnung schreiben")); rl.title = "Gebührenabrechnung als PDF";
         ab.appendChild(rl);
       }
       // Fassung 371: krank, jemand uebernimmt. Nur wer das Gespann aendern
@@ -2475,7 +2478,7 @@
       }
       if (!s.vergangen && funktion("obmann")) {
         var mailZeile = document.createElement("div");
-        var mail = document.createElement("a"); mail.className = "zeile-link"; mail.href = "#"; mail.appendChild(ikone("i-bell")); mail.appendChild(document.createTextNode("Obmann anschreiben (Absage / Frage)"));
+        var mail = document.createElement("a"); mail.className = "zeile-link"; mail.href = "#"; mail.appendChild(ikone("i-bell")); mail.appendChild(document.createTextNode("Obmann anschreiben")); mail.title = "Absage oder Frage per E-Mail";
         mail.addEventListener("click", function (ev) {
           ev.preventDefault();
           ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.obmann() : null; })
@@ -6358,7 +6361,7 @@
     var box = el("saison"), liste = el("saison-liste"), s = p.statistik;
     if (!s || !s.gesamt) { box.classList.add("versteckt"); return; }
     box.classList.remove("versteckt"); box.open = false;
-    el("saison-titel").textContent = "Alle " + s.gesamt + " Spiele im Archiv (filterbar unter Mehr → Archiv)";
+    el("saison-titel").textContent = "Alle " + s.gesamt + " Spiele im Archiv";
     liste.innerHTML = "";
     function rendern(eintraege) {
       liste.innerHTML = "";
@@ -6397,7 +6400,7 @@
             // "13 Spiele" ueber einer Liste mit zwoelf zustande.
             el("saison-titel").textContent = eigene.length
               ? "Alle " + eigene.length + (eigene.length === 1 ? " Spiel" : " Spiele")
-                + " im Archiv (filterbar unter Mehr → Archiv)"
+                + " im Archiv"
               : "Keine Spiele im Archiv";
             if (!eigene.length) { liste.textContent = "Keine Spiele im Archiv."; return; }
             rendern(eigene);
@@ -8973,7 +8976,7 @@
     ansicht("status"); aktuell = null;
     var liste = el("status-liste"); liste.innerHTML = "";
     diagnose = {
-      "App-Fassung": NEUIGKEITEN.version, "Adresse": location.href.split("#")[0],
+      "App-Version": APP_VERSION, "Adresse": location.href.split("#")[0],
       "Datenstand": letzterStand || "?", "Spiele / Personen": daten ? daten.spiele_gesamt + " / " + daten.personen.length : "?",
       "Profil": profil && profil.slug ? profil.slug : "keins", "Thema": lesen("thema") || "System", "Schrift": lesen("schrift") || "normal",
       "Online": navigator.onLine ? "ja" : "nein", "Als App": alsApp() ? "ja" : "nein",
@@ -9093,13 +9096,13 @@
       ["Konto und App"],
       ["#einstellungen", "i-key", "Einstellungen", "Konto, Push, Startseite, Schrift, Farbe"],
       ["#mitglieder/admin", "i-shield", "Admin", "Freischaltung, Ank\u00fcndigungen", "adminzahl", true],
-      ["#anleitung", "i-mehr", "Anleitung", "Kurzer Rundgang durch die App, gleich hier"],
+      ["#anleitung", "i-mehr", "Rundgang", "Kurzer Rundgang durch die App, gleich hier"],
       // Eine eigene Seite, keine Ansicht der App: zum Nachlesen und zum
       // Weiterschicken an jemanden, der die App noch nicht hat.
-      ["tutorial/", "i-buch", "Anleitung zum Nachlesen", "Ausführlich als eigene Seite, auch zum Weiterschicken"],
+      ["tutorial/", "i-buch", "Anleitung", "Ausführlich als eigene Seite, auch zum Weiterschicken"],
       ["#status", "i-check", "Diagnose", "F\u00fcr die Fehlersuche"],
-      ["#neu-laden", "i-neuladen", "App neu laden", "Fassung " + APP_VERSION + ". Holt die neueste, wenn etwas alt aussieht"],
-      sitzungVorhanden() ? ["#mitglieder/melden", "i-chat", "Problem melden", "Mit Bildschirmfoto, Seite und Fassung gehen mit"] : null
+      ["#neu-laden", "i-neuladen", "App neu laden", "Version " + APP_VERSION + ". Holt die neueste, wenn etwas alt aussieht"],
+      sitzungVorhanden() ? ["#mitglieder/melden", "i-chat", "Problem melden", "Mit Bildschirmfoto, Seite und Version gehen mit"] : null
     ];
     var links = {};
     eintraege = eintraege.filter(Boolean).filter(function (e) { return e.length === 1 || !gesperrtFuerMich(e[0]); });
@@ -9114,7 +9117,7 @@
       // Fremde Seiten in einem eigenen Fenster - sonst ist die App weg
       if (/^https?:/.test(e[0])) { a.target = "_blank"; a.rel = "noopener"; }
       var b = document.createElement("b"); b.textContent = e[2]; a.appendChild(b);
-      var wert = e[0] === "#neu-laden" ? "Fassung " + APP_VERSION : e[0] === "#portal" && !funktionGlobal("portal") ? "noch aus" : "";
+      var wert = e[0] === "#neu-laden" ? "Version " + APP_VERSION : e[0] === "#portal" && !funktionGlobal("portal") ? "noch aus" : "";
       if (wert) { var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = wert; a.appendChild(w); }
       if (e[4]) { var z = document.createElement("span"); z.className = "zaehler versteckt"; a.appendChild(z); links[e[4]] = z; }
       if (e[5]) { a.classList.add("versteckt"); a._nurAdmin = true; }
@@ -10748,7 +10751,9 @@
     var zaehler = document.createElement("div"); zaehler.className = "meta";
     function aktualisieren() {
       var n = vorlage.filter(function (t) { return stand[t]; }).length;
-      fi.style.width = Math.round(n / vorlage.length * 100) + "%"; zaehler.textContent = n + " von " + vorlage.length + (n === vorlage.length ? ", alles gepackt ✓" : "");
+      // Die Zahl steht schon im Titel - darunter nur, wenn alles gepackt ist
+      fi.style.width = Math.round(n / vorlage.length * 100) + "%"; zaehler.textContent = n === vorlage.length ? "Alles gepackt ✓" : "";
+      zaehler.classList.toggle("versteckt", n !== vorlage.length);
       box.querySelector("h4").lastChild.textContent = "Spieltag-Checkliste " + n + "/" + vorlage.length;
     }
     wrap.appendChild(fort); wrap.appendChild(zaehler);
@@ -10924,7 +10929,7 @@
   function appNeuLaden() {
     try { history.replaceState(null, "", "#mehr"); } catch (e) {}
     if (!navigator.onLine) { toast("Ohne Netz geht das nicht - sonst stünde die App offline leer da.", "warn"); ausHash(); return; }
-    toast("Lade die neueste Fassung …", "");
+    toast("Lade die neueste Version …", "");
     var sw = navigator.serviceWorker && navigator.serviceWorker.getRegistrations
       ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })
       : Promise.resolve();

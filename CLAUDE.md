@@ -383,11 +383,29 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 ## Veröffentlichen
 
 `/freigeben` – oder von Hand (auch wenn nur `admin.js` oder `portal.js`
-geändert ist, beide hängen an derselben Nummer): Attrappe zurücksetzen, `app.js?v=N` in
-`docs/index.html` und `VERSION` in `docs/sw.js` hochzählen, prüfen,
-committen, `git pull --rebase && git push`, dann warten, bis
-www.esrw.app die neue Fassung ausliefert (`curl -sL`, ohne `-L` kommt
-nur die 301).
+geändert ist, beide hängen an derselben Nummer): Attrappe zurücksetzen,
+Version hochzählen (`app.js?v=1.01` in `docs/index.html` und
+`VERSION = "v1.01"` in `docs/sw.js`, beide gleich), prüfen, committen,
+`git pull --rebase && git push`, dann warten, bis www.esrw.app die neue
+Version ausliefert (`curl -sL`, ohne `-L` kommt nur die 301).
+
+### Versionsnummern (seit 1.01, Vorgabe des Betreibers)
+
+Bis Fassung 375 zählte jede Runde eine Fassung hoch; danach kam 1.01.
+Die Nummer hat immer zwei Stellen hinter dem Punkt:
+
+* **kleine Runde** (Fehler, Design, Komfort): hinten eins hoch –
+  1.01, 1.02, 1.03 …
+* **großes Feature**: nächstes Zehntel, hinten null – 1.10, 1.20 …
+  (nach 1.14 also 1.20)
+* **ganz Großes** (etwa das Portal für alle): 2.00
+
+Die App liest die Nummer aus `app.js?v=` (`APP_VERSION`) und zeigt sie
+unter Mehr → App neu laden und in der Diagnose; Fehler und Meldungen
+tragen sie in der Spalte `fassung` (Text). `test_versionsnummer` prüft,
+dass `index.html` und `sw.js` dieselbe Nummer nennen. Commits heißen
+„Version 1.02: …“. In den Kommentaren bleibt „Fassung N“ für alles bis
+375 stehen – das ist Geschichte, keine Altlast.
 
 Der Workflow committet stündlich selbst (`Einteilungen aktualisiert …`).
 Bei Rebase-Konflikten in erzeugten Dateien gilt die Fassung vom Server.
