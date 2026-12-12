@@ -45,12 +45,6 @@ GEO:51.515208;8.159069
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissportzentrum Möhnesee,
   Teigelhof 4, 59519 Möhnesee";X-APPLE-RADIUS=100;X-TITLE="Eissportzentrum
   Möhnesee":geo:51.515208,8.159069
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ⚠ ▦ U13 BZL Gr.A: SpG Krista
- ll Lippstadt / Soester EG – GSC Moers
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:e266cd475c9d282fe0db0316f68f765a0313f08e@esrw.de
