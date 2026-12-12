@@ -8,13 +8,11 @@
   // Wird einmal je Fassung gezeigt, damit die Kollegen neue Funktionen finden.
   // Hoechstens vier Punkte: mit sechs schob die Karte das naechste Spiel
   // unter den Bildschirmrand (gemessen bei 375 px).
-  var NEUIGKEITEN = { version: "2026-12-11c", punkte: [
-    "Dein Kalender ist umgezogen und liegt jetzt besser geschützt. Bitte einmal neu abonnieren, auf Start steht wie",
-    "Aufgeräumt: Start zeigt oben dein nächstes Spiel, darunter „Zu erledigen“ und die weiteren Spiele. Auch die anderen Seiten zeigen weniger auf einmal",
-    "Anrufen direkt von Start: Pfeifst du mit mehreren, fragt die App, wen. Teilen steht auf der Spielseite",
-    "Zwei Spiele an einem Tag: Für das zweite rechnet die App die Fahrt ab der ersten Halle",
-    "Ist dein Spiel vorbei, stehen auf der Spielseite Abrechnung und Dokumente oben",
-    "Schon vor 2026/27 gepfiffen? Unter Statistik trägst du die Spiele früherer Saisons nach"
+  var NEUIGKEITEN = { version: "2026-12-12", punkte: [
+    "Ersatz finden: Auf der Spielseite zeigt die App, wer an dem Tag frei ist und es schafft, nach Entfernung zur Halle, mit Anrufen und WhatsApp",
+    "Damit Kollegen dich dort mit Entfernung finden: Wohnort teilen unter Einstellungen → Profil. Sie sehen nur den Ort, keine Adresse",
+    "Im Spielplan öffnet ein Tipp auf die Zeile das Spiel, auch in Liste und Woche",
+    "Neues Extra unter Einstellungen → Extras: Kufenspuren auf Start"
   ], mehr: "tutorial/" };
   // Die Versionsnummer aus dem eigenen Script-Tag (app.js?v=NNN). Damit
   // laedt mitglieder.js unter derselben Adresse wie beim letzten Start -
@@ -63,6 +61,7 @@
     ["gespann", "Gespann", "Handynummern der Kollegen im Spiel, Kontaktknöpfe auf der Spielseite", true],
     ["chat", "Gespann-Chat", "Nachrichten ans Gespann auf der Spielseite, mit Push", true],
     ["mitfahren", "Zusammen fahren", "Fahrgemeinschaften, Wohnort teilen, Reiter „Mitfahren“", true],
+    ["ersatz", "Ersatz finden", "auf der Spielseite: wer an dem Tag frei ist und es schafft, nach Entfernung zur Halle, mit Anrufen und WhatsApp", true],
     ["hallen", "Hallen-Hinweise und Hallenkarte", "Parken, Kabinen, Karte aller Hallen", true],
     ["statistik", "Statistik", "Saison, Archiv, Saisonziel, Saison-Bild", true],
     ["checkliste", "Spieltag-Checkliste", "auf der Spielseite", true],
@@ -1316,10 +1315,6 @@
     (daten.spiele || []).forEach(function (sp) { if (sp.halle && namen.indexOf(sp.halle) < 0) namen.push(sp.halle); });
     return namen.filter(function (n) { return hallenSlug(n) === slug; })[0] || null;
   }
-  function hallenLink(name) {
-    if (!name) { var sp = document.createElement("span"); sp.textContent = "Halle unbekannt"; return sp; }
-    var a = document.createElement("a"); a.className = "hallenlink"; a.href = "#halle/" + hallenSlug(name); a.textContent = name; return a;
-  }
 
   function heuteSchluessel(s) { return new Date(s.beginn).toDateString(); }
 
@@ -2253,7 +2248,7 @@
     if (nb && nb.von > 1) kopf.appendChild(blaetterLeiste(nb));
 
     var inhalt = el("spiel-inhalt"); inhalt.innerHTML = "";
-    var symbole = { "Regeln für dieses Spiel": "i-buch", "Anfahrt": "i-route", "Halle": "i-pin", "Gespann": "i-users", "Besetzung": "i-users", "Tauschoptionen": "i-swap", "Weiteres": "i-list", "Spieltag-Checkliste": "i-check", "Änderungsverlauf": "i-clock", "Dokumente": "i-note", "Nach dem Spiel": "i-euro", "Notizen": "i-mappe", "Halle bewerten": "i-pin", "Korrigieren": "i-shield" };
+    var symbole = { "Regeln für dieses Spiel": "i-buch", "Anfahrt": "i-route", "Halle": "i-pin", "Gespann": "i-users", "Besetzung": "i-users", "Tauschoptionen": "i-swap", "Ersatz finden": "i-users", "Abgegeben": "i-swap", "Weiteres": "i-list", "Spieltag-Checkliste": "i-check", "Änderungsverlauf": "i-clock", "Dokumente": "i-note", "Nach dem Spiel": "i-euro", "Notizen": "i-mappe", "Halle bewerten": "i-pin", "Korrigieren": "i-shield" };
     // Fassung 368: ist das eigene Spiel vorbei, geht es um Abrechnung,
     // Dokumente und Bewertung. Die stehen dann oben, der Rest zugeklappt
     // darunter. Manche Karten kommen erst, wenn Daten da sind - deshalb
@@ -2435,6 +2430,10 @@
       var ta = karteAbschnitt("Tauschoptionen");
       var box = tauschBereich(s, personMit(profil.slug)); ta.appendChild(box); box.open = true;
     }
+    if (meins && !s.vergangen && funktion("ersatz") && sitzungVorhanden() && personMit(profil.slug)) ersatzKarte(karteAbschnitt("Ersatz finden"), s, personMit(profil.slug));
+    // Selbst abgegeben: ganz oben, damit man es auf einer fremden Spielseite findet
+    var abgabe = !meins && !s.vergangen && sitzungVorhanden() ? abgabeVonMir(s) : null;
+    if (abgabe) { var abk = karteAbschnitt("Abgegeben"); inhalt.insertBefore(abk, inhalt.firstChild); abgabeKarte(abk, s, abgabe); }
     if (meins) {
       var ab = karteAbschnitt(danach ? "Nach dem Spiel" : "Weiteres");
       if (funktion("abrechnung")) {
@@ -2634,7 +2633,7 @@
   // die eigene Zeile bekommt den neuen Namen, die Rolle bleibt. Hing am
   // Spiel schon eine Rechnung, fragt das Blatt danach, wohin ihre Nummer
   // soll (rechnungBeimAbgeben in mitglieder.js).
-  function spielAbgeben(s) {
+  function spielAbgeben(s, vorher) {
     var kennung = kennungVon(s), d = new Date(s.beginn);
     var ich = (s.besetzung || []).filter(function (b) { return b.slug === profil.slug; })[0];
     if (!ich) return;
@@ -2649,22 +2648,23 @@
       if (rechts) { var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = rechts; z.appendChild(w); }
       return z;
     }
-    var leute = (daten.personen || []).filter(function (p) {
-      return p.slug !== profil.slug && !(s.besetzung || []).some(function (b) { return b.slug === p.slug; });
-    }).sort(function (a, b) { return lesbar(a.name).localeCompare(lesbar(b.name), "de"); });
-    // Wer am selben Tag schon pfeift, kann trotzdem - man will es aber wissen
-    var wahl = leute.map(function (p) {
-      var schon = (p.spiele || []).some(function (x) { return new Date(x.beginn).toDateString() === d.toDateString(); });
-      return zeile({ slug: p.slug, name: p.name }, lesbar(p.name), schon ? "pfeift an dem Tag" : "", p);
-    });
-    var fremd = zeile("_name", "Steht nicht in der Liste", ""); fremd._immer = true; wahl.push(fremd);
+    // Fassung 374: sortiert wie "Ersatz finden" - wer es schafft und nah
+    // wohnt, steht oben, wer zur selben Zeit pfeift, unten. Waehlen laesst
+    // sich trotzdem jeder.
+    function waehlen(o) {
+      var wahl = ersatzKandidaten(s, { slug: profil.slug }, o).map(function (r) {
+        return zeile({ slug: r.person.slug, name: r.person.name }, lesbar(r.person.name), ersatzKurz(r), r.person);
+      });
+      var fremd = zeile("_name", "Steht nicht in der Liste", ""); fremd._immer = true; wahl.push(fremd);
+      return nachfrage({ titel: "Wer übernimmt?", text: amStueck(s.paarung + " · " + datumKurz(d) + " " + uhr(d) + " Uhr"),
+        suche: "Name suchen", ja: false, wahl: wahl });
+    }
     // Die Rechnung schon jetzt nachsehen - bis zur Antwort ist sie da
     var plan = ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
       return st.eingerichtet && st.session && window.Mitglieder.rechnungBeimAbgeben ? window.Mitglieder.rechnungBeimAbgeben(kennung, s.beginn) : null;
     }).catch(function () { return null; });
     var neu = null;
-    nachfrage({ titel: "Wer übernimmt?", text: amStueck(s.paarung + " · " + datumKurz(d) + " " + uhr(d) + " Uhr"),
-      suche: "Name suchen", ja: false, wahl: wahl })
+    (vorher ? Promise.resolve(vorher) : ersatzDatenHolen(s.beginn).then(waehlen))
       .then(function (wer) {
         if (!wer || wer === true) return null;
         if (wer !== "_name") return wer;
@@ -2684,7 +2684,8 @@
       .then(function (ok) {
         if (!ok) return;
         var besetzung = (s.besetzung || []).map(function (b) {
-          return b.slug === profil.slug ? { slug: neu.slug, name: neu.name, rolle: b.rolle || "SR" }
+          // statt: fuer "Doch selbst pfeifen" (abgabeVonMir)
+          return b.slug === profil.slug ? { slug: neu.slug, name: neu.name, rolle: b.rolle || "SR", statt: { slug: profil.slug, name: b.name } }
                                         : { slug: b.slug || null, name: b.name, rolle: b.rolle || "SR" };
         });
         return window.Mitglieder.korrekturSpeichern(kennung, { besetzung: besetzung }).then(function (gut) {
@@ -2740,7 +2741,7 @@
     else if (p && p.art === "bezahlt") text += " Rechnung " + p.nummer + " ist schon bezahlt und bleibt, wie sie ist.";
     else if (p && p.art === "buendel") text += " Rechnung " + p.nummer + " hat noch weitere Spiele und bleibt, wie sie ist. Sieh sie dir unter Abrechnung an.";
     else if (p && p.art === "offen") text += " Rechnung " + p.nummer + " bleibt, wie sie ist.";
-    text += "\n\nZurück geht es auf der Spielseite unter „Korrigieren“ → „Wieder von esrw.de“.";
+    text += "\n\nSagt " + vorname(neu.name) + " doch ab: auf der Spielseite „Doch selbst pfeifen“.";
     var gruss = profil.name ? String(profil.name).split(",").reverse().join(" ").trim() : "";
     return Promise.resolve(window.Mitglieder.obmann ? window.Mitglieder.obmann() : null).catch(function () { return null; }).then(function (an) {
       var mail = document.createElement("a"); mail.className = "falt-kopf";
@@ -3405,6 +3406,12 @@
       h._tafel = E.tafel({ paarung: s.paarung, beginn: s.beginn, treffpunkt: s.treffpunkt });
       if (h._ab) h._tafel._abfahrt(h._ab);
       h.insertBefore(h._tafel, z); h.classList.add("mit-tafel");
+    });
+    // Kufenspuren (Extra, Fassung 374): je Spiel dieser Saison eine Spur
+    if (meinSpiel) mitExtra("kufen", function (E) {
+      if (h._kufen || !E.kufen) return;
+      h._kufen = E.kufen(saisonGepfiffen(p)); if (!h._kufen) return;
+      h.insertBefore(h._kufen, h.firstChild); h.classList.add("mit-kufen");
     });
     var ha = document.createElement("div"); ha.className = "halle"; ha.appendChild(ikone("i-pin"));
     ha.appendChild(document.createTextNode(amStueck((s.halle || "Halle unbekannt") + " · Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr"))); h.appendChild(ha);
@@ -4175,13 +4182,19 @@
     });
     inhalt.appendChild(suche);
 
-    var h1 = document.createElement("h4"); h1.textContent = "Könnten übernehmen"; inhalt.appendChild(h1);
-    if (!o.uebernehmen.length) inhalt.appendChild(leerZustand("Niemand im Datenfenster, der frei wäre."));
-    o.uebernehmen.slice(0, zeigen).forEach(function (k) { inhalt.appendChild(kandidatZeile(k, spiel, ich)); });
-    if (o.uebernehmen.length > zeigen) {
-      var mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "textknopf"; mehr.textContent = "alle " + o.uebernehmen.length + " anzeigen";
-      mehr.addEventListener("click", function () { o.uebernehmen.slice(zeigen).forEach(function (k) { inhalt.insertBefore(kandidatZeile(k, spiel, ich), mehr); }); mehr.remove(); });
-      inhalt.appendChild(mehr);
+    // Fassung 374: wer uebernehmen koennte, zeigt "Ersatz finden" - mit
+    // Fahrzeit und Wohnort statt nur mit dem Tag.
+    if (funktion("ersatz")) {
+      var verweis = document.createElement("p"); verweis.className = "meta tausch-verweis"; verweis.textContent = "Wer übernehmen könnte, zeigt die Karte „Ersatz finden“."; inhalt.appendChild(verweis);
+    } else {
+      var h1 = document.createElement("h4"); h1.textContent = "Könnten übernehmen"; inhalt.appendChild(h1);
+      if (!o.uebernehmen.length) inhalt.appendChild(leerZustand("Niemand im Datenfenster, der frei wäre."));
+      o.uebernehmen.slice(0, zeigen).forEach(function (k) { inhalt.appendChild(kandidatZeile(k, spiel, ich)); });
+      if (o.uebernehmen.length > zeigen) {
+        var mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "textknopf"; mehr.textContent = "alle " + o.uebernehmen.length + " anzeigen";
+        mehr.addEventListener("click", function () { o.uebernehmen.slice(zeigen).forEach(function (k) { inhalt.insertBefore(kandidatZeile(k, spiel, ich), mehr); }); mehr.remove(); });
+        inhalt.appendChild(mehr);
+      }
     }
     var h2 = document.createElement("h4"); h2.textContent = "Tausch am selben Tag"; inhalt.appendChild(h2);
     if (!o.tausch.length) inhalt.appendChild(leerZustand("Kein Kollege mit einem tauschbaren Spiel an diesem Tag."));
@@ -4194,6 +4207,234 @@
     var fuss = document.createElement("p"); fuss.className = "meta";
     fuss.textContent = "Vorschläge aus den Einteilungen der letzten 30 Tage und der kommenden Spiele, abzüglich Kollegen, die sich für den Tag abgemeldet haben. Urlaub und Lizenz kennt die Liste nicht, fragen musst du selbst.";
     inhalt.appendChild(fuss);
+  }
+
+  // ------------------------------------------------------- Ersatz finden
+  //
+  // Fassung 374: wer kann mein Spiel uebernehmen? Frei heisst: kein Spiel,
+  // das sich mit meinem ueberschneidet, und vom eigenen Spiel davor rechtzeitig
+  // hier bzw. nach meinem rechtzeitig beim naechsten. Die Fahrt zwischen zwei
+  // Hallen ist geschaetzt (Luftlinie mal 1,3 bei 70 km/h, dazu 15 Minuten
+  // fuers Umziehen) - fuer eine Liste aller Kollegen gibt es keine Routen,
+  // der OSRM-Server ist ein Gemeingut. Wer davor pfeift, faehrt ab der Halle
+  // los, alle anderen ab dem Wohnort, den sie selbst geteilt haben (v15).
+  function ersatzKm(a, b) { return kmZwischen(a, b) * 1.3; }
+  function ersatzFahrMin(a, b) { return Math.round(ersatzKm(a, b) / 70 * 60) + 15; }
+  function ersatzKmText(km) { return "ca. " + (km < 10 ? Math.max(1, Math.round(km)) : Math.round(km / 5) * 5) + " km"; }
+  // o: { hallen, wohnorte, sperren, dauer (Minuten ab Anstoss) }
+  function ersatzPruefen(spiel, p, o) {
+    o = o || {};
+    var hallen = o.hallen || {}, sperren = o.sperren || {}, dauer = (o.dauer || 150) * 60000;
+    var ziel = hallen[spiel.halle] || null, k = kennungVon(spiel), tag = new Date(spiel.beginn).toDateString();
+    var anstoss = new Date(spiel.beginn).getTime(), treff = new Date(spiel.treffpunkt || spiel.beginn).getTime(), ende = anstoss + dauer;
+    var amTag = (p.spiele || []).filter(function (x) { return kennungVon(x) !== k && new Date(x.beginn).toDateString() === tag; })
+      .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
+    var r = { person: p, moeglich: true, kurz: "", km: null, von: null, ort: "", naehe: null,
+              frei: !amTag.length, gern: sperren[p.slug] === "gern", unsicher: false, linie: false };
+    if (sperren[p.slug] === "nein") { r.moeglich = false; r.kurz = "abgemeldet"; return r; }
+    var davor = null;
+    for (var i = 0; i < amTag.length; i++) {
+      var x = amTag[i], xa = new Date(x.beginn).getTime(), xt = new Date(x.treffpunkt || x.beginn).getTime(), xh = hallen[x.halle] || null;
+      var fahrt = ziel && xh ? ersatzFahrMin(xh, ziel) : null;
+      // Ohne Lage einer der Hallen: eine Stunde Luft, und es steht dabei
+      if (fahrt === null) r.unsicher = true;
+      var luft = (fahrt === null ? 60 : fahrt) * 60000;
+      var passt = xa <= anstoss ? xa + dauer + luft <= treff : ende + luft <= xt;
+      if (!passt) { r.moeglich = false; r.kurz = "pfeift " + uhr(new Date(xa)); return r; }
+      if (xa <= anstoss) davor = x;
+    }
+    var w = (o.wohnorte || {})[p.slug];
+    if (davor) { r.von = "halle"; r.ort = davor.halle || ""; if (ziel && hallen[davor.halle]) r.km = ersatzKm(hallen[davor.halle], ziel); }
+    else if (w && ziel) { r.von = "wohnort"; r.ort = w.ort || ""; r.km = ersatzKm([w.lat, w.lon], ziel); }
+    // Ohne geteilten Wohnort nur ein Anhalt: die naechste Halle aus den
+    // eigenen Spielen im Datenfenster (die stehen fuer alle in den Daten)
+    if (r.km === null && ziel) (p.spiele || []).forEach(function (x) {
+      var h = hallen[x.halle]; if (!h) return;
+      var d = ersatzKm(h, ziel); if (r.naehe === null || d < r.naehe) r.naehe = d;
+    });
+    if (spiel.rolle === "HSR") {
+      var rollen = (p.spiele || []).map(function (x) { return x.rolle; }).filter(Boolean);
+      r.linie = rollen.length >= 2 && rollen.every(function (x) { return x === "LSR"; });
+    }
+    return r;
+  }
+  // Wer es schafft vor wem nicht; mit Entfernung vor ohne, die naechsten zuerst
+  function ersatzFolge(a, b) {
+    if (a.moeglich !== b.moeglich) return a.moeglich ? -1 : 1;
+    if ((a.km === null) !== (b.km === null)) return a.km === null ? 1 : -1;
+    if (a.km !== null && Math.abs(a.km - b.km) >= 0.5) return a.km - b.km;
+    if (a.gern !== b.gern) return a.gern ? -1 : 1;
+    var na = a.naehe === null ? 9999 : a.naehe, nb = b.naehe === null ? 9999 : b.naehe;
+    if (Math.abs(na - nb) >= 0.5) return na - nb;
+    return lesbarName(a.person.name).localeCompare(lesbarName(b.person.name), "de");
+  }
+  // Rechts in der Auswahl "Wer uebernimmt?" - kurz
+  function ersatzKurz(r) {
+    if (!r.moeglich) return r.kurz;
+    if (r.km !== null) return ersatzKmText(r.km);
+    return r.frei ? "frei" : "passt";
+  }
+  // Die Zeile unter dem Namen in "Ersatz finden"
+  function ersatzInfo(r) {
+    var t = [];
+    if (r.von === "halle") t.push("pfeift vorher in " + (r.ort || "einer anderen Halle") + (r.km !== null ? " · " + ersatzKmText(r.km) : ""));
+    else if (r.von === "wohnort") t.push((r.ort ? r.ort + " · " : "") + ersatzKmText(r.km));
+    else t.push("Wohnort nicht geteilt" + (r.naehe !== null ? " · pfeift sonst ab " + ersatzKmText(r.naehe) + " von hier" : ""));
+    if (r.gern) t.push("hat sich freigemeldet");
+    if (!r.frei && r.von !== "halle") t.push("pfeift an dem Tag später");
+    if (r.unsicher) t.push("Fahrzeit unbekannt");
+    if (r.linie) t.push("zuletzt nur Linie");
+    return t.join(" · ");
+  }
+  function lesbarName(name) { return String(name || "").split(",").reverse().join(" ").trim(); }
+  function ersatzOptionen(o) {
+    return { hallen: daten.hallen || {}, wohnorte: (o && o.wohnorte) || {}, sperren: (o && o.sperren) || {}, dauer: daten.spieldauer_minuten || 150 };
+  }
+  // Wohnorte, Nummern und Sperrtage aus dem Mitgliederbereich. Scheitert es,
+  // geht es ohne: dann ohne Entfernung und Nummern, aber nicht gar nicht.
+  function ersatzDatenHolen(beginn) {
+    return ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+      .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.ersatzDaten ? window.Mitglieder.ersatzDaten(beginn) : null; })
+      .catch(function () { return null; });
+  }
+  // Die Spielseite zeigt das Spiel aus daten.spiele: dort steht keine
+  // eigene Rolle, und in manchen Daten das Gespann nur unter "gespann".
+  function ersatzRolle(s, slug) {
+    var b = (s.besetzung || []).concat(s.gespann || []).filter(function (x) { return x.slug === slug; })[0];
+    return s.rolle || (b && b.rolle) || "SR";
+  }
+  function ersatzKandidaten(s, ich, o) {
+    var opt = ersatzOptionen(o), gespann = (s.besetzung || []).concat(s.gespann || []);
+    var sp = Object.assign({}, s, { rolle: ersatzRolle(s, ich.slug) });
+    return (daten.personen || []).filter(function (p) {
+      return p.slug && p.slug !== ich.slug && !gespann.some(function (b) { return b.slug === p.slug; });
+    }).map(function (p) { return ersatzPruefen(sp, p, opt); }).sort(ersatzFolge);
+  }
+  function ersatzKarte(k, s, ich) {
+    var satz = document.createElement("p"); satz.className = "meta";
+    satz.textContent = "Wer an dem Tag frei ist und es zeitlich schafft, nach Entfernung zur Halle.";
+    k.appendChild(satz);
+    var knopf = document.createElement("button"); knopf.type = "button"; knopf.className = "anfrage zweit ersatz-start";
+    knopf.appendChild(ikone("i-users")); knopf.appendChild(document.createTextNode("Freie Kollegen zeigen"));
+    var liste = document.createElement("div");
+    knopf.addEventListener("click", function () {
+      knopf.disabled = true; knopf.lastChild.textContent = "Suche …";
+      ersatzDatenHolen(s.beginn).then(function (o) { knopf.remove(); ersatzRendern(liste, s, ich, o); });
+    });
+    k.appendChild(knopf); k.appendChild(liste);
+  }
+  function ersatzRendern(ziel, s, ich, o) {
+    var alle = ersatzKandidaten(s, ich, o), gut = alle.filter(function (r) { return r.moeglich; });
+    var mitOrt = Object.keys((o && o.wohnorte) || {}).filter(function (slug) { return slug !== ich.slug; }).length;
+    ziel.innerHTML = "";
+    if (!o) { var ohne = document.createElement("p"); ohne.className = "hinweis"; ohne.textContent = "Wohnorte und Nummern ließen sich nicht laden, die Liste ist ohne Entfernung."; ziel.appendChild(ohne); }
+    if (!gut.length) ziel.appendChild(leerZustand("Niemand in den Einteilungen, der an dem Tag frei wäre und es schafft."));
+    else {
+      var gruppe = document.createElement("div"); gruppe.className = "falt-gruppe ersatz-liste"; ziel.appendChild(gruppe);
+      var zeigen = 8;
+      gut.slice(0, zeigen).forEach(function (r) { gruppe.appendChild(ersatzZeile(r, s, ich, o)); });
+      if (gut.length > zeigen) {
+        var mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "textknopf liste-mehr"; mehr.textContent = "Alle " + gut.length + " zeigen";
+        mehr.addEventListener("click", function () { gut.slice(zeigen).forEach(function (r) { gruppe.appendChild(ersatzZeile(r, s, ich, o)); }); mehr.remove(); });
+        ziel.appendChild(mehr);
+      }
+    }
+    var gr = document.createElement("button"); gr.type = "button"; gr.className = "anfrage zweit gruppe-anfrage";
+    gr.appendChild(ikone("i-teilen")); gr.appendChild(document.createTextNode("In der Gruppe fragen"));
+    gr.addEventListener("click", function () {
+      var d = new Date(s.beginn);
+      anfragen("Hallo zusammen, ich suche Ersatz für " + datumKurz(d) + " " + uhr(d) + " Uhr: " + (s.liga ? s.liga + " " : "") + s.paarung +
+        (s.halle ? " in " + s.halle : "") + " (" + ersatzRolle(s, ich.slug) + ", Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr). Wer kann? Danke, " + vorname(ich.name));
+    });
+    ziel.appendChild(gr);
+    var fuss = document.createElement("p"); fuss.className = "meta ersatz-fuss";
+    var weg = alle.length - gut.length;
+    fuss.textContent = (weg === 1 ? "Einer fehlt in der Liste: pfeift zur selben Zeit, schafft es nicht rechtzeitig oder hat sich abgemeldet. "
+      : weg ? weg + " fehlen in der Liste: pfeifen zur selben Zeit, schaffen es nicht rechtzeitig oder haben sich abgemeldet. " : "")
+      + "Die Entfernung kennt die App nur von Kollegen, die ihren Wohnort teilen (" + mitOrt + " von " + alle.length + "), sonst ab der Halle davor. Fahrzeiten sind geschätzt. Ob jemand die Liga pfeifen darf, weiß sie nicht; eingetragen wird auf esrw.de.";
+    ziel.appendChild(fuss);
+    if (o && !o.eigenerOrt) {
+      var mo = document.createElement("a"); mo.className = "textknopf"; mo.href = "#mitglieder/profil"; mo.textContent = "Eigenen Wohnort teilen";
+      ziel.appendChild(mo);
+    }
+  }
+  function ersatzZeile(r, s, ich, o) {
+    var p = r.person, z = document.createElement("div"); z.className = "ersatz-zeile" + (r.gern ? " gern" : "");
+    var av = document.createElement("i"); av.className = "avatar"; av.textContent = initialen(p.name || p.slug);
+    av.style.backgroundColor = farbeFuer(p.slug); av.setAttribute("data-slug", p.slug); bildAnwenden(av, p.slug); z.appendChild(av);
+    var mitte = document.createElement("div"); mitte.className = "ersatz-mitte";
+    var b = document.createElement("b"); b.textContent = lesbarName(p.name); mitte.appendChild(b);
+    var info = document.createElement("small"); info.textContent = amStueck(ersatzInfo(r)); mitte.appendChild(info);
+    var kn = document.createElement("div"); kn.className = "ersatz-knoepfe";
+    var nr = o && o.nummern && o.nummern[p.slug], text = anfrageText(s, ich, p);
+    if (nr) {
+      var tel = document.createElement("a"); tel.href = nr.tel; tel.appendChild(ikone("i-telefon")); tel.appendChild(document.createTextNode("Anrufen")); kn.appendChild(tel);
+      var wa = document.createElement("a"); wa.href = nr.wa + "?text=" + encodeURIComponent(text); wa.target = "_blank"; wa.rel = "noopener";
+      wa.appendChild(ikone("i-chat")); wa.appendChild(document.createTextNode("WhatsApp")); kn.appendChild(wa);
+    } else {
+      var sch = document.createElement("button"); sch.type = "button"; sch.appendChild(ikone("i-teilen")); sch.appendChild(document.createTextNode("Schreiben"));
+      sch.title = "Keine Nummer freigegeben: Anfrage teilen";
+      sch.addEventListener("click", function () { anfragen(text); }); kn.appendChild(sch);
+    }
+    if (o && o.darf) {
+      var ue = document.createElement("button"); ue.type = "button"; ue.appendChild(ikone("i-swap")); ue.appendChild(document.createTextNode("Übernimmt"));
+      ue.title = "Das Spiel an " + vorname(p.name) + " abgeben";
+      ue.addEventListener("click", function () { spielAbgeben(s, { slug: p.slug, name: p.name }); }); kn.appendChild(ue);
+    }
+    z.appendChild(mitte); z.appendChild(kn);
+    return z;
+  }
+
+  // Fassung 374: selbst abgegeben, und der Kollege sagt doch ab. Beim
+  // Abgeben merkt sich die neue Zeile im Gespann, fuer wen sie steht
+  // (statt) - nach dem naechsten Lauf kennen die Daten nur noch das neue
+  // Gespann. Zurueck heisst: dieselbe Korrektur mit dem alten Namen. Sagt
+  // esrw.de danach dasselbe, loest der Lauf sie auf (besetzung_korrigieren).
+  function abgabeVonMir(s) {
+    var k = korrekturen[kennungVon(s)];
+    if (!k || !k.besetzung || !profil || !profil.slug) return null;
+    for (var i = 0; i < k.besetzung.length; i++) {
+      var b = k.besetzung[i];
+      if (b && b.statt && b.statt.slug === profil.slug) return { korrektur: k, an: b, index: i };
+    }
+    return null;
+  }
+  function abgabeKarte(k, s, ab) {
+    var t = document.createElement("p"); t.textContent = "Du hast das Spiel an " + lesbarName(ab.an.name) + " abgegeben.";
+    k.appendChild(t);
+    var zk = document.createElement("button"); zk.type = "button"; zk.className = "anfrage zweit versteckt";
+    zk.appendChild(ikone("i-swap")); zk.appendChild(document.createTextNode("Doch selbst pfeifen"));
+    zk.addEventListener("click", function () { abgabeZuruecknehmen(s, ab); });
+    k.appendChild(zk);
+    ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+      .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.darfKorrigieren ? window.Mitglieder.darfKorrigieren() : false; })
+      .then(function (ja) { if (ja) zk.classList.remove("versteckt"); }).catch(function () {});
+  }
+  function abgabeZuruecknehmen(s, ab) {
+    var kennung = kennungVon(s), statt = ab.an.statt, vn = vorname(ab.an.name);
+    nachfrage({ titel: "Doch selbst pfeifen?",
+      text: "Du pfeifst wieder als " + (ab.an.rolle || "SR") + ", bei " + vn + " verschwindet das Spiel. Sag " + vn + " Bescheid.",
+      ja: "Selbst pfeifen" })
+      .then(function (ok) {
+        if (!ok) return;
+        var besetzung = (ab.korrektur.besetzung || []).map(function (b, i) {
+          return i === ab.index ? { slug: statt.slug || null, name: statt.name, rolle: b.rolle || "SR" }
+                                : { slug: b.slug || null, name: b.name, rolle: b.rolle || "SR" };
+        });
+        return window.Mitglieder.korrekturSpeichern(kennung, { besetzung: besetzung }).then(function (gut) {
+          if (!gut) { toast("Ging nicht. Bitte mit Netz noch einmal versuchen.", "warn"); return; }
+          return korrekturenLaden(false)
+            .then(function () { return window.Mitglieder.rechnungZurueck ? window.Mitglieder.rechnungZurueck(kennung) : null; })
+            .then(function (rg) {
+              if (el("spiel")._kennung === kennung && location.hash.indexOf("#spiel/") === 0) zeigeSpiel(kennung);
+              var text = "Das Spiel steht wieder bei dir."
+                + (rg && rg.art === "zurueck" ? " Rechnung " + rg.nummer + " gehört wieder zu diesem Spiel." : "")
+                + (rg && rg.art === "entfallen" ? " Rechnung " + rg.nummer + " steht auf „entfällt“. Gilt sie wieder, öffne sie unter Abrechnung." : "")
+                + "\n\nSag auch dem Obmann Bescheid. Sobald esrw.de wieder dasselbe zeigt, gilt esrw.de wie vorher.";
+              return nachfrage({ titel: "Wieder deins ✓", text: text, ja: false, nein: "Fertig" });
+            });
+        });
+      });
   }
 
   // ----------------------------------------------------------- Spielplan
@@ -4743,8 +4984,10 @@
     // In der Kopfzeile schob die Pille bei 375 px die Liga ueber den Rand;
     // hinter der Paarung darf sie umbrechen
     var ap = abstandPille(s, beginn, mitDatum); if (ap) { paarung.appendChild(document.createTextNode(" ")); paarung.appendChild(ap); }
-    var wo = document.createElement("span"); wo.appendChild(hallenLink(s.halle));
-    wo.appendChild(document.createTextNode(amStueck(" · Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr" + (s.system >= 3 ? " · " + s.system + "er-System" : ""))));
+    // Fassung 374: wie auf Start - die ganze Karte fuehrt zum Spiel, die Halle
+    // ist kein eigener Link mehr, der die Tipps abfaengt.
+    var wo = document.createElement("span");
+    wo.textContent = amStueck((s.halle || "Halle unbekannt") + " · Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr" + (s.system >= 3 ? " · " + s.system + "er-System" : ""));
     d.appendChild(mitIkone("i-pin", wo));
     var chips = document.createElement("div"); chips.className = "chips"; besetzungOder(s, chips); d.appendChild(chips);
     d.classList.add("tippbar");
@@ -4775,10 +5018,14 @@
     var zr = zeitraum(beginn)[0];
     if (zr !== "heute" && zr !== "morgen") klein.appendChild(document.createTextNode(datumKurz(beginn) + " · "));
     var ap = abstandPille(s, beginn, true); if (ap) { klein.appendChild(ap); klein.appendChild(document.createTextNode(" · ")); }
-    klein.appendChild(hallenLink(s.halle));
+    klein.appendChild(document.createTextNode(s.halle || "Halle unbekannt"));
     mitte.appendChild(titel); mitte.appendChild(klein);
     var wer = document.createElement("span"); wer.className = "zeile-wer"; besetzungOder(s, wer);
     z.appendChild(zeit); z.appendChild(mitte); z.appendChild(wer);
+    // Bis Fassung 373 war in Liste und Woche nur die Halle antippbar - das
+    // Spiel selbst liess sich von hier gar nicht oeffnen.
+    z.classList.add("tippbar");
+    z.addEventListener("click", function (ev) { if (ev.target.closest("a, button")) return; location.hash = "spiel/" + encodeURIComponent(kennungVon(s)); });
     return z;
   }
 
@@ -10854,8 +11101,16 @@
     ["bogen", "Spielbogen", "Dein Saison-Rückblick ist ein ausgefüllter Spielberichtsbogen, mit Ergebnis je Drittel, Aufstellung und Strafen", "statistik", "unter Mehr → Statistik → Saison-Rückblick"],
     ["karte", "Sammelkarte", "Du als Eishockeykarte: vorn dein Bild auf dem gestreiften Trikot, hinten deine Zahlen Saison für Saison, antippen dreht sie um", "statistik", "unter Mehr → Statistik"],
     // Der sechste Wert: nur fuer Admins, die anderen haben die Seite nicht
-    ["geschrieben", "„Angeschrieben am …“", "„Wer fehlt noch?“ merkt sich, wem du wann geschrieben hast, und stellt die anderen nach oben", null, "unter Admin → Wer fehlt noch?", true]
+    ["geschrieben", "„Angeschrieben am …“", "„Wer fehlt noch?“ merkt sich, wem du wann geschrieben hast, und stellt die anderen nach oben", null, "unter Admin → Wer fehlt noch?", true],
+    ["kufen", "Kufenspuren", "Jedes Spiel dieser Saison zieht eine Kufenspur über die Karte deines nächsten Spiels auf Start", null, "auf Start"]
   ];
+  // Spiele dieser Saison fuer die Kufenspuren: aus der Statistik, sonst
+  // aus dem Datenfenster (dann nur die letzten 30 Tage)
+  function saisonGepfiffen(p) {
+    var n = (saisonDetail(statistikVon(p)).monate || []).reduce(function (a, b) { return a + (b || 0); }, 0);
+    if (n) return n;
+    return (p.spiele || []).filter(function (x) { return x.vergangen && (!x.saison || !daten.saison || x.saison === daten.saison); }).length;
+  }
   // Welche Extras eigene Zeichnungen aus extras.js brauchen
   var EXTRAS_OHNE_DATEI = ["tickets", "geschrieben"];
   function extraAn(k) { return lesen("extra-" + k) === "1"; }
@@ -12759,6 +13014,7 @@
       istVerlegung: istVerlegung, letzteVerlegung: letzteVerlegung, gesehenStand: gesehenStand,
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
+      ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,

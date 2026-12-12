@@ -669,6 +669,18 @@ def test_abgeben_aenderungen():
             E.verarbeite_aenderungen([], state2, stand, set())
             e2 = (E.lade("aenderungen.json", {}).get("personen", {}).get("rest", {}).get("details", {}).get("entfallen") or [{}])[0]
             pruefe(e2.get("text") and not e2.get("weiter"), "ganz verschwunden: weiter abgesetzt", e2)
+            # Fassung 374: "Doch selbst pfeifen" - die Korrektur stammt wieder
+            # vom Abgebenden. Er bekommt keinen Push, wer uebernommen hatte, schon.
+            import push_senden as P
+            zurueck = [{"slug": "ich", "name": "Ich", "termine": [termin("ich", "SR", [{"rolle": "SR", "name": "Kollege, Rest"}], dict(leer))]},
+                       {"slug": "rest", "name": "Rest", "termine": [termin("rest", "SR", [{"rolle": "SR", "name": "Ich, Selbst"}], dict(leer))]}]
+            E.verarbeite_aenderungen(zurueck, state2, stand, set(), {"k1": "ich"})
+            push4 = E.lade("aenderungen.json", {}).get("personen", {})
+            d4 = (push4.get("ich", {}).get("details", {}).get("neu") or [{}])[0]
+            pruefe(d4.get("selbst"), "zurueckgeholt: als selbst markiert", push4.get("ich"))
+            pruefe(P.aenderungs_nachricht("ich", push4.get("ich", {})) is None, "zurueckgeholt: kein Push an sich selbst", push4.get("ich"))
+            n4 = P.aenderungs_nachricht("neu", push4.get("neu", {})) or {}
+            pruefe(n4.get("titel") == "Nicht mehr eingeteilt", "wer uebernommen hatte: nicht mehr eingeteilt", n4)
         finally:
             E.BASIS = alt_basis
 
@@ -897,6 +909,20 @@ def test_besetzung_korrektur():
     spiel3 = {"start": beginn, "begegnung": spiel["begegnung"], "besetzung": {"HSR": [], "(L)SR": []}}
     E.besetzung_korrigieren([spiel3], korr3, venues)
     pruefe(E.rollen_fuer(spiel3["besetzung"])[0] == ("Chef, Carla", "HSR"), "HSR bleibt HSR", str(E.rollen_fuer(spiel3["besetzung"])))
+    # Fassung 374: meldet esrw.de dasselbe Gespann, ist die Korrektur erledigt
+    gleich = {kennung: {"kennung": kennung, "besetzung": [{"name": "Alt, Anton", "rolle": "SR", "statt": {"slug": "x"}},
+                                                          {"name": "Alt, Berta", "rolle": "SR"}]}}
+    spiel4 = {"start": beginn, "begegnung": spiel["begegnung"], "besetzung": {"(L)SR": ["Alt, Anton", "Alt, Berta"]}}
+    erl = []
+    E.besetzung_korrigieren([spiel4], gleich, venues, None, erl)
+    pruefe(erl == [kennung], "gleiches Gespann wie esrw.de: Korrektur erledigt", str(erl))
+    erl2 = []
+    E.besetzung_korrigieren([dict(spiel4, besetzung={"HSR": [], "(L)SR": ["Alt, Anton", "Ganz, Anders"]})], gleich, venues, None, erl2)
+    pruefe(erl2 == [], "anderes Gespann auf esrw.de: Korrektur bleibt", str(erl2))
+    erl3 = []
+    mit_halle = {kennung: dict(gleich[kennung], halle="Andere Halle")}
+    E.besetzung_korrigieren([dict(spiel4)], mit_halle, venues, None, erl3)
+    pruefe(erl3 == [], "Korrektur mit Halle: bleibt, auch bei gleichem Gespann", str(erl3))
 
 
 def test_csp():

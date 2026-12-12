@@ -2469,10 +2469,26 @@ def historie_umbesetzen(historie, korrekturen):
     return geaendert
 
 
-def besetzung_korrigieren(spiele, korrekturen, venues, kennungen=None):
+def _besetzung_gleich(a, b):
+    """Zwei Besetzungen in der Form von esrw.de; eine fehlende Spalte
+    ist eine leere."""
+    def form(x):
+        x = x or {}
+        return (list(x.get("HSR") or []), list(x.get("(L)SR") or []))
+    return form(a) == form(b)
+
+
+def besetzung_korrigieren(spiele, korrekturen, venues, kennungen=None, erledigt=None):
     """Der Betreiber kann das Gespann in der App aendern. Diese Aenderung
     gewinnt gegen esrw.de - in den Feeds, im Push, im Archiv und in der
-    Statistik. Sie bleibt, bis er sie auf der Spielseite wieder freigibt.
+    Statistik. Sie bleibt, bis er sie auf der Spielseite wieder freigibt
+    oder esrw.de dasselbe meldet.
+
+    erledigt (Liste, Fassung 374): sammelt die Kennungen der Korrekturen,
+    die nur das Gespann setzen und genau das sagen, was esrw.de ohnehin
+    meldet. Die braucht niemand mehr - blieben sie stehen, gewaennen sie
+    gegen jede spaetere Aenderung auf esrw.de. So loest sich auch
+    "Doch selbst pfeifen" auf, sobald der Lauf es gesehen hat.
 
     Wird hier gemacht und nicht erst in sammle_personen, damit auch das
     Archiv (historie.json) das richtige Gespann bekommt."""
@@ -2495,6 +2511,9 @@ def besetzung_korrigieren(spiele, korrekturen, venues, kennungen=None):
         form = _besetzung_form(neu)
         if not form:
             continue
+        if erledigt is not None and k.get("kennung") and not _korrektur_kern(k) \
+                and _besetzung_gleich(form, s.get("besetzung")):
+            erledigt.append(k["kennung"])
         s["besetzung"] = form
         geaendert += 1
     return geaendert
@@ -2993,7 +3012,10 @@ def verarbeite_aenderungen(personen, alt, stand, eigene_slugs, abgegeben=None):
                           for e in alle_entfallen.get(slug, [])],
             # Strukturiert fuers Protokoll: Kennung und was genau sich geaendert hat
             "details": {
-                "neu": [{"kennung": t.get("id"), "text": "%s Uhr – %s" % (kurz_datum(t["anstoss"]), t["titel"]), "halle": t.get("halle_name") or ""} for t in alle_neu.get(slug, [])],
+                # selbst (Fassung 374): wer sich mit "Doch selbst pfeifen"
+                # wieder eintraegt, braucht dazu keinen Push.
+                "neu": [{"kennung": t.get("id"), "text": "%s Uhr – %s" % (kurz_datum(t["anstoss"]), t["titel"]), "halle": t.get("halle_name") or "",
+                         "selbst": abgegeben.get(t.get("id")) == slug} for t in alle_neu.get(slug, [])],
                 "geaendert": [{"kennung": t.get("id"), "text": "%s Uhr – %s" % (kurz_datum(t["anstoss"]), t["titel"]), "was": t.get("aenderung", ""),
                                "felder": t.get("aenderung_details") or [], "korrektur": bool(_korrektur_kern(t.get("korrektur")))} for t in alle_geaendert.get(slug, [])],
                 "entfallen": [{"kennung": e.get("id") or (e.get("beginn", "") + "|" + _ohne_rolle(e.get("titel", "")).split(" · ", 1)[-1]), "text": "%s Uhr – %s" % (kurz_datum(datetime.fromisoformat(e["beginn"])), e.get("titel", "")), "halle": (e.get("ort") or "").split(",")[0],
@@ -3126,7 +3148,8 @@ def main():
     if kennungen:
         for nr, a, b in spiel_nr_doppelt(kennungen["bekannt"].values()):
             print("  ! Spiel-ID %s doppelt: %s / %s" % (nr, a, b), file=sys.stderr)
-    umbesetzt = besetzung_korrigieren(spiele, korrekturen, venues, kennungen)
+    korrektur_erledigt = []
+    umbesetzt = besetzung_korrigieren(spiele, korrekturen, venues, kennungen, korrektur_erledigt)
     if umbesetzt:
         print("%d Spiel(e) mit Gespann vom Betreiber." % umbesetzt)
     personen, uebersicht = sammle_personen(spiele, cfg, venues, stand, bevorzugt, gebuehren, korrekturen, hallen_hinweise, kennungen)
@@ -3254,6 +3277,16 @@ def main():
         # versucht. Die Kennungen dieses Laufs stimmen trotzdem, sie kamen
         # aus derselben Historie.
         print("  ! Kennungen nicht festgehalten: %s" % str(e)[:120], file=sys.stderr)
+
+    # Gespann-Korrekturen, die esrw.de eingeholt hat (besetzung_korrigieren).
+    # Erst hinter --dry; scheitert es, bleibt die Korrektur einfach stehen.
+    import urllib.parse
+    for k in korrektur_erledigt:
+        try:
+            if tabelle_loeschen("spiel_korrekturen?kennung=eq." + urllib.parse.quote(str(k), safe="")):
+                print("Gespann-Korrektur erledigt, esrw.de meldet dasselbe: %s" % k[:60])
+        except Exception as e:
+            print("  ! Korrektur nicht aufgeloest: %s" % str(e)[:120], file=sys.stderr)
 
     ziel = os.path.join(BASIS, cfg["ausgabe_verzeichnis"])
     feeds = os.path.join(ziel, "feeds")

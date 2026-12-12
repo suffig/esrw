@@ -1,6 +1,7 @@
 /* Extras (seit Fassung 356): Anzeigetafel, Eismaschine und Handzeichen,
  * seit 357 dazu Torlampe und Stempelheft, seit 358 Kabinentuer und
- * Strichliste, seit 364 Spielbogen, seit 365 Sammelkarte.
+ * Strichliste, seit 364 Spielbogen, seit 365 Sammelkarte, seit 374
+ * Kufenspuren.
  *
  * Alle sind von Haus aus aus und einzeln unter Einstellungen ->
  * Extras einzuschalten. Diese Datei holt app.js erst, wenn eines davon an
@@ -1016,7 +1017,30 @@
     } };
   }
 
-  window.Extras = { tafel: tafel, eis: eis, zeichenBild: zeichenBild, zeichenFuer: zeichenFuer, lampe: lampe,
+  // ------------------------------------------------------- Kufenspuren
+  //
+  // Je Spiel der Saison eine Spur ueber die grosse Karte auf Start. Die
+  // Lage haengt nur an der Nummer des Spiels: die Spuren von gestern liegen
+  // morgen wieder dort, und mit jedem Spiel kommt eine dazu. Ab 80 wird es
+  // nicht dichter, sonst waere die Karte im Maerz nur noch weiss.
+  function kufen(n) {
+    n = Math.min(Math.max(0, Math.floor(n || 0)), 80);
+    if (!n) return null;
+    function z(x) { return Math.round(x * 10) / 10; }
+    var svg = s("svg", { "class": "kufen", "aria-hidden": "true", viewBox: "0 0 400 240", preserveAspectRatio: "none", focusable: "false" });
+    for (var i = 1; i <= n; i++) {
+      var links = krumm(i + 0.5) > 0, x0 = links ? -10 : 410, x1 = links ? 410 : -10, dx = x1 - x0;
+      var y0 = 120 + krumm(i) * 135, y1 = 120 + krumm(i + 0.37) * 135;
+      var c1 = 120 + krumm(i + 0.71) * 210, c2 = 120 + krumm(i + 0.13) * 210;
+      svg.appendChild(s("path", { "class": "kufe", "vector-effect": "non-scaling-stroke",
+        d: "M" + x0 + " " + z(y0) + " C" + z(x0 + dx * 0.33) + " " + z(c1) + " " + z(x0 + dx * 0.66) + " " + z(c2) + " " + x1 + " " + z(y1),
+        "stroke-opacity": (0.07 + (krumm(i + 0.9) + 1) * 0.035).toFixed(3),
+        "stroke-width": (0.9 + (krumm(i + 0.21) + 1) * 0.35).toFixed(2) }));
+    }
+    return svg;
+  }
+
+  window.Extras = { tafel: tafel, kufen: kufen, eis: eis, zeichenBild: zeichenBild, zeichenFuer: zeichenFuer, lampe: lampe,
                     stempelListe: stempelListe, stempelheft: stempelheft, tuer: tuer, strichMonate: strichMonate, strichliste: strichliste,
                     bogenDaten: bogenDaten, spielbogen: spielbogen, kartenDaten: kartenDaten, sammelkarte: sammelkarte,
                     pruefstand: { tafelStand: tafelStand, zeichenFuer: zeichenFuer, stempelListe: stempelListe, stempelOrt: stempelOrt,

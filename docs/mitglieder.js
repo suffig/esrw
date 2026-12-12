@@ -1766,7 +1766,7 @@ window.Mitglieder = (function () {
       weiteres.appendChild(sichtbarZeile);
     }
     teilenZeile = faltZeile(null, "Fahrgemeinschaft", "", mitSpeichern([
-      h("label", { class: "mg-check" }, [teilen, " Wohnort für Fahrgemeinschaften teilen. Kollegen sehen nur den Ort und die Lage auf etwa einen Kilometer, keine Adresse. Dann schlägt „Zusammen fahren“ vor, wer auf dem Weg liegt."])]));
+      h("label", { class: "mg-check" }, [teilen, " Wohnort teilen. Kollegen sehen nur den Ort und die Lage auf etwa einen Kilometer, keine Adresse. Dann schlägt „Zusammen fahren“ vor, wer auf dem Weg liegt, und wer Ersatz sucht, sieht, wie weit du von der Halle wohnst."])]));
     weiteres.appendChild(teilenZeile);
     kmZeile = faltZeile(null, "Kilometer", "", mitSpeichern([
       h("label", { text: "Modell" }), modell,
@@ -4350,6 +4350,40 @@ window.Mitglieder = (function () {
           return rechnungUmschreiben(rg, weiter).then(function (e) { if (e) plan.anschrift = e.anschrift; return !!e; });
         };
         return plan;
+      }).catch(function () { return null; });
+  }
+  // Fassung 374: "Doch selbst pfeifen" (app.js). Die beim Abgeben auf das
+  // naechste Spiel umgeschriebene Rechnung kehrt zurueck, solange sie
+  // niemand bezahlt hat und kein weiteres Spiel dazugekommen ist. Eine
+  // entfallene oeffnet die App nicht von selbst: ob das PDF schon beim
+  // Verein liegt, weiss nur, wer es geschrieben hat.
+  function rechnungZurueck(kennung) {
+    if (!session || !fn("abrechnung")) return Promise.resolve(null);
+    return ladeProfil().then(function () { return ladeEinsaetze(); })
+      .then(function () { return Promise.all([rechnungenLaden(), vereinAdressenLaden()]); })
+      .then(function () {
+        var echt = echteKennung(kennung);
+        function hier(k) { return k === kennung || echteKennung(k) === echt; }
+        if (rechnungZu(kennung) || rechnungFuerSpiel({ kennung: echt })) return null;
+        var weg = (rechnungListe || []).filter(function (rg) {
+          return rechnungEntfallen(rg) && (rg.kennungen || []).some(hier);
+        })[0];
+        if (weg) return { art: "entfallen", nummer: weg.nummer };
+        var rg = (rechnungListe || []).filter(function (x) {
+          var u = x.felder && x.felder.umgeschrieben;
+          return u && u.von && hier(u.von) && rechnungOffen(x) && (x.kennungen || []).length === 1;
+        })[0];
+        var sp = rg && rechnungSpiele().filter(function (x) { return hier(x.kennung); })[0];
+        if (!rg || !sp) return null;
+        return rechnungUmschreiben(rg, sp).then(function (e) {
+          if (!e) return null;
+          // Zurueck an seinem Spiel ist sie nicht mehr umgeschrieben
+          var felder = Object.assign({}, rg.felder); delete felder.umgeschrieben;
+          return speichern(sb.from("rechnungen").update({ felder: felder }).eq("id", rg.id)).then(function (r) {
+            if (!(r && r.error)) rg.felder = felder;
+            return { art: "zurueck", nummer: rg.nummer };
+          });
+        });
       }).catch(function () { return null; });
   }
   // Dieselbe Zeile, ein anderes Spiel: Felder wie im Rechnungslauf
@@ -10289,6 +10323,53 @@ window.Mitglieder = (function () {
     return k || null;
   }
 
+  function kontakteLaden() {
+    return sb.from("kontakte").select("*").then(function (r) {
+      if (r.error) return;
+      cache.kontakte = {}; (r.data || []).forEach(function (z) { cache.kontakte[z.slug] = z; }); cache.geladen.kontakte = 1;
+    });
+  }
+  function wohnorteLaden() {
+    return sb.from("wohnorte").select("slug,ort,lat,lon").then(function (r) {
+      if (r.error) return;
+      cache.wohnorte = {}; (r.data || []).forEach(function (z) { cache.wohnorte[z.slug] = z; }); cache.geladen.wohnorte = 1;
+    }).catch(function () {});
+  }
+  function telefonLaden() {
+    return sb.from("telefonliste").select("slug,name,telefon").then(function (r) {
+      if (r.error) return;
+      cache.telefon = {}; (r.data || []).forEach(function (z) { cache.telefon[z.slug] = { slug: z.slug, telefon: z.telefon, hinweis: "Telefonliste" }; }); cache.geladen.telefon = 1;
+    }).catch(function () {});
+  }
+  // Fassung 374: fuer "Ersatz finden" (app.js). Wohnort und Nummer stehen
+  // nur da, wenn der Kollege sie selbst geteilt hat bzw. der Betreiber ihn in
+  // der Telefonliste fuehrt - dieselben Daten, die Freigeschaltete in
+  // "Zusammen fahren" und unter "Kollegen" ohnehin sehen. Sperrtage nur, wenn
+  // die Verfuegbarkeit an ist: sonst kann sie niemand mehr pflegen.
+  function ersatzDaten(beginn) {
+    return bereit().then(function (st) {
+      if (!st.eingerichtet || !session) return null;
+      return ladeProfil().then(function () {
+        if (!frei()) return null;
+        return Promise.all([
+          cache.geladen.kontakte ? null : kontakteLaden().catch(function () {}),
+          cache.geladen.wohnorte ? null : wohnorteLaden(),
+          cache.geladen.telefon ? null : telefonLaden(),
+          fn("frei") ? sperrenAm(beginn) : {},
+          darfKorrigieren()
+        ]).then(function (e) {
+          var nummern = {};
+          Object.keys(cache.kontakte).concat(Object.keys(cache.telefon)).forEach(function (slug) {
+            var k = nummern[slug] ? null : nummerVon(slug);
+            if (k) nummern[slug] = telefonLink(k.telefon);
+          });
+          return { wohnorte: cache.wohnorte, nummern: nummern, sperren: e[3] || {}, darf: !!e[4],
+                   eigenerOrt: !!(profil && cache.wohnorte[profil.slug]) };
+        });
+      });
+    }).catch(function () { return null; });
+  }
+
   function extrasLaden(spiele) {
     return bereit().then(function (st) {
       if (!st.eingerichtet || !session) return false;
@@ -10309,18 +10390,9 @@ window.Mitglieder = (function () {
           hallen.forEach(function (x) { cache.hallen[x] = []; cache.geladen["h|" + x] = 1; });
           (r.data || []).forEach(function (z) { (cache.hallen[z.halle] = cache.hallen[z.halle] || []).push(z); });
         }));
-        if (slugs.length && !cache.geladen.kontakte) laeufe.push(sb.from("kontakte").select("*").then(function (r) {
-          if (r.error) return;
-          cache.kontakte = {}; (r.data || []).forEach(function (z) { cache.kontakte[z.slug] = z; }); cache.geladen.kontakte = 1;
-        }));
-        if (slugs.length && !cache.geladen.wohnorte) laeufe.push(sb.from("wohnorte").select("slug,ort,lat,lon").then(function (r) {
-          if (r.error) return;
-          cache.wohnorte = {}; (r.data || []).forEach(function (z) { cache.wohnorte[z.slug] = z; }); cache.geladen.wohnorte = 1;
-        }).catch(function () {}));
-        if (slugs.length && !cache.geladen.telefon) laeufe.push(sb.from("telefonliste").select("slug,name,telefon").then(function (r) {
-          if (r.error) return;
-          cache.telefon = {}; (r.data || []).forEach(function (z) { cache.telefon[z.slug] = { slug: z.slug, telefon: z.telefon, hinweis: "Telefonliste" }; }); cache.geladen.telefon = 1;
-        }).catch(function () {}));
+        if (slugs.length && !cache.geladen.kontakte) laeufe.push(kontakteLaden());
+        if (slugs.length && !cache.geladen.wohnorte) laeufe.push(wohnorteLaden());
+        if (slugs.length && !cache.geladen.telefon) laeufe.push(telefonLaden());
         if (kennungen.length) {
           laeufe.push(sb.from("mitfahrten").select("*").in("kennung", kennungen).then(function (r) {
             if (r.error) return;
@@ -13405,7 +13477,7 @@ window.Mitglieder = (function () {
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
            kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
-           mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, antrittsstaerken: antrittsstaerken,
+           mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, ersatzDaten: ersatzDaten, rechnungZurueck: rechnungZurueck, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, darfFremdeStatistik: darfFremdeStatistik, weiterfahrt: weiterfahrt, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist
            // die Abrechnungskarte kein Weg mehr.

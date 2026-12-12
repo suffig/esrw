@@ -157,7 +157,10 @@ def aenderungs_nachricht(slug, a, mit_gespann=True):
             return d
         return [{"text": t} for t in roh]
 
-    neu, geaendert = liste("neu"), liste("geaendert")
+    # Fassung 374: wer sich selbst wieder eintraegt ("Doch selbst pfeifen"),
+    # weiss es schon.
+    neu = [d for d in liste("neu") if not d.get("selbst")]
+    geaendert = liste("geaendert")
     # Fassung 372: "weiter" heisst, das Spiel findet statt, nur ohne diese
     # Person (abgegeben, umbesetzt). Wer es selbst abgegeben hat, weiss es.
     weg = [d for d in liste("entfallen") if not d.get("selbst")]

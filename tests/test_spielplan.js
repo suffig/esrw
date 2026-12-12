@@ -1779,6 +1779,58 @@ gleich(P.kalAlarmMinuten("quatsch"), null, "unbekannter Wecker");
   gleich(await P.feedMarke("probe-person"), "24e510a1c0cc0f35f5ed4f31e4afce22", "Name der Kalenderdatei");
   gleich(await P.feedMarke("familie:probe-person"), "26e65bd417960b8cbdea2b45e7a1642f", "Name des Familienkalenders");
 })().catch(function (e) { gleich(String(e), "", "Name der Kalenderdatei laesst sich rechnen"); }).then(function () {
+// Fassung 374: Ersatz finden. Wer es zeitlich schafft, nach Entfernung;
+// die Fahrt zwischen zwei Hallen ist geschaetzt (Luftlinie x 1,3, 70 km/h,
+// plus 15 Minuten), ohne Lage einer Halle eine Stunde.
+(function () {
+  var hallen = { "Halle Z": [51.0, 7.0], "Halle N": [51.05, 7.0], "Halle W": [52.5, 7.0] };
+  var spiel = { id: "unser", beginn: "2026-10-24T19:30:00", treffpunkt: "2026-10-24T18:45:00", halle: "Halle Z", paarung: "Wir - Ihr", rolle: "HSR" };
+  function sp(id, beginn, treff, halle, rolle) { return { id: id, beginn: beginn, treffpunkt: treff, halle: halle, paarung: id, rolle: rolle || "SR" }; }
+  var leute = [
+    { slug: "a", name: "Test, A", spiele: [sp("a1", "2026-10-24T14:00:00", "2026-10-24T13:15:00", "Halle W")] },
+    { slug: "b", name: "Test, B", spiele: [sp("b1", "2026-10-24T15:00:00", "2026-10-24T14:15:00", "Halle N")] },
+    { slug: "c", name: "Test, C", spiele: [sp("c1", "2026-10-24T21:30:00", "2026-10-24T21:00:00", "Halle N")] },
+    { slug: "d", name: "Test, D", spiele: [sp("d1", "2026-10-10T18:00:00", "2026-10-10T17:15:00", "Halle W", "LSR"), sp("d2", "2026-10-17T18:00:00", "2026-10-17T17:15:00", "Halle W", "LSR")] },
+    { slug: "e", name: "Test, E", spiele: [sp("e1", "2026-10-17T18:00:00", "2026-10-17T17:15:00", "Halle N")] },
+    { slug: "f", name: "Test, F", spiele: [] },
+    { slug: "g", name: "Test, G", spiele: [] },
+    { slug: "i", name: "Test, I", spiele: [sp("i1", "2026-10-24T19:30:00", "2026-10-24T18:45:00", "Halle N")] },
+    { slug: "j", name: "Test, J", spiele: [sp("j1", "2026-10-24T16:00:00", "2026-10-24T15:15:00", "Irgendwo")] },
+    { slug: "k", name: "Test, K", spiele: [sp("k1", "2026-10-24T13:00:00", "2026-10-24T12:15:00", "Irgendwo")] },
+    { slug: "m", name: "Test, M", spiele: [sp("unser", "2026-10-24T19:30:00", "2026-10-24T18:45:00", "Halle Z")] }
+  ];
+  var o = { hallen: hallen, dauer: 150, sperren: { f: "nein", g: "gern" },
+            wohnorte: { d: { ort: "Dorf", lat: 51.2, lon: 7.0 }, g: { ort: "Gdorf", lat: 51.01, lon: 7.0 } } };
+  var r = {};
+  leute.forEach(function (p) { r[p.slug] = P.ersatzPruefen(spiel, p, o); });
+  gleich(r.a.moeglich, false, "Ersatz: Spiel davor weit weg - schafft es nicht");
+  gleich(P.ersatzKurz(r.a), "pfeift 14:00", "Ersatz: rechts steht, wann er pfeift");
+  gleich(r.b.moeglich, true, "Ersatz: Spiel davor in der Naehe - schafft es");
+  gleich(P.ersatzInfo(r.b), "pfeift vorher in Halle N · ca. 7 km", "Ersatz: kommt von der Halle davor");
+  gleich(r.c.moeglich, false, "Ersatz: Spiel danach zu knapp");
+  gleich(r.i.moeglich, false, "Ersatz: pfeift zur selben Zeit");
+  gleich(r.j.moeglich, false, "Ersatz: Halle davor ohne Lage, eine Stunde reicht nicht");
+  gleich(r.k.moeglich && r.k.unsicher, true, "Ersatz: Halle davor ohne Lage, frueh genug, aber unsicher");
+  gleich(r.f.moeglich, false, "Ersatz: wer den Tag gesperrt hat, faellt raus");
+  gleich(P.ersatzKurz(r.f), "abgemeldet", "Ersatz: abgemeldet steht dabei");
+  gleich(r.m.frei, true, "Ersatz: das eigene Spiel zaehlt nicht als Spiel am Tag");
+  gleich(P.ersatzInfo(r.d), "Dorf · ca. 30 km · zuletzt nur Linie", "Ersatz: ab dem Wohnort, HSR-Spiel fuer einen Linesman");
+  gleich(P.ersatzInfo(r.g), "Gdorf · ca. 1 km · hat sich freigemeldet", "Ersatz: freigemeldet steht dabei");
+  gleich(P.ersatzInfo(r.e), "Wohnort nicht geteilt · pfeift sonst ab ca. 7 km von hier", "Ersatz: ohne Wohnort die naechste Halle als Anhalt");
+  gleich(P.ersatzKurz(r.e), "frei", "Ersatz: ohne Entfernung frei");
+  var folge = leute.filter(function (p) { return p.slug !== "m"; }).map(function (p) { return r[p.slug]; })
+    .sort(P.ersatzFolge).map(function (x) { return x.person.slug; }).join("");
+  gleich(folge, "gbdekacfij", "Ersatz: nah vor fern, ohne Entfernung danach, wer nicht kann ans Ende");
+  gleich(P.ersatzKmText(23), "ca. 25 km", "Ersatz: ab 10 km auf fuenf gerundet");
+  gleich(P.ersatzKmText(0.2), "ca. 1 km", "Ersatz: nie 0 km");
+
+  P.setze({ profil: { slug: "ich" }, korrekturen: { k1: { besetzung: [{ slug: "x", name: "X", rolle: "SR", statt: { slug: "ich", name: "Ich" } }, { slug: "y", name: "Y", rolle: "SR" }] } } });
+  gleich((P.abgabeVonMir({ id: "k1" }) || {}).index, 0, "Abgegeben: die eigene Abgabe wird gefunden");
+  P.setze({ profil: { slug: "jemand" } });
+  gleich(P.abgabeVonMir({ id: "k1" }), null, "Abgegeben: fremde Abgabe nicht");
+  P.setze({ profil: null, korrekturen: {} });
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

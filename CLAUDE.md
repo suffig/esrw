@@ -151,6 +151,25 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Gespann-Korrektur zählt nicht als Korrektur am Termin (`_korrektur_kern()`):
   das übrige Gespann sieht einen Gespannwechsel, kein „Spiel geändert
   (Betreiber)“.
+* **Doch selbst pfeifen** (seit Fassung 374): beim Abgeben trägt die neue
+  Zeile der Besetzung `statt` (wer abgegeben hat). `abgabeVonMir()` findet
+  sie, die Karte „Abgegeben“ schreibt dieselbe Korrektur mit dem alten Namen
+  zurück, `rechnungZurueck()` holt eine umgeschriebene Rechnung
+  (`felder.umgeschrieben.von`) zurück, solange sie offen ist. Meldet esrw.de
+  dasselbe Gespann wie eine reine Gespann-Korrektur, löscht der Lauf sie
+  (`besetzung_korrigieren(…, erledigt)`), danach gilt wieder esrw.de. Wer sich
+  so zurückholt, bekommt keinen Push über sich selbst (`selbst` auch bei „neu“).
+* **Ersatz finden** (seit Fassung 374, Funktion `ersatz`): `ersatzPruefen()`
+  und `ersatzFolge()` in `app.js` rechnen ohne DOM und stehen im
+  Spielplantest. Frei heißt: kein Spiel, das sich überschneidet, und
+  rechtzeitig vom Spiel davor bzw. zum Spiel danach (Luftlinie × 1,3 bei
+  70 km/h plus 15 Minuten, ohne Lage einer Halle 60 Minuten). Ausgangspunkt
+  ist die Halle davor, sonst der selbst geteilte Wohnort (`wohnorte`, v15).
+  Keine Route je Kollege: der OSRM-Server ist ein Gemeingut. Die Daten holt
+  `ersatzDaten()` in `mitglieder.js` mit denselben Ladern wie
+  `extrasLaden()`; die Auswahl „Wer übernimmt?“ sortiert gleich. Gespann und
+  eigene Rolle über `ersatzRolle()`: das Spiel der Spielseite kommt aus
+  `daten.spiele` und hat keine eigene Rolle.
 
 ## Prüfen
 
