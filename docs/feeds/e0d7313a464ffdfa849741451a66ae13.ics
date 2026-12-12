@@ -26,18 +26,6 @@ GEO:51.602578;7.626858
 X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Eissporthalle Bergkamen, H
  äupenweg 29, 59192 Bergkamen";X-APPLE-RADIUS=100;X-TITLE="Eissporthalle B
  ergkamen":geo:51.602578,7.626858
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT1H
-DESCRIPTION:In einer Stunde an der Halle - ▦ Frauen BZL: ESV Grizzlys Ber
- gkamen – TSVE Bielefeld · Eissporthalle Bergkamen
-END:VALARM
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-P1D
-DESCRIPTION:Morgen Spiel - ▦ Frauen BZL: ESV Grizzlys Bergkamen – TSVE 
- Bielefeld · Eissporthalle Bergkamen
-END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:470d006e1bc9b0d865de4bee4896962954a76d1d@esrw.de
