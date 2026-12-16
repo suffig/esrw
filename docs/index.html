@@ -6456,29 +6456,62 @@
   .straf-kachel:last-child:nth-child(odd) { grid-column:1 / -1; }
   .karte.straf-diagramm { padding:14px 16px; }
   .dia-balken { display:flex; flex-direction:column; }
-  .dia-zeile { display:grid; grid-template-columns:minmax(0, 1fr) auto; column-gap:10px; row-gap:5px; align-items:baseline; min-height:44px; padding:7px 0;
-    color:inherit; text-decoration:none; border-top:1px solid color-mix(in srgb, var(--linie) 70%, transparent); }
+  .karte.straf-diagramm > .dia-titel { margin:0 0 8px; font-size:var(--s-m); font-weight:700; }
+  .karte.straf-diagramm + .karte.straf-diagramm { margin-top:8px; }
+  .dia-was { margin:0 0 12px; color:var(--dim); font-size:var(--s-s); line-height:1.4; }
+  .dia-zeile { display:block; min-height:44px; padding:8px 0; color:inherit; text-decoration:none; border-top:1px solid color-mix(in srgb, var(--linie) 70%, transparent); }
   .dia-zeile:first-child { border-top:0; padding-top:0; }
-  .dia-zeile .dia-name { font-size:var(--s-m); font-weight:600; overflow-wrap:break-word; min-width:0; }
-  .dia-zeile .dia-name > small { margin-left:6px; color:var(--dim); font-size:var(--s-xs); font-weight:500; }
-  .dia-zeile .dia-wert { color:var(--dim); font-size:var(--s-s); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .dia-bahn { grid-column:1 / -1; display:block; height:8px; border-radius:var(--radius-xs); background:color-mix(in srgb, var(--text) 7%, transparent); overflow:hidden; }
-  .dia-bahn > i { display:block; height:100%; border-radius:var(--radius-xs); background-color:var(--viz-1); }
+  .dia-name { display:block; font-size:var(--s-m); font-weight:600; overflow-wrap:break-word; }
+  .dia-name > small { margin-left:6px; color:var(--dim); font-size:var(--s-xs); font-weight:500; }
+  /* Der Balken laesst rechts Platz fuer seine Zahl, die direkt dahinter steht */
+  .dia-bahn { display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .dia-bahn > i { flex:none; height:14px; min-width:3px; width:calc((100% - 7.2em) * var(--anteil)); border-radius:0 var(--radius-xs) var(--radius-xs) 0; background-color:var(--viz-1); }
+  .dia-wert { flex:none; font-size:var(--s-m); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .dia-wert > small { margin-left:6px; color:var(--dim); font-size:var(--s-xs); font-weight:500; }
   .dia-zeile.blass .dia-bahn > i { background-color:var(--viz-stufe-6); }
   a.dia-zeile:active { background-color:color-mix(in srgb, var(--text) 5%, transparent); }
-  .dia-anteil { display:flex; gap:2px; height:14px; border-radius:var(--radius-xs); overflow:hidden; margin:4px 0 10px; }
+  .dia-seiten { display:flex; justify-content:space-between; gap:12px; margin-bottom:6px; }
+  .dia-seiten > span { display:inline-flex; align-items:baseline; gap:6px; }
+  .dia-seiten > span > i { width:10px; height:10px; border-radius:3px; flex:none; }
+  .dia-seiten > span > b { font-size:var(--s-xl); font-variant-numeric:tabular-nums; }
+  .dia-seiten > span > small { color:var(--dim); font-size:var(--s-s); }
+  .dia-anteil { display:flex; gap:2px; height:22px; border-radius:var(--radius-xs); overflow:hidden; }
   .dia-anteil > i { display:block; min-width:3px; flex-basis:0; }
   .dia-legende { display:flex; flex-wrap:wrap; gap:6px 16px; }
   .dia-legende > span { display:inline-flex; align-items:center; gap:6px; font-size:var(--s-s); }
   .dia-legende > span > i { width:10px; height:10px; border-radius:3px; flex:none; }
   .dia-legende > span > small { color:var(--dim); font-variant-numeric:tabular-nums; }
-  .dia-saeulen { display:flex; align-items:flex-end; gap:8px; height:150px; }
-  .dia-saeule { flex:1 1 0; min-width:0; height:100%; display:flex; flex-direction:column; align-items:center; gap:4px; }
-  .dia-saeule > small { color:var(--dim); font-size:var(--s-xs); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .dia-hoch { flex:1 1 auto; width:100%; max-width:44px; display:flex; align-items:flex-end; }
-  .dia-hoch > i { display:block; width:100%; border-radius:var(--radius-xs) var(--radius-xs) 0 0; background-color:var(--viz-1); }
-  .dia-achse { font-size:var(--s-xs); color:var(--dim); white-space:nowrap; }
-  .dia-unter { margin:10px 0 0; color:var(--dim); font-size:var(--s-xs); }
+  .dia-saeulen { display:flex; align-items:stretch; gap:8px; }
+  .dia-saeulen.eng { gap:2px; }
+  .dia-saeule { flex:1 1 0; min-width:0; text-align:center; }
+  .dia-saeule.neu { margin-left:6px; }
+  .dia-hoch { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:150px; border-bottom:1px solid var(--linie); }
+  .dia-hoch > small { padding-bottom:3px; font-size:var(--s-s); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.2; }
+  .dia-saeulen.eng .dia-hoch > small { font-size:var(--s-xs); }
+  .dia-saeule.spitze .dia-hoch > small, .dia-saeule.spitze .dia-achse { font-weight:800; color:var(--text); }
+  .dia-hoch > i { display:block; width:100%; max-width:52px; min-height:2px; height:calc((100% - 22px) * var(--anteil)); border-radius:var(--radius-xs) var(--radius-xs) 0 0; background-color:var(--viz-1); }
+  .dia-achse { display:block; padding-top:4px; font-size:var(--s-xs); color:var(--dim); white-space:nowrap; }
+  /* Jahresueberblick: je Monat Einnahmen und Kosten untereinander */
+  .dia-monat { display:grid; grid-template-columns:2.6em minmax(0, 1fr); align-items:start; padding:8px 0; border-top:1px solid var(--linie); font-size:var(--s-m); }
+  .dia-monat:first-child { border-top:0; }
+  .dia-monat .dia-bahn { margin-top:2px; }
+  .dia-monat .dia-bahn > i { width:calc((100% - 9.5em) * var(--anteil)); }
+  .dia-monat .dia-bahn.kost > i { height:8px; background-color:var(--viz-stufe-6); }
+  .dia-monat .dia-bahn.kost > .dia-wert { font-weight:600; font-size:var(--s-s); }
+  .dia-offen { display:block; margin-top:3px; color:var(--warn); font-size:var(--s-s); font-weight:600; }
+  /* Statistik: Vorsaison blass, diese Saison kraeftig, jede mit Zahl */
+  .stat-paare.stat-saeulen { height:auto; gap:4px; align-items:stretch; }
+  .stat-paar { flex:1 1 0; min-width:0; text-align:center; }
+  .stat-paar-hoch { display:flex; align-items:flex-end; justify-content:center; gap:2px; height:116px; border-bottom:1px solid var(--linie); }
+  .stat-paar-hoch > div { flex:1 1 0; min-width:0; max-width:22px; }
+  .stat-paar-hoch small { display:block; font-size:var(--s-xs); line-height:1.3; font-variant-numeric:tabular-nums; color:var(--dim); }
+  .stat-paar-hoch > .jetzt small { color:var(--text); font-weight:800; }
+  .stat-paar-hoch i { display:block; border-radius:var(--radius-xs) var(--radius-xs) 0 0; }
+  .stat-paar-hoch > .jetzt i, .leg-paar.jetzt { background:var(--f); }
+  .stat-paar-hoch > .vor i, .leg-paar.vor { background:color-mix(in srgb, var(--f) 32%, var(--karte)); }
+  .stat-paar > span { font-size:var(--s-xs); color:var(--dim); }
+  .stat-paar > span.heute { color:var(--text); font-weight:800; }
+  .verlauf-legende .leg-paar { display:block; flex:none; width:12px; height:12px; border-radius:3px; }
   /* Endstand im Archiv nach Sieger, nur getoent - die Zahlen sagen es auch */
   .archiv-endstand.sieg-heim { background-color:color-mix(in srgb, var(--viz-1) 18%, transparent); }
   .archiv-endstand.sieg-gast { background-color:color-mix(in srgb, var(--viz-2) 20%, transparent); }
@@ -7243,6 +7276,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.91"></script>
+<script src="app.js?v=1.92"></script>
 </body>
 </html>

@@ -196,7 +196,7 @@ const BETA_SEITE = { spielbericht: "#bericht/b4", ligaseite: "#liga", strafstati
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
   paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",
   abrechnung_kommend: "#mitglieder/abrechnung", nutzung: "#einstellungen",
-  abrechnung_werkzeuge: "#mitglieder/abrechnung" };
+  abrechnung_werkzeuge: "#mitglieder/abrechnung", diagramme: "#statistik" };
 async function freigeben(k) {
   const a = await oeffnen({ ...BETREIBER, funktionen: [] }, { serviceWorkers: "block" });
   await a.seite.goto(BASIS + "#mitglieder/admin/funktionen"); await a.seite.waitForTimeout(3500);

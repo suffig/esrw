@@ -246,6 +246,11 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Verlauf in der Nutzung** (1.91): `nutzungVerlauf()` vergleicht die letzten
   vier vollen Wochen mit den vier davor, erst ab 20 Besuchen je Block. Die
   laufende Woche zählt dafür nicht.
+* **Diagramme** (1.92): `balkenDiagramm()`, `anteilDiagramm()` (zwei Teile) und
+  `saeulenDiagramm()` in `app.js`. Jeder Wert steht am Balken, nie nur im
+  `title` oder nach einem Tipp; der letzte Parameter ist der Satz oben, was man
+  sieht. Für Zahlen wie „1.250 €“ Zeilen statt zwölf Säulen. Beta `diagramme`
+  für Statistik und Jahresüberblick.
 * **`als()` im Zugriffstest nimmt alles zurück**: wer prüft, was ein Aufruf
   hinterlässt, braucht einen eigenen Block wie `zaehlt()`.
 * **Bestätigte Hinweise in der Attrappe**: `abrechnung_ok` und

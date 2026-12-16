@@ -7108,6 +7108,22 @@ window.Mitglieder = (function () {
   // Einnahmen und Kosten je Monat eines Kalenderjahres, offene Rechnungen
   // als Punkt darueber. Ein Bild statt der Tabelle im Jahresabschluss:
   // man sieht auf einen Blick, wann gepfiffen wurde und wo Geld fehlt.
+  // Version 1.92 (Beta "diagramme"): je Monat eine Zeile. Zwoelf Saeulen
+  // nebeneinander haben am Handy keinen Platz fuer "1.250 €".
+  function ueberblickBalken(ein, kost, offen, groesst) {
+    var l = h("div", { class: "dia-monate" });
+    function strich(wert, was, klasse) {
+      var i = h("i"); i.style.setProperty("--anteil", (wert / groesst).toFixed(4));
+      return h("span", { class: "dia-bahn " + klasse }, [i, h("span", { class: "dia-wert" }, [Math.round(wert).toLocaleString("de-DE") + " €", h("small", { text: was })])]);
+    }
+    ein.forEach(function (e, m) {
+      if (!e && !kost[m] && !offen[m]) return;
+      l.appendChild(h("div", { class: "dia-monat" }, [h("b", { text: MONATE[m].slice(0, 3) }), h("div", {}, [strich(e, "Einnahmen", "ein"),
+        kost[m] ? strich(kost[m], "Kosten", "kost") : null,
+        offen[m] ? h("small", { class: "dia-offen", text: Math.round(offen[m]).toLocaleString("de-DE") + " € noch offen" }) : null])]));
+    });
+    return l;
+  }
   var ueberblickJahr = null;
   function jahresUeberblick() {
     var box = h("div", { class: "mg-ueberblick" });
@@ -7139,6 +7155,7 @@ window.Mitglieder = (function () {
       offen[new Date(rg.datum).getMonth()] += Number(rg.betrag) || 0;
     });
     var groesst = Math.max.apply(null, ein.concat(kost, [1]));
+    if (fn("diagramme")) { box.appendChild(ueberblickBalken(ein, kost, offen, groesst)); } else {
     var NS = "http://www.w3.org/2000/svg", B = 340, H = 156, unten = 132, oben = 16, sp = B / 12;
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 " + B + " " + H); svg.setAttribute("class", "mg-diagramm"); svg.setAttribute("role", "img");
@@ -7150,7 +7167,7 @@ window.Mitglieder = (function () {
       svg.appendChild(x); return x;
     }
     teil("line", { x1: 0, x2: B, y1: unten, y2: unten, "class": "achse" });
-    var MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+    var MON = MONATE.map(function (m) { return m.slice(0, 3); });
     "JFMAMJJASOND".split("").forEach(function (b, i) {
       var x = i * sp, w = sp * 0.32;
       var he = Math.round(ein[i] / groesst * (unten - oben)), hk = Math.round(kost[i] / groesst * (unten - oben));
@@ -7163,6 +7180,8 @@ window.Mitglieder = (function () {
     box.appendChild(svg);
     box.appendChild(h("div", { class: "mg-legende" }, [h("span", { class: "ein", text: "Einnahmen" }),
       h("span", { class: "kost", text: "Kosten" }), h("span", { class: "offen", text: "offene Rechnung" })]));
+    }
+    var MON = MONATE.map(function (m) { return m.slice(0, 3); });
     var E = ein.reduce(function (a, b) { return a + b; }, 0), K = kost.reduce(function (a, b) { return a + b; }, 0),
         O = offen.reduce(function (a, b) { return a + b; }, 0);
     // Der beste Monat in Worten - ein Balken sagt nicht, wie viel es war

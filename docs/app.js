@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.92", datum: "16.12.2026", leise: true, punkte: [
+      ["Strafen im Verband: die Zahl steht direkt am Balken, oben in jeder Karte steht, was sie zeigt", "strafstatistik"],
+      ["Statistik: das Strafprofil vergleicht deine Spiele mit den anderen in Balken", "strafprofil"],
+      ["Statistik und Jahresüberblick: jeder Balken hat seine Zahl, beide Saisons stehen nebeneinander", "diagramme"]
+    ] },
     { version: "1.91", datum: "16.12.2026", leise: true, punkte: [
       ["Spielplan: an deinen eigenen Spielen steht wieder das ganze Gespann mit vollem Namen", "admin"],
       ["Abrechnung: die Werkzeuge liegen hinter einem Knopf oben neben der Saison, aufgeräumt in drei Gruppen", "abrechnung_werkzeuge"],
@@ -316,6 +321,8 @@
     ["jahresmappe", "Jahresmappe", "Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer ZIP-Datei, im Januar und Februar auch auf Start. Ohne Gewähr, nur für die private Nutzung, keine Steuerberatung", false, "beta"],
     // Version 1.90
     ["abrechnung_kommend", "Abrechnung: kommende Spiele zugeklappt", "In „Alle Spiele“ stehen kommende Spiele in einer Zeile zum Aufklappen über den gespielten, das nächste zuerst", false, "beta"],
+    // Version 1.92
+    ["diagramme", "Diagramme mit Zahlen", "Saisonverlauf in der Statistik und Jahresüberblick in der Abrechnung: an jedem Balken steht die Zahl, nichts muss man antippen", false, "beta"],
     // Version 1.91
     ["abrechnung_werkzeuge", "Abrechnung: Werkzeuge oben", "Ein Knopf neben der Saison statt „Weitere Werkzeuge“ unter der Liste: Belege, Nachträge, Steuer und Ausfuhr auf einer Seite", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
@@ -329,7 +336,7 @@
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen"]],
     ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
-    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["paarung_umbruch", "ziffern", "blatt_ziehen"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
@@ -6380,6 +6387,26 @@
         : "Genau so viele Spiele wie zur selben Zeit der Vorsaison";
       box.appendChild(satz);
     }
+    if (funktion("diagramme")) {
+      var paare = document.createElement("div"); paare.className = "stat-saeulen stat-paare";
+      folge.forEach(function (m, i) {
+        var sp = document.createElement("div"), reihe = document.createElement("div"); sp.className = "stat-paar"; reihe.className = "stat-paar-hoch";
+        [[vor[m - 1], "vor"], [jetzt[m - 1], "jetzt"]].forEach(function (z) {
+          var c = document.createElement("div"), b = document.createElement("i"); c.className = z[1];
+          c.appendChild(diaText("small", z[0] ? String(z[0]) : "")); b.style.height = (z[0] ? Math.max(4, Math.round(z[0] / hoch * H)) : 0) + "px";
+          c.appendChild(b); reihe.appendChild(c);
+        });
+        sp.appendChild(reihe); sp.appendChild(diaText("span", KURZ[m - 1], i === posHeute ? "heute" : "")); paare.appendChild(sp);
+        sp.setAttribute("role", "img"); sp.setAttribute("aria-label", MONAT_LANG[m - 1] + ": " + jetzt[m - 1] + " diese Saison, " + vor[m - 1] + " in der Vorsaison");
+      });
+      box.appendChild(paare);
+      var lg = document.createElement("div"); lg.className = "verlauf-legende";
+      [["vor", "Vorsaison"], ["jetzt", "diese Saison"]].forEach(function (z) {
+        var x = document.createElement("span"), b = document.createElement("i"); b.className = "leg-paar " + z[0]; x.appendChild(b); x.appendChild(document.createTextNode(z[1])); lg.appendChild(x);
+      });
+      box.appendChild(lg);
+      return box;
+    }
     var flaeche = document.createElement("div"); flaeche.className = "verlauf-flaeche"; flaeche.style.height = (H + OBEN) + "px";
     var namen = document.createElement("div"); namen.className = "verlauf-namen";
     var punkte = [];
@@ -9174,23 +9201,20 @@
         return;
       }
       kopfSetzen();
-      var g = document.createElement("div"); g.className = "falt-gruppe stat-zeilen";
-      function zeile(titel, wert, unter, ziel) {
-        var a = document.createElement(ziel ? "a" : "div"); a.className = "falt-kopf" + (ziel ? "" : " nur-wert");
-        if (ziel) { a.href = ziel; a.target = "_blank"; a.rel = "noopener"; }
-        var b = document.createElement("b"); b.textContent = titel; if (unter) b.className = "mit-unter";
-        if (unter) { var sm = document.createElement("small"); sm.textContent = unter; b.appendChild(sm); }
-        a.appendChild(b);
-        var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = wert; a.appendChild(w);
-        g.appendChild(a);
+      // Version 1.92: Balken wie in "Strafen im Verband", die eigenen Spiele
+      // blau, die anderen derselben Ligen grau darunter
+      function karte(titel) {
+        var g = document.createElement("div"); g.className = "karte straf-diagramm"; g.appendChild(diaText("h4", titel, "dia-titel")); platz.appendChild(g); return g;
       }
-      zeile("Strafminuten je Spiel", kommaZahl(sp.minSchnitt), sp.minSonst != null ? "sonst " + kommaZahl(sp.minSonst) : "");
-      zeile("Strafen je Spiel", kommaZahl(sp.strafenSchnitt), sp.strafenSonst != null ? "sonst " + kommaZahl(sp.strafenSonst) : "");
-      sp.vergehen.forEach(function (v) {
-        var unter = [v.regel ? "Regel " + v.regel.nr : "", v.sonst != null ? "sonst " + prozent(v.sonst) : ""].filter(Boolean).join(" · ");
-        zeile(v.name, v.anzahl + "× · " + prozent(v.anteil), unter, v.regel ? v.regel.url : null);
-      });
-      platz.appendChild(g);
+      function gegen(titel, ich, andere) {
+        balkenDiagramm(karte(titel), [{ name: "Deine Spiele", wert: ich, text: kommaZahl(ich) },
+          andere != null ? { name: "Andere Spiele", wert: andere, text: kommaZahl(andere), blass: true } : null].filter(Boolean));
+      }
+      gegen("Strafminuten je Spiel", sp.minSchnitt, sp.minSonst);
+      gegen("Strafen je Spiel", sp.strafenSchnitt, sp.strafenSonst);
+      if (sp.vergehen.length) balkenDiagramm(karte("Häufigste Vergehen"), sp.vergehen.map(function (v) {
+        return { name: v.name, unter: v.sonst != null ? "sonst " + prozent(v.sonst) : "", wert: v.anteil, text: prozent(v.anteil), zusatz: v.anzahl + "×", ziel: v.regel ? v.regel.url : null, extern: true };
+      }), "Anteil an den Strafen in deinen Spielen. Ein Tipp öffnet die Regel.");
       var h = document.createElement("p"); h.className = "meta liga-hinweis";
       h.textContent = "Aus " + sp.spiele + " deiner Spiele mit Bericht" + (sp.vergleich ? ", verglichen mit " + sp.vergleich + " anderen Spielen derselben Ligen" : "")
         + ". Gezählt wird jede Strafe im Spiel – wer sie gegeben hat, steht im Bericht nicht.";
@@ -9241,60 +9265,57 @@
   }
   // ---- Diagramme (1.41): schlichtes HTML, eine Farbe je Aufgabe. Jeder
   // Wert steht als Zahl daneben, die Farbe traegt nie allein die Aussage.
-  function balkenDiagramm(k, eintraege, unterschrift) {
+  // Version 1.92: oben steht, was gezeigt wird, und die Zahl steht am Ende
+  // des Balkens statt am Rand - man liest sie da, wo man hinsieht.
+  function diaWas(k, text) { if (!text) return; var u = document.createElement("p"); u.className = "dia-was"; u.textContent = amStueck(text); k.appendChild(u); }
+  function diaText(tag, text, klasse) { var e = document.createElement(tag); if (klasse) e.className = klasse; e.textContent = text; return e; }
+  // eintraege: { name, unter, wert, text, zusatz, ziel, extern, farbe, blass }
+  function balkenDiagramm(k, eintraege, was) {
+    diaWas(k, was);
     var max = Math.max.apply(null, eintraege.map(function (e) { return e.wert; }).concat([0])) || 1;
     var l = document.createElement("div"); l.className = "dia-balken";
     eintraege.forEach(function (e) {
       var r = document.createElement(e.ziel ? "a" : "div"); r.className = "dia-zeile" + (e.blass ? " blass" : "");
       if (e.ziel) { r.href = e.ziel; if (e.extern) { r.target = "_blank"; r.rel = "noopener"; } }
-      r.title = e.name + ": " + e.text;
-      var n = document.createElement("span"); n.className = "dia-name"; n.textContent = e.name;
-      if (e.unter) { var sm = document.createElement("small"); sm.textContent = e.unter; n.appendChild(sm); }
+      var n = diaText("span", e.name, "dia-name");
+      if (e.unter) n.appendChild(diaText("small", e.unter));
       r.appendChild(n);
-      var w = document.createElement("span"); w.className = "dia-wert"; w.textContent = e.text; r.appendChild(w);
       var bahn = document.createElement("span"); bahn.className = "dia-bahn";
-      var f = document.createElement("i"); f.style.width = Math.max(1.5, e.wert / max * 100) + "%"; bahn.appendChild(f);
+      var f = document.createElement("i"); f.style.setProperty("--anteil", (e.wert / max).toFixed(4)); bahn.appendChild(f);
       if (e.farbe) f.style.backgroundColor = e.farbe;
-      r.appendChild(bahn);
+      var w = diaText("span", e.text, "dia-wert");
+      if (e.zusatz) w.appendChild(diaText("small", e.zusatz));
+      bahn.appendChild(w); r.appendChild(bahn);
       l.appendChild(r);
     });
     k.appendChild(l);
-    if (unterschrift) { var u = document.createElement("p"); u.className = "dia-unter"; u.textContent = unterschrift; k.appendChild(u); }
   }
-  function anteilDiagramm(k, teile, unterschrift) {
-    var summe = teile.reduce(function (s, t) { return s + t.wert; }, 0) || 1;
-    var bar = document.createElement("div"); bar.className = "dia-anteil"; bar.setAttribute("role", "img");
-    bar.setAttribute("aria-label", teile.map(function (t) { return t.name + " " + t.text; }).join(", "));
+  // Zwei Teile eines Ganzen: Name und Zahl stehen ueber ihrer Haelfte
+  function anteilDiagramm(k, teile, was) {
+    diaWas(k, was);
+    var kopf = document.createElement("div"); kopf.className = "dia-seiten";
+    var bar = document.createElement("div"); bar.className = "dia-anteil"; bar.setAttribute("aria-hidden", "true");
     teile.forEach(function (t) {
-      var f = document.createElement("i"); f.style.flexGrow = t.wert / summe; f.style.backgroundColor = t.farbe; f.title = t.name + ": " + t.text; bar.appendChild(f);
+      var z = document.createElement("span"), m = document.createElement("i"); m.style.backgroundColor = t.farbe; z.appendChild(m);
+      z.appendChild(diaText("b", t.text)); z.appendChild(diaText("small", t.name)); kopf.appendChild(z);
+      var f = document.createElement("i"); f.style.flexGrow = t.wert || 0.001; f.style.backgroundColor = t.farbe; bar.appendChild(f);
     });
-    k.appendChild(bar);
-    var leg = document.createElement("div"); leg.className = "dia-legende";
-    teile.forEach(function (t) {
-      var z = document.createElement("span");
-      var p = document.createElement("i"); p.style.backgroundColor = t.farbe; z.appendChild(p);
-      var b = document.createElement("b"); b.textContent = t.name; z.appendChild(b);
-      var w = document.createElement("small"); w.textContent = t.text; z.appendChild(w);
-      leg.appendChild(z);
-    });
-    k.appendChild(leg);
-    if (unterschrift) { var u = document.createElement("p"); u.className = "dia-unter"; u.textContent = unterschrift; k.appendChild(u); }
+    k.appendChild(kopf); k.appendChild(bar);
   }
-  function saeulenDiagramm(k, eintraege, unterschrift) {
+  // eintraege: { name, wert, text, neu } - neu setzt eine Luecke davor
+  function saeulenDiagramm(k, eintraege, was) {
+    diaWas(k, was);
     var max = Math.max.apply(null, eintraege.map(function (e) { return e.wert; }).concat([0])) || 1;
-    var l = document.createElement("div"); l.className = "dia-saeulen";
+    var l = document.createElement("div"); l.className = "dia-saeulen" + (eintraege.length > 8 ? " eng" : "");
     eintraege.forEach(function (e) {
-      var sp = document.createElement("div"); sp.className = "dia-saeule"; sp.title = e.lang + ": " + e.text;
-      // Schmale Saeulen: Zahl nur an der hoechsten, der Rest im Titel
-      var w = document.createElement("small"); w.textContent = e.still ? "\u00a0" : e.text; sp.appendChild(w);
+      var sp = document.createElement("div"); sp.className = "dia-saeule" + (e.wert === max ? " spitze" : "") + (e.neu ? " neu" : "");
       var bahn = document.createElement("span"); bahn.className = "dia-hoch";
-      var f = document.createElement("i"); f.style.height = Math.max(2, e.wert / max * 100) + "%"; bahn.appendChild(f);
-      sp.appendChild(bahn);
-      var n = document.createElement("span"); n.className = "dia-achse"; n.textContent = e.name || "\u00a0"; sp.appendChild(n);
+      bahn.appendChild(diaText("small", e.text));
+      var f = document.createElement("i"); f.style.setProperty("--anteil", (e.wert / max).toFixed(4)); bahn.appendChild(f);
+      sp.appendChild(bahn); sp.appendChild(diaText("span", e.name, "dia-achse"));
       l.appendChild(sp);
     });
     k.appendChild(l);
-    if (unterschrift) { var u = document.createElement("p"); u.className = "dia-unter"; u.textContent = unterschrift; k.appendChild(u); }
   }
   var STRAF_ARTEN = ["Kleine Strafe", "Doppelte kleine Strafe", "Große Strafe", "Disziplinarstrafe", "Spieldauer oder Matchstrafe", "Ohne Minuten (Penalty)"];
   // Rechnen ohne DOM - im Spielplantest
@@ -9725,7 +9746,7 @@
         anteilDiagramm(abschnitt("Heim und Gast", true), [
           { name: "Heim", wert: st.seiten[0], text: heimPz + " %", farbe: "var(--viz-1)" },
           { name: "Gast", wert: st.seiten[1], text: (100 - heimPz) + " %", farbe: "var(--viz-2)" }
-        ], "Anteil an den " + st.strafen + " Strafen");
+        ], "So verteilen sich die " + st.strafen.toLocaleString("de-DE") + " Strafen auf die Mannschaften.");
       }
       var top = st.vergehen.slice(0, 10);
       if (st.vergehen.length > 10) {
@@ -9733,47 +9754,46 @@
         top.push({ name: "Übrige " + rest.length, anzahl: rn, anteil: rn / st.vergehen.reduce(function (x, v) { return x + v.anzahl; }, 0), rest: true });
       }
       balkenDiagramm(abschnitt("Häufigste Vergehen", true), top.map(function (v) {
-        return { name: v.name, unter: v.regel ? "Regel " + v.regel.nr : "", wert: v.anzahl, text: v.anzahl + "× · " + prozent(v.anteil),
+        return { name: v.name, unter: v.regel ? "Regel " + v.regel.nr : "", wert: v.anzahl, text: prozent(v.anteil), zusatz: v.anzahl + "×",
           ziel: v.regel ? v.regel.url : null, extern: true, blass: v.rest };
-      }));
-      // Strafarten sind geordnet (klein bis Spieldauer): eine Farbe von hell nach dunkel
-      anteilDiagramm(abschnitt("Strafarten", true), st.arten.map(function (x) {
-        return { name: x.name, wert: x.anzahl, text: x.anzahl + "× · " + prozent(x.anteil), farbe: "var(--viz-stufe-" + (STRAF_ARTEN.indexOf(x.name) + 1) + ")" };
-      }), st.strafen + " Strafen");
+      }), "Anteil an allen Strafen, dahinter wie oft. Ein Tipp öffnet die Regel.");
+      balkenDiagramm(abschnitt("Strafarten", true), st.arten.map(function (x) {
+        return { name: x.name, wert: x.anzahl, text: prozent(x.anteil), zusatz: x.anzahl + "×" };
+      }), "Wie schwer die Strafen waren, von klein bis Spieldauer.");
       if (st.drittel.length) {
+        var stark = st.drittel.slice().sort(function (a, b) { return b.anzahl - a.anzahl; })[0];
         saeulenDiagramm(abschnitt("Wann gestraft wird", true), st.drittel.map(function (d) {
-          return { name: d.name.replace(". Drittel", "."), lang: d.name, wert: d.anzahl, text: prozent(d.anteil) };
-        }), "Anteil der Strafen je Drittel");
+          return { name: d.name, wert: d.anzahl, text: prozent(d.anteil) };
+        }), "Anteil der Strafen je Drittel. Die meisten fallen hier: " + stark.name + ".");
       }
       var feld = st.raster.filter(function (f) { return f.spiele >= 3; }), spitze = feld.slice().sort(function (a, b) { return b.schnitt - a.schnitt; })[0];
       if (feld.length > 3 && spitze.strafen) {
         saeulenDiagramm(abschnitt("Alle fünf Minuten", true), feld.map(function (f) {
-          return { name: f.ab % 20 ? "" : f.ab + "′", lang: f.ab + ". bis " + (f.ab + 5) + ". Minute", wert: f.schnitt, text: kommaZahl(f.schnitt), still: f !== spitze };
-        }), "Strafen je Spiel in jedem Abschnitt, am meisten zwischen der " + spitze.ab + ". und " + (spitze.ab + 5) + ". Minute. Kürzere Jugendspiele zählen nur bis zu ihrem Ende.");
+          return { name: String(f.ab), neu: f.ab > 0 && f.ab % 20 === 0, wert: f.schnitt, text: kommaZahl(f.schnitt) };
+        }), "Strafen je Spiel in jedem Abschnitt, unten die Minute, ab der er zählt. Am meisten zwischen der " + spitze.ab + ". und " + (spitze.ab + 5) + ". Minute.");
       }
       if (st.monate.length > 1) {
         saeulenDiagramm(abschnitt("Im Verlauf der Saison", true), st.monate.map(function (x) {
           var d = new Date(x.monat + "-01T12:00:00");
-          return { name: d.toLocaleDateString("de-DE", { month: "short" }).replace(".", ""), lang: d.toLocaleDateString("de-DE", { month: "long", year: "numeric" }) + " · " + x.spiele + (x.spiele === 1 ? " Spiel" : " Spiele"),
-            wert: x.minSchnitt, text: kommaZahl(x.minSchnitt) };
-        }), "Strafminuten je Spiel im Monat");
+          return { name: d.toLocaleDateString("de-DE", { month: "short" }).replace(".", "").slice(0, 3), wert: x.minSchnitt, text: kommaZahl(x.minSchnitt) };
+        }), "Strafminuten je Spiel in jedem Monat.");
       }
       if (st.alter.length > 1) {
         balkenDiagramm(abschnitt("Nach Altersklasse", true), st.alter.map(function (x) {
           // Version 1.43: dieselbe Farbe wie die Liga im Spielplan
-          return { name: x.name, unter: x.spiele + (x.spiele === 1 ? " Spiel" : " Spiele") + " · " + x.ligen.join(", "), wert: x.minSchnitt, text: kommaZahl(x.minSchnitt) + " Min.",
+          return { name: x.name, unter: x.spiele + (x.spiele === 1 ? " Spiel" : " Spiele") + " · " + x.ligen.join(", "), wert: x.minSchnitt, text: kommaZahl(x.minSchnitt), zusatz: "Min.",
             farbe: !funktion("berichtfarben") ? null : x.name === "Sonstige" ? "var(--viz-stufe-6)" : ligaFarbe(x.name).punkt };
-        }), "Strafminuten je Spiel");
+        }), "Strafminuten je Spiel. Im Schnitt aller Spiele hier: " + kommaZahl(st.minSchnitt) + ".");
       } else if (ak && st.ligen.length > 1) {
         balkenDiagramm(abschnitt("Nach Liga", true), st.ligen.map(function (x) {
-          return { name: x.liga, unter: x.spiele + (x.spiele === 1 ? " Spiel" : " Spiele"), wert: x.minSchnitt, text: kommaZahl(x.minSchnitt) + " Min." };
-        }), "Strafminuten je Spiel");
+          return { name: x.liga, unter: x.spiele + (x.spiele === 1 ? " Spiel" : " Spiele"), wert: x.minSchnitt, text: kommaZahl(x.minSchnitt), zusatz: "Min." };
+        }), "Strafminuten je Spiel. Im Schnitt aller Spiele hier: " + kommaZahl(st.minSchnitt) + ".");
       }
       var sv = saisonVergleich(vergleich, ak);
       if (sv.length > 1) {
         balkenDiagramm(abschnitt("Saisons im Vergleich", true), sv.map(function (x) {
-          return { name: x.saison, unter: x.berichte + (x.berichte === 1 ? " Spiel" : " Spiele"), wert: x.minSchnitt, text: kommaZahl(x.minSchnitt) + " Min.", blass: x.saison !== saison };
-        }), "Strafminuten je Spiel");
+          return { name: x.saison, unter: x.berichte + (x.berichte === 1 ? " Spiel" : " Spiele"), wert: x.minSchnitt, text: kommaZahl(x.minSchnitt), zusatz: "Min.", blass: x.saison !== saison };
+        }), "Strafminuten je Spiel. Blau ist die gewählte Saison.");
       }
       if (st.haertest.length) {
         var g8 = abschnitt("Meiste Strafminuten");
