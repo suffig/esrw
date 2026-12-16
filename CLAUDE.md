@@ -292,6 +292,8 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   (Settings → Pages → GitHub Actions) und legt die Übergangskalender dazu.
   Jede neue Sicherung liegt zusätzlich 90 Tage verschlüsselt als Artefakt
   bei GitHub, sonst wäre sie mit Supabase zusammen weg.
+* **Fehler beim Push** nur über `push_grund(e)` ausgeben (1.78): der Text der
+  Ausnahme kann die Adresse des Geräts enthalten.
 * **Dateisicherung und Protokolle sind öffentlich**: Artefakte und Issues
   kann jeder sehen. Dateinamen nur verschlüsselt, im Protokoll nur Zahlen,
   in Befunden der Saisonprobe nie ein Name.
@@ -553,6 +555,11 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   (`test_nichts_von_fremden`). Text von Kollegen nie als HTML: Leaflet liest
   jede Zeichenkette in `bindPopup` und `bindTooltip` als HTML, also
   `kartenText()`.
+* **Abmelden räumt das Gerät** (seit 1.78): `geraetLeeren()` in
+  `mitglieder.js`. Wer etwas Persönliches im localStorage ablegt, trägt den
+  Schlüssel in `PERSOENLICH` ein. Meldet sich ein anderes Konto an, geht alles
+  außer `VOM_GERAET`. Nie etwas vom Gerät ins Konto schreiben, ohne zu wissen,
+  wem es gehört.
 * **Absender setzt die Datenbank** (v99): eine neue Tabelle mit `user_id` und
   `slug` oder `name`, die andere lesen, gehört in die Liste bei
   `absender_echt`.

@@ -366,9 +366,12 @@ def main():
                            % (name, spalten, spalten, name), (json.dumps(zeilen, ensure_ascii=False),))
                 n = db.execute('select count(*) from public."%s"' % name).fetchone()[0]
             except Exception as e:
-                probleme.append("%s: %s" % (name, str(e).splitlines()[0][:160]))
+                # Ohne das Zitat: Postgres nennt darin den Wert aus der Zeile,
+                # Issue und Protokoll sind oeffentlich (1.78)
+                grund = "%s: %s" % (type(e).__name__, str(e).splitlines()[0].split('"')[0][:80])
+                probleme.append("%s: %s" % (name, grund))
                 # Bis 1.21 stand das nur im Issue, nicht im Protokoll.
-                print("  %-24s <- FEHLER: %s" % (name, str(e).splitlines()[0][:160]))
+                print("  %-24s <- FEHLER: %s" % (name, grund))
                 continue
             ok = n == len(zeilen)
             print("  %-24s %6d in der Sicherung, %6d eingespielt%s" % (name, len(zeilen), n, "" if ok else "  <- ABWEICHUNG"))

@@ -486,6 +486,7 @@ window.Mitglieder = (function () {
       .then(function () {
         if (!sb) return { eingerichtet: false, session: null };
         sb.auth.onAuthStateChange(function (ereignis, s) {
+          if (s && kontoGewechselt(s)) return;
           var vorher = session;
           session = s;
           if (ereignis === "PASSWORD_RECOVERY") {
@@ -505,6 +506,7 @@ window.Mitglieder = (function () {
         });
         return sb.auth.getSession().then(function (r) {
           session = r.data.session;
+          if (session && kontoGewechselt(session)) return new Promise(function () {});   // die Seite laedt neu
           if (session) setTimeout(versionMelden, 5000);
           // Token aus dem Mail-Link ist verarbeitet - raus aus der Adresszeile
           if (/access_token=|type=recovery|error=/.test(location.hash) || /[?&]code=/.test(location.search)) {
@@ -517,6 +519,43 @@ window.Mitglieder = (function () {
   }
 
   function angemeldet() { return !!session; }
+
+  // ---- Was nach dem Abmelden auf dem Geraet bleibt (1.78) --------------
+  // Bis 1.77 ging nur der Schluessel zu den Einteilungen. Profil, Einsaetze,
+  // Rechnungsdaten und Fotos blieben lesbar liegen, Push kam weiter, und wer
+  // sich danach mit einem anderen Konto anmeldete, uebernahm die
+  // Einstellungen des Vorgaengers in sein eigenes.
+  var PERSOENLICH = ["tresor", "profil", "person", "konto-slug", "mein-bild", "bilder", "vitrinen", "mg_profil_cache",
+    "mg_einsaetze_cache", "mg_rechnung", "suchverlauf", "suchziele", "zuletzt", "zuletzt-spiel", "zuletzt-ziele",
+    "ersatz-anfragen", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name"];
+  // Darf auch beim naechsten Konto bleiben: nichts davon sagt etwas ueber die Person
+  var VOM_GERAET = ["thema", "funktionen", "install-weg", "sw-neu", "vollbild-an", "vollbild-zu", "geraet-konto"];
+  // Beim Abmelden bleibt, was noch nicht gespeichert werden konnte (mg_queue,
+  // Entwuerfe): dasselbe Konto reicht es spaeter nach. Bei einem anderen
+  // Konto geht alles.
+  function geraetSchluessel(namen, anderesKonto) {
+    return namen.filter(function (k) {
+      if (!anderesKonto) return PERSOENLICH.indexOf(k) >= 0;
+      return VOM_GERAET.indexOf(k) < 0 && !/^sb-.*-auth-token/.test(k) && k.indexOf("mock") !== 0;
+    });
+  }
+  function geraetLeeren(anderesKonto) {
+    try { geraetSchluessel(Object.keys(localStorage), anderesKonto).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    try { indexedDB.deleteDatabase("esrw-push"); if (anderesKonto) indexedDB.deleteDatabase("esrw-scans"); } catch (e) {}
+    return (window.caches ? caches.delete("esrw-daten") : Promise.resolve()).catch(function () {});
+  }
+  var wechselLaeuft = false;
+  function kontoGewechselt(s) {
+    if (wechselLaeuft) return true;
+    var ich = s.user && s.user.id, vorher = null;
+    if (!ich || sb._attrappe) return false;
+    try { vorher = localStorage.getItem("geraet-konto") || (lokalLesen("mg_profil_cache", null) || {}).id || null; } catch (e) {}
+    try { localStorage.setItem("geraet-konto", ich); } catch (e) { return false; }
+    if (!vorher || vorher === ich) return false;
+    wechselLaeuft = true;
+    geraetLeeren(true).then(function () { location.reload(); });
+    return true;
+  }
 
   // ---- Offline: Profil und Einsaetze zwischenspeichern, Aenderungen in
   // eine Warteschlange legen und beim naechsten Kontakt nachreichen
@@ -717,6 +756,8 @@ window.Mitglieder = (function () {
         if (r.error) throw r.error;
         profil = r.data;
         if (profil && !sb._attrappe) lokalSchreiben("mg_profil_cache", profil);
+        // Nur fuer "Einstellungen sichern" in app.js
+        if (profil && profil.rechnung) lokalSchreiben("mg_rechnung", profil.rechnung);
         try { rechnungRetten(); } catch (e2) {}
         // Die Gebuehrenabweichungen gehoeren hierher: ohne sie rechnete
         // die Abrechnung mit der Datei, waehrend die Spielseite schon die
@@ -1146,13 +1187,28 @@ window.Mitglieder = (function () {
       .catch(function (e) { meldung("Profil konnte nicht geladen werden: " + fehlerText(e), "warn"); });
   }
 
+  function hoechstens(ms, p) {
+    return Promise.race([Promise.resolve(p).catch(function () {}), new Promise(function (ok) { setTimeout(ok, ms); })]);
+  }
+  // Sonst stuenden die Spiele weiter auf dem Sperrbildschirm. Braucht noch die
+  // Sitzung; unsubscribe() wirkt auch, wenn der Server nicht antwortet.
+  function pushHierAus() {
+    if (!navigator.serviceWorker || !("PushManager" in window)) return Promise.resolve();
+    return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (abo) {
+      if (!abo) return null;
+      return hoechstens(2500, sb.from("push_abos").delete().eq("endpoint", abo.endpoint)).then(function () { return abo.unsubscribe(); });
+    });
+  }
   function abmelden() {
-    sb.auth.signOut().then(function () {
+    hoechstens(5000, nachreichen()).then(function () { return hoechstens(4000, pushHierAus()); }).then(function () {
+      // Vorher: signOut() meldet "abgemeldet", und die Seite laedt sofort neu
+      return geraetLeeren(false).then(function () { return hoechstens(5000, sb.auth.signOut()); });
+    }).then(function () {
       session = null; profil = null; profilVersprechen = null; einsaetze = {};
-      // Den gemerkten Schluessel mitnehmen - sonst liesse sich der Tresor auf
-      // diesem Geraet auch ohne Anmeldung weiter oeffnen.
-      try { localStorage.removeItem("tresor"); } catch (e) {}
-      zeigeAnmeldung();
+      // Ohne Netz behaelt Supabase die Sitzung: dann geht sie hier weg
+      var blieb = false;
+      try { Object.keys(localStorage).forEach(function (k) { if (/^sb-.*-auth-token/.test(k)) { blieb = true; localStorage.removeItem(k); } }); } catch (e) {}
+      return geraetLeeren(false).then(function () { if (blieb) location.reload(); else if (wurzel) zeigeAnmeldung(); });
     });
   }
 
@@ -1167,7 +1223,7 @@ window.Mitglieder = (function () {
       if (!sb || !session) return null;
       return ladeProfil().then(function () {
         return profil ? { slug: profil.slug || null, name: profil.name || null, obmann: !!profil.obmann,
-                          freigeschaltet: !!profil.freigeschaltet, admin: !!profil.admin,
+                          freigeschaltet: frei(), admin: !!profil.admin,
                           einstellungen: profil.einstellungen || null } : null;
       });
     }).catch(function () { return null; });
@@ -3155,11 +3211,11 @@ window.Mitglieder = (function () {
   // die Rechnung zusaetzlich braucht (Verein, Nummern, Kleinunternehmer),
   // liegt in den Einstellungen.
   function rechnungDaten() {
-    // Reihenfolge: eigene Spalte (ab v30), altes Feld "einstellungen",
-    // Sicherung auf dem Geraet. Die Sicherung gibt es, weil die App die
-    // Daten frueher beim naechsten Tipp in den Einstellungen ueberschrieb.
+    // Reihenfolge: eigene Spalte (ab v30), altes Feld "einstellungen". Die
+    // Sicherung auf dem Geraet zaehlt seit 1.78 nicht mehr: sie wusste nicht,
+    // wem sie gehoert, und waere beim naechsten Konto gelandet.
     var e = (profil && profil.einstellungen) || {};
-    var quelle = (profil && profil.rechnung) || e.rechnung || lokalLesen("mg_rechnung", null) || {};
+    var quelle = (profil && profil.rechnung) || e.rechnung || {};
     var r = {}; Object.keys(quelle).forEach(function (k) { r[k] = quelle[k]; });
     if (!r.name) r.name = (profil && profil.name) || "";
     if (!r.strasse && !r.plz_ort) {
@@ -3188,11 +3244,11 @@ window.Mitglieder = (function () {
     return rechnungDatenSpeichern(obj);
   }
 
-  // Einmalig nachziehen, was noch im alten Feld oder auf dem Geraet liegt.
+  // Einmalig nachziehen, was noch im alten Feld liegt.
   // So sind die Daten wieder da, die der alte Fehler weggeschrieben hat.
   function rechnungRetten() {
     if (!session || !profil || profil.rechnung) return;
-    var alt = (profil.einstellungen && profil.einstellungen.rechnung) || lokalLesen("mg_rechnung", null);
+    var alt = profil.einstellungen && profil.einstellungen.rechnung;
     if (!alt || !Object.keys(alt).length) return;
     profil.rechnung = alt;
     speichern(sb.from("profile").upsert({ id: session.user.id, rechnung: alt }));
@@ -12440,9 +12496,10 @@ window.Mitglieder = (function () {
     eigeneDateienWeg().then(function () { return sb.rpc("konto_loeschen"); }).then(function (r) {
       if (r.error) { meldung("Löschen fehlgeschlagen: " + fehlerText(r.error), "warn"); return; }
       session = null; profil = null; profilVersprechen = null; einsaetze = {};
+      geraetLeeren(true);
       try { sb.auth.signOut(); } catch (e) {}
       meldung("Konto gelöscht.", "gut");
-      zeigeAnmeldung();
+      if (wurzel) zeigeAnmeldung();
     });
     });
   }
@@ -13875,7 +13932,7 @@ window.Mitglieder = (function () {
     absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
     debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag,
     ordnungFuer: ordnungFuer,
-    mailVorschlag: mailVorschlag
+    mailVorschlag: mailVorschlag, geraetSchluessel: geraetSchluessel
   };
 
   return { oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand, mitteilungenSchritte: mitteilungenSchritte,
@@ -13883,7 +13940,7 @@ window.Mitglieder = (function () {
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, geraetLeeren: geraetLeeren, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, ersatzDaten: ersatzDaten, rechnungZurueck: rechnungZurueck, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, darfFremdeStatistik: darfFremdeStatistik, weiterfahrt: weiterfahrt, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist

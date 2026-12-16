@@ -8,6 +8,11 @@
 // Eigene Datei und kein Skript in der Seite: die Sicherheitsregel in
 // index.html (Content-Security-Policy) laesst nur Skripte aus Dateien zu.
 // Inline geschrieben wird der Block stillschweigend nicht ausgefuehrt.
+// Nicht in fremden Seiten anzeigen (1.78): sonst liesse sich die App dort
+// unsichtbar ueber einen anderen Knopf legen. Den Kopf dafuer
+// (frame-ancestors) kann GitHub Pages nicht setzen.
+if (window.top !== window.self) document.documentElement.style.display = "none";
+
 (function () {
   var auswahl = document.getElementById("auswahl");
   if (!auswahl) return;

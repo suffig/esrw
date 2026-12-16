@@ -3478,6 +3478,15 @@ def test_spielbericht():
     pruefe(ps.version_zahl("1.20") > ps.version_zahl("1.14") and ps.version_zahl("v1.09") < ps.version_zahl("1.10"), "1.20 liegt hinter 1.14")
     pruefe(ps.veraltet("1.10", "1.20") and ps.veraltet(None, "1.20") and not ps.veraltet("1.20", "1.20"), "ohne Meldung zaehlt als alt")
     pruefe("Version 1.20" in ps.neuladen_nachricht("v1.20")["text"], "Push nennt die Version ohne v")
+    # 1.78: das Protokoll des Laufs ist oeffentlich
+    geheim = OSError("Max retries exceeded with url: /fcm/send/geheime-adresse")
+    pruefe("geheim" not in ps.push_grund(geheim) and ps.push_grund(geheim) == "OSError", "Fehler beim Push nennt die Adresse des Geraets nicht")
+    gut = ["https://fcm.googleapis.com/fcm/send/x", "https://web.push.apple.com/x", "https://updates.push.services.mozilla.com/wpush/v2/x",
+           "https://db5p.notify.windows.com/w/?token=x"]
+    schlecht = ["http://fcm.googleapis.com/x", "https://127.0.0.1/x", "https://[::1]/x", "https://localhost/x", "https://10.0.0.5:8080/x", "https://a.internal/x", "", None]
+    pruefe(all(map(ps.push_adresse_ok, gut)) and not any(map(ps.push_adresse_ok, schlecht)), "Push geht nur an Dienste im Netz")
+    with open(os.path.join(os.path.dirname(HIER), "push_senden.py"), encoding="utf-8") as f:
+        pruefe("user_id\"][:8]" not in f.read(), "Push-Protokoll ohne Kennung der Person")
 
 
 if __name__ == "__main__":

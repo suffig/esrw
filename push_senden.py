@@ -131,6 +131,26 @@ def lade_json(name, standard):
     return standard if wert is None else wert
 
 
+def push_grund(e):
+    """Warum ein Push nicht ging - ohne die Adresse des Geraets. Ein Netzfehler
+    nennt sie im Text, und das Protokoll des Laufs ist oeffentlich (1.78)."""
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    return type(e).__name__ + (" %s" % status if status else "")
+
+
+def push_adresse_ok(adresse):
+    """Die Adresse traegt die App selbst ein: nur zu Push-Diensten im Netz,
+    nie an eine IP-Adresse oder einen Namen ohne Punkt."""
+    try:
+        teile = urllib.parse.urlsplit(adresse or "")
+        wirt = (teile.hostname or "").lower()
+        return (teile.scheme == "https" and teile.port in (None, 443) and not teile.username
+                and "." in wirt and ":" not in wirt and wirt.split(".")[-1].isalpha()
+                and not wirt.endswith((".local", ".internal", ".localhost")))
+    except ValueError:
+        return False
+
+
 def uhr(iso):
     return datetime.fromisoformat(iso).astimezone(BERLIN).strftime("%H:%M")
 
@@ -1017,7 +1037,7 @@ def main():
         url, service, "profile?select=id,slug,strecken,einstellungen,freigeschaltet,admin&id=in.(%s)" % ",".join(ids)) or [])
     profil_von = {p["id"]: p for p in profile}
     # Auch fuer alles, was weiter unten ueber den Namen gesucht wird
-    abos = [a for a in abos if a["user_id"] in profil_von]
+    abos = [a for a in abos if a["user_id"] in profil_von and push_adresse_ok(a["endpoint"])]
 
     # Abgeschaltete Funktionen (Admin -> Funktionen) bekommen keinen Push
     funktionen = {}
@@ -1321,7 +1341,7 @@ def main():
         tests = api(url, service, "push_test?select=id,user_id,abo_id") or []
         for t in tests:
             abo = api(url, service, "push_abos?select=id,user_id,endpoint,p256dh,auth&id=eq." + urllib.parse.quote(t["abo_id"]))
-            if abo:
+            if abo and push_adresse_ok(abo[0]["endpoint"]):
                 a = abo[0]
                 try:
                     webpush(subscription_info={"endpoint": a["endpoint"], "keys": {"p256dh": a["p256dh"], "auth": a["auth"]}},
@@ -1329,7 +1349,7 @@ def main():
                             vapid_private_key=vapid, vapid_claims={"sub": kontakt}, ttl=600,
                             timeout=15)
                 except Exception as e:
-                    print("Push-Test fehlgeschlagen: %s" % str(e)[:120], file=sys.stderr)
+                    print("Push-Test fehlgeschlagen: %s" % push_grund(e), file=sys.stderr)
             api(url, service, "push_test?id=eq." + urllib.parse.quote(t["id"]), "DELETE")
     except Exception as e:
         print("Push: Tests nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
@@ -1343,7 +1363,7 @@ def main():
             alte = alle(url, service, "push_abos?select=id,user_id,endpoint,p256dh,auth,app_version", "id")
             n = 0
             for a in alte:
-                if not veraltet(a.get("app_version"), mindest):
+                if not veraltet(a.get("app_version"), mindest) or not push_adresse_ok(a["endpoint"]):
                     continue
                 try:
                     webpush(subscription_info={"endpoint": a["endpoint"], "keys": {"p256dh": a["p256dh"], "auth": a["auth"]}},
@@ -1351,7 +1371,7 @@ def main():
                             vapid_private_key=vapid, vapid_claims={"sub": kontakt}, ttl=86400, timeout=15)
                     n += 1
                 except Exception as e:
-                    print("Erinnerung an alte Version fehlgeschlagen: %s" % str(e)[:120], file=sys.stderr)
+                    print("Erinnerung an alte Version fehlgeschlagen: %s" % push_grund(e), file=sys.stderr)
             for a in auftraege:
                 api(url, service, "push_neuladen?id=eq." + urllib.parse.quote(a["id"]), "DELETE")
             print("Push: %d Geraete an Version %s erinnert" % (n, mindest))
@@ -1498,7 +1518,7 @@ def main():
                 api(url, service, pfad, "PATCH", nutzlast)
             except Exception as e:
                 buch_fehler.append("Haken %s: %s" % (pfad[:48], str(e)[:60]))
-                print("Push: Haken nicht gesetzt (%s): %s" % (pfad[:48], str(e)[:90]),
+                print("Push: Haken nicht gesetzt (%s): %s" % (pfad.split("?")[0], str(e)[:90]),
                       file=sys.stderr)
         del nachtragen[:]
 
@@ -1549,11 +1569,11 @@ def main():
                     tot += 1
                     break
                 fehler_n += 1
-                print("Push an %s fehlgeschlagen: %s" % (abo["user_id"][:8], e), file=sys.stderr)
+                print("Push fehlgeschlagen: %s" % push_grund(e), file=sys.stderr)
             except Exception as e:
                 # Netzfehler o.ae. - ein einzelnes Abo darf den Lauf nicht abbrechen
                 fehler_n += 1
-                print("Push an %s nicht moeglich: %s" % (abo["user_id"][:8], str(e)[:120]), file=sys.stderr)
+                print("Push nicht moeglich: %s" % push_grund(e), file=sys.stderr)
 
     # Nur haken, wenn auch etwas rausging. Ging alles schief (VAPID, Netz,
     # ein Dienst lehnt ab), bleiben die Zeilen offen und der naechste Lauf

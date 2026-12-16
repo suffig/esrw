@@ -15,6 +15,9 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.78", datum: "16.12.2026", leise: true, punkte: [
+      "Sicherheit: beim Abmelden räumt die App deine Daten vom Gerät und schaltet dort Push aus; nach dem Anmelden schaltest du Push wieder ein"
+    ] },
     { version: "1.77", datum: "16.12.2026", leise: true, punkte: [
       "Datenschutz: auch Anmeldung und Karten laden ihre Programmteile von der App selbst",
       "Sicherheit: unter Nachrichten, Gesuchen und Kontakten steht immer der echte Absender"
@@ -15193,6 +15196,13 @@
         .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.kontoKurz ? window.Mitglieder.kontoKurz() : null; })
         .then(function (k) {
           if (!k) return;
+          // Freischaltung entzogen: der Server gibt nichts mehr heraus, der
+          // letzte Stand laege aber noch hier. Danach sagt der Start Bescheid.
+          var weg = null; try { weg = sessionStorage.getItem("entzogen"); } catch (x) {}
+          if (k.freigeschaltet === false && !weg) {
+            try { sessionStorage.setItem("entzogen", "1"); } catch (x) {}
+            return window.Mitglieder.geraetLeeren(false).then(function () { location.reload(); });
+          }
           if (k.slug) kontoNamenMerken(k.slug);
           // Die Einstellungen des Kontos gelten auch, wenn man den
           // Mitgliederbereich nie oeffnet - frueher kamen sie erst dort an.

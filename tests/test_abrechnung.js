@@ -1571,6 +1571,14 @@ console.log("\nScan als PDF: ganze Seiten");
   pruefe(text.indexOf("Seite 1 von") < 0, "keine Fusszeile auf Scanseiten");
 })();
 
+(function () {
+  console.log("\nAbmelden raeumt das Geraet (1.78)");
+  var da = ["tresor", "mg_rechnung", "mg_einsaetze_cache", "bilder", "mg_queue", "mg_entwuerfe", "thema", "frueher", "geraet-konto", "sb-x-auth-token", "mock_session", "neuer-schluessel"];
+  pruefe(P.geraetSchluessel(da, false).join() === "tresor,mg_rechnung,mg_einsaetze_cache,bilder", "abmelden: Persoenliches weg, Ungespeichertes bleibt", P.geraetSchluessel(da, false).join());
+  pruefe(P.geraetSchluessel(da, true).join() === "tresor,mg_rechnung,mg_einsaetze_cache,bilder,mg_queue,mg_entwuerfe,frueher,neuer-schluessel",
+    "anderes Konto: alles weg bis auf Geraet und Anmeldung", P.geraetSchluessel(da, true).join());
+})();
+
 console.log("\n----------------------------------------------------------");
   if (fehler.length) {
     console.log(fehler.length + " Pruefung" + (fehler.length === 1 ? "" : "en") + " fehlgeschlagen:");
