@@ -9,3 +9,4 @@
 
 # Symbole sind Binaerdateien.
 *.png binary
+*.woff2 binary

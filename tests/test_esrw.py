@@ -2131,6 +2131,17 @@ def test_push_marken():
     pruefe(not P.marken_erinnerungen(m, {"u": {"einstellungen": {"pushmarken": "0"}}}, jetzt, {}), "abschaltbar")
 
 
+def test_schrift_lokal():
+    """Beim Oeffnen der App erfuhr Google bis 1.75 die IP-Adresse."""
+    print("\nSchrift kommt von uns")
+    for pfad in ("docs/index.html", "docs/tutorial/index.html"):
+        with open(pfad, encoding="utf-8") as f:
+            t = f.read()
+        pruefe("fonts.g" not in t, pfad + " laedt nichts von Google Fonts")
+        for d in sorted(set(re.findall(r"fonts/[\w.-]+\.woff2", t))):
+            pruefe(os.path.getsize("docs/" + d) > 10000, pfad + ": " + d + " ist da")
+
+
 def test_push_freischaltung():
     """Erinnerung an die Freischaltung im ESRW-Portal (Fassung 314)."""
     print("\nPush: Freischaltung bei esrw.de")
@@ -3299,7 +3310,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
+                 test_tresor, test_push_meldungen, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_schrift_lokal, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
                  test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_saison_probe, test_dateien_sichern, test_papierkorb, test_meine_daten, test_portal, test_kalender_ablage, test_spielbericht):
         test()
     print("\n" + "-" * 58)

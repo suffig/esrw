@@ -546,6 +546,8 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   nur die Farbe meint, schreibt `background-color`. Ebenso `display`: eine
   Tippflächen-Regel mit `display:flex` holte eine ausgeblendete Überschrift
   auf der Spielseite zurück.
+* **Schrift selbst ausliefern** (seit 1.76): Manrope liegt in `docs/fonts/`,
+  nichts mehr von Google laden (`test_schrift_lokal`).
 * **Angemeldet ist nicht freigeschaltet** (seit 1.75, v98): den Namen wählt
   man bei der Registrierung selbst, er ist bis zur Freischaltung ungeprüft.
   `mein_slug()` liefert ihn deshalb erst danach. Eine Regel `using (true)` für
