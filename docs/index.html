@@ -13,7 +13,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://router.project-osrm.org https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://zxzfmurinuszjdjbjphd.supabase.co wss://zxzfmurinuszjdjbjphd.supabase.co https://router.project-osrm.org https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>ESRW App</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4269,7 +4269,7 @@
   .bewertung-reihe .bew-knopf { width:44px; height:44px; border:0; background:none; color:var(--linie); cursor:pointer; padding:0; display:inline-flex; align-items:center; justify-content:center; }
 
   /* Fassung 322: Meilenstein-Karte und Kartenwechsel */
-  .meilenstein { padding:16px; background:linear-gradient(135deg, var(--akzent), #7b3fd0); color:#fff; border:0; }
+  .meilenstein { padding:16px; background:linear-gradient(135deg, #0f3d6e, #7b3fd0); color:#fff; border:0; }   /* fest: --akzent ist im Dunkeln fast weiss */
   .meilenstein b { display:block; font-size:var(--s-xl); font-weight:800; }
   .meilenstein p { margin:4px 0 10px; color:rgba(255,255,255,.9); }
   .meilenstein .zweit button { background:rgba(255,255,255,.16); color:#fff; border-color:rgba(255,255,255,.35); }
@@ -7172,6 +7172,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.79"></script>
+<script src="app.js?v=1.80"></script>
 </body>
 </html>

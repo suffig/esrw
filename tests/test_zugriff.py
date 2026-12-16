@@ -278,6 +278,18 @@ def main():
             n = db.execute("select count(*) from auth.users where id = %s", (ich,)).fetchone()[0]
             pruefe(n == 0, "Konto loeschen: das Konto ist weg", n)
 
+        print("\nEntzogene Freischaltung: alte Eintraege lassen sich nicht mehr aendern")
+        # Die Regeln "eigene ... aendern" nennen die Freischaltung nicht. Es
+        # haelt trotzdem: aendern kann man nur, was man auch lesen darf.
+        db.execute("insert into public.kontakte (user_id, slug, name, telefon) values ('%s', 'mitglied', 'Mitglied', '0') on conflict do nothing" % KONTEN["Mitglied"][0])
+        with db.transaction(force_rollback=True):
+            aendern = "update public.kontakte set name = 'Neu' where user_id = '%s'" % KONTEN["Mitglied"][0]
+            r, f = als("Mitglied", aendern)
+            pruefe(r == 1, "freigeschaltet geht es", (r, f))
+            db.execute("update public.profile set freigeschaltet = false where id = %s", (KONTEN["Mitglied"][0],))
+            r, f = als("Mitglied", aendern)
+            pruefe(bool(f) or r == 0, "danach nicht mehr", (r, f))
+
         print("\nWer wartet, fuellt den Speicher nicht (v100)")
         db.execute("set session_replication_role = origin")   # sonst laufen die Trigger nicht
         viel = "insert into public.app_fehler (user_id, meldung) select '%s', 'x' from generate_series(1, %d)"

@@ -2152,6 +2152,12 @@ def test_nichts_von_fremden():
     with open("docs/index.html", encoding="utf-8") as f:
         regel = re.search(r'Content-Security-Policy" content="([^"]+)"', f.read()).group(1)
     pruefe("script-src 'self';" in regel, "die Seite fuehrt nur eigene Skripte aus", regel[:120])
+    # Mit *.supabase.co haette jedes fremde Projekt dort Daten annehmen koennen
+    import json
+    with open("docs/supabase.json", encoding="utf-8") as f:
+        eigene = json.load(f)["url"]
+    ziele = regel.split("connect-src")[1].split(";")[0].split()
+    pruefe(eigene in ziele and not any("*" in z for z in ziele), "Daten gehen nur an die eigene Datenbank", ziele)
     n = 0
     for quelle in ("docs/app.js", "docs/mitglieder.js"):
         with open(quelle, encoding="utf-8") as f:

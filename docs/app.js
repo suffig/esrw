@@ -15,6 +15,10 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.80", datum: "16.12.2026", leise: true, punkte: [
+      "Sicherheit: die App spricht nur noch mit ihrer eigenen Datenbank",
+      "Die Glückwunschkarte auf Start ist im dunklen Design wieder lesbar"
+    ] },
     { version: "1.79", datum: "16.12.2026", leise: true, punkte: [
       "Sicherheit: Wer noch auf die Freischaltung wartet, kann nur begrenzt viel ablegen",
       ["Admin → Funktionen: beim Freigeben kommt mit, was die Funktion braucht", "admin"]
