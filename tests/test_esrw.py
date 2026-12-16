@@ -2140,6 +2140,9 @@ def test_push_freischaltung():
         print("  --   push_senden nicht ladbar (%s), Test uebersprungen" % e)
         return
     from datetime import datetime
+    r = P.nur_freigeschaltete([{"id": 1, "freigeschaltet": False, "admin": False}, {"id": 2, "freigeschaltet": True},
+                               {"id": 3, "freigeschaltet": False, "admin": True}, {"id": 4}])
+    pruefe([p["id"] for p in r] == [2, 3], "kein Push vor der Freischaltung", r)
     mi = datetime(2026, 12, 2, 18, 30, tzinfo=P.BERLIN)          # Mittwoch
     n = P.freischaltung_erinnerung({}, mi, set())
     pruefe(n and n[0] == "freischaltung|2026-12-02", "mittwochs ab 18 Uhr", n and n[0])

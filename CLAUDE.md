@@ -546,6 +546,12 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   nur die Farbe meint, schreibt `background-color`. Ebenso `display`: eine
   Tippflächen-Regel mit `display:flex` holte eine ausgeblendete Überschrift
   auf der Spielseite zurück.
+* **Angemeldet ist nicht freigeschaltet** (seit 1.75, v98): den Namen wählt
+  man bei der Registrierung selbst, er ist bis zur Freischaltung ungeprüft.
+  `mein_slug()` liefert ihn deshalb erst danach. Eine Regel `using (true)` für
+  `authenticated` gilt auch für Fremde, die sich nur registriert haben. Wer
+  mit dem Service-Schlüssel etwas nach Namen verschickt, filtert selbst
+  (`nur_freigeschaltete()` in `push_senden.py`).
 * **Zugriffsregeln fragt man die Datenbank, nicht den Text.**
   `tests/test_zugriff.py` (Workflow `zugriffsregeln.yml`, seit Fassung
   359) spielt `schema.sql` in eine Wegwerf-Postgres und fragt als

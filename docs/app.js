@@ -15,6 +15,9 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.75", datum: "16.12.2026", leise: true, punkte: [
+      "Datenschutz: vor der Freischaltung zeigt die Datenbank auch die Spiele zum eigenen Namen nicht"
+    ] },
     { version: "1.74", datum: "16.12.2026", leise: true, punkte: [
       "Datenschutz: die Einteilungen liegen nur noch im geschützten Speicher"
     ] },

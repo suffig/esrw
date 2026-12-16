@@ -161,6 +161,31 @@ def main():
         for wer, n in (("Wartend", False), ("Mitglied", True)):
             r, f = als(wer, "select name from public.namen_alias")
             pruefe(not f and bool(r) == n, "%s sieht Anzeigenamen: %s" % (wer, n), (r, f))
+        print("\nVor der Freischaltung ist nichts zu sehen (v98)")
+        # Das frische Konto hat sich seinen Namen schon ausgesucht
+        db.execute("insert into public.statistik_person (slug, daten) values ('wartend', '{}') on conflict do nothing")
+        db.execute("insert into public.spiele_archiv (kennung, beginn, slugs) values "
+                   "('v98', now(), array['wartend', 'mitglied']) on conflict do nothing")
+        db.execute("insert into public.personen_liste (slug, name, vergeben) values ('v98-konto', 'Konto, Hat', true) on conflict do nothing")
+        for sql, was in (("select kennung from public.spiele_archiv where kennung = 'v98'", "das Spiel"),
+                         ("select slug from public.statistik_person where slug in ('wartend', 'mitglied')", "die eigene Statistik"),
+                         ("select name from public.personen_liste where slug = 'v98-konto'", "wer schon ein Konto hat")):
+            for wer, n in (("Wartend", 0), ("Mitglied", 1)):
+                r, f = als(wer, sql)
+                pruefe(not f and len(r) == n, "%s sieht %s%s" % (wer, was, "" if n else " nicht"), (r, f))
+        r, f = als("Wartend", "select public.mein_slug()")
+        pruefe(r == [(None,)], "der gewaehlte Name zaehlt erst nach der Freischaltung", (r, f))
+        for wer, n in (("Betreiber", True), ("Mitglied", False), ("Wartend", False)):
+            r, f = als(wer, "select public.spiel_anhang('v98')")
+            pruefe(not f and bool(r[0][0]) == n, "%s zaehlt, was an einem Spiel haengt: %s" % (wer, n), (r, f))
+        # Eine Regel "jeder Angemeldete" gilt auch fuer frische Konten: neue
+        # nur mit Absicht. Diese drei sagen nichts ueber Personen und Spiele.
+        offen = sorted(r[0] for r in db.execute(
+            "select tablename from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and qual = 'true'").fetchall())
+        pruefe(offen == ["abo_einstellungen", "funktionen", "schema_stand"], "nur Schalter und Schemastand sieht jedes Konto", offen)
+        # Zurueck auf Anfang: spaetere Faelle zaehlen diese Tabellen
+        for a in ("statistik_person where slug = 'wartend'", "spiele_archiv where kennung = 'v98'", "personen_liste where slug = 'v98-konto'"):
+            db.execute("delete from public." + a)
         for fn in ("ist_freigeschaltet", "ist_admin"):
             r, f = als("Mitglied", "select public.%s()" % fn)
             pruefe(not f, "%s() bleibt fuer Mitglieder aufrufbar" % fn, f)

@@ -959,6 +959,12 @@ def papierkorb_leeren(url, service, jetzt, rufe=None, weg=None):
     return n
 
 
+def nur_freigeschaltete(profile):
+    """Den Namen waehlt man bei der Registrierung selbst: bis zur
+    Freischaltung bekaeme sonst ein Fremder die Spiele dieses Namens per Push."""
+    return [p for p in profile if p.get("freigeschaltet") or p.get("admin")]
+
+
 def main():
     url = os.environ.get("SUPABASE_URL", "").strip()
     service = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
@@ -1007,8 +1013,11 @@ def main():
         print("Push: niemand hat Push an.")
         return 0
     ids = sorted({a["user_id"] for a in abos})
-    profile = api(url, service, "profile?select=id,slug,strecken,einstellungen&id=in.(%s)" % ",".join(ids)) or []
+    profile = nur_freigeschaltete(api(
+        url, service, "profile?select=id,slug,strecken,einstellungen,freigeschaltet,admin&id=in.(%s)" % ",".join(ids)) or [])
     profil_von = {p["id"]: p for p in profile}
+    # Auch fuer alles, was weiter unten ueber den Namen gesucht wird
+    abos = [a for a in abos if a["user_id"] in profil_von]
 
     # Abgeschaltete Funktionen (Admin -> Funktionen) bekommen keinen Push
     funktionen = {}

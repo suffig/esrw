@@ -1681,7 +1681,9 @@ ALARM_DAUER = re.compile(r"-?P(?=[0-9T])(?:[0-9]+[WD])*(?:T(?:[0-9]+[HMS])+)?")
 
 def kalender_einstellungen(cfg):
     """slug -> Wuensche fuer den eigenen Kalender."""
-    zeilen = tabelle_laden(cfg, "profile?select=slug,einstellungen")
+    # Nicht freigeschaltet: der Name ist selbst gewaehlt und ungeprueft
+    zeilen = [z for z in tabelle_laden(cfg, "profile?select=slug,einstellungen,freigeschaltet,admin")
+              if z.get("freigeschaltet") or z.get("admin")]
     heraus = {}
     for z in zeilen:
         slug = z.get("slug")

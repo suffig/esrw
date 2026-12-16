@@ -4846,3 +4846,55 @@ create policy "Archiv aller lesen" on storage.objects for select to authenticate
          and (select public.darf_recht('archiv')));
 
 select public.schema_stand_setzen(97);
+
+
+-- ======================================================================
+-- v98: Vor der Freischaltung ist nichts zu sehen
+-- ======================================================================
+-- Wer ein Konto anlegt, waehlt seinen Namen selbst aus. mein_slug() gab ihn
+-- zurueck, auch wenn noch niemand geprueft hatte, ob er stimmt: spiele_archiv
+-- (v63) und statistik_person (v64, v87) zeigten einem frischen Konto deshalb
+-- schon Spiele und Zahlen dieses Namens. Die Bremse sitzt hier und nicht in
+-- jeder Regel, damit auch die naechste Regel mit mein_slug() sie hat. Das Abo
+-- (ist_freigeschaltet()) bleibt aussen vor: die eigenen Spiele liest weiter,
+-- wer einmal freigeschaltet ist.
+create or replace function public.mein_slug()
+returns text language sql stable security definer set search_path = public as $$
+  select slug from public.profile where id = auth.uid() and (freigeschaltet or admin);
+$$;
+revoke all on function public.mein_slug() from public, anon;
+grant execute on function public.mein_slug() to authenticated;
+
+-- Wer schon ein Konto hat, steht als "vergeben" in der Namensliste. Das sieht
+-- erst, wer freigeschaltet ist; vorher nur freie Namen und den eigenen.
+drop policy if exists "Namen lesen" on public.personen_liste;
+create policy "Namen lesen" on public.personen_liste for select to authenticated
+  using (not vergeben or (select public.ist_freigeschaltet())
+         or slug = (select p.slug from public.profile p where p.id = auth.uid()));
+
+-- Vorgaben des Verbands: nichts Persoenliches, aber auch nichts fuer Fremde
+drop policy if exists "Antrittsstaerken lesen" on public.antrittsstaerken;
+create policy "Antrittsstaerken lesen" on public.antrittsstaerken for select to authenticated using ((select public.ist_freigeschaltet()));
+drop policy if exists "Einsatzklassen lesen" on public.einsatz_klassen;
+create policy "Einsatzklassen lesen" on public.einsatz_klassen for select to authenticated using ((select public.ist_freigeschaltet()));
+drop policy if exists "Spielzeiten lesen" on public.spielzeiten;
+create policy "Spielzeiten lesen" on public.spielzeiten for select to authenticated using ((select public.ist_freigeschaltet()));
+
+-- Die Zahlen ueber alle Kollegen (v56) gab die Funktion jedem Konto, der
+-- Kommentar versprach "nur der Betreiber". Gefragt wird sie in der Pflege.
+create or replace function public.spiel_anhang(p_kennung text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.darf_recht('spiele') or public.darf_recht('korrekturen') then jsonb_build_object(
+    'einsaetze',  (select count(*) from public.einsaetze       where kennung = p_kennung),
+    'bezahlt',    (select count(*) from public.einsaetze       where kennung = p_kennung and bezahlt is not null),
+    'mit_betrag', (select count(*) from public.einsaetze       where kennung = p_kennung and verguetung is not null),
+    'notizen',    (select count(*) from public.spielnotizen    where kennung = p_kennung),
+    'mitfahrten', (select count(*) from public.mitfahrten      where kennung = p_kennung),
+    'gesuche',    (select count(*) from public.gesuche         where kennung = p_kennung),
+    'kommentare', (select count(*) from public.spielkommentare where kennung = p_kennung),
+    'rechnungen', (select count(*) from public.rechnungen      where kennungen @> array[p_kennung])) end
+$$;
+revoke all on function public.spiel_anhang(text) from public, anon;
+grant execute on function public.spiel_anhang(text) to authenticated;
+
+select public.schema_stand_setzen(98);
