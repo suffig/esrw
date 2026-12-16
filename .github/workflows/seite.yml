@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.seite.outputs.page_url }}
+      url: ${{ steps.erster.outputs.page_url || steps.zweiter.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
 
@@ -52,5 +52,13 @@ jobs:
           path: docs
           retention-days: 1
 
-      - id: seite
+      # GitHub findet das eben hochgeladene Paket manchmal noch nicht (so bei
+      # 1.75): einmal warten und noch einmal versuchen
+      - id: erster
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.erster.outcome == 'failure'
+        run: sleep 45
+      - id: zweiter
+        if: steps.erster.outcome == 'failure'
         uses: actions/deploy-pages@v4
