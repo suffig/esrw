@@ -2266,6 +2266,22 @@ gleich(P.vornamen(["Muster, Max", "Probe, Max", "Test, Eva"]).join("|"), "Max M.
   gleich(P.nutzungVerlauf([], "plan", jetzt).wochen.length, 0, "Verlauf: ohne Zahlen leer");
 })();
 
+// Version 1.93: Aufbau der Spielseite
+(function () {
+  var V = P.SPIEL_REIHE.vor;
+  gleich(P.spielReihe({}, "vor").o.join(), V.join(), "Spielseite: ohne Wahl die Vorgabe");
+  gleich(V.indexOf("vorgeschichte"), 2, "Spielseite: Vorgeschichte steht an dritter Stelle");
+  gleich(P.spielReihe({ vor: { o: ["gespann", "anfahrt", "gibtsnicht", "gespann"] } }, "vor").o.slice(0, 3).join(), "gespann,vorgeschichte,absprachen", "Spielseite: neue Karten hinter ihrem Vorgaenger");
+  gleich(P.spielReihe({ vor: { o: V.slice().reverse() } }, "vor").o.join(), V.slice().reverse().join(), "Spielseite: eigene Reihenfolge bleibt");
+  gleich(P.spielReihe({ vor: { aus: ["anfahrt", "regeln", "bericht"] } }, "vor").aus.join(), "regeln", "Spielseite: Anfahrt bleibt immer da");
+  gleich(P.spielReihe({ vor: { o: ["regeln"] } }, "nach").o.join(), P.SPIEL_REIHE.nach.join(), "Spielseite: vor und nach dem Spiel getrennt");
+  gleich(P.spielSchieben(["a", "x", "b", "c"], ["a", "b", "c"], "a", 1).join(), "x,b,a,c", "Spielseite: versteckte Nachbarn sind kein Schritt");
+  gleich(P.spielSchieben(["a", "x", "b", "c"], ["a", "b", "c"], "b", -1).join(), "b,a,x,c", "Spielseite: nach oben");
+  gleich(P.spielSchieben(["a", "b"], ["a", "b"], "b", 1).join(), "a,b", "Spielseite: am Ende bleibt alles");
+  var namen = P.SPIEL_KARTEN.map(function (k) { return k[0]; });
+  gleich(V.concat(P.SPIEL_REIHE.nach).filter(function (k) { return namen.indexOf(k) < 0; }).join(), "", "Spielseite: jede Karte hat einen Namen");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

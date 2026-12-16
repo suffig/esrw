@@ -4720,6 +4720,17 @@
   .abschnitt-karte.zu > h4.abschnitt-kopf { margin-bottom:-6px; }
   .abschnitt-karte.zu > h4.abschnitt-kopf::after { transform:rotate(-45deg); }
   .abschnitt-karte.zu > :not(h4) { display:none !important; }
+  /* Version 1.93: Spielseite selbst ordnen. Zugeklappte Karten stehen enger. */
+  .abschnitt-karte.ausgeblendet { display:none !important; }
+  :root[data-design="neu"] #spiel-inhalt.spiel-geordnet .abschnitt-karte.zu { margin-bottom:6px; }
+  :root[data-design="neu"] #spiel-inhalt.spiel-geordnet .abschnitt-karte.zu + .abschnitt-karte:not(.zu) { margin-top:12px; }
+  .spiel-anpassen { margin:14px 0 4px; text-align:center; }
+  .spiel-anpassen > .karte { text-align:left; padding-top:12px; padding-bottom:8px; margin-top:6px; }
+  .spiel-anpassen .ordnung-zeile.aus > span:first-child { color:var(--dim); font-weight:500; }
+  .spiel-anpassen .knoepfe { align-items:center; }
+  .spiel-anpassen .ordnung-schalter, .spiel-anpassen .ordnung-fest { width:52px; flex:0 0 52px; }
+  .spiel-anpassen .ordnung-schalter { display:flex; justify-content:flex-end; align-items:center; min-height:44px; padding:0; border:0; }
+  .spiel-anpassen .ordnung-fest { color:var(--dim); font-size:var(--s-xs); font-weight:500; text-align:right; line-height:1.2; }
   .abschnitt-karte > h4.abschnitt-kopf:focus-visible { outline:2px solid var(--akzent); outline-offset:2px; border-radius:var(--radius-s); }
   /* Fassung 337: Problem melden */
   .karte.melden textarea { width:100%; box-sizing:border-box; margin:6px 0 10px; min-height:120px; resize:vertical; font:inherit; }
@@ -7279,6 +7290,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.92"></script>
+<script src="app.js?v=1.93"></script>
 </body>
 </html>

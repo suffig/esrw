@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.93", datum: "17.12.2026", leise: true, punkte: [
+      ["Spielseite: die Vorgeschichte steht weiter oben, was man selten braucht, ist zugeklappt", "spielseite"],
+      ["Spielseite: ganz unten unter „Seite anpassen“ ordnest du die Karten selbst und blendest aus, was du nicht brauchst", "spielseite"],
+      "Checkliste am Spiel: nach dem Bearbeiten der Vorlage lässt sie sich wieder zuklappen"
+    ] },
     { version: "1.92", datum: "16.12.2026", leise: true, punkte: [
       ["Strafen im Verband: die Zahl steht direkt am Balken, oben in jeder Karte steht, was sie zeigt", "strafstatistik"],
       ["Statistik: das Strafprofil vergleicht deine Spiele mit den anderen in Balken", "strafprofil"],
@@ -321,6 +326,8 @@
     ["jahresmappe", "Jahresmappe", "Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer ZIP-Datei, im Januar und Februar auch auf Start. Ohne Gewähr, nur für die private Nutzung, keine Steuerberatung", false, "beta"],
     // Version 1.90
     ["abrechnung_kommend", "Abrechnung: kommende Spiele zugeklappt", "In „Alle Spiele“ stehen kommende Spiele in einer Zeile zum Aufklappen über den gespielten, das nächste zuerst", false, "beta"],
+    // Version 1.93
+    ["spielseite", "Spielseite anpassen", "Auf der Spielseite steht die Vorgeschichte weiter oben, Seltenes ist zugeklappt. Unten ordnet jeder die Karten selbst und blendet aus, was er nicht braucht", false, "beta"],
     // Version 1.92
     ["diagramme", "Diagramme mit Zahlen", "Saisonverlauf in der Statistik und Jahresüberblick in der Abrechnung: an jedem Balken steht die Zahl, nichts muss man antippen", false, "beta"],
     // Version 1.91
@@ -336,7 +343,7 @@
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen"]],
     ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
-    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
@@ -384,6 +391,7 @@
     ["k_regeln", "Regeln für dieses Spiel", "tat", "regeln"], ["k_ersatz", "Ersatz finden", "tat", "ersatz"], ["k_tausch", "Tauschoptionen", "tat", "tausch"],
     ["k_notizen", "Notizen und Dokumente am Spiel", "tat", "notizen"], ["k_bericht", "Spielseite: Spielbericht", "tat", "spielbericht"],
     ["k_vorgeschichte", "Vorgeschichte", "tat", "vorgeschichte"], ["k_bewerten", "Halle bewerten", "tat", "hallen"], ["k_verlauf", "Änderungsverlauf", "tat", "aenderungen"],
+    ["spielseite", "Spielseite angepasst", "tat", "spielseite"],
     ["anrufen", "Anrufen von der Karte", "tat", "gespann"], ["abgeben", "Spiel abgeben", "tat"], ["chat", "Nachricht ans Gespann", "tat", "chat"],
     ["rechnung", "Rechnung schreiben", "tat", "abrechnung"], ["scan", "Scannen", "tat", "notizen"], ["jahresabschluss", "Jahresabschluss", "tat", "abrechnung"],
     ["fahrtenbuch", "Fahrtenbuch", "tat", "abrechnung"], ["jahresmappe", "Jahresmappe", "tat", "jahresmappe"],
@@ -2707,6 +2715,119 @@
     karte.addEventListener("aufklappen", function () { if (zu) { zu = false; zeigen(); } });
     zeigen();
   }
+  // ---- Aufbau der Spielseite (1.93, Beta "spielseite") -------------------
+  // [Schluessel, Name, Funktion]. Anfahrt laesst sich verschieben, aber nicht
+  // ausblenden: dort stehen Absage, Aenderung und Korrektur.
+  var SPIEL_KARTEN = [
+    ["anfahrt", "Anfahrt"], ["gespann", "Gespann"], ["vorgeschichte", "Vorgeschichte", "vorgeschichte"], ["bericht", "Spielbericht", "spielbericht"],
+    ["absprachen", "Absprachen"], ["checkliste", "Checkliste", "checkliste"], ["weiteres", "Weiteres"],
+    ["bewerten", "Halle bewerten", "hallen"], ["ersatz", "Ersatz finden", "ersatz"], ["tausch", "Tauschoptionen", "tausch"],
+    ["regeln", "Regeln", "regeln"], ["dokumente", "Dokumente"], ["verlauf", "Änderungsverlauf"], ["korrigieren", "Korrigieren"]
+  ];
+  // Nach dem Spiel heissen zwei Karten anders
+  var SPIEL_NACH = { absprachen: "Notizen", weiteres: "Nach dem Spiel" };
+  var SPIEL_TITEL = { "Anfahrt": "anfahrt", "Gespann": "gespann", "Besetzung": "gespann", "Vorgeschichte": "vorgeschichte", "Spielbericht": "bericht",
+    "Absprachen": "absprachen", "Notizen": "absprachen", "Spieltag-Checkliste": "checkliste", "Weiteres": "weiteres", "Nach dem Spiel": "weiteres",
+    "Halle bewerten": "bewerten", "Ersatz finden": "ersatz", "Tauschoptionen": "tausch", "Regeln für dieses Spiel": "regeln",
+    "Dokumente": "dokumente", "Änderungsverlauf": "verlauf", "Korrigieren": "korrigieren" };
+  var SPIEL_REIHE = {
+    vor: ["anfahrt", "gespann", "vorgeschichte", "absprachen", "checkliste", "weiteres", "bewerten", "ersatz", "tausch", "regeln", "dokumente", "verlauf", "korrigieren"],
+    nach: ["weiteres", "bericht", "dokumente", "bewerten", "absprachen", "gespann", "anfahrt", "regeln", "verlauf", "korrigieren"]
+  };
+  // Von Haus aus zugeklappt. Was jemand selbst auf- oder zuklappt, gilt.
+  var SPIEL_ZU = { vor: ["ersatz", "tausch", "regeln", "dokumente", "verlauf", "korrigieren"],
+    nach: ["absprachen", "gespann", "anfahrt", "regeln", "verlauf", "korrigieren"] };
+  function spielWahl() { try { return JSON.parse(lesen("spielseite") || "{}") || {}; } catch (e) { return {}; } }
+  // Eine Karte, die es beim Sortieren noch nicht gab, kommt hinter die, hinter
+  // der sie von Haus aus steht - nicht ans Ende der Seite.
+  function spielReihe(wahl, art) {
+    var vorgabe = SPIEL_REIHE[art], w = (wahl && wahl[art]) || {};
+    var o = (Array.isArray(w.o) ? w.o : []).filter(function (k, i, l) { return vorgabe.indexOf(k) >= 0 && l.indexOf(k) === i; });
+    vorgabe.forEach(function (k, i) {
+      if (o.indexOf(k) >= 0) return;
+      o.splice(i ? o.indexOf(vorgabe[i - 1]) + 1 : 0, 0, k);
+    });
+    return { o: o, aus: (Array.isArray(w.aus) ? w.aus : []).filter(function (k) { return k !== "anfahrt" && vorgabe.indexOf(k) >= 0; }) };
+  }
+  // Tauscht mit dem naechsten sichtbaren Nachbarn. Karten, die in der Liste
+  // nicht stehen (Funktion aus), zaehlen nicht als Schritt.
+  function spielSchieben(o, sichtbar, k, schritt) {
+    var l = o.filter(function (x) { return sichtbar.indexOf(x) >= 0; }), nachbar = l[l.indexOf(k) + schritt];
+    if (l.indexOf(k) < 0 || !nachbar) return o.slice();
+    var neu = o.filter(function (x) { return x !== k; });
+    neu.splice(neu.indexOf(nachbar) + (schritt > 0 ? 1 : 0), 0, k);
+    return neu;
+  }
+  function spielOrdnen(inhalt, art) {
+    var r = spielReihe(spielWahl(), art);
+    var karten = [].filter.call(inhalt.children, function (k) { return k._karte; });
+    karten.forEach(function (k) { k._rang = r.o.indexOf(k._karte); k.classList.toggle("ausgeblendet", r.aus.indexOf(k._karte) >= 0); });
+    var ende = [].filter.call(inhalt.children, function (k) { return k._rang === undefined; })[0] || null;
+    karten.sort(function (a, b) { return a._rang - b._rang; }).forEach(function (k) { inhalt.insertBefore(k, ende); });
+  }
+  function spielAnpassen(inhalt, art, nachher) {
+    var huelle = document.createElement("div"); huelle.className = "spiel-anpassen";
+    var knopf = document.createElement("button"); knopf.type = "button"; knopf.className = "textknopf"; knopf.setAttribute("aria-expanded", "false");
+    var box = document.createElement("div"); box.className = "karte einstellungen-liste versteckt";
+    function beschriften() {
+      var n = spielReihe(spielWahl(), art).aus.length, zu = box.classList.contains("versteckt");
+      knopf.textContent = zu ? "Seite anpassen" + (n ? " · " + n + " ausgeblendet" : "") : "Fertig"; knopf.setAttribute("aria-expanded", zu ? "false" : "true");
+    }
+    function setzen(wert) {
+      // Oben verschwindet oder kommt eine Karte - die Liste soll unter dem Finger bleiben
+      var vorher = box.getBoundingClientRect().top, w = spielWahl();
+      if (wert) w[art] = wert; else delete w[art];
+      schreiben("spielseite", w.vor || w.nach ? JSON.stringify(w) : null); einstellungenSync(); nutzen("spielseite");
+      spielOrdnen(inhalt, art); zeichnen(); nachher();
+      window.scrollBy(0, box.getBoundingClientRect().top - vorher);
+    }
+    function zeichnen() {
+      box.innerHTML = "";
+      var r = spielReihe(spielWahl(), art);
+      var da = [].map.call(inhalt.children, function (k) { return k._karte; });
+      var sichtbar = r.o.filter(function (k) {
+        var z = SPIEL_KARTEN.filter(function (x) { return x[0] === k; })[0];
+        if (k === "korrigieren") return da.indexOf(k) >= 0;
+        if (k === "bewerten" && art === "vor") return false;
+        if ((k === "vorgeschichte" || k === "bericht") && !funktion("spielbericht")) return false;
+        return !z[2] || funktion(z[2]);
+      });
+      var p = document.createElement("p"); p.className = "meta";
+      p.textContent = art === "vor" ? "Gilt für alle kommenden Spiele. Gespielte Spiele haben ihre eigene Reihenfolge." : "Gilt für alle gespielten Spiele. Kommende Spiele haben ihre eigene Reihenfolge.";
+      box.appendChild(p);
+      sichtbar.forEach(function (k, i) {
+        var name = (art === "nach" && SPIEL_NACH[k]) || SPIEL_KARTEN.filter(function (x) { return x[0] === k; })[0][1], aus = r.aus.indexOf(k) >= 0;
+        var z = document.createElement("div"); z.className = "ordnung-zeile" + (aus ? " aus" : "");
+        var t = document.createElement("span"); t.textContent = name; z.appendChild(t);
+        var kn = document.createElement("span"); kn.className = "knoepfe";
+        [["↑", -1], ["↓", 1]].forEach(function (x) {
+          var b = document.createElement("button"); b.type = "button"; b.className = "rund klein"; b.textContent = x[0];
+          b.setAttribute("aria-label", (x[1] < 0 ? "nach oben" : "nach unten") + ": " + name);
+          b.disabled = !sichtbar[i + x[1]];
+          b.addEventListener("click", function () { setzen({ o: spielSchieben(r.o, sichtbar, k, x[1]), aus: r.aus }); });
+          kn.appendChild(b);
+        });
+        if (k === "anfahrt") { var fest = document.createElement("small"); fest.className = "ordnung-fest"; fest.textContent = "immer da"; kn.appendChild(fest); }
+        else {
+          var l = document.createElement("label"); l.className = "ordnung-schalter";
+          var c = document.createElement("input"); c.type = "checkbox"; c.checked = !aus; c.setAttribute("aria-label", name + " zeigen");
+          c.addEventListener("change", function () { setzen({ o: r.o, aus: c.checked ? r.aus.filter(function (x) { return x !== k; }) : r.aus.concat(k) }); });
+          l.appendChild(c); kn.appendChild(l);
+        }
+        z.appendChild(kn); box.appendChild(z);
+      });
+      var zur = document.createElement("button"); zur.type = "button"; zur.className = "textknopf"; zur.textContent = "Standard wiederherstellen";
+      zur.addEventListener("click", function () { setzen(null); });
+      box.appendChild(zur);
+    }
+    knopf.addEventListener("click", function () {
+      var auf = box.classList.contains("versteckt"); if (auf) zeichnen();
+      box.classList.toggle("versteckt", !auf); beschriften();
+    });
+    beschriften(); huelle.appendChild(knopf); huelle.appendChild(box);
+    var marke = betaMarke("spielseite"); if (marke) huelle.insertBefore(marke, box);
+    return huelle;
+  }
   function spielRendern(s0, kennung) {
     var meins = !!(profil && profil.slug && s0.besetzung.some(function (b) { return b.slug === profil.slug; }));
     var ps = meins ? (personMit(profil.slug).spiele.filter(function (x) { return kennungVon(x) === kennung; })[0] || null) : null;
@@ -2765,14 +2886,25 @@
     // darunter. Manche Karten kommen erst, wenn Daten da sind - deshalb
     // sucht sich jede ihren Platz selbst.
     var danach = meins && !!s.vergangen;
+    var neu = funktion("spielseite"), art = s.vergangen ? "nach" : "vor";
+    inhalt.classList.toggle("spiel-geordnet", neu);
     var RANG = ["Nach dem Spiel", "Spielbericht", "Vorgeschichte", "Dokumente", "Halle bewerten", "Notizen", "Gespann", "Anfahrt", "Regeln für dieses Spiel", "Änderungsverlauf", "Korrigieren"];
     function karteAbschnitt(titel, marke) {
       var k = document.createElement("div"); k.className = "karte abschnitt-karte"; k._titel = titel;
-      var rang = danach ? RANG.indexOf(titel) : -1;
+      var rang = danach ? RANG.indexOf(titel) : -1, zu = rang > RANG.indexOf("Halle bewerten");
+      var karte = neu && SPIEL_TITEL[titel];
+      if (karte) {
+        var r = spielReihe(spielWahl(), art);
+        rang = r.o.indexOf(karte); k._karte = karte; k.classList.toggle("ausgeblendet", r.aus.indexOf(karte) >= 0);
+        // Bei fremden Spielen ist die Besetzung die Sache selbst
+        zu = SPIEL_ZU[art].indexOf(karte) >= 0 && !(karte === "gespann" && !meins);
+        // Packen will man am Spieltag, nicht drei Wochen vorher
+        if (karte === "checkliste") zu = tageBis > 2;
+      }
       if (titel) {
         var hh = document.createElement("h4"); if (symbole[titel]) hh.appendChild(ikone(symbole[titel]));
         hh.appendChild(document.createTextNode(titel)); if (marke) hh.appendChild(marke); k.appendChild(hh);
-        zuklappbar(k, hh, titel, rang > RANG.indexOf("Halle bewerten"));
+        zuklappbar(k, hh, titel, zu);
       }
       var vor = rang < 0 ? null : [].filter.call(inhalt.children, function (x) { return (x._rang === undefined ? 99 : x._rang) > rang; })[0] || null;
       if (rang >= 0) k._rang = rang;
@@ -2944,7 +3076,7 @@
     if (meins && !s.vergangen && funktion("ersatz") && sitzungVorhanden() && personMit(profil.slug)) ersatzKarte(karteAbschnitt("Ersatz finden"), s, personMit(profil.slug));
     // Selbst abgegeben: ganz oben, damit man es auf einer fremden Spielseite findet
     var abgabe = !meins && !s.vergangen && sitzungVorhanden() ? abgabeVonMir(s) : null;
-    if (abgabe) { var abk = karteAbschnitt("Abgegeben"); inhalt.insertBefore(abk, inhalt.firstChild); abgabeKarte(abk, s, abgabe); }
+    if (abgabe) { var abk = karteAbschnitt("Abgegeben"); abk._rang = -1; inhalt.insertBefore(abk, inhalt.firstChild); abgabeKarte(abk, s, abgabe); }
     if (meins) {
       var ab = karteAbschnitt(danach ? "Nach dem Spiel" : "Weiteres");
       if (funktion("abrechnung")) {
@@ -3055,6 +3187,7 @@
       });
       vb.appendChild(vl);
     }).catch(function () {});
+    if (neu) inhalt.appendChild(spielAnpassen(inhalt, art, sprungNeu));
     // Die Spiel-ID ganz unten: zum Nennen gegenueber Obmann oder
     // Betreiber und zum Weitergeben. Ein Tipp kopiert den Link.
     var idZeile = document.createElement("p"); idZeile.className = "meta spiel-id";
@@ -3074,8 +3207,8 @@
       if (tageDanach > 0.05 && tageDanach < 21) {
         var bk = karteAbschnitt("Halle bewerten");
         // Die Spiel-ID bleibt die letzte Zeile der Seite
-        if (!danach && idZeile.parentNode === inhalt) inhalt.insertBefore(bk, idZeile);
-        if (bewertenSprung) { bewertenSprung = false; zurBewertung(bk); }
+        if (!danach && bk._rang === undefined && idZeile.parentNode === inhalt) inhalt.insertBefore(bk, idZeile);
+        if (bewertenSprung) { bewertenSprung = false; bk.classList.remove("ausgeblendet"); zurBewertung(bk); }
         var bz = document.createElement("div"); bk.appendChild(bz);
         ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
           if (st.eingerichtet && st.session && window.Mitglieder.hallenBewertung) window.Mitglieder.hallenBewertung(s.halle, bz, kennungVon(s), true);
@@ -3088,7 +3221,7 @@
     if (sitzungVorhanden()) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
       .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.darfKorrigieren ? window.Mitglieder.darfKorrigieren() : false; })
       .then(function (ja) { if (ja && inhalt._lauf === lauf) korrekturFormular(s, karteAbschnitt("Korrigieren")); }).catch(function () {});
-    setTimeout(function () {
+    function sprungNeu() {
       var karten = Array.prototype.slice.call(inhalt.querySelectorAll(":scope > .karte"));
       var punkte = karten.map(function (k) {
         var h4 = k.querySelector("h4"); if (!h4 || k.classList.contains("versteckt")) return null;
@@ -3096,7 +3229,8 @@
         return [k, kurzTitel(titel)];
       }).filter(Boolean);
       sprungleiste("spiel-sprung", "spiel", punkte);
-    }, 900);
+    }
+    setTimeout(sprungNeu, 900);
     window.scrollTo(0, 0);
   }
 
@@ -10237,12 +10371,6 @@
       tz._inhalt.appendChild(hinweis);
       gruppe.appendChild(tz);
     }
-    if (ligaSeiteAn()) {
-      var lz = ligaLink(z, "falt-kopf", null);
-      var lb = document.createElement("b"); lb.textContent = "Ganze Liga"; lz.appendChild(lb);
-      var lw = document.createElement("span"); lw.className = "falt-wert"; lw.textContent = z.liga; lz.appendChild(lw);
-      gruppe.appendChild(lz);
-    }
     if (vg.duelle.length) {
       var dz = statZeile("Letzte Duelle", vg.duelle[0].text);
       vg.duelle.forEach(function (d) {
@@ -10256,6 +10384,12 @@
         dz._inhalt.appendChild(r);
       });
       gruppe.appendChild(dz);
+    }
+    if (ligaSeiteAn()) {
+      var lz = ligaLink(z, "falt-kopf", null);
+      var lb = document.createElement("b"); lb.textContent = "Ganze Liga"; lz.appendChild(lb);
+      var lw = document.createElement("span"); lw.className = "falt-wert"; lw.textContent = z.liga; lz.appendChild(lw);
+      gruppe.appendChild(lz);
     }
     k.appendChild(gruppe);
     if (!vg.duelle.length) {
@@ -13278,7 +13412,8 @@
         if (neu === null) return;
         var liste = neu.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
         schreiben("check-vorlage", liste.length ? JSON.stringify(liste) : null); toast("Vorlage gespeichert, gilt für alle Spiele.", "gut");
-        box.innerHTML = ""; var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Spieltag-Checkliste")); box.appendChild(hh); checkliste(box, s);
+        // Bis 1.92 wurde auch der Kopf neu gebaut - ohne das Zuklappen
+        box.removeChild(wrap); checkliste(box, s);
       });
     });
     wrap.appendChild(bearb); box.appendChild(wrap); aktualisieren();
@@ -13793,7 +13928,7 @@
   // Sicherung: alles, was nur hier liegt und nach einem verlorenen Konto
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
-    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
+    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "spielseite", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
     "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
     "frueher"];
   function sicherungBauen() {
@@ -13944,7 +14079,7 @@
   // "pushvorlauf", "pushgespann" und den Kalenderwuenschen).
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
     "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
-    "kalender", "schnell-aus", "start-ordnung", "tab2", "tab3", "tab4",
+    "kalender", "schnell-aus", "start-ordnung", "spielseite", "tab2", "tab3", "tab4",
     "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
     // Spiele frueherer Saisons, selbst nachgetragen (Fassung 365)
     "frueher",
@@ -15679,7 +15814,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;

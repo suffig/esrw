@@ -76,7 +76,7 @@ const LAEUFE = [
   [BETREIBER, ["#spiele", "#strafen", "#liga/Senioren%20RLW", "#bericht/b4", "#bericht/b6"]],
   [MITGLIED, ["", "#mitglieder/abrechnung", "#mehr"]],
   [MITGLIED, ["#einstellungen", "#statistik", "#spiel/s10"]],
-  [FREIGEGEBEN, ["#mehr", "#statistik", "#spiel/s10", "#spiel/s0", "#liga/Senioren%20RLW", "#versionen"]],
+  [FREIGEGEBEN, ["#mehr", "#statistik", "#spiel/s10", "#spiel/s11", "#spiel/s0", "#liga/Senioren%20RLW", "#versionen"]],
   [FREIGEGEBEN, ["#strafen", "#rekorde", "#liga", "#bericht/b4", "#regeln"]],
   [FREIGEGEBEN, ["#einstellungen", "#mitglieder/notizen", "#halle/sporthalle-nord", "#mitglieder/kollegen", "#archiv"]],
   // Ohne Konto zeigt jede Adresse dieselbe Anmeldeseite
@@ -191,7 +191,7 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 // ------------------------------------------------------------ 1b. Freigeben
 // Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
 // Mitglied mit genau diesem Stand die Seite, um die es geht.
-const BETA_SEITE = { spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
+const BETA_SEITE = { spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
   paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",

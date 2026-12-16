@@ -236,6 +236,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `nutzung_zaehlen()`). Auf dem Gerät liegt davon nichts, nur der Schalter
   `nutzung-aus`. Unter drei Besuchen steht keine Zahl: bei wenigen Mitgliedern
   ließe sich sonst raten, wer es war.
+* **Aufbau der Spielseite** (1.93, Beta `spielseite`): `SPIEL_REIHE` und
+  `SPIEL_ZU` in `app.js` sagen je „vor“ und „nach“ dem Spiel, wo eine Karte
+  steht und ob sie zugeklappt ist. Eine neue Karte braucht einen Eintrag in
+  `SPIEL_KARTEN`, `SPIEL_TITEL` und `SPIEL_REIHE`, sonst landet sie unter der
+  Spiel-ID. Die eigene Wahl liegt unter `spielseite` (wandert mit dem Konto).
+  Anfahrt lässt sich nicht ausblenden: dort stehen Absage und Änderung. Ohne
+  die Beta gilt weiter `RANG`. Mit der Freigabe die Anleitung nachziehen.
 * **Werkzeuge der Abrechnung** (1.91, Beta `abrechnung_werkzeuge`): Knopf neben
   der Saison, Seite `panelInhalt.alle`. Jedes Werkzeug steht allein
   (`WERKZEUG_BLATT`, `werkzeugAuf()`, Titel über `blattTitel()`), der Pfeil im
