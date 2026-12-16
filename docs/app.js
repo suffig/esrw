@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.81", datum: "16.12.2026", leise: true, punkte: [
+      ["Passt eine Paarung nicht in eine Zeile, steht der Heimverein oben und der Gast darunter", "paarung_umbruch"],
+      ["Spielplan: an deinen eigenen Spielen steht, mit wem du pfeifst, statt deines Namens", "mit_wem"],
+      ["Abrechnung: ist alles erledigt, steht das nur noch in einer Zeile", "abrechnung_ruhig"]
+    ] },
     { version: "1.80", datum: "16.12.2026", leise: true, punkte: [
       "Sicherheit: die App spricht nur noch mit ihrer eigenen Datenbank",
       "Die Glückwunschkarte auf Start ist im dunklen Design wieder lesbar"
@@ -288,7 +293,11 @@
     ["meinedaten", "Übersicht „Meine Daten“", "Unter Einstellungen → Daten: was die App über einen speichert, wer es sieht und wie lange es bleibt", false, "beta"],
     ["vereinnamen", "Umbenannte Vereine verbinden", "Heißt ein Verein beim Verband anders als früher, zählt die Vorgeschichte der Paarung beide Namen. Verbunden wird unter Admin → Saisonwechsel. Braucht „Vorgeschichte der Paarung“", false, "beta"],
     // Version 1.70
-    ["gesamtplan", "Kompletter Spielplan", "Unter Mehr und im Adminbereich: alle Spiele von esrw.de und vom Verband in einer Liste, kommende und gespielte, jede Saison. Nur mit dem Recht „Alle Spiele sehen“. Braucht „Endstand und Spielbericht“", false, "beta"]
+    ["gesamtplan", "Kompletter Spielplan", "Unter Mehr und im Adminbereich: alle Spiele von esrw.de und vom Verband in einer Liste, kommende und gespielte, jede Saison. Nur mit dem Recht „Alle Spiele sehen“. Braucht „Endstand und Spielbericht“", false, "beta"],
+    // Version 1.81
+    ["paarung_umbruch", "Paarung in zwei Zeilen", "Passt eine Paarung nicht in eine Zeile, steht der Heimverein oben und der Gast darunter, statt mitten im Vereinsnamen umzubrechen", false, "beta"],
+    ["mit_wem", "Spielplan: „Mit André“", "An den eigenen Spielen im Spielplan stehen die Vornamen der anderen und die eigene Rolle, nicht der eigene Name", false, "beta"],
+    ["abrechnung_ruhig", "Abrechnung: alles erledigt", "Ist in der Abrechnung nichts offen, steht dort eine Zeile statt der drei Schritte. Sobald wieder etwas offen ist, sind sie zurück", false, "beta"]
   ];
   // Wer Beta sieht: nur ein Admin (profile.admin), mit eingeschaltetem
   // Admin-Modus und nicht im Testmodus. Der letzte Stand liegt im Geraet,
@@ -1165,6 +1174,20 @@
   // Nur fuer die Anzeige: "17:00 Uhr" und "3er-System" brechen nicht mitten
   // durch, und keine Zeile beginnt mit dem Strich oder Punkt dazwischen
   function amStueck(t) { return String(t || "").replace(/(\d) (Uhr|%|km)/g, "$1\u00a0$2").replace(/er-System/g, "er-\u2060System").replace(/ ([·–-]) /g, "\u00a0$1 "); }
+  // Beta "paarung_umbruch": beide Vereine sind je ein Stueck. Passt alles in
+  // eine Zeile, aendert sich nichts, sonst bricht es am Strich um und nicht
+  // mitten im Vereinsnamen. Der Text bleibt derselbe, auch fuer die Suche.
+  function paarungTeile(t) { var p = String(t || "").split(/ [–-] /); return p.length === 2 && p[0] && p[1] ? p : null; }
+  function paarungSetzen(ziel, t) {
+    var p = funktion("paarung_umbruch") ? paarungTeile(t) : null;
+    if (!p) { ziel.appendChild(document.createTextNode(amStueck(t))); return ziel; }
+    p.forEach(function (x, i) {
+      var v = document.createElement("span"); v.className = "pz"; v.textContent = amStueck(x) + (i ? "" : "\u00a0–");
+      if (i) ziel.appendChild(document.createTextNode(" "));
+      ziel.appendChild(v);
+    });
+    return ziel;
+  }
   function uhr(d) { return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); }
   // Kilometer wie man sie schreibt: "22,9 km". OSRM liefert 22.9, und so
   // stand es bis Fassung 315 auf Spieltagskarte, Spielseite und im Kalender.
@@ -2203,7 +2226,7 @@
     d.appendChild(kopf);
 
     var paarung = document.createElement("div");
-    paarung.className = "paarung"; paarung.textContent = amStueck(s.paarung);
+    paarung.className = "paarung"; paarungSetzen(paarung, s.paarung);
     d.appendChild(paarung);
 
     // Fassung 373: die ganze Karte fuehrt zum Spiel. Als Link fing die Halle
@@ -2521,7 +2544,7 @@
     var w = document.createElement("div"); w.className = "wann";
     var t = tagTitel(d); w.textContent = t[0] + (t[1] ? " · " + t[1] : ""); h.appendChild(w);
     var z = document.createElement("div"); z.className = "zeit"; z.textContent = uhr(d) + " Uhr"; h.appendChild(z);
-    var pa = document.createElement("p"); pa.className = "paarung"; pa.textContent = amStueck(s.paarung); h.appendChild(pa);
+    var pa = document.createElement("p"); pa.className = "paarung"; paarungSetzen(pa, s.paarung); h.appendChild(pa);
     var info = document.createElement("div"); info.className = "halle"; info.style.marginTop = "8px";
     info.appendChild(ikone("i-clock")); info.appendChild(document.createTextNode(amStueck("Treffpunkt " + uhr(treff) + " Uhr" + (s.system >= 3 ? " · " + s.system + "er-System" : " · 2er-System"))));
     h.appendChild(info);
@@ -3191,12 +3214,15 @@
     tage.forEach(function (t) { t.spiele.sort(function (a, b) { return new Date(a.beginn) - new Date(b.beginn); }); });
     return { tage: tage, anzahl: anzahl, mit: reihe };
   }
-  function mitText(namen) {
-    if (!namen.length) return "";
+  function vornamen(namen) {
     var v = namen.map(vorname), oft = {};
     v.forEach(function (x) { oft[x] = (oft[x] || 0) + 1; });
     // Zwei Max in einer Woche: "Max M. und Max K." statt "Max und Max"
-    v = v.map(function (x, i) { return oft[x] > 1 ? x + " " + String(namen[i]).trim().charAt(0) + "." : x; });
+    return v.map(function (x, i) { return oft[x] > 1 ? x + " " + String(namen[i]).trim().charAt(0) + "." : x; });
+  }
+  function mitText(namen) {
+    if (!namen.length) return "";
+    var v = vornamen(namen);
     return v.length <= 3 ? v.slice(0, -1).join(", ") + (v.length > 1 ? " und " : "") + v[v.length - 1]
                          : v.slice(0, 2).join(", ") + " und " + (v.length - 2) + " weitere";
   }
@@ -3719,7 +3745,7 @@
       var lp = document.createElement("i"); lp.style.background = ligaFarbe(s.liga).punkt; lg.appendChild(lp);
       lg.appendChild(document.createTextNode(s.liga)); h.appendChild(lg);
     }
-    var pa = document.createElement("p"); pa.className = "paarung"; pa.textContent = amStueck(s.paarung); h.appendChild(pa);
+    var pa = document.createElement("p"); pa.className = "paarung"; paarungSetzen(pa, s.paarung); h.appendChild(pa);
     // Anzeigetafel (Extra): Uhrzeit und Paarung stehen dann auf der Tafel.
     // Die alten Zeilen bleiben fuer den Screenreader da, nur unsichtbar.
     if (meinSpiel) mitExtra("tafel", function (E) {
@@ -5502,7 +5528,27 @@
       return !s.vergangen && new Date(s.beginn).getTime() >= jetzt && istMeins(s);
     })[0] || null;
   }
+  // Beta "mit_wem": am eigenen Spiel weiss man, dass man selbst dabei ist.
+  // Die eigene Rolle hing am eigenen Bild und steht dafuer als Marke da.
+  function mitWem(s) {
+    if (!funktion("mit_wem") || !istMeins(s)) return null;
+    var andere = s.besetzung.filter(function (b) { return b.slug !== profil.slug; });
+    return andere.length ? andere : null;
+  }
   function besetzungOder(s, ziel) {
+    var andere = mitWem(s);
+    if (andere) {
+      var mit = document.createElement("span"); mit.className = "mit-wem"; mit.textContent = "Mit"; ziel.appendChild(mit);
+      var kurz = vornamen(andere.map(function (b) { return b.name || namenAusSlug(b.slug) || "ohne Namen"; }));
+      andere.forEach(function (b, i) {
+        var c = chip(b, s.system >= 3), tn = [].filter.call(c.childNodes, function (n) { return n.nodeType === 3; })[0];
+        if (tn) tn.textContent = kurz[i];
+        c.title = b.name || ""; ziel.appendChild(c);
+      });
+      var ich = s.besetzung.filter(function (b) { return b.slug === profil.slug; })[0];
+      if (ich.rolle) { var r = rolleBadge(ich.rolle); r.classList.add("mit-rolle"); r.title = "Deine Rolle"; ziel.appendChild(r); }
+      return;
+    }
     if (s.besetzung.length) s.besetzung.forEach(function (b) { ziel.appendChild(chip(b, s.system >= 3)); });
     else { var offen = document.createElement("span"); offen.className = "chip offen"; offen.textContent = "noch nicht besetzt"; ziel.appendChild(offen); }
   }
@@ -5522,7 +5568,7 @@
     kopf.appendChild(teilenKnopf(s));
     if (s.liga) kopf.appendChild(ligaPille(s.liga));
     d.appendChild(kopf);
-    var paarung = document.createElement("div"); paarung.className = "paarung"; paarung.textContent = amStueck(s.paarung); d.appendChild(paarung);
+    var paarung = document.createElement("div"); paarung.className = "paarung"; paarungSetzen(paarung, s.paarung); d.appendChild(paarung);
     // In der Kopfzeile schob die Pille bei 375 px die Liga ueber den Rand;
     // hinter der Paarung darf sie umbrechen
     var ap = abstandPille(s, beginn, mitDatum); if (ap) { paarung.appendChild(document.createTextNode(" ")); paarung.appendChild(ap); }
@@ -5553,7 +5599,8 @@
     var z = document.createElement("div"); z.className = "zeile" + (s.vergangen ? " war" : "") + (istMeins(s) ? " meins" : "");
     var zeit = document.createElement("span"); zeit.className = "zeit"; zeit.textContent = uhr(beginn);
     var mitte = document.createElement("span");
-    var titel = document.createElement("span"); titel.textContent = (s.liga ? s.liga + ": " : "") + s.paarung;
+    var titel = document.createElement("span"); if (funktion("paarung_umbruch")) { if (s.liga) titel.appendChild(document.createTextNode(s.liga + ": ")); paarungSetzen(titel, s.paarung); }
+    else titel.textContent = (s.liga ? s.liga + ": " : "") + s.paarung;
     var klein = document.createElement("small");
     // Fassung 342: unter "Vergangen" standen elf Spiele aus vier Monaten
     // nur mit Uhrzeit. Ausser bei Heute und Morgen gehoert das Datum dazu.
@@ -7884,7 +7931,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -8817,7 +8864,7 @@
     var l = document.createElement("small"); l.className = "bericht-zeit";
     l.textContent = d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }); r.appendChild(l);
     var m = document.createElement("span"); m.className = "bericht-mitte";
-    var mb = document.createElement("b"); mb.textContent = amStueck(z.heim + " – " + z.gast); m.appendChild(mb);
+    var mb = document.createElement("b"); paarungSetzen(mb, z.heim + " – " + z.gast); m.appendChild(mb);
     if (z.kennung) { var mu = document.createElement("small"); mu.textContent = kommend ? "ESRW-Spiel ›" : "Spielbericht ›"; m.appendChild(mu); }
     r.appendChild(m);
     var re = document.createElement("span"); re.className = "bericht-rechts";
@@ -9436,7 +9483,7 @@
     if (z.liga) a.style.setProperty("--liga-linie", ligaFarbe(z.liga).punkt);
     var dt = document.createElement("span"); dt.className = "datum"; dt.textContent = wochentag[d.getDay()] + " " + ("0" + d.getDate()).slice(-2) + ".";
     var zt = document.createElement("small"); zt.textContent = z.zeitOffen ? "offen" : uhr(d); dt.appendChild(zt); a.appendChild(dt);
-    var tx = document.createElement("span"); tx.className = "text"; var b = document.createElement("b"); b.textContent = amStueck(z.paarung); tx.appendChild(b);
+    var tx = document.createElement("span"); tx.className = "text"; var b = document.createElement("b"); paarungSetzen(b, z.paarung); tx.appendChild(b);
     var sm = document.createElement("small");
     sm.textContent = amStueck([z.abgesagt ? "abgesagt" : "", z.liga, z.halle, z.leute.map(function (x) { return String(x.name || "").split(",")[0]; }).filter(Boolean).join(", ")].filter(Boolean).join(" · "));
     tx.appendChild(sm); a.appendChild(tx);
@@ -10008,7 +10055,7 @@
         var r = document.createElement("div"); r.className = "bericht-zeile";
         var l = document.createElement("small"); l.className = "bericht-zeit"; l.textContent = new Date(d.beginn).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" }); r.appendChild(l);
         var m = document.createElement("span"); m.className = "bericht-mitte";
-        var mb = document.createElement("b"); mb.textContent = amStueck(d.heim + " – " + d.gast); m.appendChild(mb);
+        var mb = document.createElement("b"); paarungSetzen(mb, d.heim + " – " + d.gast); m.appendChild(mb);
         if (d.strafen) { var mu = document.createElement("small"); mu.textContent = "Strafen " + d.strafen[0] + " : " + d.strafen[1] + " Min."; m.appendChild(mu); }
         r.appendChild(m);
         var re = document.createElement("span"); re.className = "bericht-rechts"; re.textContent = d.text; r.appendChild(re);
@@ -10297,7 +10344,7 @@
       var ich = wer ? s.besetzung.filter(function (b) { return b.slug === wer; })[0] : null;
       // Fassung 368: die Paarung steht fuer sich, Liga und Halle klein
       // darunter. Das eigene Gespann steht auf der Spielseite.
-      var tx = document.createElement("span"); tx.className = "text"; var b1 = document.createElement("b"); b1.textContent = amStueck(s.paarung); tx.appendChild(b1);
+      var tx = document.createElement("span"); tx.className = "text"; var b1 = document.createElement("b"); paarungSetzen(b1, s.paarung); tx.appendChild(b1);
       if (kommt) { var km = document.createElement("span"); km.className = "archiv-kommt"; km.textContent = "kommt"; b1.appendChild(document.createTextNode(" ")); b1.appendChild(km); }
       var erg = !kommt && berichteStand && funktion("spielbericht") ? berichteStand[s.kennung] : null;
       if (erg) {
@@ -15435,7 +15482,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { strafPasst: strafPasst,
+    pruefstand: { paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;

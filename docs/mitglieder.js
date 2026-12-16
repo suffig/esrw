@@ -7461,6 +7461,10 @@ window.Mitglieder = (function () {
   function bandZeichnen(el, spiele) {
     if (!el) return;
     var z = wegBand(spiele);
+    // Beta "abrechnung_ruhig": drei gruene Kacheln, gruenes Band und der Satz
+    // sagen dasselbe. Ist nichts offen, bleibt der Satz (oder das Eis).
+    if (el._kopf) el._kopf.classList.toggle("alles-fertig", !!(fn("abrechnung_ruhig") && aufRechnung && z.gesamt
+      && z.erledigt === z.gesamt && wegZahlen(spiele).every(function (w) { return w.f; })));
     // Ohne Rechnungsliste stuende jedes Spiel unter "Abrechnen" - lieber
     // kurz nichts als eine falsche Linie.
     el.hidden = !z.gesamt || !aufRechnung;
@@ -7732,15 +7736,18 @@ window.Mitglieder = (function () {
       fehlendesNachtragen(spiele).then(function () { rendereAbrechnung(); },
         function (e) { meldung("Aktualisieren fehlgeschlagen: " + fehlerText(e), "warn"); rendereAbrechnung(); });
     });
+    // Der Kopf steht vor dem Band fest: bandZeichnen() schaltet an ihm um
+    var kopf = h("div", { class: "mg-abrechnung-kopf" });
     var band = h("div", { class: "mg-wegband" });
+    band._kopf = kopf;
     band._waehlen = { pruefen: stufen[1][4], abrechnen: stufen[2][4], geld: geldStufe[4], erledigt: stufen[5][4] };
     band._aktiv = stufen[1][0] ? "pruefen" : stufen[2][0] ? "abrechnen" : geldStufe[0] ? "geld" : stufen[5][0] ? "erledigt" : null;
     bandZeichnen(band, spiele);
-    inhalt.appendChild(h("div", { class: "mg-abrechnung-kopf" }, [
-      h("div", { class: "mg-kopfzeile" }, [saisonWahl, neuLaden, zahnrad]), chips, band]));
+    [h("div", { class: "mg-kopfzeile" }, [saisonWahl, neuLaden, zahnrad]), chips, band].forEach(function (x) { kopf.appendChild(x); });
+    inhalt.appendChild(kopf);
     // Fassung 341: was die drei Schritte bedeuten, einmal in je einem Satz.
     // Danach weiss man es; die Erklaerung steht auch im title der Knoepfe.
-    if (!(ctx && ctx.lesen && ctx.lesen("weg-erklaert"))) {
+    if (!(ctx && ctx.lesen && ctx.lesen("weg-erklaert")) && !kopf.classList.contains("alles-fertig")) {
       var erkl = h("div", { class: "karte mg-weg-erklaerung" }, [
         h("p", {}, [h("b", { text: "Prüfen: " }), "Die App rechnet Betrag und Kilometer vor, du schaust drüber."]),
         h("p", {}, [h("b", { text: "Abrechnen: " }), "Für geprüfte Spiele die Rechnung an den Verein schreiben."]),
@@ -8725,7 +8732,7 @@ window.Mitglieder = (function () {
           h("span", { class: "datum", text: ctx.amStueck(datum(d) + " · " + uhr(d) + " Uhr" + (zeitzuschlag(sp) ? " +20 %" : "") + (sp.privat ? " · selbst eingetragen" : "")) }),
           rolleBadge((sp.rolle || "") + (sp.system >= 3 ? " · " + sp.system + "er" : ""))
         ]),
-        h("div", { class: "paarung", text: ctx.amStueck((sp.liga ? sp.liga + ": " : "") + sp.paarung) }),
+        ctx.paarungSetzen(h("div", { class: "paarung", text: sp.liga ? sp.liga + ": " : "" }), sp.paarung),
         h("div", { class: "mg-summe" + (vergangen ? " mit-kamera" : "") }, [
           h("span", { class: "meta mg-betrag-kurz" + (b.betrag == null && vergangen ? " fehlt" : ""),
             text: b.betrag != null ? euro(b.betrag) + (e.km != null ? " · " + dezimal(e.km) + " km" : "") : "Betrag fehlt" }),

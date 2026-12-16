@@ -6629,6 +6629,19 @@
   .lauf-summe { margin:0 0 6px; }
   .lauf-balken { height:8px; border-radius:var(--radius-pille); background:var(--linie); overflow:hidden; }
   .lauf-balken i { display:block; height:100%; border-radius:inherit; background:var(--gut); }
+
+  /* Version 1.81 (Beta): Paarung bricht am Strich um. Eine Durchstreichung
+     geht an inline-block vorbei, deshalb steht sie hier noch einmal. */
+  .pz { display:inline-block; max-width:100%; }
+  .abgesagt .paarung > .pz { text-decoration:inherit; }
+  .mit-wem { align-self:center; color:var(--dim); font-size:var(--s-s); font-weight:600; }
+  .chips > .mit-rolle { align-self:center; margin-left:auto; }
+  .zeile-wer > .mit-rolle { align-self:center; }
+  .wochenansicht .zeile-wer > :is(.mit-wem, .mit-rolle) { display:none; }
+  /* Abrechnung, alles erledigt: nur der Satz */
+  :root .mg-abrechnung-kopf.alles-fertig > .mg-weg, .alles-fertig .mg-wegband-leiste { display:none; }
+  .alles-fertig .mg-wegband-text { color:var(--gut); font-size:var(--s-m); }
+  .mg-abrechnung-kopf.alles-fertig ~ .mg-summenblock .mg-offenzeile.fertig { display:none; }
 </style>
 </head>
 <body>
@@ -7172,6 +7185,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.80"></script>
+<script src="app.js?v=1.81"></script>
 </body>
 </html>

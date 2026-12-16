@@ -2204,6 +2204,12 @@ console.log("\nVersion 1.40: Strafen im Verband, leere Karten mit Grund");
   gleich(P.gesamtplan(esrw, [], [], null).length, 2, "ohne Verband bleibt esrw.de");
 })();
 
+// Version 1.81: Paarung in zwei Stuecken, "Mit ..."
+gleich(JSON.stringify(P.paarungTeile("EC Probe – EV Muster 1b")), '["EC Probe","EV Muster 1b"]', "Paarung am Strich geteilt");
+gleich(JSON.stringify(P.paarungTeile("EC Rhein-Probe - EV Muster")), '["EC Rhein-Probe","EV Muster"]', "Bindestrich im Vereinsnamen trennt nicht");
+pruefe(P.paarungTeile("Lehrgang") === null && P.paarungTeile("A – B – C") === null && P.paarungTeile(null) === null, "ohne genau zwei Vereine bleibt der Text ganz");
+gleich(P.vornamen(["Muster, Max", "Probe, Max", "Test, Eva"]).join("|"), "Max M.|Max P.|Eva", "gleiche Vornamen bekommen den Anfangsbuchstaben");
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

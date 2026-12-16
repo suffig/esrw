@@ -216,6 +216,12 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   das aus „Braucht „Name““ am Ende der Beschreibung in `FUNKTIONEN`. Der
   Klicktest gibt jede Beta einzeln frei und öffnet sie als Mitglied; die Seite
   dazu steht in `BETA_SEITE`.
+* **Paarung anzeigen** (1.81, Beta `paarung_umbruch`): `paarungSetzen(el, text)`,
+  im Mitgliederbereich `ctx.paarungSetzen`, statt `amStueck(paarung)`. Sie
+  bricht am Strich um; der Text im Element bleibt derselbe.
+* **Bestätigte Hinweise in der Attrappe**: `abrechnung_ok` und
+  `abrechnung_ok_fassung` stehen am Profil, nicht in `einstellungen`. Bis 1.80
+  sah der Klicktest deshalb statt der Abrechnung nur „Bevor es losgeht“.
 * **Spielbericht** (1.20, Beta `spielbericht`): `spielbericht.py` ordnet die
   gespielten EHV-Spiele über `passung()` (wie in `portal.js`) den Spielen aus
   `spiele_archiv` zu und holt je Lauf höchstens 160 Berichte (`JE_LAUF`,

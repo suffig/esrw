@@ -119,7 +119,7 @@ async function oeffnen(rolle, opt) {
     r.extras.forEach((k) => localStorage.setItem("extra-" + k, "1"));
     if (!r.konto) return;
     Object.keys(r.berichte).forEach((k) => localStorage.setItem(k, JSON.stringify(r.berichte[k])));
-    const einstellungen = { abrechnung_ok: true };
+    const einstellungen = {};
     r.extras.forEach((k) => { einstellungen["extra-" + k] = "1"; });
     const vor = (tage) => new Date(Date.now() - tage * 86400000).toISOString().slice(0, 10);
     const rechnung = (id, tage, spiel, rest) => Object.assign({ id, user_id: "u1", nummer: "2026-" + id.slice(1), datum: vor(tage),
@@ -128,7 +128,9 @@ async function oeffnen(rolle, opt) {
     localStorage.setItem("mock_session", JSON.stringify({ id: "u1", email: "probe@example.test" }));
     localStorage.setItem("mock_funktionen", JSON.stringify(r.funktionen.map((k) => ({ schluessel: k, aktiv: true }))));
     localStorage.setItem("mock_profile", JSON.stringify([{ id: "u1", slug: "probe-person", name: "Person, Probe",
-      freigeschaltet: true, admin: r.admin, rechte: [], einstellungen, heimat_lat: 51.25, heimat_lon: 7.15 }]));
+      freigeschaltet: true, admin: r.admin, rechte: [], einstellungen,
+      // Stand bis 1.80 unter einstellungen: der Test sah statt der Abrechnung nur "Bevor es losgeht"
+      abrechnung_ok: "2026-09-01T10:00:00Z", abrechnung_ok_fassung: 99, heimat_lat: 51.25, heimat_lon: 7.15 }]));
     // Bezahlt, Spiel abgesagt, lange offen, entfallen - die vier Zeilen, die
     // verschiedene Knoepfe haben
     localStorage.setItem("mock_rechnungen", JSON.stringify([rechnung("r1", 3, "s1", { gezahlt_am: vor(2) }), rechnung("r2", 9, "s2"),
@@ -188,7 +190,8 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 // Mitglied mit genau diesem Stand die Seite, um die es geht.
 const BETA_SEITE = { spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
-  meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele" };
+  meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
+  paarung_umbruch: "#plan", mit_wem: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung" };
 async function freigeben(k) {
   const a = await oeffnen({ ...BETREIBER, funktionen: [] }, { serviceWorkers: "block" });
   await a.seite.goto(BASIS + "#mitglieder/admin/funktionen"); await a.seite.waitForTimeout(3500);
