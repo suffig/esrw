@@ -201,7 +201,7 @@ def main():
         mitglied, kollege_id = KONTEN["Mitglied"][0], KONTEN["Kollege"][0]
         r, f = als("Mitglied", "insert into public.kontakte (user_id, slug, name, telefon) values (%s, 'kollege', 'Kollege', '1') returning slug, name", (mitglied,))
         pruefe(r == [("mitglied", "Mitglied")], "kein Kontakt unter fremdem Namen", (r, f))
-        r, f = als("Mitglied", "insert into public.spielkommentare (user_id, slug, name, kennung, text) values (%s, 'kollege', 'Kollege', 'k1', 'x') returning slug, name", (mitglied,))
+        r, f = als("Mitglied", "insert into public.spielkommentare (user_id, slug, name, kennung, beginn, paarung, text) values (%s, 'kollege', 'Kollege', 'k1', now(), 'A – B', 'x') returning slug, name", (mitglied,))
         pruefe(r == [("mitglied", "Mitglied")], "keine Nachricht unter fremdem Namen", (r, f))
         r, f = als("Mitglied", "insert into public.wohnorte (user_id, slug, ort, lat, lon) values (%s, 'kollege', 'Ort', 51, 7) returning slug", (mitglied,))
         pruefe(r == [("mitglied",)], "kein Wohnort unter fremdem Namen", (r, f))
