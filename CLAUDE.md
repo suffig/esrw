@@ -241,8 +241,8 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   (`WERKZEUG_BLATT`, `werkzeugAuf()`, Titel über `blattTitel()`), der Pfeil im
   Kopf führt zu den Werkzeugen zurück. Titel kurz halten: was nicht in den Kopf
   passt, kürzt `titelAnpassen()` auf das letzte Wort. Ohne die Beta bleibt
-  `WEITERE` unter der Liste. Mit der Freigabe die Anleitung nachziehen
-  („Weitere Werkzeuge“, „Knopf mit den Pfeilen“).
+  `WEITERE` unter der Liste. Die Anleitung beschreibt
+  seit der Freigabe (16.12.2026) den neuen Weg.
 * **Verlauf in der Nutzung** (1.91): `nutzungVerlauf()` vergleicht die letzten
   vier vollen Wochen mit den vier davor, erst ab 20 Besuchen je Block. Die
   laufende Woche zählt dafür nicht.
