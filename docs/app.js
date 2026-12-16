@@ -15,6 +15,10 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.79", datum: "16.12.2026", leise: true, punkte: [
+      "Sicherheit: Wer noch auf die Freischaltung wartet, kann nur begrenzt viel ablegen",
+      ["Admin → Funktionen: beim Freigeben kommt mit, was die Funktion braucht", "admin"]
+    ] },
     { version: "1.78", datum: "16.12.2026", leise: true, punkte: [
       "Sicherheit: beim Abmelden räumt die App deine Daten vom Gerät und schaltet dort Push aus; nach dem Anmelden schaltest du Push wieder ein"
     ] },
@@ -274,13 +278,13 @@
     // Version 1.54
     ["strafcodes", "Vergehen nachschlagen", "Unter Regeln → Strafen: alle Vergehen mit dem Code für den Spielbericht und dem Link zur Regel, die Suche findet auch andere Namen", false, "beta"],
     // Version 1.55
-    ["liganamen", "Umbenannte Ligen verbinden", "Heißt eine Liga beim Verband plötzlich anders, zeigt die App alte und neue Saison zusammen. Verbunden wird unter Admin → Saisonwechsel. Braucht „Tabelle und Ergebnisse“", false, "beta"],
+    ["liganamen", "Umbenannte Ligen verbinden", "Heißt eine Liga beim Verband plötzlich anders, zeigt die App alte und neue Saison zusammen. Verbunden wird unter Admin → Saisonwechsel. Braucht „Ligaseite“", false, "beta"],
     // Version 1.60
     ["papierkorb", "Papierkorb", "Gelöschte Rechnungen, Notizen, Belege, Scans und eigene Spiele lassen sich 30 Tage lang zurückholen, unter Einstellungen → Daten", false, "beta"],
     ["meinedaten", "Übersicht „Meine Daten“", "Unter Einstellungen → Daten: was die App über einen speichert, wer es sieht und wie lange es bleibt", false, "beta"],
     ["vereinnamen", "Umbenannte Vereine verbinden", "Heißt ein Verein beim Verband anders als früher, zählt die Vorgeschichte der Paarung beide Namen. Verbunden wird unter Admin → Saisonwechsel. Braucht „Vorgeschichte der Paarung“", false, "beta"],
     // Version 1.70
-    ["gesamtplan", "Kompletter Spielplan", "Unter Mehr und im Adminbereich: alle Spiele von esrw.de und vom Verband in einer Liste, kommende und gespielte, jede Saison. Nur mit dem Recht „Alle Spiele sehen“", false, "beta"]
+    ["gesamtplan", "Kompletter Spielplan", "Unter Mehr und im Adminbereich: alle Spiele von esrw.de und vom Verband in einer Liste, kommende und gespielte, jede Saison. Nur mit dem Recht „Alle Spiele sehen“. Braucht „Endstand und Spielbericht“", false, "beta"]
   ];
   // Wer Beta sieht: nur ein Admin (profile.admin), mit eingeschaltetem
   // Admin-Modus und nicht im Testmodus. Der letzte Stand liegt im Geraet,
@@ -295,6 +299,15 @@
     betaAdmin = ja; schreiben("beta-admin", ja ? "1" : null); setTimeout(dochDa, 0);
     funktionenAnwenden(funktionenLesen());
     if (daten && typeof ausHash === "function") ausHash();
+  }
+  // Was eine Funktion braucht, steht am Ende ihrer Beschreibung. Bis 1.78
+  // blieb es beim Hinweis: wer nur "Rekorde" freigab, gab nichts frei.
+  function funktionBraucht(k, schon) {
+    schon = schon || [];
+    var d = funktionDef(k), m = d && /Braucht „([^“]+)“/.exec(d[2]);
+    var n = m && FUNKTIONEN.filter(function (x) { return x[1] === m[1]; })[0];
+    if (!n || schon.indexOf(n[0]) >= 0) return schon;
+    return funktionBraucht(n[0], schon.concat(n[0]));
   }
   function funktionDef(k) { return FUNKTIONEN.filter(function (x) { return x[0] === k; })[0]; }
   // Zurueckgenommen (aktiv = false) ist es wieder Beta, nicht weg
@@ -7867,7 +7880,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -11190,12 +11203,18 @@
     return (v.punkte || []).map(function (t) { return typeof t === "string" ? [t, ""] : t; })
       .filter(function (t) { return !t[1] || an(t[1]); });
   }
+  // Auch freigegeben sehen diese nur Admins bzw. wer das Recht dazu hat
+  function versionSichtbar(k) {
+    if (k === "admin") return betaSicht();
+    if (k === "admin_warnung" || k === "alte_geraete") return betaSicht() && funktion(k);
+    return funktion(k) && (k !== "gesamtplan" || archivErlaubt);
+  }
   function zeigeVersionen() {
     ansicht("versionen"); aktuell = null; window.scrollTo(0, 0);
     var ziel = el("versionen-liste"); ziel.innerHTML = "";
     var erste = true;
     VERSIONEN.forEach(function (v) {
-      var punkte = versionPunkte(v, function (k) { return k === "admin" ? betaSicht() : funktion(k); });
+      var punkte = versionPunkte(v, versionSichtbar);
       if (!punkte.length) return;
       var z = statZeile(/^\d/.test(v.version) ? "Version " + v.version : v.version, v.datum);
       if (erste) z.open = true;
@@ -15434,7 +15453,7 @@
       ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
       ersatzTag: ersatzTag, ersatzSpielSatz: ersatzSpielSatz,
       ersatzAnfrageText: ersatzAnfrageText, ersatzMerken: ersatzMerken, ersatzStaende: ersatzStaende,
-      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN,
+      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, funktionBraucht: funktionBraucht,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,

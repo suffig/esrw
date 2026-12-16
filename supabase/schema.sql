@@ -4955,3 +4955,64 @@ create policy "eigener Wohnort" on public.wohnorte for all to authenticated
   using (auth.uid() = user_id) with check (auth.uid() = user_id and public.ist_freigeschaltet());
 
 select public.schema_stand_setzen(99);
+
+
+-- ======================================================================
+-- v100: Wer wartet, fuellt den Speicher nicht
+-- ======================================================================
+-- Registrieren darf sich jeder. Zu sehen gibt es bis zur Freischaltung
+-- nichts, aber in den eigenen Bereich schreiben ging ohne Grenze: ein
+-- Fremder haette Datenbank und Ablage volllaufen lassen koennen, und dann
+-- steht die App fuer alle. Abrechnung, Spielmappe und Push gehen vor der
+-- Freischaltung weiter wie versprochen, nur nicht beliebig oft.
+create or replace function public.wartend_grenze()
+returns trigger language plpgsql volatile security definer set search_path = public as $$
+declare
+  n integer;
+begin
+  -- Workflow und Zurueckspielen haben kein auth.uid()
+  if auth.uid() is null or exists (select 1 from public.profile where id = auth.uid() and (freigeschaltet or admin)) then
+    return new;
+  end if;
+  -- Im Profil steckt auch das Foto
+  if length(to_jsonb(new)::text) > (case when tg_table_name = 'profile' then 400000 else 20000 end) then
+    raise exception 'Das ist zu gross, solange dein Konto auf die Freischaltung wartet.';
+  end if;
+  if tg_op = 'INSERT' and tg_table_name <> 'profile' then
+    execute format('select count(*) from public.%I where user_id = $1', tg_table_name) into n using auth.uid();
+    if n >= 20 then
+      raise exception 'Mehr geht erst nach der Freischaltung.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.wartend_grenze() from public, anon, authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['einsaetze', 'rechnungen', 'papierkorb', 'spiel_marken', 'spielnotizen', 'push_abos', 'push_test',
+                           'app_fehler', 'rueckmeldungen', 'profile'] loop
+    execute format('drop trigger if exists wartend_grenze on public.%I', t);
+    execute format('create trigger wartend_grenze before insert or update on public.%I for each row execute function public.wartend_grenze()', t);
+  end loop;
+end $$;
+
+-- Dasselbe fuer Dateien: zehn, bis jemand freigeschaltet ist
+create or replace function public.datei_platz()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select freigeschaltet or admin from public.profile where id = auth.uid()), false)
+    or (select count(*) from storage.objects where (storage.foldername(name))[1] = auth.uid()::text) < 10;
+$$;
+revoke all on function public.datei_platz() from public, anon;
+grant execute on function public.datei_platz() to authenticated;
+
+drop policy if exists "eigene Belege hochladen" on storage.objects;
+create policy "eigene Belege hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'belege' and (storage.foldername(name))[1] = auth.uid()::text and public.datei_platz());
+drop policy if exists "Meldebilder hochladen" on storage.objects;
+create policy "Meldebilder hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'rueckmeldungen' and (storage.foldername(name))[1] = auth.uid()::text and public.datei_platz());
+
+select public.schema_stand_setzen(100);

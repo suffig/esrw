@@ -11,7 +11,13 @@
 // Nicht in fremden Seiten anzeigen (1.78): sonst liesse sich die App dort
 // unsichtbar ueber einen anderen Knopf legen. Den Kopf dafuer
 // (frame-ancestors) kann GitHub Pages nicht setzen.
-if (window.top !== window.self) document.documentElement.style.display = "none";
+// Die eigene Adresse darf: der Klicktest tippt die App in einem Rahmen durch,
+// und 1.78 sperrte ihn aus - er war gruen, ohne einen Knopf zu sehen.
+(function () {
+  var fremd = false;
+  if (window.top !== window.self) { try { fremd = window.top.location.origin !== location.origin; } catch (e) { fremd = true; } }
+  if (fremd) document.documentElement.style.display = "none";
+})();
 
 (function () {
   var auswahl = document.getElementById("auswahl");

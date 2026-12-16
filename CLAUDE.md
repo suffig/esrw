@@ -212,6 +212,10 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `[Text, Funktion]` stehen nur da, wo die Funktion zu sehen ist
   (`versionPunkte()`). Für Mitglieder darf sich vor der Freigabe nichts
   ändern – Durchgang als Admin **und** als Mitglied.
+* **Freigeben nimmt mit, was es braucht** (seit 1.79): `funktionBraucht()` liest
+  das aus „Braucht „Name““ am Ende der Beschreibung in `FUNKTIONEN`. Der
+  Klicktest gibt jede Beta einzeln frei und öffnet sie als Mitglied; die Seite
+  dazu steht in `BETA_SEITE`.
 * **Spielbericht** (1.20, Beta `spielbericht`): `spielbericht.py` ordnet die
   gespielten EHV-Spiele über `passung()` (wie in `portal.js`) den Spielen aus
   `spiele_archiv` zu und holt je Lauf höchstens 160 Berichte (`JE_LAUF`,

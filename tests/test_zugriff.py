@@ -278,6 +278,32 @@ def main():
             n = db.execute("select count(*) from auth.users where id = %s", (ich,)).fetchone()[0]
             pruefe(n == 0, "Konto loeschen: das Konto ist weg", n)
 
+        print("\nWer wartet, fuellt den Speicher nicht (v100)")
+        viel = "insert into public.app_fehler (user_id, meldung) select '%s', 'x' from generate_series(1, %d)"
+        lang = "insert into public.rechnungen (user_id, nummer, verein, felder) values ('%s', 'P-1', 'V', jsonb_build_object('x', repeat('x', 30000)))"
+        wart, mit = KONTEN["Wartend"][0], KONTEN["Mitglied"][0]
+        r, f = als("Wartend", viel % (wart, 20))
+        pruefe(r == 20, "zwanzig Eintraege gehen beim Warten", (r, f))
+        r, f = als("Wartend", viel % (wart, 21))
+        pruefe(f == "RaiseException", "der einundzwanzigste nicht, auch nicht auf einmal", (r, f))
+        r, f = als("Mitglied", viel % (mit, 60))
+        pruefe(r == 60, "ein Mitglied hat keine Grenze", (r, f))
+        r, f = als("Wartend", "update public.profile set einstellungen = jsonb_build_object('x', repeat('x', 500000)) where id = auth.uid()")
+        pruefe(f == "RaiseException", "das Profil waechst beim Warten nicht beliebig", (r, f))
+        r, f = als("Wartend", "update public.profile set einstellungen = '{\"thema\": \"1\"}' where id = auth.uid()")
+        pruefe(r == 1, "normal speichern geht", (r, f))
+        r, f = als("Wartend", lang % wart)
+        pruefe(f == "RaiseException", "eine uebergrosse Zeile auch nicht", (r, f))
+        with db.transaction(force_rollback=True):
+            for i in range(10):
+                db.execute("insert into storage.objects (bucket_id, name) values ('belege', %s)", ("%s/%d" % (wart, i),))
+                db.execute("insert into storage.objects (bucket_id, name) values ('belege', %s)", ("%s/%d" % (mit, i),))
+            for wer, soll in (("Wartend", False), ("Mitglied", True)):
+                r, f = als(wer, "select public.datei_platz()")
+                pruefe(r == [(soll,)], "%s nach zehn Dateien: Platz %s" % (wer, "ja" if soll else "nein"), (r, f))
+        r, f = als("Wartend", "select public.datei_platz()")
+        pruefe(r == [(True,)], "ohne Dateien ist Platz", (r, f))
+
         print("\nPapierkorb, Vereinsnamen, gepruefte Namen (v94)")
         legen = "insert into public.papierkorb (user_id, art, titel, zeile) values ('%s', 'notiz', 'Probe', '{}')"
         r, f = als("Mitglied", legen % ich)

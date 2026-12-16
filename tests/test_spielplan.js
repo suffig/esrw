@@ -1930,6 +1930,11 @@ console.log("\nVersion 1.20: Beta, Spielbericht, Hallenhinweise");
   var v = { punkte: ["alt", ["neu", "spielbericht"]] };
   gleich(P.versionPunkte(v, function () { return false; }).length, 1, "Was ist neu: Beta-Punkte nur, wer sie sieht");
   gleich(P.versionPunkte(v, function () { return true; }).length, 2, "Was ist neu: Admin sieht alle");
+  // 1.79: was eine Beta braucht, geht beim Freigeben mit
+  gleich(P.funktionBraucht("rekorde").join(), "spielbericht", "Freigeben: Rekorde nehmen den Spielbericht mit");
+  gleich(P.funktionBraucht("vereinnamen").join(), "vorgeschichte,spielbericht", "Freigeben: auch ueber zwei Stufen");
+  gleich(P.funktionBraucht("papierkorb").length, 0, "Freigeben: Papierkorb steht allein");
+  gleich(P.FUNKTIONEN.filter(function (f) { return /Braucht/.test(f[2]) && !P.funktionBraucht(f[0]).length; }).map(function (f) { return f[0]; }).join(), "", "Freigeben: jedes „Braucht“ nennt eine Funktion, die es gibt");
   pruefe(!P.FUNKTIONEN.some(function (f) { return f[0] === "kontakt_speichern"; }), "Kontaktkarte ist wieder weg (1.21)");
   var heute = new Date(2026, 11, 14, 9, 0);
   pruefe(!P.hinweisAbgelaufen({ gilt_bis: "2026-12-14" }, heute), "Hallenhinweis gilt am letzten Tag noch");

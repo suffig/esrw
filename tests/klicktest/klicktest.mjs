@@ -18,7 +18,7 @@
 // defined" lag zwoelf Fassungen lang draussen, "Hinweis zur Abrechnung
 // nachlesen" warf, bis es ein Mitglied meldete.
 //
-// Aufruf: node tests/klicktest/klicktest.mjs <ordner> [layout [#seite]]
+// Aufruf: node tests/klicktest/klicktest.mjs <ordner> [layout [#seite] | freigeben]
 // <ordner> ist die mit attrappe.py vorbereitete Kopie von docs/. Mit
 // "layout" laeuft nur der zweite Teil, auf Wunsch nur fuer eine Seite.
 import { chromium } from "playwright";
@@ -39,7 +39,7 @@ const BEREICHE = ["freischaltung", "funktionen", "korrekturen", "einsaetze", "sa
 const AUCH = ["#karte/pucks", "#mitglieder/tausch", "#mitglieder/frei", "#mitglieder/profil", "#halle/sporthalle-nord", "#kollege-zwei",
   "#mitteilungen", "#status", "#versionen", "#suche", "#liga", "#strafen", "#rekorde", "#spiele", "#liga/Senioren%20RLW", "#bericht/b4", "#bericht/b3", "#bericht/gibt-es-nicht"].concat(BEREICHE.map((b) => "#mitglieder/admin/" + b));
 const WAECHTER = fs.readFileSync(new URL("./layout.js", import.meta.url), "utf8");
-const NUR_LAYOUT = process.argv[3] === "layout", NUR_SEITE = process.argv[4] || "";
+const NUR_LAYOUT = process.argv[3] === "layout", NUR_FREIGABE = process.argv[3] === "freigeben", NUR_SEITE = process.argv[4] || "";
 const SCHLIMM = /Uncaught|ReferenceError|TypeError|is not defined|is not a function|Cannot read prop/;
 if (!fs.existsSync(path.join(ORDNER, "index.html"))) {
   console.error("Aufruf: node tests/klicktest/klicktest.mjs <Kopie von docs/, vorbereitet mit attrappe.py>");
@@ -56,6 +56,10 @@ function schluessel(liste) {
 const EXTRAS = schluessel("EXTRAS"), FUNKTIONEN = schluessel("FUNKTIONEN");
 const MITGLIED = { name: "Mitglied", konto: true, admin: false, extras: [], funktionen: [] };
 const BETREIBER = { name: "Betreiber", konto: true, admin: true, extras: EXTRAS, funktionen: FUNKTIONEN };
+// Version 1.79: was nach dem Freigeben gilt. Bis dahin lief jede Beta nur als
+// Betreiber durch den Test, nie so, wie ein Mitglied sie danach bekommt.
+const BETAS = [...APP.matchAll(/^\s*\["([a-z_]+)".*"beta"\],?\s*$/gm)].map((m) => m[1]);
+const FREIGEGEBEN = { ...MITGLIED, name: "Mitglied nach Freigabe", funktionen: BETAS };
 const GAST = { name: "Ohne Konto", konto: false, admin: false, extras: [], funktionen: [] };
 
 // Antippen: was lange dauert, bekommt seinen eigenen Lauf
@@ -72,6 +76,9 @@ const LAEUFE = [
   [BETREIBER, ["#spiele", "#strafen", "#liga/Senioren%20RLW", "#bericht/b4", "#bericht/b6"]],
   [MITGLIED, ["", "#mitglieder/abrechnung", "#mehr"]],
   [MITGLIED, ["#einstellungen", "#statistik", "#spiel/s10"]],
+  [FREIGEGEBEN, ["#mehr", "#statistik", "#spiel/s10", "#spiel/s0", "#liga/Senioren%20RLW", "#versionen"]],
+  [FREIGEGEBEN, ["#strafen", "#rekorde", "#liga", "#bericht/b4", "#regeln"]],
+  [FREIGEGEBEN, ["#einstellungen", "#mitglieder/notizen", "#halle/sporthalle-nord", "#mitglieder/kollegen", "#archiv"]],
   // Ohne Konto zeigt jede Adresse dieselbe Anmeldeseite
   [GAST, [""]]
 ];
@@ -154,7 +161,7 @@ async function oeffnen(rolle, opt) {
 }
 
 // ------------------------------------------------------------- 1. Ansehen
-for (const rolle of NUR_LAYOUT ? [] : [MITGLIED, BETREIBER]) {
+for (const rolle of NUR_LAYOUT || NUR_FREIGABE ? [] : [MITGLIED, FREIGEGEBEN, BETREIBER]) {
   const { ctx, seite } = await oeffnen(rolle);
   await seite.goto(BASIS);
   await seite.waitForTimeout(3500);
@@ -174,7 +181,41 @@ for (const rolle of NUR_LAYOUT ? [] : [MITGLIED, BETREIBER]) {
   }
   await ctx.close();
 }
-if (!NUR_LAYOUT) console.log(`Angesehen: ${ZIELE.length} Seiten x 2 Rollen.`);
+if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten x 3 Rollen.`);
+
+// ------------------------------------------------------------ 1b. Freigeben
+// Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
+// Mitglied mit genau diesem Stand die Seite, um die es geht.
+const BETA_SEITE = { spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
+  strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
+  meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele" };
+async function freigeben(k) {
+  const a = await oeffnen({ ...BETREIBER, funktionen: [] }, { serviceWorkers: "block" });
+  await a.seite.goto(BASIS + "#mitglieder/admin/funktionen"); await a.seite.waitForTimeout(3500);
+  const n = await a.seite.evaluate((i) => { const b = document.querySelectorAll(".beta-frei"); if (b[i]) b[i].click(); return b.length; }, BETAS.indexOf(k));
+  if (n !== BETAS.length) { fehler.push(`Freigeben: ${n} Knoepfe fuer ${BETAS.length} Betas`); await a.ctx.close(); return; }
+  await a.seite.waitForTimeout(700);
+  await a.seite.evaluate(() => { const j = document.querySelector(".frage-blatt.offen .frage-ja"); if (j) j.click(); });
+  await a.seite.waitForTimeout(700);
+  const an = await a.seite.evaluate(() => JSON.parse(localStorage.getItem("mock_funktionen") || "[]").filter((z) => z.aktiv).map((z) => z.schluessel));
+  await a.ctx.close();
+  if (!an.includes(k)) { fehler.push(`Freigeben ${k}: steht danach nicht in der Tabelle`); return; }
+  const m = await oeffnen({ ...MITGLIED, name: `Mitglied, nur ${k} frei`, funktionen: an }, { serviceWorkers: "block" });
+  const ziel = BETA_SEITE[k] || "#start";
+  if (process.argv[3] === "freigeben") console.log(`  ${k}: frei ${an.join(", ")}`);
+  await m.seite.goto(BASIS); await m.seite.waitForTimeout(2500);
+  await m.seite.evaluate((h) => { location.hash = h; }, ziel); await m.seite.waitForTimeout(1800);
+  const r = await m.seite.evaluate(() => ({ hash: location.hash, marke: document.querySelectorAll(".beta-marke").length, text: document.body.innerText }));
+  if (BETA_SEITE[k] && r.hash !== ziel) fehler.push(`Freigeben ${k}: das Mitglied landet auf ${r.hash} statt ${ziel}`);
+  if (r.marke) fehler.push(`Freigeben ${k}: das Mitglied sieht eine Beta-Marke`);
+  if (/undefined|\bNaN\b/.test(r.text)) fehler.push(`Freigeben ${k}: „undefined“ oder „NaN“ auf ${ziel}`);
+  await m.ctx.close();
+}
+if (!NUR_LAYOUT) {
+  const offen = BETAS.slice();
+  await Promise.all(Array.from({ length: 4 }, async () => { while (offen.length) { const k = offen.shift(); try { await freigeben(k); } catch (e) { fehler.push(`Freigeben ${k}: ${e.message.split("\n")[0]}`); } } }));
+  console.log(`Freigegeben und als Mitglied angesehen: ${BETAS.length} Betas.`);
+}
 
 // -------------------------------------------------------------- 2. Layout
 // Derselbe Fund in mehreren Breiten ist eine Zeile
@@ -203,7 +244,7 @@ async function ausmessen([breite, thema, schrift]) {
   }
   await ctx.close();
 }
-const masse = [320, 375, 768, 1200].flatMap((b) => [[b, "light"], [b, "dark"]]).concat([[375, "light", 21]]);
+const masse = NUR_FREIGABE ? [] : [320, 375, 768, 1200].flatMap((b) => [[b, "light"], [b, "dark"]]).concat([[375, "light", 21]]);
 await Promise.all(Array.from({ length: 4 }, async () => { while (masse.length) await ausmessen(masse.shift()); }));
 console.log("Layout gemessen: 320, 375, 768 und 1200 px, hell und dunkel, dazu 375 px mit grosser Schrift.");
 
@@ -236,11 +277,13 @@ async function antippen([rolle, seiten]) {
   } catch (e) { fehler.push(`${rolle.name} ${stand.stand}: Lauf abgerissen, ${e.message.split("\n")[0]}`); }
   stand.funde.forEach((f) => fehler.push(`${rolle.name} ${f}`));
   stand.layout.forEach((f) => { const i = f.indexOf(": "); layoutFund(f.slice(0, i), f.slice(i + 2), "375 beim Antippen"); });
+  // Eine Seite ganz ohne Knopf gibt es nicht: dann war sie nicht zu sehen
+  stand.seiten.filter((z) => / 0$/.test(z)).forEach((z) => fehler.push(`${rolle.name} ${z.slice(0, -2)}: kein einziger Knopf zu sehen`));
   klicks += stand.klicks;
   console.log(`Angetippt, ${rolle.name}: ${stand.seiten.join(", ")}`);
   await ctx.close();
 }
-const reihe = NUR_LAYOUT ? [] : LAEUFE.slice();
+const reihe = NUR_LAYOUT || NUR_FREIGABE ? [] : LAEUFE.slice();
 await Promise.all(Array.from({ length: NEBENEINANDER }, async () => { while (reihe.length) await antippen(reihe.shift()); }));
 await browser.close();
 server.close();

@@ -3709,9 +3709,18 @@ window.AdminTeil = function (kern) {
       box.appendChild(h("div", { class: "beta-knoepfe" }, [alleLos]));
       function freigeben(welche, fn, dies, args) {
         if (!welche.length) return;
+        // Was sie brauchen, geht mit - sonst saehe trotz Freigabe niemand etwas
+        var braucht = (kern.ctx && kern.ctx.funktionBraucht) || function () { return []; }, dazu = [];
+        welche.forEach(function (f) { braucht(f[0]).forEach(function (k) {
+          var g = liste.filter(function (x) { return x[0] === k; })[0];
+          if (g && !aktiv(k) && welche.indexOf(g) < 0 && dazu.indexOf(g) < 0) dazu.push(g);
+        }); });
+        var gewaehlt = welche.length, erste = welche[0][1];
+        welche = welche.concat(dazu);
         var namen = welche.map(function (f) { return f[1]; });
-        if (!gefragt(fn, dies, args)({ titel: welche.length === 1 ? "„" + namen[0] + "“ freigeben?" : welche.length + " Funktionen freigeben?",
-          text: "Danach sehen es alle Freigeschalteten. Zurücknehmen kannst du jede oben in der Liste.", liste: welche.length > 1 ? namen : null, ja: "Freigeben" })) return;
+        if (!gefragt(fn, dies, args)({ titel: gewaehlt === 1 ? "„" + erste + "“ freigeben?" : welche.length + " Funktionen freigeben?",
+          text: (dazu.length ? "Dafür " + (dazu.length === 1 ? "muss" : "müssen") + " auch „" + dazu.map(function (g) { return g[1]; }).join("“ und „") + "“ frei sein, das geht mit. " : "")
+            + "Danach sehen es alle Freigeschalteten. Zurücknehmen kannst du jede oben in der Liste.", liste: welche.length > 1 ? namen : null, ja: "Freigeben" })) return;
         los.disabled = true; alleLos.disabled = true;
         var jetzt = new Date().toISOString();
         kern.sb.from("funktionen").upsert(welche.map(function (f) { return { schluessel: f[0], aktiv: true, geaendert: jetzt }; }), { onConflict: "schluessel" }).then(function (r2) {
