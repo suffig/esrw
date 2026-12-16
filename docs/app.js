@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.91", datum: "16.12.2026", leise: true, punkte: [
+      ["Spielplan: an deinen eigenen Spielen steht wieder das ganze Gespann mit vollem Namen", "admin"],
+      ["Abrechnung: die Werkzeuge liegen hinter einem Knopf oben neben der Saison, aufgeräumt in drei Gruppen", "abrechnung_werkzeuge"],
+      ["Admin → Nutzung: jede Zeile zeigt aufgeklappt die letzten zwölf Wochen und ob es mehr oder weniger wird", "admin"]
+    ] },
     { version: "1.90", datum: "16.12.2026", leise: true, punkte: [
       ["Die App zählt, welche Seiten und Funktionen gebraucht werden, ohne Namen. Abschalten unter Einstellungen → Daten", "nutzung"],
       ["Abrechnung: kommende Spiele stehen zugeklappt über den gespielten", "abrechnung_kommend"],
@@ -28,7 +33,6 @@
     ] },
     { version: "1.81", datum: "16.12.2026", leise: true, punkte: [
       ["Passt eine Paarung nicht in eine Zeile, steht der Heimverein oben und der Gast darunter", "paarung_umbruch"],
-      ["Spielplan: an deinen eigenen Spielen steht, mit wem du pfeifst, statt deines Namens", "mit_wem"],
       ["Abrechnung: ist alles erledigt, steht das nur noch in einer Zeile", "abrechnung_ruhig"]
     ] },
     { version: "1.80", datum: "16.12.2026", leise: true, punkte: [
@@ -307,12 +311,13 @@
     ["gesamtplan", "Kompletter Spielplan", "Unter Mehr und im Adminbereich: alle Spiele von esrw.de und vom Verband in einer Liste, kommende und gespielte, jede Saison. Nur mit dem Recht „Alle Spiele sehen“. Braucht „Endstand und Spielbericht“", false, "beta"],
     // Version 1.81
     ["paarung_umbruch", "Paarung in zwei Zeilen", "Passt eine Paarung nicht in eine Zeile, steht der Heimverein oben und der Gast darunter, statt mitten im Vereinsnamen umzubrechen", false, "beta"],
-    ["mit_wem", "Spielplan: „Mit André“", "An den eigenen Spielen im Spielplan stehen die Vornamen der anderen und die eigene Rolle, nicht der eigene Name", false, "beta"],
     ["abrechnung_ruhig", "Abrechnung: alles erledigt", "Ist in der Abrechnung nichts offen, steht dort eine Zeile statt der drei Schritte. Sobald wieder etwas offen ist, sind sie zurück", false, "beta"],
     // Version 1.82
     ["jahresmappe", "Jahresmappe", "Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer ZIP-Datei, im Januar und Februar auch auf Start. Ohne Gewähr, nur für die private Nutzung, keine Steuerberatung", false, "beta"],
     // Version 1.90
     ["abrechnung_kommend", "Abrechnung: kommende Spiele zugeklappt", "In „Alle Spiele“ stehen kommende Spiele in einer Zeile zum Aufklappen über den gespielten, das nächste zuerst", false, "beta"],
+    // Version 1.91
+    ["abrechnung_werkzeuge", "Abrechnung: Werkzeuge oben", "Ein Knopf neben der Saison statt „Weitere Werkzeuge“ unter der Liste: Belege, Nachträge, Steuer und Ausfuhr auf einer Seite", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
   // Version 1.82: die Betas nach Themen, freigeben geht auch als Paket. Eine
@@ -322,9 +327,9 @@
       ["spielbericht", "zeitleiste", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen"]],
-    ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend"]],
+    ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
-    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["paarung_umbruch", "mit_wem", "ziffern", "blatt_ziehen"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["paarung_umbruch", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
@@ -374,7 +379,11 @@
     ["k_vorgeschichte", "Vorgeschichte", "tat", "vorgeschichte"], ["k_bewerten", "Halle bewerten", "tat", "hallen"], ["k_verlauf", "Änderungsverlauf", "tat", "aenderungen"],
     ["anrufen", "Anrufen von der Karte", "tat", "gespann"], ["abgeben", "Spiel abgeben", "tat"], ["chat", "Nachricht ans Gespann", "tat", "chat"],
     ["rechnung", "Rechnung schreiben", "tat", "abrechnung"], ["scan", "Scannen", "tat", "notizen"], ["jahresabschluss", "Jahresabschluss", "tat", "abrechnung"],
-    ["fahrtenbuch", "Fahrtenbuch", "tat", "abrechnung"], ["jahresmappe", "Jahresmappe", "tat", "jahresmappe"]
+    ["fahrtenbuch", "Fahrtenbuch", "tat", "abrechnung"], ["jahresmappe", "Jahresmappe", "tat", "jahresmappe"],
+    ["werkzeuge", "Werkzeuge der Abrechnung", "tat", "abrechnung"], ["w_beleg", "Beleg zuordnen", "tat", "abrechnung"],
+    ["w_eintragen", "Spiel nachtragen", "tat", "abrechnung"], ["w_ergaenzen", "Kilometer und Beträge ergänzen", "tat", "abrechnung"],
+    ["w_abhaken", "Spiele abhaken", "tat", "abrechnung"], ["w_ueberblick", "Jahresüberblick", "tat", "abrechnung"],
+    ["w_csv", "Tabelle der Saison", "tat", "abrechnung"]
   ];
   // Karten der Spielseite: gezaehlt wird, wer darin etwas antippt
   var NUTZ_KARTEN = { "Anfahrt": "k_anfahrt", "Gespann": "k_gespann", "Spieltag-Checkliste": "k_checkliste", "Regeln für dieses Spiel": "k_regeln",
@@ -419,6 +428,35 @@
     var k = e.target && e.target.closest && e.target.closest(".abschnitt-karte");
     if (k && k._titel && !e.target.closest(".abschnitt-kopf")) nutzen(NUTZ_KARTEN[k._titel]);
   }, true);
+  // Die letzten zwoelf Wochen einer Zeile, und ob es mehr oder weniger wird:
+  // die letzten vier vollen Wochen gegen die vier davor. Die laufende Woche
+  // zaehlt dafuer nicht, sie ist noch nicht um. null = zu wenig Besuche.
+  var NUTZ_TREND_AB = 20;
+  function nutzungVerlauf(zeilen, k, jetzt) {
+    var je = {}, erste = null, wochen = [];
+    (zeilen || []).forEach(function (z) {
+      var w = String(z.woche).slice(0, 10), x = je[w] = je[w] || { alle: 0, n: 0 };
+      if (z.schluessel === "besuch") x.alle += z.besuche || 0;
+      if (z.schluessel === k) x.n += z.besuche || 0;
+      if (!erste || w < erste) erste = w;
+    });
+    var d = new Date(jetzt); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    for (var i = 0; i < 12; i++) {
+      var w = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      if (!erste || w < erste) break;
+      var y = je[w] || { alle: 0, n: 0 };
+      wochen.unshift({ woche: w, besuche: y.n, alle: y.alle, anteil: y.alle ? Math.min(1, y.n / y.alle) : null, laeuft: !i });
+      d.setDate(d.getDate() - 7);
+    }
+    var voll = wochen.filter(function (x) { return !x.laeuft; });
+    function anteil(l) {
+      var a = 0, n = 0; l.forEach(function (x) { a += x.alle; n += x.besuche; });
+      return l.length === 4 && a >= NUTZ_TREND_AB ? n / a : null;
+    }
+    var neu = anteil(voll.slice(-4)), alt = anteil(voll.slice(-8, -4)), trend = null;
+    if (neu !== null && alt !== null) trend = Math.abs(neu - alt) >= 0.05 && Math.abs(neu - alt) >= 0.25 * Math.max(neu, alt) ? (neu > alt ? 1 : -1) : 0;
+    return { wochen: wochen, trend: trend };
+  }
   // Anteil an allen Besuchen, ueber die letzten "wochen" (0 = alle). Was
   // abgeschaltet ist, kommt nicht vor. "kaum" erst mit genug Besuchen.
   function nutzungRechnen(zeilen, wochen, jetzt, an) {
@@ -5682,27 +5720,7 @@
       return !s.vergangen && new Date(s.beginn).getTime() >= jetzt && istMeins(s);
     })[0] || null;
   }
-  // Beta "mit_wem": am eigenen Spiel weiss man, dass man selbst dabei ist.
-  // Die eigene Rolle hing am eigenen Bild und steht dafuer als Marke da.
-  function mitWem(s) {
-    if (!funktion("mit_wem") || !istMeins(s)) return null;
-    var andere = s.besetzung.filter(function (b) { return b.slug !== profil.slug; });
-    return andere.length ? andere : null;
-  }
   function besetzungOder(s, ziel) {
-    var andere = mitWem(s);
-    if (andere) {
-      var mit = document.createElement("span"); mit.className = "mit-wem"; mit.textContent = "Mit"; ziel.appendChild(mit);
-      var kurz = vornamen(andere.map(function (b) { return b.name || namenAusSlug(b.slug) || "ohne Namen"; }));
-      andere.forEach(function (b, i) {
-        var c = chip(b, s.system >= 3), tn = [].filter.call(c.childNodes, function (n) { return n.nodeType === 3; })[0];
-        if (tn) tn.textContent = kurz[i];
-        c.title = b.name || ""; ziel.appendChild(c);
-      });
-      var ich = s.besetzung.filter(function (b) { return b.slug === profil.slug; })[0];
-      if (ich.rolle) { var r = rolleBadge(ich.rolle); r.classList.add("mit-rolle"); r.title = "Deine Rolle"; ziel.appendChild(r); }
-      return;
-    }
     if (s.besetzung.length) s.besetzung.forEach(function (b) { ziel.appendChild(chip(b, s.system >= 3)); });
     else { var offen = document.createElement("span"); offen.className = "chip offen"; offen.textContent = "noch nicht besetzt"; ziel.appendChild(offen); }
   }
@@ -8087,7 +8105,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -11215,7 +11233,7 @@
            ? " " + funktionsText([["tausch", "Tauschbörse"], ["frei", "Verfügbarkeit"], ["hallen", "Hallen-Hinweise"], ["gespann", "Kontakte"]], "und")
              + " schaltet der Betreiber nach der Freischaltung frei. Du bekommst das hier zu sehen." : "")],
       ["i-bell", "Push einschalten", "Unter Einstellungen → Push: Änderungen an deinen Spielen, Spieltag-Erinnerung mit Wetter, Abfahrt, Termine, Wochenvorschau. Wann die Erinnerung kommt, stellst du selbst ein. Die App muss dafür auf dem Home-Bildschirm liegen.", "#einstellungen", "Push einschalten", "push"],
-      ["i-euro", "Abrechnung", "Jedes Spiel bekommt km und Vergütung von selbst. Am Jahresende gibt es unter „Weitere Werkzeuge“ den Jahresabschluss mit dem Netto, das Fahrtenbuch und die CSV fürs Finanzamt. Melden musst du nichts.\nDie Heimatadresse dafür trägst du im Konto ein (oben rechts auf dein Bild tippen).", "#mitglieder/abrechnung", "Zur Abrechnung", "abrechnung"],
+      ["i-euro", "Abrechnung", "Jedes Spiel bekommt km und Vergütung von selbst. Am Jahresende gibt es bei den Werkzeugen den Jahresabschluss mit dem Netto, das Fahrtenbuch und die CSV fürs Finanzamt. Melden musst du nichts.\nDie Heimatadresse dafür trägst du im Konto ein (oben rechts auf dein Bild tippen).", "#mitglieder/abrechnung", "Zur Abrechnung", "abrechnung"],
       ["i-route", "Die Spielseite", "Ein Tipp auf ein Spiel: Route, Teilen, „In Kalender“" + (funktion("wetter") ? ", Wetter" : "") + ", Abfahrtszeit"
         + (funktion("checkliste") ? ", Checkliste" : "") + (funktion("chat") ? ", Gespann-Notizen" + (funktion("push") ? " (mit Push an die Kollegen)" : "") : "")
         + (funktion("mitfahren") ? ", Fahrgemeinschaft" : "") + (funktion("notizen") ? " und deine private Notiz" : "") + "."],
@@ -15663,7 +15681,7 @@
       ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
       ersatzTag: ersatzTag, ersatzSpielSatz: ersatzSpielSatz,
       ersatzAnfrageText: ersatzAnfrageText, ersatzMerken: ersatzMerken, ersatzStaende: ersatzStaende,
-      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, BETA_PAKETE: BETA_PAKETE, FUNKTION_GRUPPEN: FUNKTION_GRUPPEN, funktionGruppen: funktionGruppen, NUTZUNG: NUTZUNG, NUTZ_KARTEN: NUTZ_KARTEN, nutzSeite: nutzSeite, nutzungRechnen: nutzungRechnen, funktionBraucht: funktionBraucht,
+      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, BETA_PAKETE: BETA_PAKETE, FUNKTION_GRUPPEN: FUNKTION_GRUPPEN, funktionGruppen: funktionGruppen, NUTZUNG: NUTZUNG, NUTZ_KARTEN: NUTZ_KARTEN, nutzSeite: nutzSeite, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, funktionBraucht: funktionBraucht,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,

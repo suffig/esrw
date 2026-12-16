@@ -5902,7 +5902,7 @@ window.Mitglieder = (function () {
         window.addEventListener("afterprint", weg); window.print();
       } }),
       h("button", { type: "button", text: "CSV", onclick: function () { csvExport(liste, "Steuerjahr_" + jahr); } }),
-      h("button", { type: "button", text: "Zurück zur Abrechnung", onclick: function () { zeigeReiter("abrechnung"); } })
+      blattJetzt ? null : h("button", { type: "button", text: "Zurück zur Abrechnung", onclick: function () { zeigeReiter("abrechnung"); } })
     ]));
     inhalt.appendChild(h("div", { class: "karte fahrtenbuch", style: "padding:4px 14px 12px" }, [box]));
     window.scrollTo(0, 0);
@@ -6565,6 +6565,14 @@ window.Mitglieder = (function () {
         h("small", { text: "Der Verein zahlt am Spieltag. Wartest du auf eine Überweisung, tippe an der Rechnung „Zurückstellen“." })])]);
   }
 
+  function rechenRegeln() {
+    return h("p", { class: "meta mg-fuss", style: "margin:0", text:
+      "km = einfache Strecke Wohnung → Halle (Straßenkilometer, wenn berechnet; sonst Luftlinie × 1,3). " +
+      "Vergütung nach ESRW-Gebührenordnung (" + ((gebuehren && gebuehren.stand) || "?") + "): " +
+      "+20 % bei Spielbeginn bis 09:14 oder ab 21:46 Uhr, Zuschlag für landesverbandsübergreifenden " +
+      "Einsatz in RL West / Frauen 2. Liga nur auf Anforderung, 50 % bei Ausfall vor Ort. Verpflegung 14 € ab 8 Std. Abwesenheit. Das ist eine " +
+      "Aufstellung für dich oder deinen Steuerberater; was davon steuerlich zählt, sagt sie nicht." });
+  }
   function abrechnungEinstellungen(spiele) {
     var einfach = (profil.km_modell || "einfach") === "einfach";
     var modus = profil.verpflegung_modus || "aus";
@@ -6649,6 +6657,8 @@ window.Mitglieder = (function () {
       ["aus", "Aus", "Keine Verpflegung eintragen"],
       ["auto", "Automatisch", "14 € bei mehr als 8 Std. unterwegs, Fahrzeit zählt mit"],
       ["immer", "Immer", "14 € bei jedem Spiel"]], "Verpflegung");
+    // Stand bis 1.90 als eigenes Werkzeug am Listenende
+    var rechnet = fn("abrechnung_werkzeuge") ? h("details", { class: "mg-rechnet" }, [h("summary", { text: "Wie die App rechnet" }), rechenRegeln()]) : null;
     return h("div", { class: "mg-form mg-einstellblatt" }, [
       h("h4", { class: "mg-einst-titel", text: "Heimatadresse" }), wohnBox,
       h("h4", { class: "mg-einst-titel", text: "Kilometer" }), kmKnoepfe, hallenKm(spiele),
@@ -6657,7 +6667,7 @@ window.Mitglieder = (function () {
       h("h4", { class: "mg-einst-titel", text: "Gebühren" }), gebuehrenBlatt(), uebergreifendSchalter(),
       h("h4", { class: "mg-einst-titel", text: "Rechnungen" }), autoBezahltSchalter(),
       h("p", { class: "meta", text: "In „Prüfen“ bleiben es Karten, der Hinweis zur Gebührenordnung steht nur dort." }),
-      h("p", { class: "meta", text: "Kilometersätze ändern: Einstellungen → Profil. Ob das für dich passt, sagt dir dein Steuerberater." })]);
+      h("p", { class: "meta", text: "Kilometersätze ändern: Einstellungen → Profil. Ob das für dich passt, sagt dir dein Steuerberater." }), rechnet]);
   }
 
   // Spiel selbst eintragen: nur fuer dich und die Abrechnung (privat)
@@ -6691,13 +6701,24 @@ window.Mitglieder = (function () {
   // Blaetter, die die Seite fuer sich haben. app.js schreibt den Namen in
   // den Kopf und laesst den Pfeil daneben das Blatt schliessen.
   var BLATT_ALLEIN = { rechnung: "Rechnung", lauf: "Rechnungen", mappe: "Jahresmappe" }, blattJetzt = null;
+  // Version 1.91 (Beta "abrechnung_werkzeuge"): die Werkzeuge sind eine Seite
+  // hinter dem Knopf neben der Saison, jedes davon eine fuer sich. Der Pfeil
+  // im Kopf fuehrt dorthin zurueck, wo man getippt hat.
+  var WERKZEUG_BLATT = { alle: "Werkzeuge", ueberblick: "Jahresüberblick", beleg: "Beleg zuordnen", eintragen: "Spiel nachtragen",
+    abhaken: "Spiele abhaken", jahresabschluss: "Jahresabschluss", fahrtenbuch: "Fahrtenbuch" }, ausWerkzeugen = false;
+  function blattTitel(name) { return BLATT_ALLEIN[name] || (fn("abrechnung_werkzeuge") && WERKZEUG_BLATT[name]) || null; }
+  function werkzeugAuf(name) {
+    ausWerkzeugen = name !== "alle"; abrechnungPanel = name; panelUnten = false;
+    if (ctx.nutzen) ctx.nutzen(name === "alle" ? "werkzeuge" : "w_" + name);
+    rendereAbrechnung();
+  }
   function blattAllein(name) {
     var neu = name !== blattJetzt;
     blattJetzt = name;
     reiterZeigen(!name && reiter !== "profil" && reiter !== "melden");
     if (!neu) return;
-    document.dispatchEvent(new CustomEvent("mg-blatt", { detail: name ? { titel: BLATT_ALLEIN[name], zu: function () {
-      abrechnungPanel = null; rendereAbrechnung(); window.scrollTo(0, 0);
+    document.dispatchEvent(new CustomEvent("mg-blatt", { detail: name ? { titel: blattTitel(name), zu: function () {
+      abrechnungPanel = ausWerkzeugen && name !== "alle" ? "alle" : null; ausWerkzeugen = false; rendereAbrechnung(); window.scrollTo(0, 0);
     } } : null }));
     if (name) window.scrollTo(0, 0);
   }
@@ -7579,7 +7600,13 @@ window.Mitglieder = (function () {
 
   function rendereAbrechnung() {
     leeren(inhalt);
-    if (!BLATT_ALLEIN[abrechnungPanel]) blattAllein(null);
+    if (!blattTitel(abrechnungPanel)) { blattAllein(null); ausWerkzeugen = false; }
+    // Beide zeichnen sich ihre Seite selbst
+    if (blattTitel(abrechnungPanel) && (abrechnungPanel === "jahresabschluss" || abrechnungPanel === "fahrtenbuch")) {
+      blattAllein(abrechnungPanel);
+      if (abrechnungPanel === "fahrtenbuch") zeigeFahrtenbuch(); else zeigeJahresabschluss();
+      return;
+    }
     if (abrechnungPanel !== "rechnungen") rgZurueck = null;
     var spiele = saisonSpiele(gewaehlteSaison);
     rechnungsstandLaden();
@@ -7651,7 +7678,7 @@ window.Mitglieder = (function () {
     if (!saisonListe.length && gewaehlteSaison) saisonListe = [gewaehlteSaison];
     var saisonWahl = h("select", { class: "mg-select", "aria-label": "Saison",
         onchange: function (ev) { gewaehlteSaison = ev.target.value; saisonLaden(gewaehlteSaison).then(rendereAbrechnung); } },
-      saisonListe.map(function (s) { var o = h("option", { value: s, text: "Saison " + s }); if (s === gewaehlteSaison) o.selected = true; return o; }));
+      saisonListe.map(function (s) { var o = h("option", { value: s, text: (fn("abrechnung_werkzeuge") ? "" : "Saison ") + s }); if (s === gewaehlteSaison) o.selected = true; return o; }));
     // Nicht nur Luecken: auch ein Betrag, der von der Ordnung abweicht,
     // haelt ein Spiel in dieser Stufe fest.
     var offenN = spiele.filter(zuPruefen).length;
@@ -7754,7 +7781,12 @@ window.Mitglieder = (function () {
     band._waehlen = { pruefen: stufen[1][4], abrechnen: stufen[2][4], geld: geldStufe[4], erledigt: stufen[5][4] };
     band._aktiv = stufen[1][0] ? "pruefen" : stufen[2][0] ? "abrechnen" : geldStufe[0] ? "geld" : stufen[5][0] ? "erledigt" : null;
     bandZeichnen(band, spiele);
-    [h("div", { class: "mg-kopfzeile" }, [saisonWahl, neuLaden, zahnrad]), chips, band].forEach(function (x) { kopf.appendChild(x); });
+    // Version 1.91: was der Neuladen-Knopf tat, steht jetzt bei den
+    // Werkzeugen. Beim Oeffnen traegt die App es ohnehin selbst ein.
+    var werkzeugKnopf = fn("abrechnung_werkzeuge") ? h("button", { type: "button", class: "mg-werkzeugknopf",
+      title: "Belege, Nachträge, Steuer und Ausfuhr", "aria-label": "Werkzeuge", onclick: function () { werkzeugAuf("alle"); } },
+      [ikone("i-werkzeug"), h("span", { text: "Werkzeuge" })]) : null;
+    [h("div", { class: "mg-kopfzeile" }, [saisonWahl, werkzeugKnopf || neuLaden, zahnrad]), chips, band].forEach(function (x) { kopf.appendChild(x); });
     inhalt.appendChild(kopf);
     // Fassung 341: was die drei Schritte bedeuten, einmal in je einem Satz.
     // Danach weiss man es; die Erklaerung steht auch im title der Knoepfe.
@@ -7849,14 +7881,7 @@ window.Mitglieder = (function () {
       },
       eintragen: function () { return spielEintragenFormular(function () { abrechnungPanel = null; rendereAbrechnung(); }); },
       pruefen: function () { return pruefPanel(spiele); },
-      regeln: function () {
-        return h("p", { class: "meta mg-fuss", style: "margin:0", text:
-          "km = einfache Strecke Wohnung → Halle (Straßenkilometer, wenn berechnet; sonst Luftlinie × 1,3). " +
-          "Vergütung nach ESRW-Gebührenordnung (" + ((gebuehren && gebuehren.stand) || "?") + "): " +
-          "+20 % bei Spielbeginn bis 09:14 oder ab 21:46 Uhr, Zuschlag für landesverbandsübergreifenden " +
-          "Einsatz in RL West / Frauen 2. Liga nur auf Anforderung, 50 % bei Ausfall vor Ort. Verpflegung 14 € ab 8 Std. Abwesenheit. Das ist eine " +
-          "Aufstellung für dich oder deinen Steuerberater; was davon steuerlich zählt, sagt sie nicht." });
-      }
+      regeln: rechenRegeln
     };
     var leiste = h("div", { class: "mg-leiste" });
     panelInhalt.kalender = function () { return abrechnungKalender(spiele); };
@@ -7877,6 +7902,41 @@ window.Mitglieder = (function () {
         text: "Alle Saisons: " + alleOffen.length + " abhaken",
         onclick: function () { alleAbhaken(alleOffen, "aus allen Saisons"); } }));
       box.appendChild(reihe);
+      return box;
+    };
+    // Version 1.91: neun Zeilen statt zwoelf Knoepfen auf zwei Ebenen. Der
+    // Kalender zeigte dasselbe wie die Liste nach Monaten, der Rueckblick
+    // steht unter Statistik, "Wie die App rechnet" in den Einstellungen.
+    panelInhalt.alle = function () {
+      var offen = alleSpiele().filter(nichtAbgehakt).length, box = h("div", { class: "mg-werkzeuge" });
+      var marke = ctx.betaMarke("abrechnung_werkzeuge");
+      if (marke) box.appendChild(h("p", { class: "meta" }, [marke]));
+      function zeile(titel, unter, wert, tun) {
+        return h("button", { type: "button", class: "falt-kopf", onclick: tun },
+          [h("b", { class: "mit-unter" }, [titel, h("small", { text: unter })]), h("span", { class: "falt-wert", text: wert || "" })]);
+      }
+      function auf(name) { return function () { werkzeugAuf(name); }; }
+      [["Eintragen", [
+        zeile("Beleg zuordnen", "Scannen oder Datei wählen, die App sucht das Spiel dazu", "", auf("beleg")),
+        zeile("Spiel nachtragen", "Was nicht auf esrw.de steht, nur für dich", "", auf("eintragen")),
+        zeile("Kilometer und Beträge ergänzen", "Für Spiele, bei denen noch nichts steht", "", function () {
+          var k = this, w = k.querySelector(".falt-wert"); k.disabled = true; w.textContent = "läuft …";
+          if (ctx.nutzen) ctx.nutzen("w_ergaenzen");
+          fehlendesNachtragen(spiele).then(function () { k.disabled = false; w.textContent = "fertig"; },
+            function (e) { k.disabled = false; w.textContent = ""; meldung("Ergänzen fehlgeschlagen: " + fehlerText(e), "warn"); });
+        }),
+        offen ? zeile("Spiele abhaken", "Alles Gespielte auf einmal als bezahlt", String(offen), auf("abhaken")) : null]],
+      ["Für die Steuer", [
+        zeile("Jahresabschluss", "Einnahmen, Kosten und Netto eines Jahres als PDF", "", auf("jahresabschluss")),
+        zeile("Fahrtenbuch", "Jede Fahrt mit Kilometern, als PDF mit Karten", "", auf("fahrtenbuch")),
+        fn("jahresmappe") ? zeile("Jahresmappe", "Alles davon und die Belege in einer Datei, ohne Gewähr", "", auf("mappe")) : null,
+        zeile("Tabelle der Saison", "Als CSV für Excel oder Numbers", "", function () { if (ctx.nutzen) ctx.nutzen("w_csv"); csvExport(spiele); })]],
+      ["Ansehen", [
+        zeile("Jahresüberblick", "Einnahmen und Kosten je Monat", "", auf("ueberblick"))]]
+      ].forEach(function (g) {
+        box.appendChild(h("p", { class: "falt-titel", text: g[0] }));
+        box.appendChild(h("div", { class: "falt-gruppe" }, g[1].filter(Boolean)));
+      });
       return box;
     };
     panelInhalt.rechnung = rechnungPanel;
@@ -7942,7 +8002,7 @@ window.Mitglieder = (function () {
       // Fassung 368: eine Rechnung schreibt man auf einer Seite fuer sich.
       // Ueber dem Formular standen Saison, drei Schritte und Ablage,
       // darunter noch einmal alle Spiele.
-      if (BLATT_ALLEIN[abrechnungPanel]) {
+      if (blattTitel(abrechnungPanel)) {
         leeren(inhalt); inhalt.appendChild(panel); blattAllein(abrechnungPanel);
         return;
       }
@@ -7961,7 +8021,7 @@ window.Mitglieder = (function () {
         title: "Gebührenabrechnung als PDF, für bis zu drei Spiele eines Vereins an einem Tag",
         text: "Rechnung schreiben",
         onclick: function () { panelOeffnen("rechnung", true); } }));
-      inhalt.appendChild(h("button", { type: "button", class: "mg-weitere-zeile" + (unten ? " auf" : ""),
+      if (!fn("abrechnung_werkzeuge")) inhalt.appendChild(h("button", { type: "button", class: "mg-weitere-zeile" + (unten ? " auf" : ""),
         title: "Kalender, Jahresabschluss, Spiel eintragen",
         text: "Weitere Werkzeuge",
         onclick: function () { panelOeffnen("weiteres", true); } }));
@@ -12740,7 +12800,7 @@ window.Mitglieder = (function () {
         window.addEventListener("afterprint", weg);
         window.print();
       } }),
-      h("button", { type: "button", text: "Zurück zur Abrechnung", onclick: function () { zeigeReiter("abrechnung"); } })
+      blattJetzt ? null : h("button", { type: "button", text: "Zurück zur Abrechnung", onclick: function () { zeigeReiter("abrechnung"); } })
     ]));
     inhalt.appendChild(h("div", { class: "karte fahrtenbuch", style: "padding:4px 14px 12px" }, [box]));
   }
@@ -13075,7 +13135,7 @@ window.Mitglieder = (function () {
     box.appendChild(h("p", { class: "meta", style: "margin:8px 0 0", text: MAPPE_KURZ }));
     if (jahr === mappeJahr(new Date()) && ctx.lesen("jahresmappe-fertig") !== String(jahr)) {
       box.appendChild(h("button", { type: "button", class: "textknopf", text: "Auf Start nicht mehr erinnern", onclick: function () {
-        ctx.schreiben("jahresmappe-fertig", String(jahr)); this.remove(); kurzMeldung("Erinnerung ist weg. Die Mappe bleibt unter „Weitere Werkzeuge“.", "gut"); } }));
+        ctx.schreiben("jahresmappe-fertig", String(jahr)); this.remove(); kurzMeldung("Erinnerung ist weg. Die Mappe bleibt bei den Werkzeugen.", "gut"); } }));
     }
     return box;
   }
@@ -13189,7 +13249,7 @@ window.Mitglieder = (function () {
         window.addEventListener("afterprint", weg);
         window.print();
       } }),
-      h("button", { type: "button", text: "Zurück zur Abrechnung", onclick: function () { zeigeReiter("abrechnung"); } })
+      blattJetzt ? null : h("button", { type: "button", text: "Zurück zur Abrechnung", onclick: function () { zeigeReiter("abrechnung"); } })
     ]));
     // Die Datei zuerst: aus der Web-App auf dem iPhone kommt der Druck
     // oft nicht an, und ans Finanzamt geht ohnehin ein PDF.

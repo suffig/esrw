@@ -194,8 +194,9 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 const BETA_SEITE = { spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
-  paarung_umbruch: "#plan", mit_wem: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",
-  abrechnung_kommend: "#mitglieder/abrechnung", nutzung: "#einstellungen" };
+  paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",
+  abrechnung_kommend: "#mitglieder/abrechnung", nutzung: "#einstellungen",
+  abrechnung_werkzeuge: "#mitglieder/abrechnung" };
 async function freigeben(k) {
   const a = await oeffnen({ ...BETREIBER, funktionen: [] }, { serviceWorkers: "block" });
   await a.seite.goto(BASIS + "#mitglieder/admin/funktionen"); await a.seite.waitForTimeout(3500);

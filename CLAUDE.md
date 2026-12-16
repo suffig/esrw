@@ -236,6 +236,16 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `nutzung_zaehlen()`). Auf dem Gerät liegt davon nichts, nur der Schalter
   `nutzung-aus`. Unter drei Besuchen steht keine Zahl: bei wenigen Mitgliedern
   ließe sich sonst raten, wer es war.
+* **Werkzeuge der Abrechnung** (1.91, Beta `abrechnung_werkzeuge`): Knopf neben
+  der Saison, Seite `panelInhalt.alle`. Jedes Werkzeug steht allein
+  (`WERKZEUG_BLATT`, `werkzeugAuf()`, Titel über `blattTitel()`), der Pfeil im
+  Kopf führt zu den Werkzeugen zurück. Titel kurz halten: was nicht in den Kopf
+  passt, kürzt `titelAnpassen()` auf das letzte Wort. Ohne die Beta bleibt
+  `WEITERE` unter der Liste. Mit der Freigabe die Anleitung nachziehen
+  („Weitere Werkzeuge“, „Knopf mit den Pfeilen“).
+* **Verlauf in der Nutzung** (1.91): `nutzungVerlauf()` vergleicht die letzten
+  vier vollen Wochen mit den vier davor, erst ab 20 Besuchen je Block. Die
+  laufende Woche zählt dafür nicht.
 * **`als()` im Zugriffstest nimmt alles zurück**: wer prüft, was ein Aufruf
   hinterlässt, braucht einen eigenen Block wie `zaehlt()`.
 * **Bestätigte Hinweise in der Attrappe**: `abrechnung_ok` und

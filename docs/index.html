@@ -6634,10 +6634,6 @@
      geht an inline-block vorbei, deshalb steht sie hier noch einmal. */
   .pz { display:inline-block; max-width:100%; }
   .abgesagt .paarung > .pz { text-decoration:inherit; }
-  .mit-wem { align-self:center; color:var(--dim); font-size:var(--s-s); font-weight:600; }
-  .chips > .mit-rolle { align-self:center; margin-left:auto; }
-  .zeile-wer > .mit-rolle { align-self:center; }
-  .wochenansicht .zeile-wer > :is(.mit-wem, .mit-rolle) { display:none; }
   /* Abrechnung, alles erledigt: nur der Satz */
   :root .mg-abrechnung-kopf.alles-fertig > .mg-weg, .alles-fertig .mg-wegband-leiste { display:none; }
   .alles-fertig .mg-wegband-text { color:var(--gut); font-size:var(--s-m); }
@@ -6654,14 +6650,46 @@
   .melde.admin-bereich > p.nutz-summe { margin:14px 0 0; }
   .nutz-summe > b { font-size:var(--s-xl); font-variant-numeric:tabular-nums; }
   .admin-bereich > .nutz-titel { margin:20px 0 4px; }
-  .nutz-liste { list-style:none; margin:0; padding:0; }
-  .nutz-liste > li { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:4px 12px; padding:8px 0; font-size:var(--s-m); }
-  .nutz-liste > li > b { font-variant-numeric:tabular-nums; text-align:right; }
+  /* Mit :root davor: die Aufklapper der Pflege sind sonst flex, dann fehlt der Balken */
+  :root[data-design="neu"] .admin-bereich .nutz-liste > details > summary { width:100%; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:4px 12px; align-items:center; min-height:48px; padding:8px 0;
+    font-size:var(--s-m); cursor:pointer; list-style:none; }
+  .nutz-liste > details > summary::-webkit-details-marker { display:none; }
+  .nutz-liste > details > summary > span > small { display:block; color:var(--dim); font-size:var(--s-xs); }
+  .nutz-liste > details > summary > b { font-variant-numeric:tabular-nums; text-align:right; }
+  .nutz-liste > details > summary > b::after { content:"›"; display:inline-block; margin-left:8px; color:var(--dim); transform:rotate(90deg); }
+  .nutz-liste > details[open] > summary > b::after { transform:rotate(-90deg); }
+  /* Zwoelf Wochen als Saeulen, die laufende blasser */
+  .nutz-verlauf { margin:8px 0 14px; }
+  .nutz-verlauf > ol { display:flex; align-items:flex-end; gap:2px; list-style:none; margin:0; padding:0; }
+  .nutz-verlauf > ol > li { flex:1 1 0; min-width:0; max-width:48px; text-align:center; font-size:var(--s-xs); line-height:1.2; }
+  .nutz-verlauf > ol > li > b { font-weight:600; font-variant-numeric:tabular-nums; }
+  .nutz-verlauf > ol > li > i { display:block; max-width:24px; margin:2px auto 0; border-radius:var(--radius-xs) var(--radius-xs) 0 0; background:var(--viz-1); }
+  .nutz-verlauf > ol > li.laeuft > i { opacity:.5; }
+  .nutz-verlauf > ol > li > small { display:block; padding-top:3px; border-top:1px solid var(--linie); color:var(--dim); white-space:nowrap; }
+  .nutz-verlauf > ol > li:nth-last-child(even) > small { color:transparent; }
+  .nutz-verlauf > p { margin:6px 0 0; }
   .nutz-balken { grid-column:1 / -1; height:6px; border-radius:var(--radius-xs); background:color-mix(in srgb, var(--text) 8%, transparent); overflow:hidden; }
   .nutz-balken > i { display:block; height:100%; border-radius:var(--radius-xs); background:var(--viz-1); }
   .nutz-hinweis:empty { display:none; }
   .mg-funktion small.nutz-hinweis { color:var(--text); }
   .mg-kommende { margin:12px 0; }
+  /* Version 1.91: Werkzeuge der Abrechnung */
+  .mg-werkzeugknopf { flex:none; align-self:stretch; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 12px; border:1px solid var(--linie);
+    border-radius:var(--radius-pille); background:var(--karte); color:var(--text); font:inherit; font-size:var(--s-m); font-weight:600; cursor:pointer; }
+  .mg-werkzeugknopf svg.i { width:18px; height:18px; }
+  @media (max-width:359px) { .mg-werkzeugknopf { width:44px; padding:0; justify-content:center; } .mg-werkzeugknopf > span { display:none; } }
+  .mg-werkzeuge .falt-kopf > b.mit-unter { flex:1 1 auto; min-width:0; }
+  :root[data-design="neu"] .mg-panel .mg-werkzeuge > .falt-titel { margin:22px 2px 8px; }
+  :root[data-design="neu"] .mg-panel .mg-werkzeuge > .meta { margin:0; }
+  :root[data-design="neu"] .mg-panel .mg-werkzeuge > .meta > .beta-marke { margin-left:0; }
+  :root[data-design="neu"] .mg-panel .mg-werkzeuge > .meta + .falt-titel { margin-top:12px; }
+  .mg-belegzuordnen > .mappe-scan { margin:12px 0; }
+  .mg-belegzuordnen input[type="file"] { font:inherit; font-size:var(--s-m); color:var(--dim); }
+  .mg-belegzuordnen input[type="file"]::file-selector-button { min-height:44px; margin:0 10px 0 0; padding:0 14px; border:1px solid var(--linie); border-radius:var(--radius-pille);
+    background:var(--karte); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
+  /* Der Name steht schon im Kopf der Seite */
+  .ohne-reiter .mg-panel > :is(.mg-belegzuordnen, .mg-ueberblick, .melde.karte) > h4:first-child { display:none; }
+  .mg-rechnet > summary { min-height:44px; display:flex; align-items:center; font-weight:600; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -6692,6 +6720,7 @@
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
   <symbol id="i-laden" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-werkzeug" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
   <symbol id="i-neuladen" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></symbol>
   <symbol id="i-regler" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
   <symbol id="i-kamera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
@@ -7214,6 +7243,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.90"></script>
+<script src="app.js?v=1.91"></script>
 </body>
 </html>

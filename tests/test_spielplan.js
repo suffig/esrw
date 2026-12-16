@@ -2246,6 +2246,24 @@ gleich(P.vornamen(["Muster, Max", "Probe, Max", "Test, Eva"]).join("|"), "Max M.
   gleich(P.nutzungRechnen(zeilen, 0, jetzt, an).besuche, 100, "0 heisst alles");
   gleich(P.nutzungRechnen(zeilen.slice(0, 3), 0, jetzt, an).kaum.length, 0, "aus einer Woche folgt nichts");
   gleich(P.nutzungRechnen([], 4, jetzt, an).punkte[0].anteil, 0, "ohne Zahlen kein NaN");
+
+  // Version 1.91: zwoelf Wochen und die Richtung
+  function reihe(werte) { // aelteste zuerst, die letzte ist die laufende Woche
+    var z = []; werte.forEach(function (n, i) {
+      var d = new Date(2026, 11, 14 - 7 * (werte.length - 1 - i), 12), w = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      z.push({ woche: w, schluessel: "besuch", besuche: 10 }); if (n) z.push({ woche: w, schluessel: "plan", besuche: n });
+    }); return z;
+  }
+  function trend(w) { return P.nutzungVerlauf(reihe(w), "plan", jetzt).trend; }
+  gleich(trend([1, 1, 1, 1, 5, 5, 5, 5, 0]), 1, "Verlauf: mehr, die laufende Woche zaehlt nicht");
+  gleich(trend([5, 5, 5, 5, 1, 1, 1, 1, 9]), -1, "Verlauf: weniger");
+  gleich(trend([5, 5, 5, 5, 5, 5, 5, 6, 0]), 0, "Verlauf: kleine Schwankung ist keine Richtung");
+  gleich(trend([5, 5, 5, 5, 5, 5]), null, "Verlauf: ohne acht volle Wochen keine Aussage");
+  var lang = P.nutzungVerlauf(reihe([1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5]), "plan", jetzt).wochen;
+  gleich(lang.length + "|" + lang[11].besuche + "|" + lang[11].woche + "|" + lang[11].laeuft, "12|5|2026-12-14|true", "Verlauf: hoechstens zwoelf Wochen, die laufende zuletzt");
+  var luecke = P.nutzungVerlauf([zeilen[0], zeilen[12]], "plan", jetzt).wochen;
+  gleich(luecke.length + "|" + luecke[2].anteil, "5|null", "Verlauf: eine Woche ohne Besuche bleibt stehen");
+  gleich(P.nutzungVerlauf([], "plan", jetzt).wochen.length, 0, "Verlauf: ohne Zahlen leer");
 })();
 
 // ------------------------------------------------------------- Ergebnis

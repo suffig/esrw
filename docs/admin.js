@@ -3651,6 +3651,18 @@ window.AdminTeil = function (kern) {
     }).catch(function () { return null; });
   }
   function prozent(a) { return a > 0 && a < 0.01 ? "unter 1 %" : Math.round(a * 100) + " %"; }
+  // Eine Saeule je Woche. Der Wert steht darueber, weil man am Handy nichts
+  // ueberfahren kann; unter drei Besuchen steht keiner (siehe unten).
+  function nutzVerlaufBild(v, zahl) {
+    var hoch = Math.max.apply(null, v.wochen.map(function (w) { return zahl ? w.alle : w.anteil || 0; }).concat([zahl ? 1 : 0.01]));
+    function tag(w) { var t = w.woche.split("-"); return +t[2] + "." + +t[1] + "."; }
+    return h("div", { class: "nutz-verlauf" }, [h("ol", {}, v.wochen.map(function (w) {
+      var klein = !zahl && w.besuche > 0 && w.besuche < 3, wert = zahl ? w.alle : w.anteil;
+      var text = wert === null ? "–" : zahl ? tausender(w.alle) : !w.besuche ? "0" : klein ? "<3" : String(Math.round(wert * 100));
+      var s = h("i", { "aria-hidden": "true" }); s.style.height = klein ? "3px" : Math.round((wert || 0) / hoch * 56) + "px";
+      return h("li", { class: w.laeuft ? "laeuft" : "" }, [h("b", { text: text }), s, h("small", { text: tag(w) })]);
+    })), h("p", { class: "meta", text: (zahl ? "Besuche je Woche" : "Prozent der Besuche je Woche") + ", unten der Montag. Die letzte Säule läuft noch." })]);
+  }
   function nutzungRendern(box) {
     var wochen = box._wochen === undefined ? 12 : box._wochen;
     var zaehlt = (kern.ctx.funktionen || []).some(function (f) { return f[0] === "nutzung"; }) && !kern.ctx.betaMarke("nutzung");
@@ -3677,6 +3689,8 @@ window.AdminTeil = function (kern) {
       var n = kern.ctx.nutzungRechnen(zeilen, wochen, new Date(), function (k) { return kern.ctx.funktion(k) && !kern.ctx.betaMarke(k); });
       var kaum = n.kaum.filter(function (k) { return !frisch[k]; });
       box.appendChild(h("p", { class: "nutz-summe" }, [h("b", { text: tausender(n.besuche) }), " " + (n.besuche === 1 ? "Besuch" : "Besuche") + " in " + n.wochen + (n.wochen === 1 ? " Woche" : " Wochen")]));
+      var jetzt = new Date(), gesamt = kern.ctx.nutzungVerlauf(zeilen, "besuch", jetzt);
+      if (gesamt.wochen.length > 1) box.appendChild(nutzVerlaufBild(gesamt, true));
       var namen = {}; (kern.ctx.funktionen || []).forEach(function (f) { namen[f[0]] = f[1]; });
       box.appendChild(h("h4", { class: "nutz-titel", text: "Kaum gebraucht" }));
       box.appendChild(h("p", { class: "meta", text: !n.reicht ? "Steht hier, sobald vier Wochen und 50 Besuche zusammen sind."
@@ -3684,11 +3698,15 @@ window.AdminTeil = function (kern) {
         : "Nichts. Jede Funktion kommt in mindestens 2 % der Besuche vor." }));
       [["seite", "Seiten"], ["tat", "Funktionen"]].forEach(function (a) {
         box.appendChild(h("h4", { class: "nutz-titel", text: a[1] }));
-        box.appendChild(h("ul", { class: "nutz-liste" }, n.punkte.filter(function (p) { return p.art === a[0] && p.besuche; }).map(function (p) {
+        box.appendChild(h("div", { class: "nutz-liste" }, n.punkte.filter(function (p) { return p.art === a[0] && p.besuche; }).map(function (p) {
           var balken = h("i"); balken.style.width = Math.round(p.anteil * 100) + "%";
           // Unter drei Besuchen liesse sich bei wenigen Mitgliedern raten, wer es war
-          return h("li", {}, [h("span", { text: p.name }), h("b", { text: p.besuche < 3 ? "unter 3 Besuche" : prozent(p.anteil) }),
-            h("span", { class: "nutz-balken", "aria-hidden": "true" }, [balken])]);
+          var v = kern.ctx.nutzungVerlauf(zeilen, p.k, jetzt);
+          var d = h("details", {}, [h("summary", {}, [h("span", {}, [p.name,
+            v.trend ? h("small", { text: v.trend > 0 ? "▲ mehr als im Monat davor" : "▼ weniger als im Monat davor" }) : null]), h("b", { text: p.besuche < 3 ? "unter 3 Besuche" : prozent(p.anteil) }),
+            h("span", { class: "nutz-balken", "aria-hidden": "true" }, [balken])])]);
+          d.addEventListener("toggle", function () { if (d.open && d.children.length < 2) d.appendChild(nutzVerlaufBild(v)); });
+          return d;
         })));
         var nie = n.punkte.filter(function (p) { return p.art === a[0] && !p.besuche; }).map(function (p) { return p.name; });
         if (nie.length) box.appendChild(h("p", { class: "meta", text: "In diesem Zeitraum nie: " + nie.join(", ") + "." }));
