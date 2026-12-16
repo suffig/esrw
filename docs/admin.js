@@ -3683,7 +3683,28 @@ window.AdminTeil = function (kern) {
       // Version 1.44: der Schalter je Zeile schaltet die Beta ganz ab, auch
       // fuer Admins ("aus:<k>" = true); freigeben geht je Zeile oder alle
       var los = { disabled: false }, zaehlen = function () {};
-      inBeta.forEach(function (f) {
+      // Version 1.82: 27 einzelne Zeilen waren unuebersichtlich - nach Themen,
+      // und ein Thema laesst sich auf einmal freigeben
+      var pakete = ((kern.ctx && kern.ctx.betaPakete) || []).map(function (p) {
+        return [p[0], p[1], inBeta.filter(function (f) { return p[2].indexOf(f[0]) >= 0; })];
+      });
+      var rest = inBeta.filter(function (f) { return !pakete.some(function (p) { return p[2].indexOf(f) >= 0; }); });
+      if (rest.length) pakete.push(["Weitere", "", rest]);
+      var offen = box._paketeOffen = box._paketeOffen || {}, gruppe = h("div", { class: "falt-gruppe beta-pakete" });
+      box.appendChild(gruppe);
+      pakete.forEach(function (p) {
+        if (!p[2].length) return;
+        var innen = h("div", { class: "falt-inhalt" }, [p[1] ? h("p", { class: "meta", text: p[1] + "." }) : null]);
+        p[2].forEach(function (f) { eintrag(f, innen); });
+        if (p[2].length > 1) innen.appendChild(h("button", { type: "button", class: "mg-neben beta-paket", text: "Paket freigeben (" + p[2].length + ")",
+          onclick: function weiter() { freigeben(p[2], weiter, this, arguments, p[0]); } }));
+        var d = h("details", { class: "falt" }, [
+          h("summary", { class: "falt-kopf" }, [h("b", { text: p[0] }), h("span", { class: "falt-wert", text: p[2].length + (p[2].length === 1 ? " Beta" : " Betas") })]), innen]);
+        d.open = !!offen[p[0]];
+        d.addEventListener("toggle", function () { offen[p[0]] = d.open; });
+        gruppe.appendChild(d);
+      });
+      function eintrag(f, wohin) {
         var c = h("input", { type: "checkbox" }); c.checked = stand["aus:" + f[0]] !== true;
         c.setAttribute("aria-label", f[1] + " in der Beta an");
         c.addEventListener("change", function () {
@@ -3699,15 +3720,15 @@ window.AdminTeil = function (kern) {
             document.dispatchEvent(new CustomEvent("mg-funktionen", { detail: alle }));
           });
         });
-        var frei = h("button", { type: "button", class: "textknopf beta-frei", text: "Für alle freigeben ›",
+        var frei = h("button", { type: "button", class: "textknopf beta-frei", "data-beta": f[0], text: "Für alle freigeben ›",
           onclick: function weiter() { freigeben([f], weiter, this, arguments); } });
-        box.appendChild(h("div", { class: "beta-eintrag" }, [
+        wohin.appendChild(h("div", { class: "beta-eintrag" }, [
           h("label", { class: "mg-funktion beta-zeile" }, [h("span", {}, [h("b", { text: f[1] }), h("small", { text: f[2] })]), c]), frei]));
-      });
+      }
       var alleLos = h("button", { type: "button", class: "anfrage zweit", text: inBeta.length === 1 ? "Freigeben" : "Alle " + inBeta.length + " freigeben",
         onclick: function weiter() { freigeben(inBeta, weiter, this, arguments); } });
       box.appendChild(h("div", { class: "beta-knoepfe" }, [alleLos]));
-      function freigeben(welche, fn, dies, args) {
+      function freigeben(welche, fn, dies, args, paket) {
         if (!welche.length) return;
         // Was sie brauchen, geht mit - sonst saehe trotz Freigabe niemand etwas
         var braucht = (kern.ctx && kern.ctx.funktionBraucht) || function () { return []; }, dazu = [];
@@ -3718,7 +3739,7 @@ window.AdminTeil = function (kern) {
         var gewaehlt = welche.length, erste = welche[0][1];
         welche = welche.concat(dazu);
         var namen = welche.map(function (f) { return f[1]; });
-        if (!gefragt(fn, dies, args)({ titel: gewaehlt === 1 ? "„" + erste + "“ freigeben?" : welche.length + " Funktionen freigeben?",
+        if (!gefragt(fn, dies, args)({ titel: paket ? "Paket „" + paket + "“ freigeben?" : gewaehlt === 1 ? "„" + erste + "“ freigeben?" : welche.length + " Funktionen freigeben?",
           text: (dazu.length ? "Dafür " + (dazu.length === 1 ? "muss" : "müssen") + " auch „" + dazu.map(function (g) { return g[1]; }).join("“ und „") + "“ frei sein, das geht mit. " : "")
             + "Danach sehen es alle Freigeschalteten. Zurücknehmen kannst du jede oben in der Liste.", liste: welche.length > 1 ? namen : null, ja: "Freigeben" })) return;
         los.disabled = true; alleLos.disabled = true;

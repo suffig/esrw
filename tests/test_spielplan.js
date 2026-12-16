@@ -2210,6 +2210,14 @@ gleich(JSON.stringify(P.paarungTeile("EC Rhein-Probe - EV Muster")), '["EC Rhein
 pruefe(P.paarungTeile("Lehrgang") === null && P.paarungTeile("A – B – C") === null && P.paarungTeile(null) === null, "ohne genau zwei Vereine bleibt der Text ganz");
 gleich(P.vornamen(["Muster, Max", "Probe, Max", "Test, Eva"]).join("|"), "Max M.|Max P.|Eva", "gleiche Vornamen bekommen den Anfangsbuchstaben");
 
+// ---- Version 1.82: Beta-Pakete, jede Beta in genau einem
+(function () {
+  var alle = P.BETA_PAKETE.reduce(function (a, p) { return a.concat(p[2]); }, []);
+  var betas = P.FUNKTIONEN.filter(function (f) { return f[4] === "beta"; }).map(function (f) { return f[0]; });
+  gleich(betas.filter(function (k) { return alle.filter(function (x) { return x === k; }).length !== 1; }).join(), "", "jede Beta steht in genau einem Paket");
+  gleich(alle.filter(function (k) { return betas.indexOf(k) < 0; }).join(), "", "Pakete nennen nur Betas, die es gibt");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

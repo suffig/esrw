@@ -252,6 +252,12 @@ grundstellung();
   etwa(s.ausl, 5, "Auslagen summiert");
   etwa(s.verpf, 14, "Verpflegung summiert");
   etwa(s.fahrt, 19.76, "Fahrtkosten: 42 x 0,38 + 10 x 0,38");
+  // Version 1.82: km mal Satz muss den Betrag daneben ergeben
+  gleich(s.kmAbr, 52, "abgerechnete Kilometer: volle je Fahrt");
+  P.setze({ profil: { km_modell: "hinrueck", einstellungen: {} } });
+  var hr = P.summen([a, b, c]);
+  etwa(hr.kmAbr * 0.30, hr.fahrt, "hin und zurueck: km mal Satz = Betrag");
+  P.setze({ profil: { name: "Mustermann, Filip", km_modell: "einfach", einstellungen: {} } });
   var nur = P.summen([a, b, c], function (sp) { return sp.kennung === "a"; });
   gleich(nur.spiele, 1, "Filter wirkt");
   var leer = P.summen([]);
@@ -1577,6 +1583,10 @@ console.log("\nScan als PDF: ganze Seiten");
   pruefe(P.geraetSchluessel(da, false).join() === "tresor,mg_rechnung,mg_einsaetze_cache,bilder", "abmelden: Persoenliches weg, Ungespeichertes bleibt", P.geraetSchluessel(da, false).join());
   pruefe(P.geraetSchluessel(da, true).join() === "tresor,mg_rechnung,mg_einsaetze_cache,bilder,mg_queue,mg_entwuerfe,frueher,neuer-schluessel",
     "anderes Konto: alles weg bis auf Geraet und Anmeldung", P.geraetSchluessel(da, true).join());
+  // Version 1.82: im Januar und Februar geht es um das Jahr davor
+  pruefe(P.mappeJahr(new Date(2027, 0, 1)) === 2026 && P.mappeJahr(new Date(2027, 1, 28)) === 2026, "Jahresmappe: Anfang des Jahres das Vorjahr");
+  pruefe(P.mappeJahr(new Date(2027, 2, 1)) === null && P.mappeJahr(new Date(2026, 11, 31)) === null, "Jahresmappe: sonst keine Erinnerung");
+  pruefe(["Gewähr", "private", "Steuerberatung"].every(function (w) { return P.MAPPE_HINWEISE.some(function (x) { return x[0].indexOf(w) >= 0; }); }), "Jahresmappe: alle drei Hinweise");
 })();
 
 console.log("\n----------------------------------------------------------");

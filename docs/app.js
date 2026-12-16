@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.82", datum: "16.12.2026", leise: true, punkte: [
+      ["Jahresmappe: Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer Datei, ohne Gewähr und nur für dich privat", "jahresmappe"],
+      ["Admin → Funktionen: Betas stehen nach Themen und lassen sich als Paket freigeben", "admin"],
+      "Jahresabschluss: die Kilometer passen jetzt zum Betrag daneben und zum Fahrtenbuch"
+    ] },
     { version: "1.81", datum: "16.12.2026", leise: true, punkte: [
       ["Passt eine Paarung nicht in eine Zeile, steht der Heimverein oben und der Gast darunter", "paarung_umbruch"],
       ["Spielplan: an deinen eigenen Spielen steht, mit wem du pfeifst, statt deines Namens", "mit_wem"],
@@ -297,7 +302,22 @@
     // Version 1.81
     ["paarung_umbruch", "Paarung in zwei Zeilen", "Passt eine Paarung nicht in eine Zeile, steht der Heimverein oben und der Gast darunter, statt mitten im Vereinsnamen umzubrechen", false, "beta"],
     ["mit_wem", "Spielplan: „Mit André“", "An den eigenen Spielen im Spielplan stehen die Vornamen der anderen und die eigene Rolle, nicht der eigene Name", false, "beta"],
-    ["abrechnung_ruhig", "Abrechnung: alles erledigt", "Ist in der Abrechnung nichts offen, steht dort eine Zeile statt der drei Schritte. Sobald wieder etwas offen ist, sind sie zurück", false, "beta"]
+    ["abrechnung_ruhig", "Abrechnung: alles erledigt", "Ist in der Abrechnung nichts offen, steht dort eine Zeile statt der drei Schritte. Sobald wieder etwas offen ist, sind sie zurück", false, "beta"],
+    // Version 1.82
+    ["jahresmappe", "Jahresmappe", "Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer ZIP-Datei, im Januar und Februar auch auf Start. Ohne Gewähr, nur für die private Nutzung, keine Steuerberatung", false, "beta"]
+  ];
+  // Version 1.82: die Betas nach Themen, freigeben geht auch als Paket. Eine
+  // neue Beta gehoert in genau ein Paket (test_spielplan prueft es).
+  var BETA_PAKETE = [
+    ["Spielberichte", "Endstände, Tore und Strafen aus den Berichten des Verbands",
+      ["spielbericht", "zeitleiste", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
+    ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
+      ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen"]],
+    ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe"]],
+    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["paarung_umbruch", "mit_wem", "ziffern", "blatt_ziehen"]],
+    ["Regeln und eigene Daten", "Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["strafcodes", "papierkorb", "meinedaten"]],
+    ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete"]]
   ];
   // Wer Beta sieht: nur ein Admin (profile.admin), mit eingeschaltetem
   // Admin-Modus und nicht im Testmodus. Der letzte Stand liegt im Geraet,
@@ -4299,7 +4319,7 @@
   // App". Jede Zeile hat ihren festen Platz und wird einzeln gesetzt oder
   // weggenommen: die Quellen antworten verschieden schnell, und beim stillen
   // Nachladen soll nichts springen oder zuklappen.
-  var AUFGABEN = ["halle", "ausgetragen", "abrechnen", "rechnungen", "konten", "probleme", "datenbank", "betrieb", "einrichtung", "neu"];
+  var AUFGABEN = ["halle", "ausgetragen", "abrechnen", "rechnungen", "jahresmappe", "konten", "probleme", "datenbank", "betrieb", "einrichtung", "neu"];
   function aufgabe(name, zeile) {
     var liste = el("aufgaben-liste");
     function platz(n) { return liste.querySelector(':scope > [data-aufgabe="' + n + '"]'); }
@@ -4350,7 +4370,7 @@
       var mk = meilensteinKarte(p); if (mk) ziel.appendChild(mk);
       var rh = rueckblickHinweis(p); if (rh) ziel.appendChild(rh);
     }
-    if (!funktion("abrechnung")) { aufgabe("abrechnen", null); aufgabe("rechnungen", null); aufgabe("ausgetragen", null); return; }
+    if (!funktion("abrechnung")) { aufgabe("abrechnen", null); aufgabe("rechnungen", null); aufgabe("ausgetragen", null); aufgabe("jahresmappe", null); return; }
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
       if (!st.eingerichtet || !st.session) return;
       return window.Mitglieder.offeneAbrechnungen(p.slug, 21);
@@ -4377,6 +4397,12 @@
     }).then(function (weg) {
       if (ziel._lauf !== lauf) return;
       ausgetragenAufgabe(weg);
+      return funktion("jahresmappe") && window.Mitglieder.jahresmappeStand ? window.Mitglieder.jahresmappeStand(p.slug) : null;
+    }).then(function (mappe) {
+      if (ziel._lauf !== lauf) return;
+      aufgabe("jahresmappe", !mappe ? null
+        : aufgabeZeile("i-mappe", "Jahresmappe " + mappe.jahr, "ohne Gewähr", "#mitglieder/abrechnung", false,
+          function () { window.Mitglieder.jahresmappeZeigen(mappe.jahr); }));
     }).catch(function () {});
   }
   // Fassung 372: esrw.de hat jemand anders eingetragen, an dem Spiel haengt
@@ -7931,7 +7957,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -15504,7 +15530,7 @@
       ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
       ersatzTag: ersatzTag, ersatzSpielSatz: ersatzSpielSatz,
       ersatzAnfrageText: ersatzAnfrageText, ersatzMerken: ersatzMerken, ersatzStaende: ersatzStaende,
-      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, funktionBraucht: funktionBraucht,
+      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, BETA_PAKETE: BETA_PAKETE, funktionBraucht: funktionBraucht,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,

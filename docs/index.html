@@ -6642,6 +6642,11 @@
   :root .mg-abrechnung-kopf.alles-fertig > .mg-weg, .alles-fertig .mg-wegband-leiste { display:none; }
   .alles-fertig .mg-wegband-text { color:var(--gut); font-size:var(--s-m); }
   .mg-abrechnung-kopf.alles-fertig ~ .mg-summenblock .mg-offenzeile.fertig { display:none; }
+  /* Version 1.82 */
+  .mappe-hinweis { margin:0 0 14px; padding:12px 14px; border:1px solid var(--linie); border-left:4px solid var(--warn); border-radius:var(--radius-m); }
+  .mappe-hinweis > p { margin:0; font-size:var(--s-s); line-height:1.45; }
+  .mappe-hinweis > p + p { margin-top:8px; }
+  .beta-pakete .beta-eintrag:last-of-type { border-bottom:0; }
 </style>
 </head>
 <body>
@@ -7185,6 +7190,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.81"></script>
+<script src="app.js?v=1.82"></script>
 </body>
 </html>

@@ -191,11 +191,11 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 const BETA_SEITE = { spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
-  paarung_umbruch: "#plan", mit_wem: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung" };
+  paarung_umbruch: "#plan", mit_wem: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung" };
 async function freigeben(k) {
   const a = await oeffnen({ ...BETREIBER, funktionen: [] }, { serviceWorkers: "block" });
   await a.seite.goto(BASIS + "#mitglieder/admin/funktionen"); await a.seite.waitForTimeout(3500);
-  const n = await a.seite.evaluate((i) => { const b = document.querySelectorAll(".beta-frei"); if (b[i]) b[i].click(); return b.length; }, BETAS.indexOf(k));
+  const n = await a.seite.evaluate((i) => { const b = document.querySelectorAll(".beta-frei"), x = document.querySelector(`.beta-frei[data-beta="${i}"]`); if (x) x.click(); return b.length; }, k);
   if (n !== BETAS.length) { fehler.push(`Freigeben: ${n} Knoepfe fuer ${BETAS.length} Betas`); await a.ctx.close(); return; }
   await a.seite.waitForTimeout(700);
   await a.seite.evaluate(() => { const j = document.querySelector(".frage-blatt.offen .frage-ja"); if (j) j.click(); });

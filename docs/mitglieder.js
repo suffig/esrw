@@ -527,7 +527,7 @@ window.Mitglieder = (function () {
   // Einstellungen des Vorgaengers in sein eigenes.
   var PERSOENLICH = ["tresor", "profil", "person", "konto-slug", "mein-bild", "bilder", "vitrinen", "mg_profil_cache",
     "mg_einsaetze_cache", "mg_rechnung", "suchverlauf", "suchziele", "zuletzt", "zuletzt-spiel", "zuletzt-ziele",
-    "ersatz-anfragen", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name"];
+    "ersatz-anfragen", "jahresmappe-fertig", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name"];
   // Darf auch beim naechsten Konto bleiben: nichts davon sagt etwas ueber die Person
   var VOM_GERAET = ["thema", "funktionen", "install-weg", "sw-neu", "vollbild-an", "vollbild-zu", "geraet-konto"];
   // Beim Abmelden bleibt, was noch nicht gespeichert werden konnte (mg_queue,
@@ -2572,7 +2572,7 @@ window.Mitglieder = (function () {
     // wirklich eine Verguetung steht. Beides getrennt zu zaehlen klingt
     // kleinlich, war aber noetig: die Zeile hiess "Spiele mit Betrag" und
     // zeigte die erste Zahl.
-    var s = { spiele: 0, mitBetrag: 0, km: 0, fahrt: 0, verg: 0, ausl: 0, verpf: 0 };
+    var s = { spiele: 0, mitBetrag: 0, km: 0, kmAbr: 0, fahrt: 0, verg: 0, ausl: 0, verpf: 0 };
     spiele.forEach(function (sp) {
       if (filter && !filter(sp)) return;
       var e = einsaetze[sp.kennung];
@@ -2583,6 +2583,10 @@ window.Mitglieder = (function () {
       if (!e.bezahlt && new Date(sp.beginn) > new Date()) return;
       s.spiele++;
       s.km += e.km || 0;
+      // Die Kilometer, mit denen fahrtkosten() rechnet. Bis 1.81 nannte der
+      // Jahresabschluss s.km: km mal Satz ergab nicht den Betrag daneben,
+      // bei Hin- und Rueckweg nur die Haelfte.
+      s.kmAbr += (profil && (profil.km_modell || "einfach") !== "einfach") ? (e.km || 0) * 2 : Math.floor(e.km || 0);
       s.fahrt += fahrtkosten(e);
       var roh = betragFuer(sp, e).betrag;
       if (roh != null) s.mitBetrag++;
@@ -5902,6 +5906,14 @@ window.Mitglieder = (function () {
   }
 
   function csvExport(spiele, dateiname) {
+    var blob = new Blob([csvSpiele(spiele)], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (dateiname || "Abrechnung_" + (gewaehlteSaison || "alle").replace("/", "-")) + "_" + profil.slug + ".csv";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function csvSpiele(spiele, hinweis) {
     var einfach = (profil.km_modell || "einfach") === "einfach";
     var zeilen = [["Saison", "Datum", "Uhrzeit", "Liga", "Begegnung", "Halle", "Rolle", "System",
                    "km einfach", "km gefahren", "Kilometermodell", "Satz €/km", "Fahrtkosten",
@@ -5921,15 +5933,10 @@ window.Mitglieder = (function () {
         (e.belege || []).length || "", e.notiz || ""
       ]);
     });
-    var text = zeilen.map(function (z) {
+    if (hinweis) zeilen.push([], [hinweis]);
+    return "\ufeff" + zeilen.map(function (z) {
       return z.map(function (f) { return '"' + String(f).replace(/"/g, '""') + '"'; }).join(";");
     }).join("\r\n");
-    var blob = new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = (dateiname || "Abrechnung_" + (gewaehlteSaison || "alle").replace("/", "-")) + "_" + profil.slug + ".csv";
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
   // ---- Hinweis vor der Abrechnung
@@ -6680,7 +6687,7 @@ window.Mitglieder = (function () {
   var abrechnungZiel = null, abrechnungPanel = null, panelUnten = false, zielLeise = false;
   // Blaetter, die die Seite fuer sich haben. app.js schreibt den Namen in
   // den Kopf und laesst den Pfeil daneben das Blatt schliessen.
-  var BLATT_ALLEIN = { rechnung: "Rechnung", lauf: "Rechnungen" }, blattJetzt = null;
+  var BLATT_ALLEIN = { rechnung: "Rechnung", lauf: "Rechnungen", mappe: "Jahresmappe" }, blattJetzt = null;
   function blattAllein(name) {
     var neu = name !== blattJetzt;
     blattJetzt = name;
@@ -7823,6 +7830,7 @@ window.Mitglieder = (function () {
       detail: function () { return summenDetails(); },
       rechnungen: function () { return rechnungArchivRendern(h("div", {})); },
       ueberblick: function () { return jahresUeberblick(); },
+      mappe: function () { return mappePanel(); },
       rueckblick: function () { return saisonRueckblick(); },
       beleg: function () { return belegZuordnen(); },
       art: function () { return abrechnungEinstellungen(spiele); },
@@ -7898,12 +7906,14 @@ window.Mitglieder = (function () {
     // hier waere sie doppelt. Der Lauf bleibt: alle auf einmal zu
     // schreiben ist wirklich seltener.
     if (!einfach()) WEITERE.unshift(["detail", "Steuerjahre"]);
+    if (fn("jahresmappe")) WEITERE.splice(5, 0, ["mappe", "Jahresmappe"]);
+    else if (abrechnungPanel === "mappe") abrechnungPanel = null;
     panelInhalt.weiteres = function () {
       return h("div", { class: "mg-form" }, [
         h("p", { class: "meta", style: "margin:0 0 8px", text: "Seltener gebraucht, einmal antippen:" })
       ].concat(WEITERE.map(function (p) {
         return h("button", { type: "button", class: "mg-neben", style: "width:100%;text-align:left",
-          text: p[1], onclick: function () { abrechnungPanel = p[0]; panelUnten = true; rendereAbrechnung(); } });
+          text: p[1], onclick: function () { abrechnungPanel = p[0]; panelUnten = !BLATT_ALLEIN[p[0]]; rendereAbrechnung(); } });
       })));
     };
     // Ein Blatt oeffnet sich dort, wo man getippt hat. Die Menuepunkte aus
@@ -11016,11 +11026,9 @@ window.Mitglieder = (function () {
     });
     return aus.sort(function (a, b) { return a.beginn < b.beginn ? -1 : a.beginn > b.beginn ? 1 : 0; });
   }
-  function belegeZip(jahr, knopf) {
+  // Die Dateien samt Liste, fuer das ZIP der Belege und fuer die Jahresmappe
+  function belegeDateien(jahr, hinweis) {
     var liste = belegeImJahr(jahr);
-    if (!liste.length) { meldung("In " + jahr + " hängen keine Belege an Spielen.", ""); return Promise.resolve(); }
-    var vorher = knopf ? Array.prototype.slice.call(knopf.childNodes) : null;
-    if (knopf) { knopf.disabled = true; leeren(knopf); knopf.appendChild(document.createTextNode("Lade " + liste.length + (liste.length === 1 ? " Beleg …" : " Belege …"))); }
     return Promise.all(liste.map(function (x) {
       return dateiHolen("belege", x.pfad).then(function (b) { return b ? b.arrayBuffer() : null; }).catch(function () { return null; });
     })).then(function (inhalte) {
@@ -11033,9 +11041,20 @@ window.Mitglieder = (function () {
         dateien.push({ name: n, bytes: new Uint8Array(inhalte[i]) });
         zeilen.push([d.toLocaleDateString("de-DE"), x.paarung, n, aus]);
       });
+      if (hinweis) zeilen.push([], [hinweis]);
+      return { dateien: dateien, fehlt: fehlt, liste: { name: "Belege " + jahr + ".csv", bytes: new TextEncoder().encode(String.fromCharCode(0xFEFF) + zeilen.map(function (z) {
+        return z.map(function (f) { return '"' + String(f).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n")) } };
+    });
+  }
+  function belegeZip(jahr, knopf) {
+    var liste = belegeImJahr(jahr);
+    if (!liste.length) { meldung("In " + jahr + " hängen keine Belege an Spielen.", ""); return Promise.resolve(); }
+    var vorher = knopf ? Array.prototype.slice.call(knopf.childNodes) : null;
+    if (knopf) { knopf.disabled = true; leeren(knopf); knopf.appendChild(document.createTextNode("Lade " + liste.length + (liste.length === 1 ? " Beleg …" : " Belege …"))); }
+    return belegeDateien(jahr, fn("jahresmappe") ? MAPPE_KURZ : "").then(function (r) {
+      var dateien = r.dateien, fehlt = r.fehlt;
       if (!dateien.length) { meldung("Die Belege ließen sich gerade nicht laden.", "warn"); return; }
-      dateien.unshift({ name: "Belege " + jahr + ".csv", bytes: new TextEncoder().encode(String.fromCharCode(0xFEFF) + zeilen.map(function (z) {
-        return z.map(function (f) { return '"' + String(f).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n")) });
+      dateien.unshift(r.liste);
       pdfHerunterladen(zipBauen(dateien), "Belege-Steuerjahr-" + jahr + ".zip");
       var n2 = dateien.length - 1;
       kurzMeldung(n2 + (n2 === 1 ? " Beleg" : " Belege") + " aus " + jahr + " als ZIP geladen ✓", "gut");
@@ -12790,7 +12809,7 @@ window.Mitglieder = (function () {
     });
     return kette.then(function () {
       g.fillStyle = "#777"; g.font = "18px Helvetica, Arial, sans-serif";
-      g.fillText((mitKacheln ? "Kartendaten © OpenStreetMap-Mitwirkende · " : "") + "Grün: Start, Rot: Halle"
+      g.fillText((mitKacheln ? "Kartendaten © OpenStreetMap-Mitwirkende · " : "") + "Grün: Start, Rot: Halle" + mappeFuss()
         + (luftlinie ? " · gestrichelt: Luftlinie, keine Route bekommen" : ""), RAND, H - 60);
       return new Promise(function (ok) { c.toBlob(ok, "image/jpeg", 0.82); });
     }).then(function (blob) {
@@ -12798,13 +12817,16 @@ window.Mitglieder = (function () {
       return blob.arrayBuffer();
     }).then(function (puffer) { return { jpeg: new Uint8Array(puffer), ganz: true }; });
   }
-  function fahrtenbuchPdf(alle, jahr, knopf) {
+  // Mit "still" kommt das PDF zurueck, statt geladen zu werden (Jahresmappe);
+  // "still" bekommt dabei den Fortschritt als Text
+  function fahrtenbuchPdf(alle, jahr, knopf, still) {
     var liste = alle.filter(function (sp) { return new Date(sp.beginn).getFullYear() === jahr; })
       .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
+    if (!liste.length && still) return Promise.resolve(null);
     if (!liste.length) { meldung("Keine Fahrten mit km-Angabe in " + jahr + ".", "warn"); return; }
     if (knopf && knopf.disabled) return;
     var alterText = knopf ? knopf.textContent : "";
-    function zeigen(t) { if (knopf) knopf.textContent = t; }
+    function zeigen(t) { if (knopf) knopf.textContent = t; else if (still) still(t); }
     if (knopf) knopf.disabled = true;
     var einfach = (profil.km_modell || "einfach") === "einfach";
     var name = (profil.rechnung && profil.rechnung.name) || profil.name || "";
@@ -12839,6 +12861,7 @@ window.Mitglieder = (function () {
     z.push({ art: "abstand", hoehe: 10 });
     z.push({ links: "Strecken laut Routendienst (OSRM) oder eigener Eintrag. Die Karten hinten zeigen je Halle den Weg vom Start.",
       groesse: 8.5, grau: true });
+    if (fn("jahresmappe")) z.push({ links: MAPPE_LANG, groesse: 8.5, grau: true });
     var start = profil.heimat_lat != null ? [profil.heimat_lat, profil.heimat_lon] : null;
     var ziele = start ? reihenfolge.map(function (k) { return jeHalle[k]; }) : [];
     var gezeichnet = 0;
@@ -12850,7 +12873,7 @@ window.Mitglieder = (function () {
     var routen = ziele.map(function (zz) {
       return osrmRoute([start, zz.punkt]).then(function (r) { zz.weg = r.weg; }, function () { zz.weg = null; });
     });
-    Promise.all(routen).then(function () {
+    return Promise.all(routen).then(function () {
       var seiten = [], kette = Promise.resolve();
       for (var i = 0; i < ziele.length; i += 6) {
         (function (stueck, nr) {
@@ -12866,12 +12889,13 @@ window.Mitglieder = (function () {
     }).catch(function () { return []; }).then(function (seiten) {
       return ladeRechnung().then(function (R) {
         if (!R || !R.blatt) throw new Error("PDF-Schreiber fehlt");
-        var blob = R.blatt(z, "Fahrtenbuch " + jahr + " · " + name + " · erstellt " + new Date().toLocaleDateString("de-DE"), seiten);
+        var blob = R.blatt(z, "Fahrtenbuch " + jahr + " · " + name + " · erstellt " + new Date().toLocaleDateString("de-DE") + mappeFuss(), seiten);
+        if (still) return blob;
         pdfHerunterladen(blob, "Fahrtenbuch-" + jahr + ".pdf");
         if (start && ziele.length && !seiten.length) meldung("PDF ohne Karten: die ließen sich nicht zeichnen.", "warn");
       });
-    }).catch(function (e) { meldung("PDF nicht erstellt: " + (e && e.message || e), "warn"); })
-      .then(function () { if (knopf) { knopf.disabled = false; knopf.textContent = alterText; } });
+    }).catch(function (e) { if (still) throw e; meldung("PDF nicht erstellt: " + (e && e.message || e), "warn"); })
+      .then(function (blob) { if (knopf) { knopf.disabled = false; knopf.textContent = alterText; } return blob; });
   }
 
   // Jahresabschluss je Steuerjahr: jeder Einsatz mit Verguetung, Fahrt,
@@ -12881,9 +12905,10 @@ window.Mitglieder = (function () {
   // Kalenderjahr, nicht Saison: die Steuer fragt nach dem Jahr.
   // Dieselben Zahlen wie die Ansicht, als Datei fuers Finanzamt oder den
   // Steuerberater. Gebaut mit dem eigenen PDF-Schreiber aus rechnung.js.
-  function jahresabschlussPdf(alle, jahr) {
+  function jahresabschlussPdf(alle, jahr, still) {
     var liste = alle.filter(function (sp) { return new Date(sp.beginn).getFullYear() === jahr; })
       .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
+    if (!liste.length && still) return Promise.resolve(null);
     if (!liste.length) { meldung("Keine Einsätze in " + jahr + ".", "warn"); return; }
     var s = summen(liste);
     var b = summen(liste, function (sp) { return !!(einsaetze[sp.kennung] || {}).bezahlt; });
@@ -12902,7 +12927,7 @@ window.Mitglieder = (function () {
       d.steuernummer ? { links: "Steuernummer " + d.steuernummer } : null,
       { art: "linie" },
       { links: "Einnahmen (Pauschalen nach Gebührenordnung)", rechts: euro(s.verg) },
-      { links: "Fahrtkosten: " + Math.round(s.km) + " km × " + euroZahl(satz) + " € ("
+      { links: "Fahrtkosten: " + Math.round(s.kmAbr) + " km × " + euroZahl(satz) + " € ("
           + (modell === "einfach" ? "einfache Strecke" : "Hin- und Rückweg") + ")", rechts: "− " + euro(s.fahrt) },
       s.verpf ? { links: "Verpflegungsmehraufwand", rechts: "− " + euro(s.verpf) } : null,
       s.ausl ? { links: "Auslagen", rechts: "− " + euro(s.ausl) } : null,
@@ -12931,15 +12956,132 @@ window.Mitglieder = (function () {
       z.push({ art: "abstand", hoehe: 3 });
     });
     z.push({ art: "abstand", hoehe: 10 });
-    z.push({ links: "Eine Aufstellung aus der ESRW App für dich oder deinen Steuerberater, keine Steuerberatung. "
+    z.push({ links: fn("jahresmappe") ? MAPPE_LANG : "Eine Aufstellung aus der ESRW App für dich oder deinen Steuerberater, keine Steuerberatung. "
       + "Was davon steuerlich zählt, klärst du dort.", groesse: 8.5, grau: true });
-    ladeRechnung().then(function (R) {
+    return ladeRechnung().then(function (R) {
       if (!R || !R.blatt) throw new Error("PDF-Schreiber fehlt");
       var blob = R.blatt(z.filter(Boolean), "Jahresabschluss " + jahr + " · " + name + " · erstellt "
-        + new Date().toLocaleDateString("de-DE"));
+        + new Date().toLocaleDateString("de-DE") + mappeFuss());
+      if (still) return blob;
       pdfHerunterladen(blob, "Jahresabschluss-" + jahr + ".pdf");
-    }).catch(function (e) { meldung("PDF nicht erstellt: " + (e && e.message || e), "warn"); });
+    }).catch(function (e) { if (still) throw e; meldung("PDF nicht erstellt: " + (e && e.message || e), "warn"); });
   }
+  // ---- Jahresmappe (1.82, Beta)
+  //
+  // Alles eines Kalenderjahres in einer Datei. Vorgabe des Betreibers: an
+  // jeder Stelle steht, dass es ohne Gewaehr und nur fuer die private
+  // Nutzung ist - auf der Seite, in jedem PDF auf jeder Seite, in jeder
+  // Liste und als eigene Datei im ZIP. Wer hier etwas ergaenzt, haengt
+  // den Hinweis mit an (MAPPE_KURZ, MAPPE_LANG, mappeFuss).
+  var MAPPE_KURZ = "Ohne Gewähr. Nur für die private Nutzung. Keine Steuerberatung.";
+  var MAPPE_LANG = "Ohne Gewähr, nur für die private Nutzung. Die Angaben stammen aus eigenen Eintragungen und aus Berechnungen der ESRW App, "
+    + "sie können falsch oder unvollständig sein. Kein amtliches Dokument, keine Steuer- oder Rechtsberatung. "
+    + "Was davon steuerlich zählt, sagen dir das Finanzamt oder ein Steuerberater.";
+  var MAPPE_HINWEISE = [
+    ["Ohne Gewähr", "Die Angaben stammen aus deinen Eintragungen und aus Berechnungen der App. Sie können falsch oder unvollständig sein. Prüfe alles selbst, bevor du es verwendest."],
+    ["Nur für die private Nutzung", "Die Mappe ist deine eigene Übersicht. Sie ist kein amtliches Dokument und kein Nachweis des Verbands."],
+    ["Keine Steuerberatung", "Die App gibt keine steuerliche oder rechtliche Auskunft. Ob und wie etwas in deine Steuererklärung gehört, sagen dir das Finanzamt oder ein Steuerberater."]];
+  var mappeGewaehlt = null, mappeText = "";
+  function mappeFuss() { return fn("jahresmappe") ? " · ohne Gewähr, nur privat, keine Steuerberatung" : ""; }
+  // Im Januar und Februar geht es um das Jahr davor, sonst erinnert nichts
+  function mappeJahr(jetzt) { return jetzt.getMonth() < 2 ? jetzt.getFullYear() - 1 : null; }
+  function mappeSpiele() {
+    var jetzt = new Date();
+    return alleSpiele().filter(function (sp) { return new Date(sp.beginn) < jetzt && einsaetze[sp.kennung]; });
+  }
+  function imJahr(jahr) { return function (sp) { return new Date(sp.beginn).getFullYear() === jahr; }; }
+  function jahresmappeStand(slug) {
+    var jahr = mappeJahr(new Date());
+    if (!jahr || !fn("jahresmappe") || ctx.lesen("jahresmappe-fertig") === String(jahr)) return Promise.resolve(null);
+    return ladeProfil().then(function () {
+      if (!profil || profil.slug !== slug) return null;
+      return Promise.all([ladeEinsaetze(), ladeArchiv()]).then(function () {
+        // Ohne Anzahl: die Abrechnung traegt beim Oeffnen noch Spiele nach,
+        // hier stuende sonst eine kleinere Zahl als dort
+        return mappeSpiele().some(imJahr(jahr)) ? { jahr: jahr } : null;
+      });
+    });
+  }
+  function jahresmappeZeigen(jahr) { mappeGewaehlt = jahr; abrechnungPanel = "mappe"; panelUnten = false; }
+  function mappePanel() {
+    var alle = mappeSpiele(), jahre = [];
+    alle.forEach(function (sp) { var j = new Date(sp.beginn).getFullYear(); if (jahre.indexOf(j) < 0) jahre.push(j); });
+    jahre.sort().reverse();
+    var box = h("div", { class: "jahresmappe" });
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 12px" }, ["Alles aus deiner Abrechnung für ein Kalenderjahr, in einer ZIP-Datei. ", ctx.betaMarke("jahresmappe")]));
+    if (!jahre.length) { box.appendChild(h("p", { class: "leer", text: "Noch kein gespieltes Spiel in der Abrechnung." })); return box; }
+    var jahr = jahre.indexOf(mappeGewaehlt) >= 0 ? mappeGewaehlt : jahre.indexOf(mappeJahr(new Date())) >= 0 ? mappeJahr(new Date()) : jahre[0];
+    box.appendChild(h("div", { class: "mappe-hinweis" }, MAPPE_HINWEISE.map(function (x) {
+      return h("p", {}, [h("b", { text: x[0] + ". " }), x[1]]); })));
+    var wahl = h("select", { class: "mg-select", "aria-label": "Jahr", onchange: function () { mappeGewaehlt = Number(wahl.value); rendereAbrechnung(); } },
+      jahre.map(function (j) { var o = h("option", { value: String(j), text: "Jahr " + j }); if (j === jahr) o.selected = true; return o; }));
+    box.appendChild(h("div", { class: "mg-form" }, [wahl]));
+    var liste = alle.filter(imJahr(jahr)), fahrten = liste.filter(function (sp) { return einsaetze[sp.kennung].km != null; }).length;
+    var belege = belegeImJahr(jahr).length, luecken = alleSpiele().filter(imJahr(jahr)).filter(hatLuecke).length;
+    var inhaltListe = h("div", { style: "margin-top:12px" });
+    box.appendChild(inhaltListe);
+    [["Jahresabschluss (PDF)", liste.length + (liste.length === 1 ? " Spiel" : " Spiele")],
+     ["Fahrtenbuch mit Karten (PDF)", fahrten ? fahrten + (fahrten === 1 ? " Fahrt" : " Fahrten") : "keine Fahrt"],
+     ["Jahresliste (Tabelle)", liste.length + (liste.length === 1 ? " Zeile" : " Zeilen")],
+     ["Belege", belege ? belege + (belege === 1 ? " Datei" : " Dateien") : "keine"]].forEach(function (z) {
+      inhaltListe.appendChild(h("div", { class: "sperre" }, [h("span", { text: z[0] }), h("span", { class: "meta", text: z[1] })]));
+    });
+    if (luecken) box.appendChild(h("p", { class: "achtung", style: "margin:12px 0 0", text: (luecken === 1 ? "Bei 1 Spiel fehlen" : "Bei " + luecken + " Spielen fehlen")
+      + " noch Betrag oder Kilometer. Trag sie vorher ein, sonst fehlen sie auch in der Mappe." }));
+    if (jahr === new Date().getFullYear()) box.appendChild(h("p", { class: "meta", style: "margin:12px 0 0", text: "Das Jahr läuft noch. Die Mappe zeigt den Stand von heute." }));
+    var knopf = h("button", { type: "button", class: "mg-haupt", style: "width:100%;margin-top:14px", text: mappeText || "Jahresmappe " + jahr + " laden",
+      onclick: function () { jahresmappeLaden(jahr); } });
+    knopf.disabled = !!mappeText;
+    box.appendChild(knopf);
+    box.appendChild(h("p", { class: "meta", style: "margin:8px 0 0", text: MAPPE_KURZ }));
+    if (jahr === mappeJahr(new Date()) && ctx.lesen("jahresmappe-fertig") !== String(jahr)) {
+      box.appendChild(h("button", { type: "button", class: "textknopf", text: "Auf Start nicht mehr erinnern", onclick: function () {
+        ctx.schreiben("jahresmappe-fertig", String(jahr)); this.remove(); kurzMeldung("Erinnerung ist weg. Die Mappe bleibt unter „Weitere Werkzeuge“.", "gut"); } }));
+    }
+    return box;
+  }
+  function jahresmappeLaden(jahr) {
+    if (mappeText) return Promise.resolve();
+    function stand(t) {
+      mappeText = t;
+      var k = inhalt && inhalt.querySelector(".jahresmappe .mg-haupt");
+      if (k) { k.disabled = !!t; k.textContent = t || "Jahresmappe " + jahr + " laden"; }
+    }
+    function alsDatei(name) { return function (blob) {
+      return blob ? blob.arrayBuffer().then(function (b) { dateien.push({ name: name, bytes: new Uint8Array(b) }); }) : null;
+    }; }
+    var dateien = [], fehlt = 0;
+    stand("Mappe wird gebaut …");
+    // Ein Kalenderjahr liegt in zwei Saisons
+    return Promise.all(saisonen().map(saisonLaden)).then(function () {
+      var alle = mappeSpiele(), liste = alle.filter(imJahr(jahr)).sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
+      dateien.push({ name: "BITTE ZUERST LESEN.txt", bytes: new TextEncoder().encode("\ufeff" + ["Jahresmappe " + jahr + " aus der ESRW App",
+        "Erstellt am " + new Date().toLocaleDateString("de-DE"), ""].concat(MAPPE_HINWEISE.map(function (x) { return x[0].toUpperCase() + "\r\n" + x[1] + "\r\n"; })).join("\r\n")) });
+      return jahresabschlussPdf(alle, jahr, true).then(alsDatei("Jahresabschluss " + jahr + ".pdf")).then(function () {
+        return fahrtenbuchPdf(alle.filter(function (sp) { return einsaetze[sp.kennung].km != null; }), jahr, null, function (t) { stand("Fahrtenbuch: " + t); });
+      }).then(alsDatei("Fahrtenbuch " + jahr + ".pdf")).then(function () {
+        dateien.push({ name: "Jahresliste " + jahr + ".csv", bytes: new TextEncoder().encode(csvSpiele(liste, MAPPE_LANG)) });
+        if (!belegeImJahr(jahr).length) return null;
+        stand("Belege werden geladen …");
+        return belegeDateien(jahr, MAPPE_KURZ);
+      });
+    }).then(function (b) {
+      if (b) {
+        fehlt = b.fehlt;
+        [b.liste].concat(b.dateien).forEach(function (d) { dateien.push({ name: "Belege/" + d.name, bytes: d.bytes }); });
+      }
+      stand("");
+      // Fehlt ein Beleg, bleibt die Erinnerung auf Start stehen
+      if (!fehlt) ctx.schreiben("jahresmappe-fertig", String(jahr));
+      pdfHerunterladen(zipBauen(dateien), "Jahresmappe-" + jahr + ".zip");
+      if (fehlt) meldung(fehlt + (fehlt === 1 ? " Beleg war" : " Belege waren") + " nicht abrufbar. In der Liste der Belege stehen sie trotzdem.", "warn");
+      else kurzMeldung("Jahresmappe " + jahr + " ist fertig. Ohne Gewähr.", "gut");
+    }).catch(function (e) {
+      stand("");
+      meldung("Die Jahresmappe ließ sich nicht bauen: " + (e && e.message ? e.message : e), "warn");
+    });
+  }
+
   function zeigeJahresabschluss() {
     leeren(inhalt);
     var jetzt = new Date();
@@ -12969,7 +13111,7 @@ window.Mitglieder = (function () {
         + " als Schiedsrichter. Erstellt " + jetzt.toLocaleDateString("de-DE") + "." }));
       box.appendChild(h("table", { class: "jahres-summen" }, [h("tbody", {}, [
         summenZeile("Einnahmen (Pauschalen nach Gebührenordnung)", euro(s.verg)),
-        summenZeile("− Fahrtkosten · " + Math.round(s.km) + " km", euro(s.fahrt)),
+        summenZeile("− Fahrtkosten · " + Math.round(s.kmAbr) + " km", euro(s.fahrt)),
         summenZeile("− Verpflegungsmehraufwand", euro(s.verpf)),
         summenZeile("− Auslagen", euro(s.ausl)),
         summenZeile("Netto", euro(netto(s)), true),
@@ -13939,12 +14081,13 @@ window.Mitglieder = (function () {
     absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
     debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag,
     ordnungFuer: ordnungFuer,
-    mailVorschlag: mailVorschlag, geraetSchluessel: geraetSchluessel
+    mailVorschlag: mailVorschlag, geraetSchluessel: geraetSchluessel, mappeJahr: mappeJahr, MAPPE_HINWEISE: MAPPE_HINWEISE
   };
 
   return { oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand, mitteilungenSchritte: mitteilungenSchritte,
            sperrenAm: sperrenAm, gesuchAnlegen: gesuchAnlegen, offeneAbrechnungen: offeneAbrechnungen,
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
+           jahresmappeStand: jahresmappeStand, jahresmappeZeigen: jahresmappeZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
            kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, geraetLeeren: geraetLeeren, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,

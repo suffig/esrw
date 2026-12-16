@@ -219,6 +219,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Paarung anzeigen** (1.81, Beta `paarung_umbruch`): `paarungSetzen(el, text)`,
   im Mitgliederbereich `ctx.paarungSetzen`, statt `amStueck(paarung)`. Sie
   bricht am Strich um; der Text im Element bleibt derselbe.
+* **Jahresmappe** (1.82, Beta `jahresmappe`): `mappePanel()` und
+  `jahresmappeLaden()` in `mitglieder.js`. Vorgabe des Betreibers: überall
+  ohne Gewähr, nur private Nutzung, keine Steuerberatung. Was dort
+  dazukommt, trägt den Hinweis mit (`MAPPE_KURZ`, `MAPPE_LANG`,
+  `mappeFuss()`). Auf Start steht sie nur im Januar und Februar.
+* **Beta-Pakete** (1.82): jede neue Beta gehört in genau ein Paket in
+  `BETA_PAKETE` (`app.js`), der Spielplantest prüft es.
 * **Bestätigte Hinweise in der Attrappe**: `abrechnung_ok` und
   `abrechnung_ok_fassung` stehen am Profil, nicht in `einstellungen`. Bis 1.80
   sah der Klicktest deshalb statt der Abrechnung nur „Bevor es losgeht“.
