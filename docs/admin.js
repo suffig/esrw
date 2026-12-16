@@ -3950,7 +3950,8 @@ window.AdminTeil = function (kern) {
             + "ein Konto ohne ihn anzulegen geht nicht, dafür müsste der geheime Schlüssel in der App liegen." }),
           eMail, eName,
           h("label", { class: "schalter" }, [eFrei, " sofort freischalten"]),
-          h("label", { class: "schalter" }, [eAdmin, " gleich zum Admin machen"]),
+          // Das darf nur ein Admin (v99)
+          kern.profil.admin ? h("label", { class: "schalter" }, [eAdmin, " gleich zum Admin machen"]) : null,
           h("button", { type: "button", class: "anfrage", text: "Einladung anlegen", onclick: function () {
             var adr = eMail.value.trim().toLowerCase();
             if (!adr || adr.indexOf("@") < 0) { meldung("Bitte eine E-Mail-Adresse eintragen.", "warn"); return; }

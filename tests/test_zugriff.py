@@ -186,6 +186,40 @@ def main():
         # Zurueck auf Anfang: spaetere Faelle zaehlen diese Tabellen
         for a in ("statistik_person where slug = 'wartend'", "spiele_archiv where kennung = 'v98'", "personen_liste where slug = 'v98-konto'"):
             db.execute("delete from public." + a)
+        print("\nEchter Absender, keine Admins ueber Einladungen (v99)")
+        db.execute("update public.profile set rechte = array['archiv', 'freischalten'] where slug = 'leitung'")
+        for wer, admin, darf in (("Leitung", True, False), ("Leitung", False, True), ("Betreiber", True, True),
+                                 ("Mitglied", False, False), ("Wartend", False, False)):
+            r, f = als(wer, "insert into public.einladungen (email, admin) values ('v99@example.test', %s)", (admin,))
+            pruefe((r == 1) if darf else bool(f), "%s laedt %s ein: %s" % (wer, "einen Admin" if admin else "ein Mitglied", darf), (r, f))
+        db.execute("insert into public.einladungen (email, admin) values ('v99c@example.test', false)")
+        r, f = als("Leitung", "update public.einladungen set admin = true where email = 'v99c@example.test'")
+        pruefe(bool(f), "auch nicht nachtraeglich", (r, f))
+        db.execute("delete from public.einladungen where email = 'v99c@example.test'")
+        # Ausloeser liefen hier bisher nie: "replica" schaltet sie ab
+        db.execute("set session_replication_role = origin")
+        mitglied, kollege_id = KONTEN["Mitglied"][0], KONTEN["Kollege"][0]
+        r, f = als("Mitglied", "insert into public.kontakte (user_id, slug, name, telefon) values (%s, 'kollege', 'Kollege', '1') returning slug, name", (mitglied,))
+        pruefe(r == [("mitglied", "Mitglied")], "kein Kontakt unter fremdem Namen", (r, f))
+        r, f = als("Mitglied", "insert into public.spielkommentare (user_id, slug, name, kennung, text) values (%s, 'kollege', 'Kollege', 'k1', 'x') returning slug, name", (mitglied,))
+        pruefe(r == [("mitglied", "Mitglied")], "keine Nachricht unter fremdem Namen", (r, f))
+        r, f = als("Mitglied", "insert into public.wohnorte (user_id, slug, ort, lat, lon) values (%s, 'kollege', 'Ort', 51, 7) returning slug", (mitglied,))
+        pruefe(r == [("mitglied",)], "kein Wohnort unter fremdem Namen", (r, f))
+        r, f = als("Mitglied", "insert into public.kontakte (user_id, slug, name) values (%s, 'kollege', 'Kollege')", (kollege_id,))
+        pruefe(bool(f), "kein Kontakt auf ein fremdes Konto", (r, f))
+        r, f = als("Wartend", "insert into public.wohnorte (user_id, slug, ort, lat, lon) values (%s, 'wartend', 'Ort', 51, 7)", (KONTEN["Wartend"][0],))
+        pruefe(bool(f), "Wohnort teilen erst nach der Freischaltung", (r, f))
+        db.execute("insert into public.hallen_notizen (user_id, slug, name, halle, text) values (%s, 'kollege', 'Kollege', 'H', 'v99')", (kollege_id,))
+        r, f = als("Betreiber", "update public.hallen_notizen set offiziell = true, slug = 'betreiber' where text = 'v99' returning slug, name, offiziell")
+        pruefe(r == [("kollege", "Kollege", True)], "Pflege laesst den Absender stehen", (r, f))
+        db.execute("delete from public.hallen_notizen where text = 'v99'")
+        # Sich selbst mehr geben: der Ausloeser auf profile setzt es zurueck
+        for wer in ("Mitglied", "Leitung", "Wartend"):
+            r, f = als(wer, "update public.profile set admin = true, freigeschaltet = true, obmann = true, slug = 'anders', rechte = array['archiv', 'spiele'] "
+                            "where id = %s returning admin, freigeschaltet, slug, 'spiele' = any(rechte)", (KONTEN[wer][0],))
+            pruefe(r == [(False, KONTEN[wer][2], wer.lower(), False)], "%s gibt sich selbst keine Rechte" % wer, (r, f))
+        db.execute("set session_replication_role = replica")
+        db.execute("update public.profile set rechte = array['archiv'] where slug = 'leitung'")
         for fn in ("ist_freigeschaltet", "ist_admin"):
             r, f = als("Mitglied", "select public.%s()" % fn)
             pruefe(not f, "%s() bleibt fuer Mitglieder aufrufbar" % fn, f)

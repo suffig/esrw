@@ -48,8 +48,9 @@ window.Mitglieder = (function () {
   }
 
   // Feste Version mit Pruefsumme: der Browser laedt die Datei nur, wenn sie
-  // exakt so aussieht wie beim Einbau. Neue Version = neue Zeile hier.
-  var SUPABASE_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js";
+  // exakt so aussieht wie beim Einbau. Neue Version = neue Zeile hier. Seit
+  // 1.77 liegt sie bei uns, vorher kam sie von jsDelivr.
+  var SUPABASE_DATEI = "fremd/supabase-2.116.0.js";
   var SUPABASE_SRI = "sha384-iLddHTLokph6Omwoyid4XKxHaWa6w41BnoEj0q5oOrzmYPpHIKt1wyjReA7s//pP";
   var OSRM = "https://router.project-osrm.org/route/v1/driving/";
   var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -474,7 +475,7 @@ window.Mitglieder = (function () {
         cfg = r[0] || {}; gebuehren = r[1]; pushCfg = r[2] || {};
         if (cfg.mock) return teilLaden("attrappe.js").then(function () { sb = window.EsrwAttrappe(); });
         if (!cfg.url || !cfg.anon_key) { sb = null; return; }
-        return skriptLaden(SUPABASE_CDN).then(function () {
+        return skriptLaden(SUPABASE_DATEI).then(function () {
           // Passkeys (Fassung 338) sind bei Supabase seit 2.105 als
           // "experimental" drin und muessen am Client eingeschaltet werden.
           // Ob sie gehen, entscheidet der Schalter im Dashboard - ohne ihn
@@ -11613,7 +11614,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 98;
+  var SCHEMA_SOLL = 99;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.

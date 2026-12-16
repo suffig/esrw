@@ -5,7 +5,7 @@
  * Parkhaus, Zug - kommt die zuletzt gespeicherte Fassung zum Zug.
  */
 
-const VERSION = "v1.76";
+const VERSION = "v1.77";
 const CACHE = "einteilungen-" + VERSION;
 
 // Wird beim ersten Besuch gespeichert, damit die App auch dann startet,
@@ -30,6 +30,7 @@ const GRUNDGERUEST = [
   "./apple-touch-icon.png",
   "./logo-96.png",
   "./logo-256.png",
+  "./fremd/supabase-2.116.0.js",
   "./fonts/manrope-v23-latin.woff2",
   "./fonts/manrope-v23-latin-ext.woff2",
 ];

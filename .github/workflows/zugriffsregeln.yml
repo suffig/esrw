@@ -42,7 +42,7 @@ jobs:
           python-version: "3.12"
 
       - name: Pakete
-        run: pip install --quiet cryptography "psycopg[binary]"
+        run: pip install --quiet cryptography==51.0.1 "psycopg[binary]==3.3.10"
 
       - name: Schema einspielen und Regeln abfragen
         env:

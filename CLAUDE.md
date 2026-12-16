@@ -29,7 +29,7 @@ GitHub Actions läuft.
 | Datenbank | `supabase/schema.sql` | Tabellen und Zugriffsregeln, fortlaufend v1…vN |
 
 Kein Paketmanager, kein Bauschritt, keine Abhängigkeiten im Browser
-ausser Leaflet (von der CDN, nur für Karten) und supabase-js.
+ausser Leaflet (nur für Karten) und supabase-js, beide in `docs/fremd/`.
 
 ## Sprache und Stil
 
@@ -548,6 +548,14 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   auf der Spielseite zurück.
 * **Schrift selbst ausliefern** (seit 1.76): Manrope liegt in `docs/fonts/`,
   nichts mehr von Google laden (`test_schrift_lokal`).
+* **Kein Skript von fremden Servern** (seit 1.77): supabase-js und Leaflet
+  liegen in `docs/fremd/`, Version im Dateinamen, Prüfsumme im Code
+  (`test_nichts_von_fremden`). Text von Kollegen nie als HTML: Leaflet liest
+  jede Zeichenkette in `bindPopup` und `bindTooltip` als HTML, also
+  `kartenText()`.
+* **Absender setzt die Datenbank** (v99): eine neue Tabelle mit `user_id` und
+  `slug` oder `name`, die andere lesen, gehört in die Liste bei
+  `absender_echt`.
 * **Neue Dateien erst `git add`, dann testen**: `test_nichts_oeffentlich` liest
   `git ls-files`. Bei 1.76 war der Test vor dem Commit grün und hielt danach
   den stündlichen Lauf an.

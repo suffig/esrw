@@ -10,3 +10,6 @@
 # Symbole sind Binaerdateien.
 *.png binary
 *.woff2 binary
+
+# Fremde Bibliotheken Byte fuer Byte: an ihnen haengt eine Pruefsumme.
+docs/fremd/* -text

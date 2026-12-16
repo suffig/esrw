@@ -15,6 +15,10 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.77", datum: "16.12.2026", leise: true, punkte: [
+      "Datenschutz: auch Anmeldung und Karten laden ihre Programmteile von der App selbst",
+      "Sicherheit: unter Nachrichten, Gesuchen und Kontakten steht immer der echte Absender"
+    ] },
     { version: "1.76", datum: "16.12.2026", leise: true, punkte: [
       "Datenschutz: die Schrift kommt von der App selbst, beim Öffnen geht nichts mehr an Google"
     ] },
@@ -7964,9 +7968,9 @@
       if (r.ueber.weg.length) L.polyline(r.ueber.weg, { color: "#d97706", weight: 5, opacity: .9 }).addTo(mitfahrEbene);
       var name = vorname(k.name);
       L.circleMarker(r.start, { radius: 7, color: "#fff", fillColor: "#1d5a99", fillOpacity: 1, weight: 3 }).addTo(mitfahrEbene)
-        .bindTooltip(v.richtung === "ich" ? "Du (Start)" : name + " (Start)", { permanent: true, direction: "top" });
+        .bindTooltip(kartenText(v.richtung === "ich" ? "Du (Start)" : name + " (Start)"), { permanent: true, direction: "top" });
       L.circleMarker(r.halt, { radius: 7, color: "#fff", fillColor: "#d97706", fillOpacity: 1, weight: 3 }).addTo(mitfahrEbene)
-        .bindTooltip(v.richtung === "ich" ? "Abholen: " + name : "Du wirst abgeholt", { permanent: true, direction: "top" });
+        .bindTooltip(kartenText(v.richtung === "ich" ? "Abholen: " + name : "Du wirst abgeholt"), { permanent: true, direction: "top" });
       m.fitBounds(L.latLngBounds(r.ueber.weg.length ? r.ueber.weg : [r.start, r.halt, r.halle]), { padding: [28, 28] });
       var info = el("mitfahren-strecke");
       if (!info) { info = document.createElement("p"); info.id = "mitfahren-strecke"; info.className = "meta mitfahren-strecke"; el("mitfahren-karte").parentNode.insertBefore(info, el("mitfahren-karte").nextSibling); }
@@ -8126,7 +8130,7 @@
         var gezeigt = {};
         gruppen.forEach(function (g) { g.leute.forEach(function (k) {
           var w = window.Mitglieder.wohnortVon(k.slug); if (!w || gezeigt[k.slug]) return; gezeigt[k.slug] = 1;
-          L.circleMarker([w.lat, w.lon], { radius: 6, color: "#fff", fillColor: "#6b7280", fillOpacity: .9, weight: 2 }).addTo(m).bindPopup(k.name + (w.ort ? " · " + w.ort : "") + "<br><small>Wohnort geteilt, auf ~1 km gerundet</small>");
+          L.circleMarker([w.lat, w.lon], { radius: 6, color: "#fff", fillColor: "#6b7280", fillOpacity: .9, weight: 2 }).addTo(m).bindPopup(kartenText(k.name + (w.ort ? " · " + w.ort : ""), "Wohnort geteilt, auf ~1 km gerundet"));
           alle.push([w.lat, w.lon]);
         }); });
         function einpassen2() {
@@ -12421,13 +12425,20 @@
 
   // ------------------------------------------------------------ Hallenkarte
 
+  // Leaflet liest Text in einem Popup als HTML. Name und Wohnort tragen die
+  // Kollegen selbst ein, deshalb geht alles Fremde als Knoten hinein.
+  function kartenText(text, klein) {
+    var d = document.createElement("div"); d.textContent = text;
+    if (klein) { d.appendChild(document.createElement("br")); var s = document.createElement("small"); s.textContent = klein; d.appendChild(s); }
+    return d;
+  }
   var leafletGeladen = null;
   function ladeLeaflet() {
     if (leafletGeladen) return leafletGeladen;
     leafletGeladen = new Promise(function (ok, nein) {
-      var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";
+      var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "fremd/leaflet-1.9.4.css";
       css.integrity = "sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"; css.crossOrigin = "anonymous"; document.head.appendChild(css);
-      var js = document.createElement("script"); js.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
+      var js = document.createElement("script"); js.src = "fremd/leaflet-1.9.4.js";
       js.integrity = "sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"; js.crossOrigin = "anonymous";
       js.onload = function () { ok(window.L); }; js.onerror = function () { nein(new Error("Karte nicht ladbar")); };
       document.head.appendChild(js);

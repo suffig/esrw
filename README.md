@@ -616,7 +616,7 @@ jede Halle verlangt.
   `service_role` und der private VAPID-Schlüssel existieren ausschließlich
   als GitHub-Secrets und werden nur im Workflow benutzt.
 * **Content-Security-Policy** in `index.html`: Skripte nur von der Seite
-  selbst und jsdelivr, Verbindungen nur zu Supabase, OSRM und Nominatim.
+  selbst, Verbindungen nur zu Supabase, OSRM und Nominatim.
   supabase-js ist auf eine feste Version mit Prüfsumme (SRI) gepinnt – eine
   veränderte Datei lädt der Browser nicht. Kein Inline-JavaScript.
 * **Belege**: privater Bucket, Ordner je Nutzer, nur Bilder/PDF bis 10 MB

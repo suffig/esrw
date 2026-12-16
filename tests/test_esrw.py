@@ -1949,7 +1949,7 @@ def test_nichts_oeffentlich():
     erlaubt = {"docs/gebuehren.json", "docs/spielzeiten.json", "docs/strafen.json", "docs/bestimmungen.json",
                "docs/vereine-vorschlag.json", "docs/push.json", "docs/supabase.json", "docs/manifest.json",
                "docs/manifest.webmanifest", "docs/abrechnung/vorlage.json", "config.json", "venues.json",
-               "docs/fonts/OFL.txt"}              # Lizenz der Schrift
+               "docs/fonts/OFL.txt", "docs/fremd/LIZENZEN.txt"}
     daten = [f for f in liste if f.endswith((".bin", ".ics")) or f.startswith(("docs/feeds/", "docs/archiv/", "sicherungen/"))
              or f in ("config_privat.json", "docs/stand.json")]
     pruefe(not daten, "keine Daten im Repository, auch nicht verschluesselt", daten)
@@ -2141,6 +2141,29 @@ def test_schrift_lokal():
         pruefe("fonts.g" not in t, pfad + " laedt nichts von Google Fonts")
         for d in sorted(set(re.findall(r"fonts/[\w.-]+\.woff2", t))):
             pruefe(os.path.getsize("docs/" + d) > 10000, pfad + ": " + d + " ist da")
+
+
+def test_nichts_von_fremden():
+    """Seit 1.77 laedt die App jedes Skript von sich selbst. Ein fremder
+    Server in script-src waere ausserdem ein Weg fuer eingeschleusten Code."""
+    print("\nSkripte kommen von uns")
+    import base64
+    import hashlib
+    with open("docs/index.html", encoding="utf-8") as f:
+        regel = re.search(r'Content-Security-Policy" content="([^"]+)"', f.read()).group(1)
+    pruefe("script-src 'self';" in regel, "die Seite fuehrt nur eigene Skripte aus", regel[:120])
+    n = 0
+    for quelle in ("docs/app.js", "docs/mitglieder.js"):
+        with open(quelle, encoding="utf-8") as f:
+            t = f.read()
+        pruefe("cdn.jsdelivr" not in t, quelle + " holt nichts von jsDelivr")
+        # Die Pruefsumme steht jeweils kurz hinter dem Dateinamen
+        for m in re.finditer(r'"(fremd/[\w.-]+)"[\s\S]{0,200}?"sha384-([^"]+)"', t):
+            with open("docs/" + m.group(1), "rb") as f:
+                ist = base64.b64encode(hashlib.sha384(f.read()).digest()).decode()
+            pruefe(ist == m.group(2), m.group(1) + " passt zur Pruefsumme")
+            n += 1
+    pruefe(n == 3, "alle drei Dateien geprueft", n)
 
 
 def test_push_freischaltung():
@@ -3311,7 +3334,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_schrift_lokal, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
+                 test_tresor, test_push_meldungen, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_schrift_lokal, test_nichts_von_fremden, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
                  test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_saison_probe, test_dateien_sichern, test_papierkorb, test_meine_daten, test_portal, test_kalender_ablage, test_spielbericht):
         test()
     print("\n" + "-" * 58)

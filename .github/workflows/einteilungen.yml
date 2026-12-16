@@ -91,7 +91,7 @@ jobs:
       # wenn eine Aenderung am Skript das Auslesen kaputt gemacht hat.
       # Fuer den Tresor: die Daten in docs/ werden verschluesselt abgelegt.
       - name: Pakete
-        run: pip install --quiet cryptography
+        run: pip install --quiet cryptography==51.0.1
 
       - name: Regressionstest
         run: python tests/test_esrw.py
@@ -146,7 +146,7 @@ jobs:
           DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
         run: |
           if [ -z "$VAPID_PRIVATE" ]; then echo "Push nicht eingerichtet."; exit 0; fi
-          pip install --quiet pywebpush
+          pip install --quiet pywebpush==2.5.0
           python push_senden.py
 
       # Der Free Plan von Supabase sichert nichts. Einmal am Tag zieht das

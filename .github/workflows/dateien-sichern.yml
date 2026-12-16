@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
 
       - name: Pakete
-        run: pip install --quiet cryptography
+        run: pip install --quiet cryptography==51.0.1
 
       - name: Dateien holen und verschluesseln
         env:

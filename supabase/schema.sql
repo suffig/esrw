@@ -4898,3 +4898,60 @@ revoke all on function public.spiel_anhang(text) from public, anon;
 grant execute on function public.spiel_anhang(text) to authenticated;
 
 select public.schema_stand_setzen(98);
+
+
+-- ======================================================================
+-- v99: Echter Absender, keine Admins ueber Einladungen
+-- ======================================================================
+-- 1. Wer "Konten freischalten" durfte, konnte eine Einladung mit admin = true
+--    anlegen und sich mit dieser Adresse selbst zum Admin machen. Admins
+--    laedt nur noch ein Admin ein.
+drop policy if exists "Admin pflegt Einladungen" on public.einladungen;
+create policy "Admin pflegt Einladungen" on public.einladungen for all to authenticated
+  using (public.darf_recht('freischalten') and (not admin or public.ist_admin()))
+  with check (public.darf_recht('freischalten') and (not admin or public.ist_admin()));
+
+-- 2. Wer etwas schreibt, schickt Kennung und Namen selbst mit. Geprueft war
+--    nur das Konto: ein Mitglied haette im Namen eines anderen schreiben oder
+--    dessen Telefonnummer ueberdecken koennen. Jetzt setzt die Datenbank
+--    beides aus dem Profil. Korrigiert statt abgelehnt, weil ein offline
+--    geschriebener Eintrag noch den alten Anzeigenamen tragen darf. Der
+--    Workflow und das Zurueckspielen haben kein auth.uid(), da bleibt alles.
+create or replace function public.absender_setzen()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  p_slug text;
+  p_name text;
+begin
+  if auth.uid() is null then return new; end if;
+  if tg_op = 'UPDATE' and old.user_id is distinct from auth.uid() then
+    -- Pflege an einem fremden Eintrag: er bleibt der Eintrag dieser Person
+    new := jsonb_populate_record(new, (select jsonb_object_agg(key, value) from jsonb_each(to_jsonb(old))
+                                        where key in ('user_id', 'slug', 'name')));
+    return new;
+  end if;
+  select x.slug, coalesce(x.name, x.slug) into p_slug, p_name from public.profile x where x.id = auth.uid();
+  new := jsonb_populate_record(new, jsonb_build_object('slug', p_slug, 'name', p_name));
+  return new;
+end;
+$$;
+revoke all on function public.absender_setzen() from public, anon, authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['gesuche', 'angebote', 'sperren', 'hallen_notizen', 'kontakte', 'mitfahrten', 'mitfahrt_zusagen',
+                           'spielkommentare', 'spiel_dokumente', 'spiel_status', 'spiel_meldungen', 'termin_antworten',
+                           'ankuendigungen', 'wohnorte'] loop
+    execute format('drop trigger if exists absender_echt on public.%I', t);
+    execute format('create trigger absender_echt before insert or update on public.%I for each row execute function public.absender_setzen()', t);
+  end loop;
+end $$;
+
+-- 3. Den Wohnort teilte auch, wer noch nicht freigeschaltet war, unter dem
+--    selbst gewaehlten Namen. Lesen und loeschen darf man den eigenen weiter.
+drop policy if exists "eigener Wohnort" on public.wohnorte;
+create policy "eigener Wohnort" on public.wohnorte for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id and public.ist_freigeschaltet());
+
+select public.schema_stand_setzen(99);
