@@ -279,6 +279,7 @@ def main():
             pruefe(n == 0, "Konto loeschen: das Konto ist weg", n)
 
         print("\nWer wartet, fuellt den Speicher nicht (v100)")
+        db.execute("set session_replication_role = origin")   # sonst laufen die Trigger nicht
         viel = "insert into public.app_fehler (user_id, meldung) select '%s', 'x' from generate_series(1, %d)"
         lang = "insert into public.rechnungen (user_id, nummer, verein, felder) values ('%s', 'P-1', 'V', jsonb_build_object('x', repeat('x', 30000)))"
         wart, mit = KONTEN["Wartend"][0], KONTEN["Mitglied"][0]
@@ -304,6 +305,7 @@ def main():
         r, f = als("Wartend", "select public.datei_platz()")
         pruefe(r == [(True,)], "ohne Dateien ist Platz", (r, f))
 
+        db.execute("set session_replication_role = replica")
         print("\nPapierkorb, Vereinsnamen, gepruefte Namen (v94)")
         legen = "insert into public.papierkorb (user_id, art, titel, zeile) values ('%s', 'notiz', 'Probe', '{}')"
         r, f = als("Mitglied", legen % ich)
