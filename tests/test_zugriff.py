@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""Wer darf im Portal was? Gefragt wird eine echte Postgres.
+
+Aufruf (Workflow zugriffsregeln.yml):
+    PROBE_DB=postgresql://... python tests/test_zugriff.py
+
+Nur gegen eine leere Wegwerf-Datenbank: hier werden Konten angelegt und
+Regeln umgangen. Der Textvergleich in test_esrw.py sieht, dass es Regeln
+gibt; ob sie greifen, weiss nur die Datenbank.
+"""
+import io
+import os
+import sys
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HIER))
+import sicherung_probe as sp  # noqa: E402
+
+FEHLER = []
+KONTEN = {  # Name -> (Kennung, admin, freigeschaltet, Rechte)
+    "Betreiber": ("00000000-0000-0000-0000-000000000001", True, True, []),
+    "Obmann": ("00000000-0000-0000-0000-000000000002", False, True, ["portal", "funktionen"]),
+    "Mitglied": ("00000000-0000-0000-0000-000000000003", False, True, []),
+    "Kollege": ("00000000-0000-0000-0000-000000000004", False, True, []),
+    "Wartend": ("00000000-0000-0000-0000-000000000005", False, False, ["portal"]),
+    # v87: nur fuer die Statistik - mit Recht und Kennzeichen, nur mit einem davon
+    "Leitung": ("00000000-0000-0000-0000-000000000006", False, True, ["archiv"]),
+    "Archivar": ("00000000-0000-0000-0000-000000000007", False, True, ["archiv"]),
+    "Selbsternannt": ("00000000-0000-0000-0000-000000000008", False, True, []),
+    "Wartleitung": ("00000000-0000-0000-0000-000000000009", False, False, ["archiv"]),
+}
+TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen", "portal_aenderungen",
+            "portal_ligen", "portal_liga_sr")
+
+
+def pruefe(ok, was, mehr=""):
+    print("  %s %s%s" % ("ok  " if ok else "FEHL", was, "" if ok or not mehr else " - " + str(mehr)))
+    if not ok:
+        # Als Anmerkung am Lauf, damit der Grund ohne das Protokoll zu sehen
+        # ist. Hier stehen nur erfundene Daten.
+        if os.environ.get("GITHUB_ACTIONS"):
+            print("::error title=Zugriffsregeln::" + " ".join(("%s - %s" % (was, mehr)).split())[:900])
+        FEHLER.append(was)
+
+
+def main():
+    dsn = os.environ.get("PROBE_DB", "")
+    if "localhost" not in dsn and "127.0.0.1" not in dsn:
+        raise SystemExit("PROBE_DB muss auf eine Wegwerf-Datenbank auf diesem Rechner zeigen.")
+    import psycopg
+    with io.open(sp.SCHEMA, encoding="utf-8") as f:
+        schema = f.read()
+    with psycopg.connect(dsn, autocommit=True) as db:
+        for a in sp.anweisungen(sp.PLATZHALTER):
+            db.execute(a)
+        # Wie bei Supabase: jede neue Tabelle und Funktion gehoert von Haus
+        # aus auch anon. Erst das Schema nimmt es wieder weg (v95).
+        for a in ("alter default privileges in schema public grant all on tables to anon, authenticated",
+                  "alter default privileges in schema public grant all on sequences to anon, authenticated",
+                  "alter default privileges in schema public grant execute on functions to anon, authenticated, service_role"):
+            db.execute(a)
+        sp.einspielen(db, schema)
+        print("Schema ab v83 laeuft fehlerfrei, auch beim zweiten Mal")
+        v83 = schema[schema.index("-- v83:"):]
+        for lauf in ("erneut", "noch einmal"):
+            fehler = sp.einspielen(db, v83)
+            pruefe(not fehler, lauf, fehler)
+
+        # Wie bei Supabase: die Rollen duerfen an die Tabellen, den Rest
+        # regelt RLS. Wer fragt, steht in probe.uid.
+        for a in ("grant usage on schema public, auth to anon, authenticated",
+                  "grant select, insert, update, delete on all tables in schema public to authenticated",
+                  "create or replace function auth.uid() returns uuid language sql stable as "
+                  "$f$ select nullif(current_setting('probe.uid', true), '')::uuid $f$",
+                  "grant execute on function auth.uid() to anon, authenticated",
+                  "set session_replication_role = replica"):
+            db.execute(a)
+        for name, (uid, admin, frei, rechte) in KONTEN.items():
+            db.execute("insert into auth.users (id, email) values (%s, %s)", (uid, name.lower() + "@example.test"))
+            db.execute("insert into public.profile (id, slug, name, admin, freigeschaltet, rechte) values (%s,%s,%s,%s,%s,%s)",
+                       (uid, name.lower(), name, admin, frei, rechte))
+        db.execute("insert into public.portal_spiele (id, liste, liga, beginn, heim) values "
+                   "('s1', '/l/', 'U15 RLB', now() + interval '3 days', 'EC Probe'), ('s2', '/l/', 'U15 RLB', now() + interval '4 days', 'EV Muster')")
+        db.execute("insert into public.portal_spiele (id, liste, liga, beginn, heim, quelle) values ('d1', '/d/', 'DNL III Nord', now() + interval '4 days', 'EV Probe', 'deb')")
+        db.execute("insert into public.portal_lauf (id, spiele) values (1, 2), (2, 1)")
+        db.execute("insert into public.portal_aenderungen (spiel, art, am, quelle) values ('s1', 'neu', now(), 'ehv'), ('d1', 'neu', now(), 'deb')")
+        db.execute("insert into public.portal_ligen (liga, begrenzt) values ('U15 RLB', true)")
+        db.execute("insert into public.portal_liga_sr (liga, slug) values ('U15 RLB', 'kollege'), ('U15 RLB', 'ohne-konto')")
+        kollege = KONTEN["Kollege"][0]
+        db.execute("insert into public.portal_tage (user_id, datum, slug, status) values (%s, current_date + 3, 'kollege', 'kann')", (kollege,))
+        db.execute("insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's1', 'kollege', 'kann')", (kollege,))
+        db.execute("update public.profile set obmann = true where slug in ('leitung','selbsternannt','wartleitung')")
+        db.execute("insert into public.statistik_person (slug, daten) values ('mitglied', '{}'), ('kollege', '{}')")
+        db.execute("insert into public.push_abos (user_id, endpoint, p256dh, auth, geraet, app_version) values "
+                   "(%s, 'https://push.example.test/1', 'p', 'a', 'iPhone', '1.01'), "
+                   "(%s, 'https://push.example.test/2', 'p', 'a', 'Android', null)", (KONTEN["Mitglied"][0], kollege))
+        db.execute("insert into public.spiel_berichte (id, quelle, kennung, beginn, tore_heim, tore_gast) values "
+                   "('b1', 'ehv', 'k1', now() - interval '1 day', 2, 3)")
+        db.execute("insert into public.liga_tabellen (liga, team, platz, pkt) values ('Senioren RLW', 'Team', 1, 3)")
+        # Dieselbe Liga und dasselbe Team in zwei Saisons (v92)
+        db.execute("insert into public.liga_tabellen (saison, liga, team, platz, pkt) values ('2027/28', 'Senioren RLW', 'Team', 4, 1)")
+        db.execute("update public.spiel_berichte set liga = 'Senioren RLW', bericht = "
+                   "'{\"strafen\": [{\"min\": 2}, {\"min\": 10}, {\"min\": null}]}'::jsonb where id = 'b1'")
+        db.execute("insert into public.spiel_berichte (id, beginn, liga, tore_heim, tore_gast) values ('b9', '2020-02-01T18:00:00Z', 'Alt', 1, 0)")
+        db.execute("select public.saison_zahlen_rechnen()")
+        db.execute("select public.saison_zahlen_rechnen()")
+        db.execute("delete from public.spiel_berichte where id = 'b9'")
+        db.execute("insert into public.hallen_notizen (user_id, slug, name, halle, text, gilt_bis) values "
+                   "(%s, 'mitglied', 'Mitglied', 'Halle', 'Parkplatz zu', current_date + 7)", (KONTEN["Mitglied"][0],))
+        db.execute("set session_replication_role = origin")
+
+        def als(wer, sql, werte=()):
+            """(Zeilen oder Anzahl, Fehlerklasse) - danach ist alles wie vorher"""
+            with db.transaction(force_rollback=True):
+                db.execute("select set_config('probe.uid', %s, true)", (KONTEN[wer][0] if wer else "",))
+                db.execute("set local role " + ("authenticated" if wer else "anon"))
+                try:
+                    with db.transaction():
+                        c = db.execute(sql, werte)
+                        return (c.fetchall() if c.description else c.rowcount), ""
+                except psycopg.Error as e:
+                    return None, type(e).__name__
+
+        def sieht(wer):
+            aus = []
+            for t in TABELLEN:
+                r, f = als(wer, "select * from public." + t)
+                aus.append(0 if f else len(r))
+            return aus
+
+        print("\nOhne Anmeldung nichts (v95)")
+        alle = [r[0] for r in db.execute("select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace "
+                                         "and c.relkind in ('r', 'v', 'm', 'p') order by 1").fetchall()]
+        pruefe(len(alle) > 70, "alle Tabellen gefunden", len(alle))
+        offen = [t for t in alle if not als(None, 'select * from public."%s" limit 1' % t)[1]]
+        pruefe(not offen, "keine Tabelle ohne Konto lesbar", offen)
+        db.execute("insert into public.personen_liste (slug, name, vergeben) values ('frei', 'Frei, Name', false), "
+                   "('belegt', 'Belegt, Name', true) on conflict do nothing")
+        r, f = als(None, "select slug, name, vergeben from public.personen_liste where slug in ('frei', 'belegt')")
+        pruefe(not f and [z[0] for z in r] == ["frei"], "Registrierung: nur freie Namen (v96)", (r, f))
+        for x in ("update public.personen_liste set name = 'x'", "insert into public.personen_liste (slug, name) values ('x', 'x')"):
+            pruefe(bool(als(None, x)[1]), "die Liste aendert niemand ohne Konto")
+        offen = [r[0] for r in db.execute("select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace "
+                                          "and c.relkind in ('r', 'v', 'm', 'p') and has_table_privilege('anon', c.oid, "
+                                          "'select, insert, update, delete')").fetchall()]
+        pruefe(not offen, "anon hat an keiner Tabelle ein Recht", offen)
+        offen = [r[0] for r in db.execute("select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace "
+                                          "and has_function_privilege('anon', p.oid, 'execute')").fetchall()]
+        pruefe(not offen, "anon darf keine Funktion aufrufen", offen)
+        offen = [r[0] for r in db.execute("select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace "
+                                          "and c.relkind = 'r' and not c.relrowsecurity").fetchall()]
+        pruefe(not offen, "jede Tabelle hat Zugriffsregeln", offen)
+        offen = [r[0] + ": " + r[1] for r in db.execute(
+            "select tablename, policyname from pg_policies where 'anon' = any(roles)").fetchall()]
+        pruefe(offen == ["personen_liste: freie Namen zur Registrierung"], "nur die Namensliste nennt anon", offen)
+        db.execute("insert into public.personen_liste (slug, name) values ('probe', 'Probe, Person') on conflict do nothing")
+        for wer, n in (("Wartend", True), ("Mitglied", True)):
+            r, f = als(wer, "select name from public.personen_liste")
+            pruefe(not f and bool(r) == n, "%s waehlt den Namen aus der Liste" % wer, (r, f))
+        db.execute("insert into public.namen_alias (slug, name) values ('probe', 'Probe, Person') on conflict do nothing")
+        for wer, n in (("Wartend", False), ("Mitglied", True)):
+            r, f = als(wer, "select name from public.namen_alias")
+            pruefe(not f and bool(r) == n, "%s sieht Anzeigenamen: %s" % (wer, n), (r, f))
+        for fn in ("ist_freigeschaltet", "ist_admin"):
+            r, f = als("Mitglied", "select public.%s()" % fn)
+            pruefe(not f, "%s() bleibt fuer Mitglieder aufrufbar" % fn, f)
+
+        print("\nVersion je Geraet (v89)")
+        for wer, n in (("Betreiber", 2), ("Obmann", 0), ("Mitglied", 0), ("Wartend", 0)):
+            r, f = als(wer, "select uid, geraet, app_version from public.push_versionen()")
+            pruefe((0 if f else len(r)) == n, "%s sieht %d Geraete" % (wer, n), (r, f))
+        r, f = als(None, "select * from public.push_versionen()")
+        pruefe(bool(f) or r == [], "ohne Konto nichts", (r, f))
+        r, f = als("Betreiber", "select * from public.push_versionen()")
+        pruefe(not f and bool(r) and len(r[0]) == 5, "nur Konto, Geraet, Version und Zeiten, kein Endpunkt", (r, f))
+        r, f = als("Mitglied", "select endpoint from public.push_abos")
+        pruefe(r is not None and len(r) == 1, "push_abos liest jeder nur fuer sich", (r, f))
+        r, f = als("Mitglied", "update public.push_abos set app_version = '1.10', zuletzt = now()")
+        pruefe(r == 1, "die eigene Version eintragen", (r, f))
+        r, f = als("Mitglied", "update public.push_abos set app_version = '1.10' where user_id <> auth.uid()")
+        pruefe(r == 0, "fremde Abos bleiben, wie sie sind", (r, f))
+        r, f = als("Mitglied", "update public.push_abos set app_version = repeat('x', 30)")
+        pruefe(f == "CheckViolation", "eine Version ist kurz", (r, f))
+
+        print("\nLiganamen, Dateisicherung, Konto loeschen (v93)")
+        db.execute("insert into public.liga_namen (alt, neu) values ('Alt', 'Neu')")
+        db.execute("insert into public.datei_sicherung (dateien, bytes) values (3, 100)")
+        for wer, n in (("Betreiber", 1), ("Leitung", 0), ("Mitglied", 0), ("Wartend", 0), (None, 0)):
+            for t in ("liga_namen", "datei_sicherung"):
+                r, f = als(wer, "select * from public." + t)
+                pruefe((0 if f else len(r)) == n, "in Beta: %s liest %d aus %s" % (wer or "Ohne Konto", n, t), (r, f))
+        db.execute("insert into public.funktionen (schluessel, aktiv) values ('liganamen', true) "
+                   "on conflict (schluessel) do update set aktiv = true")
+        for wer, n in (("Mitglied", 1), ("Wartend", 0)):
+            r, f = als(wer, "select * from public.liga_namen")
+            pruefe((0 if f else len(r)) == n, "freigegeben: %s liest %d Liganamen" % (wer, n), (r, f))
+        for wer in ("Leitung", "Mitglied"):
+            r, f = als(wer, "insert into public.liga_namen (alt, neu) values ('X', 'Y')")
+            pruefe(bool(f), "%s verbindet keine Ligen" % wer, (r, f))
+            r, f = als(wer, "delete from public.liga_namen")
+            pruefe(bool(f) or r == 0, "%s loest keine Ligen" % wer, (r, f))
+        r, f = als("Betreiber", "insert into public.liga_namen (alt, neu) values ('X', 'Y')")
+        pruefe(r == 1, "der Betreiber verbindet", (r, f))
+        r, f = als("Mitglied", "insert into public.datei_sicherung (dateien) values (1)")
+        pruefe(bool(f), "die Dateisicherung meldet nur der Workflow", (r, f))
+        db.execute("delete from public.funktionen where schluessel = 'liganamen'")
+        ich, er = KONTEN["Mitglied"][0], KONTEN["Kollege"][0]
+        with db.transaction(force_rollback=True):
+            for b in ("belege", "dokumente", "rueckmeldungen", "kalender"):
+                for uid in (ich, er):
+                    db.execute("insert into storage.objects (bucket_id, name) values (%s, %s)", (b, uid + "/datei"))
+            db.execute("select set_config('probe.uid', %s, true)", (ich,))
+            db.execute("set local role authenticated")
+            db.execute("select public.konto_loeschen()")
+            db.execute("reset role")
+            r = db.execute("select bucket_id, name like %s from storage.objects order by 1, 2", (ich + "%",)).fetchall()
+            pruefe(r == [("belege", False), ("dokumente", False), ("kalender", False), ("kalender", True), ("rueckmeldungen", False)],
+                   "Konto loeschen: die eigenen Dateien gehen mit, fremde bleiben", r)
+            n = db.execute("select count(*) from auth.users where id = %s", (ich,)).fetchone()[0]
+            pruefe(n == 0, "Konto loeschen: das Konto ist weg", n)
+
+        print("\nPapierkorb, Vereinsnamen, gepruefte Namen (v94)")
+        legen = "insert into public.papierkorb (user_id, art, titel, zeile) values ('%s', 'notiz', 'Probe', '{}')"
+        r, f = als("Mitglied", legen % ich)
+        pruefe(r == 1, "in den eigenen Papierkorb legen", (r, f))
+        r, f = als("Mitglied", legen % er)
+        pruefe(bool(f), "nicht in einen fremden", (r, f))
+        db.execute(legen % er)
+        for wer, n in (("Kollege", 1), ("Mitglied", 0), ("Betreiber", 0), ("Leitung", 0), (None, 0)):
+            r, f = als(wer, "select * from public.papierkorb where user_id = '%s'" % er)
+            pruefe((0 if f else len(r)) == n, "%s sieht %d fremde oder eigene Zeilen" % (wer or "Ohne Konto", n), (r, f))
+        r, f = als("Betreiber", "delete from public.papierkorb")
+        pruefe(bool(f) or r == 0, "auch der Betreiber leert keinen fremden Papierkorb", (r, f))
+        r, f = als("Kollege", "delete from public.papierkorb")
+        pruefe(r == 1, "den eigenen leert man selbst", (r, f))
+        with db.transaction(force_rollback=True):
+            # Bei Supabase ist das so voreingestellt, in der Wegwerf-Datenbank nicht
+            for x in ("grant usage on schema storage to authenticated", "grant select on storage.objects to authenticated",
+                      "alter table storage.objects enable row level security"):
+                db.execute(x)
+            for uid in (ich, er):
+                db.execute("insert into storage.objects (bucket_id, name) values ('dokumente', %s)", (uid + "/lose",))
+            r, f = als("Mitglied", "select name from storage.objects where bucket_id = 'dokumente' and right(name, 5) = '/lose'")
+            pruefe(not f and len(r) == 1, "ein Scan ohne Zeile: nur der eigene ist zu sehen", (r, f))
+        print("\nGeschuetzter Speicher (v97)")
+        with db.transaction(force_rollback=True):
+            for x in ("grant usage on schema storage to authenticated, anon", "grant select, insert, update, delete on storage.objects to authenticated, anon",
+                      "alter table storage.objects enable row level security"):
+                db.execute(x)
+            alle = ["daten.json.bin", "protokoll.json.bin", "stand.json", "archiv.json.bin", "archiv/2025-26.json.bin", "gedaechtnis/state.json.bin"]
+            for n in alle:
+                db.execute("insert into storage.objects (bucket_id, name) values ('daten', %s)", (n,))
+            db.execute("insert into storage.objects (bucket_id, name) values ('sicherungen', '2026-12-16.json.bin')")
+            frage = "select name from storage.objects where bucket_id in ('daten', 'sicherungen')"
+            for wer, soll in (("Betreiber", alle[:5]), ("Archivar", alle[:5]), ("Wartleitung", []), ("Mitglied", alle[:3]), ("Wartend", []), (None, [])):
+                r, f = als(wer, frage)
+                namen = [] if f else sorted(z[0] if isinstance(z, (tuple, list)) else z["name"] for z in r)
+                pruefe(namen == sorted(soll), "%s liest %d Dateien, Gedaechtnis und Sicherungen nie" % (wer or "Ohne Konto", len(soll)), (namen, f))
+            for wer in ("Betreiber", "Mitglied", None):
+                r, f = als(wer, "insert into storage.objects (bucket_id, name) values ('daten', 'stand2.json')")
+                pruefe(bool(f), "%s legt nichts ab" % (wer or "Ohne Konto"), (r, f))
+                r, f = als(wer, "delete from storage.objects where bucket_id in ('daten', 'sicherungen')")
+                pruefe(bool(f) or r == 0, "%s loescht nichts" % (wer or "Ohne Konto"), (r, f))
+        db.execute("insert into public.verein_namen (alt, neu) values ('Alt', 'Neu')")
+        db.execute("insert into public.namen_geprueft (art, name) values ('liga', 'Neu')")
+        for wer, n in (("Betreiber", 1), ("Leitung", 0), ("Mitglied", 0), ("Wartend", 0), (None, 0)):
+            for t in ("verein_namen", "namen_geprueft"):
+                r, f = als(wer, "select * from public." + t)
+                pruefe((0 if f else len(r)) == n, "in Beta: %s liest %d aus %s" % (wer or "Ohne Konto", n, t), (r, f))
+        db.execute("insert into public.funktionen (schluessel, aktiv) values ('vereinnamen', true) "
+                   "on conflict (schluessel) do update set aktiv = true")
+        r, f = als("Mitglied", "select * from public.verein_namen")
+        pruefe(not f and len(r) == 1, "freigegeben: Mitglied liest Vereinsnamen", (r, f))
+        for t, w in (("verein_namen (alt, neu)", "('X', 'Y')"), ("namen_geprueft (art, name)", "('liga', 'X')")):
+            r, f = als("Mitglied", "insert into public.%s values %s" % (t, w))
+            pruefe(bool(f), "Mitglied schreibt nicht in " + t, (r, f))
+            r, f = als("Betreiber", "insert into public.%s values %s" % (t, w))
+            pruefe(r == 1, "Betreiber schreibt in " + t, (r, f))
+        db.execute("delete from public.funktionen where schluessel = 'vereinnamen'")
+
+        print("\nBeta, Spielbericht, alte Geraete (v90)")
+        # Solange "spielbericht" nicht freigegeben ist, liest nur der Betreiber
+        for wer, n in (("Betreiber", 1), ("Leitung", 0), ("Mitglied", 0), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select id from public.spiel_berichte")
+            pruefe((0 if f else len(r)) == n, "in Beta: %s liest %d Berichte" % (wer or "Ohne Konto", n), (r, f))
+        db.execute("insert into public.funktionen (schluessel, aktiv) values ('spielbericht', true) "
+                   "on conflict (schluessel) do update set aktiv = true")
+        for wer, n in (("Betreiber", 1), ("Leitung", 1), ("Mitglied", 1), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select id from public.spiel_berichte")
+            pruefe((0 if f else len(r)) == n, "freigegeben: %s liest %d Berichte" % (wer or "Ohne Konto", n), (r, f))
+        for wer, n in (("Betreiber", 2), ("Leitung", 2), ("Mitglied", 2), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select team from public.liga_tabellen")
+            pruefe((0 if f else len(r)) == n, "freigegeben: %s liest %d Tabellenzeilen (v91)" % (wer or "Ohne Konto", n), (r, f))
+        db.execute("delete from public.funktionen where schluessel = 'spielbericht'")
+        for wer, n in (("Betreiber", 2), ("Leitung", 0), ("Mitglied", 0), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select saison from public.saison_zahlen")
+            pruefe((0 if f else len(r)) == n, "in Beta: %s liest %d Saisonzahlen (v92)" % (wer or "Ohne Konto", n), (r, f))
+        r, f = als("Betreiber", "select spiele, tore, berichte, strafen, minuten, lang from public.saison_zahlen where liga = 'Senioren RLW'")
+        pruefe(r == [(1, 5, 1, 3, 12, 1)], "Saisonzahlen richtig gerechnet, zweimal rechnen zaehlt nicht doppelt", (r, f))
+        r, f = als("Betreiber", "select saison, strafen from public.saison_zahlen where liga = 'Alt'")
+        pruefe(r == [("2019/20", 0)], "fehlende alte Saison wird ergaenzt und bleibt stehen", (r, f))
+        r, f = als("Betreiber", "select public.saison_zahlen_rechnen()")
+        pruefe(bool(f), "rechnen darf nur der Workflow", (r, f))
+        r, f = als("Betreiber", "select public.saison_von('2027-06-30T21:59:00Z'), public.saison_von('2027-06-30T22:01:00Z'), public.saison_von('2099-12-01T00:00:00Z')")
+        pruefe(r == [("2026/27", "2027/28", "2099/00")], "Saisonwechsel am 1. Juli deutscher Zeit", (r, f))
+        for wer, n in (("Betreiber", 2), ("Leitung", 0), ("Mitglied", 0), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select team from public.liga_tabellen")
+            pruefe((0 if f else len(r)) == n, "in Beta: %s liest %d Tabellenzeilen (v91)" % (wer or "Ohne Konto", n), (r, f))
+        r, f = als("Mitglied", "insert into public.liga_tabellen (liga, team, platz) values ('L', 'T', 1)")
+        pruefe(bool(f), "Tabellen schreibt nur der Workflow (v91)", (r, f))
+        r, f = als("Mitglied", "insert into public.spiel_berichte (id, beginn) values ('x', now())")
+        pruefe(bool(f), "Berichte schreibt nur der Workflow", (r, f))
+        r, f = als("Mitglied", "select public.funktion_an('spielbericht')")
+        pruefe(r == [(False,)], "funktion_an: ohne Zeile aus", (r, f))
+        r, f = als(None, "select public.funktion_an('spielbericht')")
+        pruefe(bool(f), "funktion_an: ohne Konto nicht aufrufbar", (r, f))
+        r, f = als("Mitglied", "select gilt_bis from public.hallen_notizen")
+        pruefe(not f and len(r) == 1, "Hallenhinweis traegt gilt_bis", (r, f))
+        r, f = als("Betreiber", "insert into public.push_neuladen (mindest) values ('1.20')")
+        pruefe(r == 1, "Betreiber merkt alte Geraete vor", (r, f))
+        for wer in ("Leitung", "Mitglied", None):
+            r, f = als(wer, "insert into public.push_neuladen (mindest) values ('1.20')")
+            pruefe(bool(f) or r == 0, "%s darf es nicht" % (wer or "Ohne Konto"), (r, f))
+        r, f = als("Betreiber", "insert into public.push_neuladen (mindest, von) values ('1.20', %s)", (KONTEN["Mitglied"][0],))
+        pruefe(bool(f) or r == 0, "nicht im Namen eines anderen", (r, f))
+        r, f = als("Mitglied", "select * from public.push_neuladen")
+        pruefe(bool(f) or r == [], "Mitglied liest keine Auftraege", (r, f))
+
+        print("\nStatistik anderer (v87)")
+        for wer, n in (("Betreiber", 2), ("Leitung", 2), ("Archivar", 0), ("Selbsternannt", 0), ("Wartleitung", 0),
+                       ("Mitglied", 1), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select slug from public.statistik_person")
+            pruefe((0 if f else len(r)) == n, "%s liest %d von 2" % (wer or "Ohne Konto", n), (r, f))
+        r, f = als("Mitglied", "select slug from public.statistik_person")
+        pruefe(r == [("mitglied",)], "und zwar die eigene", (r, f))
+
+        melden = "insert into public.portal_meldungen (user_id, spiel, slug, status) values (%s, 's2', %s, 'kann')"
+        for an, deb in ((False, False), (False, True), (True, False), (True, True)):
+            db.execute("update public.funktionen set aktiv = %s where schluessel = 'portal'", (an,))
+            db.execute("update public.funktionen set aktiv = %s where schluessel = 'portal_deb'", (deb,))
+            print("\nPortal %s, DEB-Spiele %s" % tuple("an" if x else "aus" for x in (an, deb)))
+            # Spiele, Laeufe, Aenderungen: je eins mehr, wer auch den DEB sieht
+            sp_, lf, ae = ((3, 2, 2) if deb else (2, 1, 1)) if an else (0, 0, 0)
+            # Die Auswahl je Liga sieht nur der Obmann, auch nicht jeder seine
+            # eigene Zeile (v86)
+            ja = 1 if an else 0
+            soll = {"Betreiber": [3, 2, 1, 1, 2, 1, 2], "Obmann": [sp_, lf, ja, ja, ae, ja, 2 * ja],
+                    "Mitglied": [sp_, lf, 0, 0, ae, 0, 0],
+                    # Eigene Antworten bleiben lesbar, sonst liessen sie sich nicht zuruecknehmen
+                    "Kollege": [sp_, lf, 1, 1, ae, 0, 0],
+                    "Wartend": [0] * 7, None: [0] * 7}
+            for wer, zahlen in soll.items():
+                pruefe(sieht(wer) == zahlen, "%s sieht %s" % (wer or "Ohne Konto", zahlen), sieht(wer))
+            uid = KONTEN["Mitglied"][0]
+            r, f = als("Mitglied", melden, (uid, "mitglied"))
+            pruefe((r == 1) if an else bool(f), "ein Mitglied meldet sich " + ("frei" if an else "nicht"), (r, f))
+            r, f = als("Betreiber", melden, (KONTEN["Betreiber"][0], "betreiber"))
+            pruefe(r == 1, "der Betreiber probiert es aus", (r, f))
+            r, f = als("Mitglied", melden.replace("'s2'", "'d1'"), (uid, "mitglied"))
+            pruefe((r == 1) if an and deb else bool(f), "fuer ein DEB-Spiel " + ("auch" if an and deb else "nicht"), (r, f))
+            r, f = als("Betreiber", melden.replace("'s2'", "'d1'"), (KONTEN["Betreiber"][0], "betreiber"))
+            pruefe(r == 1, "der Betreiber auch dort", (r, f))
+            r, f = als("Wartend", melden, (KONTEN["Wartend"][0], "wartend"))
+            pruefe(bool(f), "ein nicht freigeschaltetes Konto kann nichts melden", r)
+            r, f = als("Mitglied", melden, (kollege, "kollege"))
+            pruefe(bool(f), "niemand meldet einen anderen", r)
+            r, f = als("Mitglied", melden, (uid, "kollege"))
+            pruefe(bool(f), "niemand meldet sich unter fremdem Namen", r)
+            r, f = als("Kollege", "delete from public.portal_meldungen")
+            pruefe(r == 1, "zuruecknehmen geht immer", (r, f))
+            # v88: Tag mit Bullyzeiten
+            zeit = "insert into public.portal_tage (user_id, datum, slug, status, von, bis) values (%s, current_date + 5, %s, 'kann', %s, %s)"
+            r, f = als("Betreiber", zeit, (KONTEN["Betreiber"][0], "betreiber", "19:00", None))
+            pruefe(r == 1, "der Betreiber traegt Bullyzeiten ein", (r, f))
+            r, f = als("Mitglied", zeit, (uid, "mitglied", "10:00", "20:00"))
+            pruefe((r == 1) if an else bool(f), "ein Mitglied " + ("auch" if an else "nicht"), (r, f))
+            r, f = als("Betreiber", zeit, (KONTEN["Betreiber"][0], "betreiber", "20:00", "10:00"))
+            pruefe(f == "CheckViolation", "das Ende liegt nicht vor dem Anfang", (r, f))
+            for sql in ("delete from public.portal_meldungen", "update public.portal_tage set status = 'nicht'"):
+                r, f = als("Mitglied", sql)
+                pruefe(r == 0, "fremde Antworten bleiben stehen", (r, f))
+            for wer in ("Mitglied", "Obmann", "Betreiber"):
+                r, f = als(wer, "insert into public.portal_spiele (id, liste, liga, heim) values ('x', '/', 'U9', 'X')")
+                pruefe(bool(f), "%s schreibt nicht in den Spielplan" % wer, r)
+                r, f = als(wer, "insert into public.portal_aenderungen (spiel, art, am, quelle) values ('s2', 'neu', now(), 'ehv')")
+                pruefe(bool(f), "%s erfindet keine Aenderung" % wer, r)
+            for wer, darf in (("Betreiber", True), ("Obmann", an), ("Mitglied", False), ("Kollege", False), ("Wartend", False), (None, False)):
+                wie = "%s waehlt%s aus" % (wer or "Ohne Konto", "" if darf else " nicht")
+                r, f = als(wer, "insert into public.portal_liga_sr (liga, slug) values ('U15 RLB', 'mitglied') on conflict (liga, slug) do update set slug = excluded.slug")
+                pruefe((r == 1) if darf else bool(f), wie, (r, f))
+                r, f = als(wer, "insert into public.portal_ligen (liga, begrenzt) values ('U9 LL', true)")
+                pruefe((r == 1) if darf else bool(f), wie + " (neue Liga)", (r, f))
+                r, f = als(wer, "update public.portal_ligen set begrenzt = false")
+                pruefe(r == (1 if darf else 0 if wer else None), wie + " (oeffnen)", (r, f))
+                r, f = als(wer, "delete from public.portal_liga_sr")
+                pruefe(r == (2 if darf else 0 if wer else None), wie + " (streichen)", (r, f))
+            for schalter in ("portal", "portal_deb"):
+                r, f = als("Obmann", "update public.funktionen set aktiv = not aktiv where schluessel = '%s'" % schalter)
+                pruefe(r == 0, "%s schaltet nur der Betreiber" % schalter, (r, f))
+            r, f = als("Obmann", "update public.funktionen set aktiv = aktiv where schluessel = 'tausch'")
+            pruefe(r == 1, "andere Funktionen schaltet auch, wer das Recht hat", (r, f))
+            r, f = als("Betreiber", "update public.funktionen set aktiv = aktiv where schluessel = 'portal'")
+            pruefe(r == 1, "der Betreiber schaltet es", (r, f))
+
+    print("\n%s" % ("%d Pruefung(en) fehlgeschlagen." % len(FEHLER) if FEHLER else "Alle Zugriffsregeln greifen."))
+    return 1 if FEHLER else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

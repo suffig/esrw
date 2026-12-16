@@ -1,0 +1,99 @@
+name: Spielplan holen
+
+# Alle Spiele von ehv-nrw.de und deb-online.live fuer das Portal in der App
+# (Fassung 359, DEB und Aenderungen seit 360). Viermal am Tag von allein,
+# sonst mit "Run workflow". Beide Seiten werden geoeffnet wie von einem
+# Besucher, mit Pausen; oefter als viermal muss das niemand aushalten.
+# Anhalten: auf dieser Seite oben rechts "..." -> Disable workflow.
+#
+# Solange schema.sql (v84) nicht eingespielt ist, tut der Zeitplan nichts.
+# Kommt von einer Quelle gar nichts an, wird nur ihr Lauf rot und GitHub
+# schickt eine E-Mail; die Spiele vom letzten Mal bleiben stehen.
+on:
+  schedule:
+    - cron: "23 4,9,14,19 * * *"     # UTC: frueh, mittags, nachmittags, abends
+    # GitHub laesst davon viele aus. Verlaesslich kommt er seit 1.45 ueber
+    # spielplan_anstossen.py im Viertelstundenlauf (einteilungen.yml); dort
+    # stehen dieselben Termine. Der Zeitplan bleibt, falls der ausfaellt.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spielplan
+  cancel-in-progress: false
+
+jobs:
+  holen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        quelle: [ehv, deb]
+    name: ${{ matrix.quelle }}
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Sind die Tabellen da?
+        id: portal
+        run: python spielplan_portal.py --pruefen "${{ github.event_name }}"
+
+      - uses: actions/setup-node@v5
+        if: steps.portal.outputs.laufen == 'ja'
+        with:
+          node-version: "20"
+
+      - name: Browser einrichten
+        if: steps.portal.outputs.laufen == 'ja'
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.47.2
+          npx playwright install --with-deps chromium
+
+      # Ohne die Supabase-Schluessel: hier laeuft fremder Seitencode
+      - name: Spielplan lesen
+        if: steps.portal.outputs.laufen == 'ja'
+        env:
+          SUPABASE_URL: ""
+          SUPABASE_SERVICE_KEY: ""
+        run: node spielplan_holen.mjs portal_roh.json ${{ matrix.quelle }}
+
+      - name: Speichern
+        if: steps.portal.outputs.laufen == 'ja'
+        run: python spielplan_portal.py portal_roh.json
+
+      # Version 1.20: Endstand und Spielbericht der eigenen Spiele (nur EHV).
+      # Ohne Tabelle spiel_berichte (schema.sql v90) tut das nichts.
+      - name: Gibt es spiel_berichte?
+        id: berichte
+        if: steps.portal.outputs.laufen == 'ja' && matrix.quelle == 'ehv'
+        run: python spielbericht.py --pruefen
+
+      - name: Ergebnisse zuordnen
+        if: steps.berichte.outputs.berichte == 'ja'
+        run: python spielbericht.py --ergebnisse portal_roh.json berichte_wunsch.json
+
+      - name: Spielberichte lesen
+        if: steps.berichte.outputs.berichte == 'ja'
+        env:
+          SUPABASE_URL: ""
+          SUPABASE_SERVICE_KEY: ""
+        run: node spielbericht_holen.mjs berichte_wunsch.json berichte_roh.json
+
+      - name: Spielberichte speichern
+        if: steps.berichte.outputs.berichte == 'ja'
+        run: python spielbericht.py --speichern berichte_roh.json
+
+      # Version 1.50: Summen je Saison, auch wenn diesmal kein Bericht kam
+      - name: Saisonzahlen rechnen
+        if: always() && steps.berichte.outputs.berichte == 'ja'
+        run: python spielbericht.py --zahlen

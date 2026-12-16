@@ -1,0 +1,276 @@
+name: Einteilungen aktualisieren
+
+on:
+  schedule:
+    # Stuendlich, rund um die Uhr. GitHub rechnet in UTC.
+    #
+    # Erwarte nicht, dass daraus 24 Laeufe am Tag werden. Gemessen an diesem
+    # Repository legt GitHub fuer die meisten Slots gar keinen Lauf an: von
+    # 36 vorgesehenen Slots kamen an einem Tag drei, im Abstand von zwei bis
+    # drei Stunden. Die Laeufe, die kommen, starten sofort - es ist also kein
+    # Rueckstau, sondern ein stilles Auslassen. Bei kostenlosen oeffentlichen
+    # Repositories ist das normal.
+    #
+    # Der Zeitplan ist deshalb bewusst anspruchslos formuliert und deckt auch
+    # die Nacht ab, damit morgens etwas Frisches dasteht. Wer eine verlaessliche
+    # Taktung braucht, stoesst den Workflow von aussen an (siehe README).
+    - cron: "17 * * * *"
+  workflow_dispatch:      # Knopf zum manuellen Ausloesen
+    inputs:
+      fehler_testen:
+        description: "Absichtlich scheitern, um die Fehler-Benachrichtigung zu pruefen"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "esrw_ical.py"
+      - "venues.json"
+      - "config.json"
+      - "tests/**"
+
+permissions:
+  contents: read
+  issues: write          # fuer die Meldung bei neuer Einteilung
+
+concurrency:
+  group: einteilungen
+  cancel-in-progress: false
+
+jobs:
+  # Version 1.45: holt ausgelassene Termine von "Spielplan holen" nach. Ein
+  # eigener Job, damit nur er Workflows starten darf.
+  spielplan:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 spielplan_anstossen.py
+
+  # Hat sich ein Uebergangskalender geaendert, muss die Seite neu hinaus.
+  seite:
+    needs: aktualisieren
+    if: needs.aktualisieren.outputs.feeds == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run seite.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  aktualisieren:
+    runs-on: ubuntu-latest
+    outputs:
+      feeds: ${{ steps.ablegen.outputs.feeds }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # Nur zum Ausprobieren der Alarmkette: ueber "Run workflow" mit gesetztem
+      # Haken laeuft dieser Schritt auf einen Fehler, alle folgenden Schritte
+      # werden uebersprungen und die Benachrichtigung geht raus. Es wird dabei
+      # nichts veroeffentlicht, die bestehenden Feeds bleiben unberuehrt.
+      - name: Testfehler ausloesen
+        if: github.event_name == 'workflow_dispatch' && inputs.fehler_testen
+        run: |
+          echo "Absichtlich ausgeloester Testfehler - kein echtes Problem."
+          exit 1
+
+      # Laeuft ohne Netz gegen die eingefrorene Beispielseite. Schlaegt an,
+      # wenn eine Aenderung am Skript das Auslesen kaputt gemacht hat.
+      # Fuer den Tresor: die Daten in docs/ werden verschluesselt abgelegt.
+      - name: Pakete
+        run: pip install --quiet cryptography
+
+      - name: Regressionstest
+        run: python tests/test_esrw.py
+
+      # Die Daten liegen im geschuetzten Speicher (ablage.py), nie hier. Fehlt
+      # dort etwas, endet der Lauf hier, statt alles als neu zu melden.
+      - name: Daten holen
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python ablage.py holen
+
+      - name: Feed bauen
+        env:
+          # Optional: Repository -> Settings -> Secrets -> Actions -> NTFY_TOPIC
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          # Korrekturen, manuelle Spiele, Hallen vom Betreiber (Supabase)
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          # Schluessel fuer die verschluesselten Daten (python tresor.py --neu).
+          # Fehlt er, wird wie frueher Klartext geschrieben - dann liegt alles offen.
+          DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
+          # Zweiter Schluessel nur fuer das Archiv aller Kollegen (Fassung
+          # 322, schema.sql v64). Fehlt er, liegt das Archiv wie bisher mit
+          # dem DATEN_SCHLUESSEL - es geht nichts kaputt.
+          ARCHIV_SCHLUESSEL: ${{ secrets.ARCHIV_SCHLUESSEL }}
+        run: python esrw_ical.py
+
+      # Vor dem Push: ginge das Gedaechtnis danach verloren, kaeme jede
+      # Nachricht beim naechsten Lauf noch einmal. Deshalb endet der Lauf
+      # hier, wenn das Ablegen scheitert.
+      - name: Daten ablegen
+        id: ablegen
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python ablage.py ablegen
+
+      # Push-Nachrichten an alle Mitglieder, die Push in der App eingeschaltet
+      # haben: Aenderungen, Spieltag-Erinnerung, Abfahrt. Laeuft in jedem
+      # Lauf, weil die Erinnerungen von der Uhrzeit abhaengen. Braucht vier
+      # Secrets; fehlen sie, meldet das Skript das nur. Ein Fehler hier darf
+      # die Feeds nicht aufhalten (continue-on-error).
+      - name: Push senden
+        id: push
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          VAPID_KONTAKT: ${{ secrets.VAPID_KONTAKT }}
+          DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
+        run: |
+          if [ -z "$VAPID_PRIVATE" ]; then echo "Push nicht eingerichtet."; exit 0; fi
+          pip install --quiet pywebpush
+          python push_senden.py
+
+      # Der Free Plan von Supabase sichert nichts. Einmal am Tag zieht das
+      # Skript daher alle Tabellen und legt sie verschluesselt in
+      # sicherungen/ ab (Details in sicherung.py). Ein Fehler hier darf die
+      # Feeds nicht aufhalten.
+      - name: Datenbank sichern
+        id: sicherung
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
+          SICHERUNG_SCHLUESSEL: ${{ secrets.SICHERUNG_SCHLUESSEL }}
+        run: |
+          python ablage.py sicherungen-holen
+          if grep -q "noetig=nein" "$GITHUB_OUTPUT"; then exit 0; fi
+          python sicherung.py
+          OFFEN=""
+          if grep -qs "unvollstaendig" sicherung_alarm.txt; then OFFEN="--unvollstaendig"; fi
+          python ablage.py sicherungen-ablegen $OFFEN
+          if [ -z "$OFFEN" ]; then echo "neu=ja" >> "$GITHUB_OUTPUT"; fi
+
+      # Ein Ausfall der Sicherung faellt sonst erst auf, wenn man sie
+      # braucht. Dasselbe Verfahren wie bei neuen Einteilungen: GitHub
+      # schickt fuer ein neues Issue von sich aus eine E-Mail.
+      - name: Bei haengender Sicherung ein Issue anlegen
+        if: hashFiles('sicherung_alarm.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITEL=$(head -n 1 sicherung_alarm.txt)
+          tail -n +2 sicherung_alarm.txt > srumpf.txt
+          # Nicht jede Stunde dasselbe Issue - nur, wenn keines offen ist
+          OFFEN=$(gh issue list --label sicherung --state open --limit 1 --json number --jq 'length')
+          if [ "$OFFEN" = "0" ]; then
+            gh issue create --title "$TITEL" --body-file srumpf.txt --label sicherung \
+              || gh issue create --title "$TITEL" --body-file srumpf.txt
+          else
+            echo "Issue ist schon offen."
+          fi
+
+      # Seit Fassung 363 liegen die abonnierten Kalender bei Supabase. Bleibt
+      # die Ablage haengen, stehen dort alte Zeiten, und niemand merkt es.
+      - name: Bei haengenden Kalendern ein Issue anlegen
+        if: hashFiles('kalender_alarm.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITEL=$(head -n 1 kalender_alarm.txt)
+          tail -n +2 kalender_alarm.txt > krumpf.txt
+          gh label create kalender --color d93f0b --description "Kalender-Ablage haengt" 2>/dev/null || true
+          OFFEN=$(gh issue list --label kalender --state open --limit 1 --json number --jq 'length')
+          if [ "$OFFEN" = "0" ]; then
+            gh issue create --title "$TITEL" --body-file krumpf.txt --label kalender \
+              || gh issue create --title "$TITEL" --body-file krumpf.txt
+          else
+            echo "Issue ist schon offen."
+          fi
+
+      # Eine Sicherung, die nur bei Supabase laege, waere mit Supabase
+      # zusammen weg. Deshalb jede neue auch hier, verschluesselt mit
+      # SICHERUNG_SCHLUESSEL, nach 90 Tagen verschwindet sie von selbst.
+      - name: Sicherung ein zweites Mal aufheben
+        if: steps.sicherung.outputs.neu == 'ja'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sicherung
+          path: sicherungen/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+
+      # continue-on-error haelt die Feeds am Leben, macht den Fehler aber
+      # auch unsichtbar: der Lauf bleibt gruen, und "Bei Fehler
+      # benachrichtigen" unten greift nur auf if: failure(). Ein Absturz in
+      # push_senden.py blieb so monatelang unentdeckt - die Erinnerungen
+      # einer Stunde sind dann weg, denn aenderungen.json wird neu gebaut.
+      - name: Bei stillem Fehler in Push oder Sicherung benachrichtigen
+        if: steps.push.outcome == 'failure' || steps.sicherung.outcome == 'failure'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PUSH: ${{ steps.push.outcome }}
+          SICHERUNG: ${{ steps.sicherung.outcome }}
+        run: |
+          WAS=""
+          [ "$PUSH" = "failure" ] && WAS="Push"
+          [ "$SICHERUNG" = "failure" ] && WAS="${WAS:+$WAS und }Sicherung"
+          echo "Stiller Fehler in: $WAS"
+          if [ -z "$NTFY_TOPIC" ]; then
+            echo "Kein NTFY_TOPIC hinterlegt - keine Benachrichtigung moeglich."
+            exit 0
+          fi
+          curl -sS --fail-with-body \
+            -H "Title: Einteilungen: $WAS fehlgeschlagen" \
+            -H "Priority: high" \
+            -H "Tags: warning" \
+            -d "Die Feeds stehen, aber $WAS ist durchgefallen. Details: $LAUF" \
+            "https://ntfy.sh/$NTFY_TOPIC"
+
+      # Ohne diesen Schritt wuerde ein Ausfall unbemerkt bleiben: die Feeds
+      # frieren dann einfach ein, ohne dass jemand etwas merkt.
+      - name: Bei Fehler benachrichtigen
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TESTLAUF: ${{ inputs.fehler_testen }}
+        run: |
+          if [ -z "$NTFY_TOPIC" ]; then
+            echo "Kein NTFY_TOPIC hinterlegt - keine Benachrichtigung moeglich."
+            exit 0
+          fi
+          if [ "$TESTLAUF" = "true" ]; then
+            TITEL="Einteilungen: Test der Fehlermeldung"
+            TEXT="Das war ein absichtlicher Testfehler. Wenn du das liest, funktioniert die Alarmkette. Lauf: $LAUF"
+          else
+            TITEL="Einteilungen: Automatik steht"
+            TEXT="Der Lauf ist fehlgeschlagen, die Kalender werden nicht mehr aktualisiert. Details: $LAUF"
+          fi
+          curl -sS --fail-with-body \
+            -H "Title: $TITEL" \
+            -H "Priority: high" \
+            -H "Tags: warning" \
+            -d "$TEXT" \
+            "https://ntfy.sh/$NTFY_TOPIC"

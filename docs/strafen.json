@@ -1,0 +1,283 @@
+{
+ "_hinweis": "Strafen, wie sie der ESRW in der eigenen Tabelle führt. Im Zweifel gilt das Regelbuch.",
+ "stand": "Strafentabelle ESRW",
+ "spalten": [
+  {
+   "code": "2",
+   "name": "Kleine Strafe"
+  },
+  {
+   "code": "2+2",
+   "name": "Doppelte Kleine Strafe"
+  },
+  {
+   "code": "5",
+   "name": "Große Strafe"
+  },
+  {
+   "code": "SPD",
+   "name": "Spieldauer-Disziplinarstrafe"
+  },
+  {
+   "code": "5+SPD",
+   "name": "Große Strafe + Spieldauer"
+  },
+  {
+   "code": "MS",
+   "name": "Matchstrafe"
+  }
+ ],
+ "strafen": [
+  {
+   "name": "Kleine Bankstrafe",
+   "codes": [
+    "2"
+   ],
+   "info": "keiner vom Eis"
+  },
+  {
+   "name": "Bandencheck",
+   "codes": [
+    "2",
+    "5",
+    "SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Unerlaubter Körperangriff",
+   "codes": [
+    "2",
+    "5",
+    "SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Check von Hinten",
+   "codes": [
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Check gegen das Knie",
+   "codes": [
+    "2",
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Ellbogencheck",
+   "codes": [
+    "2",
+    "5",
+    "SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Kopfstoß",
+   "codes": [
+    "2+2",
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Check gegen den Kopf",
+   "codes": [
+    "2",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Treten",
+   "codes": [
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Check mit dem Knie",
+   "codes": [
+    "2",
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Übertriebene Härte",
+   "codes": [
+    "2",
+    "MS"
+   ],
+   "info": "MS: TW mit Stockhand"
+  },
+  {
+   "name": "Slew-Footing",
+   "codes": [
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Halten (des Stockes)",
+   "codes": [
+    "2"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Haken",
+   "codes": [
+    "2",
+    "5",
+    "SPD"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Behinderung",
+   "codes": [
+    "2",
+    "5",
+    "SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Beinstellen",
+   "codes": [
+    "2",
+    "5",
+    "SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Stockendenstoß",
+   "codes": [
+    "2+2",
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Cross-Check",
+   "codes": [
+    "2",
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Hoher Stock",
+   "codes": [
+    "2",
+    "2+2",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Stockschlag",
+   "codes": [
+    "2",
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Stockstich",
+   "codes": [
+    "2+2",
+    "5+SPD",
+    "MS"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Spielverzögerung",
+   "codes": [
+    "2"
+   ],
+   "info": "TW = einer vom Eis, beim Wechsel · VT = kein Wechsel"
+  },
+  {
+   "name": "Schwalbe / Diving",
+   "codes": [
+    "2"
+   ],
+   "info": ""
+  },
+  {
+   "name": "Zu viele Spieler",
+   "codes": [
+    "2"
+   ],
+   "info": ""
+  }
+ ],
+ "faustkampf": {
+  "name": "Fighting / Kämpfen",
+  "rollen": [
+   {
+    "was": "Initiator",
+    "strafe": "2+5 oder 2+5+SPD"
+   },
+   {
+    "was": "Aggressor",
+    "strafe": "2+5+SPD"
+   },
+   {
+    "was": "Initiator + Aggressor",
+    "strafe": "2+2+5+SPD"
+   },
+   {
+    "was": "Defender",
+    "strafe": "5"
+   },
+   {
+    "was": "Third Player in",
+    "strafe": "SPD"
+   },
+   {
+    "was": "Außerhalb des Spiels",
+    "strafe": "5+SPD"
+   },
+   {
+    "was": "Teampersonal",
+    "strafe": "SPD"
+   }
+  ],
+  "zusatz": [
+   {
+    "was": "Helme aktiv abnehmen",
+    "strafe": "2"
+   },
+   {
+    "was": "Trikot ausziehen",
+    "strafe": "2"
+   },
+   {
+    "was": "Sucker Punch",
+    "strafe": "MS"
+   }
+  ]
+ }
+}

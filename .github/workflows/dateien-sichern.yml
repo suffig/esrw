@@ -1,0 +1,68 @@
+name: Dateien sichern
+
+# Einmal die Woche Belege, Scans und Fotos aus Supabase holen und
+# verschluesselt als Artefakt ablegen (dateien_sichern.py, Version 1.55).
+# Ein Artefakt und kein Commit: es verschwindet nach 90 Tagen wieder, und
+# damit auch, was jemand geloescht hat. Das Repository vergaesse es nie.
+#
+# GitHub laesst geplante Laeufe aus; verlaesslich kommt er ueber
+# spielplan_anstossen.py, dort steht derselbe Termin.
+on:
+  schedule:
+    - cron: "11 5 * * 0"     # sonntags frueh, UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dateien-sichern
+  cancel-in-progress: false
+
+jobs:
+  sichern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Pakete
+        run: pip install --quiet cryptography
+
+      - name: Dateien holen und verschluesseln
+        env:
+          DATEN_SCHLUESSEL: ${{ secrets.DATEN_SCHLUESSEL }}
+          SICHERUNG_SCHLUESSEL: ${{ secrets.SICHERUNG_SCHLUESSEL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python dateien_sichern.py dateien
+
+      - name: Ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: dateien
+          path: dateien/*.bin
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Bei Fehler ein Issue anlegen
+        if: always() && hashFiles('sicherung_alarm.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITEL=$(head -n 1 sicherung_alarm.txt)
+          tail -n +2 sicherung_alarm.txt > rumpf.txt
+          NR=$(gh issue list --state open --limit 100 --json number,title \
+            --jq '[.[] | select(.title | startswith("Dateien"))][0].number // empty')
+          if [ -z "$NR" ]; then
+            gh issue create --title "$TITEL" --body-file rumpf.txt --label sicherung \
+              || gh issue create --title "$TITEL" --body-file rumpf.txt
+          else
+            gh issue comment "$NR" --body-file rumpf.txt
+          fi

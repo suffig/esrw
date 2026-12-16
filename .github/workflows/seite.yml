@@ -1,0 +1,56 @@
+name: Seite ausliefern
+
+# docs/ ausliefern, dazu bis Maerz 2027 die Uebergangskalender fuer alte Abos
+# (docs/feeds/). Die liegen nicht im Repository, sondern im geschuetzten
+# Speicher (ablage.py) und kommen erst hier dazu. Fehlen sie, wird nicht
+# ausgeliefert: sonst fielen alte Abos still aus.
+#
+# Einstellung dazu: Settings -> Pages -> Source "GitHub Actions".
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".github/workflows/seite.yml"
+  workflow_dispatch:      # stoesst einteilungen.yml an, wenn sich ein Kalender aendert
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: seite
+  cancel-in-progress: false
+
+jobs:
+  ausliefern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet cryptography
+
+      - name: Uebergangskalender dazulegen
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python ablage.py feeds-holen
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+          retention-days: 1
+
+      - id: seite
+        uses: actions/deploy-pages@v4

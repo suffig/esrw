@@ -1,0 +1,521 @@
+{
+  "_hinweis": "Hallen-Adressen aus dem offiziellen Hallenverzeichnis des Eishockeyverbands NRW (https://ehv-nrw.de/club/rinklist/), abgerufen am 09.09.2026. Neue Vereine einfach unter 'vereine' ergaenzen. Schluessel werden vor dem Vergleich normalisiert (klein, ohne Umlaute/Satzzeichen) - Schreibweise ist also egal.",
+  "hallen": {
+    "arena-aachen": {
+      "name": "100'5 Arena Aachen",
+      "adresse": "Hubert-Wienen-Straße 8, 52070 Aachen",
+      "koordinaten": [
+        50.79546,
+        6.100933
+      ]
+    },
+    "colonel-knight-stadion": {
+      "name": "Colonel-Knight-Stadion",
+      "adresse": "Nördlicher Park 18, 61231 Bad Nauheim",
+      "quelle": "Stadt Bad Nauheim und EC Bad Nauheim (ec-bn.de). Der EHV nennt Hausnummer 25 - dieselbe Strasse, fuer die Strecke ohne Belang.",
+      "koordinaten": [
+        50.372547,
+        8.738446
+      ]
+    },
+    "der-eisschuppen": {
+      "name": "Der Eisschuppen Lippstadt",
+      "adresse": "Grasweg 5, 59557 Lippstadt",
+      "koordinaten": [
+        51.656859,
+        8.354724
+      ]
+    },
+    "eisbahn-paderborn": {
+      "name": "Eisbahn Paderborn",
+      "adresse": "Pamplonastraße 15, 33106 Paderborn",
+      "koordinaten": [
+        51.685351,
+        8.719409
+      ]
+    },
+    "eisbahn-stellingen": {
+      "name": "Eisbahn Stellingen",
+      "adresse": "Hagenbeckstraße 124, 22527 Hamburg",
+      "quelle": "eisbahn-stellingen.de (Anfahrt)",
+      "koordinaten": [
+        53.590358,
+        9.943534
+      ]
+    },
+    "eishalle-brehmstrasse": {
+      "name": "Eishalle Brehmstraße",
+      "adresse": "Brehmstraße 27a, 40239 Düsseldorf",
+      "koordinaten": [
+        51.242557,
+        6.802144
+      ]
+    },
+    "eishalle-dinslaken": {
+      "name": "Eissporthalle Dinslaken",
+      "adresse": "Am Stadtbad 1, 46537 Dinslaken",
+      "koordinaten": [
+        51.574578,
+        6.735361
+      ]
+    },
+    "eishalle-im-kleinen-felde": {
+      "name": "Eishalle Im Kleinen Felde",
+      "adresse": "Im Kleinen Felde, 32051 Herford",
+      "koordinaten": [
+        52.114893,
+        8.652028
+      ]
+    },
+    "eisland-farmsen": {
+      "name": "Eisland Farmsen",
+      "adresse": "Berner Heerweg 152, 22159 Hamburg",
+      "quelle": "hamburg-tourism.de; Baederland",
+      "koordinaten": [
+        53.604416,
+        10.120432
+      ]
+    },
+    "eislaufcenter-wesel": {
+      "name": "Eislaufcenter Wesel",
+      "adresse": "Ackerstraße 149, 46483 Wesel",
+      "koordinaten": [
+        51.681561,
+        6.602407
+      ]
+    },
+    "eissport-arena-lauterbach": {
+      "name": "Eissport-Arena Lauterbach",
+      "adresse": "Am Sportfeld 7a, 36341 Lauterbach",
+      "quelle": "eishalle-lauterbach.de (Kontaktseite der Halle)",
+      "koordinaten": [
+        50.628205,
+        9.39322
+      ]
+    },
+    "eissporthalle-benrath": {
+      "name": "Eissporthalle Düsseldorf-Benrath",
+      "adresse": "Kappeler Str. 107, 40597 Düsseldorf",
+      "koordinaten": [
+        51.168801,
+        6.858999
+      ]
+    },
+    "eissporthalle-bergisch-gladbach": {
+      "name": "Eissporthalle Bergisch Gladbach",
+      "adresse": "Saaler Mühle 100, 51429 Bergisch Gladbach",
+      "koordinaten": [
+        50.967548,
+        7.135355
+      ]
+    },
+    "eissporthalle-bergkamen": {
+      "name": "Eissporthalle Bergkamen",
+      "adresse": "Häupenweg 29, 59192 Bergkamen",
+      "koordinaten": [
+        51.602578,
+        7.626858
+      ]
+    },
+    "eissporthalle-darmstadt": {
+      "name": "Eissporthalle Darmstadt",
+      "adresse": "Alsfelder Straße 45, 64289 Darmstadt",
+      "quelle": "frizzmag.de; eurohockey.com",
+      "koordinaten": [
+        49.890111,
+        8.664553
+      ]
+    },
+    "eissporthalle-diez": {
+      "name": "Eissporthalle Diez",
+      "adresse": "Am Hallenbad 4, 65582 Diez",
+      "quelle": "rlp-tourismus.com; badems-nassau.info",
+      "koordinaten": [
+        50.37572,
+        8.032397
+      ]
+    },
+    "eissporthalle-dorsten": {
+      "name": "Eissporthalle Dorsten",
+      "adresse": "Crawleystraße 10-12, 46282 Dorsten",
+      "koordinaten": [
+        51.666208,
+        6.967759
+      ]
+    },
+    "eissporthalle-duisburg": {
+      "name": "PreZero Rheinlandhalle Duisburg",
+      "adresse": "Margaretenstr. 17-19, 47055 Duisburg",
+      "koordinaten": [
+        51.405718,
+        6.780082
+      ]
+    },
+    "eissporthalle-essen-west": {
+      "name": "Eissporthalle Essen-West",
+      "adresse": "Curtiusstr. 2, 45144 Essen",
+      "koordinaten": [
+        51.454179,
+        6.976731
+      ]
+    },
+    "eissporthalle-frankfurt": {
+      "name": "Eissporthalle Frankfurt",
+      "adresse": "Am Bornheimer Hang 4, 60386 Frankfurt am Main",
+      "koordinaten": [
+        50.125485,
+        8.721619
+      ]
+    },
+    "eissporthalle-kassel": {
+      "name": "Eissporthalle Kassel",
+      "adresse": "Am Auestadion 1, 34121 Kassel",
+      "koordinaten": [
+        51.298003,
+        9.48235
+      ]
+    },
+    "eissporthalle-moers": {
+      "name": "Eissporthalle Moers",
+      "adresse": "Filderstraße 140, 47447 Moers",
+      "koordinaten": [
+        51.43973,
+        6.6198
+      ]
+    },
+    "eissporthalle-neuss": {
+      "name": "Eissporthalle Neuss",
+      "adresse": "Jakob-Koch-Straße 1, 41466 Neuss",
+      "koordinaten": [
+        51.175806,
+        6.680258
+      ]
+    },
+    "eissporthalle-ratingen": {
+      "name": "Eissporthalle Ratingen",
+      "adresse": "Am Sandbach 12, 40878 Ratingen",
+      "koordinaten": [
+        51.295808,
+        6.834624
+      ]
+    },
+    "eissporthalle-solingen": {
+      "name": "Eissporthalle Solingen",
+      "adresse": "Brühler Straße 20, 42657 Solingen",
+      "koordinaten": [
+        51.165932,
+        7.086769
+      ]
+    },
+    "eissporthalle-wiehl": {
+      "name": "Eissporthalle Wiehl",
+      "adresse": "Mühlenstraße 23, 51674 Wiehl",
+      "koordinaten": [
+        50.947034,
+        7.5553
+      ]
+    },
+    "eissportzentrum-grefrath": {
+      "name": "Eissportzentrum Grefrath",
+      "adresse": "Stadionstraße 161, 47929 Grefrath",
+      "koordinaten": [
+        51.348547,
+        6.341019
+      ]
+    },
+    "eissportzentrum-moehnesee": {
+      "name": "Eissportzentrum Möhnesee",
+      "adresse": "Teigelhof 4, 59519 Möhnesee",
+      "koordinaten": [
+        51.515208,
+        8.159069
+      ]
+    },
+    "eissportzentrum-westfalen": {
+      "name": "Eissportzentrum Westfalen",
+      "adresse": "Strobelallee 33, 44139 Dortmund",
+      "koordinaten": [
+        51.49525,
+        7.458288
+      ]
+    },
+    "eisstadion-am-pferdeturm": {
+      "name": "Eisstadion am Pferdeturm",
+      "adresse": "Am Pferdeturm 7, 30625 Hannover",
+      "quelle": "eisstadion-hannover.de",
+      "koordinaten": [
+        52.372333,
+        9.780395
+      ]
+    },
+    "emscher-lippe-halle": {
+      "name": "Emscher-Lippe-Halle Gelsenkirchen",
+      "adresse": "Adenauerallee 118, 45891 Gelsenkirchen",
+      "koordinaten": [
+        51.553483,
+        7.073102
+      ]
+    },
+    "erika-hess-eisstadion": {
+      "name": "Erika-Heß-Eisstadion",
+      "adresse": "Müllerstraße 185, 13353 Berlin",
+      "quelle": "berlin.de (Bezirksamt Mitte)",
+      "koordinaten": [
+        52.537529,
+        13.369867
+      ]
+    },
+    "gysenberghalle-herne": {
+      "name": "Gysenberghalle Herne",
+      "adresse": "Am Revierpark 22, 44627 Herne",
+      "koordinaten": [
+        51.532602,
+        7.254372
+      ]
+    },
+    "helinet-eissportarena": {
+      "name": "beta FINANZ Eissportarena Hamm",
+      "adresse": "Karl-Koßmann-Straße 1, 59071 Hamm",
+      "koordinaten": [
+        51.686934,
+        7.886138
+      ]
+    },
+    "ice-house-neuwied": {
+      "name": "Ice House Neuwied",
+      "adresse": "Andernacher Straße 111, 56564 Neuwied",
+      "quelle": "icehouse.de (Seite der Halle)",
+      "koordinaten": [
+        50.438714,
+        7.465227
+      ]
+    },
+    "ice-skating-center-mechelen": {
+      "name": "Ice Skating Center Mechelen",
+      "adresse": "Spuibeekstraat 1, 2800 Mechelen",
+      "quelle": "iscm.be (Kontaktseite)",
+      "koordinaten": [
+        51.025333,
+        4.496732
+      ]
+    },
+    "icedome-troisdorf": {
+      "name": "ICEDOME Troisdorf",
+      "adresse": "Uckendorfer Straße 135, 53844 Troisdorf",
+      "koordinaten": [
+        50.811945,
+        7.109233
+      ]
+    },
+    "koelnarena-2": {
+      "name": "Kölnarena 2",
+      "adresse": "Gummersbacher Straße 4, 50679 Köln",
+      "koordinaten": [
+        50.937979,
+        6.98935
+      ]
+    },
+    "lentpark-koeln": {
+      "name": "Lentpark Köln",
+      "adresse": "Lentstraße 30, 50668 Köln",
+      "koordinaten": [
+        50.95863,
+        6.964401
+      ]
+    },
+    "oetker-eisbahn": {
+      "name": "Oetker Eisbahn Bielefeld",
+      "adresse": "Duisburger Str. 14, 33647 Bielefeld",
+      "koordinaten": [
+        51.979731,
+        8.496038
+      ]
+    },
+    "patinoire-kockelscheuer": {
+      "name": "Patinoire Kockelscheuer",
+      "adresse": "42 route de Bettembourg, L-1899 Luxembourg",
+      "quelle": "kockelscheuer.com; Koordinaten aus Nominatim (Patinoire, 42 Route de Bettembourg, L-1899)",
+      "koordinaten": [
+        49.5684943,
+        6.1087187
+      ]
+    },
+    "patinoire-mediacite-liege": {
+      "name": "Patinoire Médiacité",
+      "adresse": "Boulevard Raymond Poincaré 7/112, 4020 Liège",
+      "quelle": "patinoire-liege.be (Kontaktseite)",
+      "koordinaten": [
+        50.632488,
+        5.579612
+      ]
+    },
+    "rheiner-eissporthalle": {
+      "name": "Rheiner Eissporthalle",
+      "adresse": "Kopernikusstraße 34, 48429 Rheine",
+      "quelle": "eissporthalle-rheine.de (Seite der Halle)",
+      "koordinaten": [
+        52.281013,
+        7.455599
+      ]
+    },
+    "rheinlandhalle-krefeld": {
+      "name": "Rheinlandhalle Krefeld",
+      "adresse": "Westparkstraße 126, 47803 Krefeld",
+      "koordinaten": [
+        51.339877,
+        6.540168
+      ]
+    },
+    "sap-arena-mannheim": {
+      "name": "SAP Arena",
+      "adresse": "An der Arena 1, 68163 Mannheim",
+      "quelle": "mannheim.de; eventim.de",
+      "koordinaten": [
+        49.464117,
+        8.51796
+      ]
+    },
+    "seilersee-iserlohn": {
+      "name": "Eissporthalle am Seilersee",
+      "adresse": "Seeuferstraße 25, 58636 Iserlohn",
+      "koordinaten": [
+        51.384598,
+        7.713829
+      ]
+    },
+    "volksbank-arena-hamburg": {
+      "name": "Volksbank Arena",
+      "adresse": "Hellgrundweg 50, 22525 Hamburg",
+      "quelle": "hamburg-web.de; eversports.de",
+      "koordinaten": [
+        53.590538,
+        9.89901
+      ]
+    },
+    "walter-maack-eisstadion": {
+      "name": "Walter-Maack-Eisstadion",
+      "adresse": "Scharnebecker Weg 21, 21365 Adendorf",
+      "quelle": "Flyer der Gemeinde; eurohockey.com",
+      "koordinaten": [
+        53.289886,
+        10.456879
+      ]
+    },
+    "wellblechpalast-berlin": {
+      "name": "Wellblechpalast Berlin",
+      "adresse": "Konrad-Wolf-Straße 39, 13055 Berlin",
+      "koordinaten": [
+        52.541033,
+        13.480632
+      ]
+    },
+    "yayla-arena-krefeld": {
+      "name": "Yayla Arena Krefeld",
+      "adresse": "Westparkstraße 111, 47803 Krefeld",
+      "koordinaten": [
+        51.340907,
+        6.540218
+      ]
+    }
+  },
+  "vereine": {
+    "EV Duisburg": "eissporthalle-duisburg",
+    "Düsseldorfer EG": "eishalle-brehmstrasse",
+    "Iserlohner EC": "seilersee-iserlohn",
+    "Krefelder EV": "rheinlandhalle-krefeld",
+    "Kölner Junghaie": "koelnarena-2",
+    "KEC Die Haie": "koelnarena-2",
+    "EHC Troisdorf": "icedome-troisdorf",
+    "Mädchen W.I.N. 1 Troisdorf": "icedome-troisdorf",
+    "Herner EV": "gysenberghalle-herne",
+    "Herner EV 1b": "emscher-lippe-halle",
+    "EHC Gelsenkirchen": "emscher-lippe-halle",
+    "EHC Essen Ruhr": "eissporthalle-essen-west",
+    "Dinslakener Kobras": "eishalle-dinslaken",
+    "Ratinger Ice Aliens": "eissporthalle-ratingen",
+    "Herforder EV": "eishalle-im-kleinen-felde",
+    "Lippe Hockey Hamm": "helinet-eissportarena",
+    "Eisadler Dortmund": "eissportzentrum-westfalen",
+    "Neusser EV": "eissporthalle-neuss",
+    "Soester EG": "eissportzentrum-moehnesee",
+    "TuS Wiehl": "eissporthalle-wiehl",
+    "EC Bergisch Land": "eissporthalle-solingen",
+    "Moerser SC": "eissporthalle-moers",
+    "ESV Grizzlys Bergkamen": "eissporthalle-bergkamen",
+    "ESV Bergkamen": "eissporthalle-bergkamen",
+    "ESV Bergisch Gladbach": "eissporthalle-bergisch-gladbach",
+    "Grefrather EC": "eissportzentrum-grefrath",
+    "Die Eisheiligen 93 Düsseldorf": "eissporthalle-benrath",
+    "KEV 81": "rheinlandhalle-krefeld",
+    "Löwen Frankfurt": "eissporthalle-frankfurt",
+    "EJ Kassel": "eissporthalle-kassel",
+    "Eisbären Juniors Berlin": "wellblechpalast-berlin",
+    "ESC Panthers Paderborn": "eisbahn-paderborn"
+  },
+  "orte": {
+    "100'5 Arena": "arena-aachen",
+    "Aachen": "arena-aachen",
+    "Adendorf": "walter-maack-eisstadion",
+    "Bad Nauheim": "colonel-knight-stadion",
+    "Benrath": "eissporthalle-benrath",
+    "Bergisch Gladbach": "eissporthalle-bergisch-gladbach",
+    "Bergkamen": "eissporthalle-bergkamen",
+    "Bielefeld": "oetker-eisbahn",
+    "Brehmstraße": "eishalle-brehmstrasse",
+    "Darmstadt": "eissporthalle-darmstadt",
+    "Diez": "eissporthalle-diez",
+    "Dinslaken": "eishalle-dinslaken",
+    "Dorsten": "eissporthalle-dorsten",
+    "Dortmund": "eissportzentrum-westfalen",
+    "Duisburg": "eissporthalle-duisburg",
+    "Düsseldorf": "eishalle-brehmstrasse",
+    "Eis-Arena Herne": "gysenberghalle-herne",
+    "Eisparadies": "emscher-lippe-halle",
+    "Erika-Heß": "erika-hess-eisstadion",
+    "Essen": "eissporthalle-essen-west",
+    "Farmsen": "eisland-farmsen",
+    "Gelsenkirchen": "emscher-lippe-halle",
+    "Grefrath": "eissportzentrum-grefrath",
+    "Gysenberg": "gysenberghalle-herne",
+    "HELINET Eissportarena": "helinet-eissportarena",
+    "Hamm": "helinet-eissportarena",
+    "Hannibal Arena": "gysenberghalle-herne",
+    "Hannover": "eisstadion-am-pferdeturm",
+    "Herford": "eishalle-im-kleinen-felde",
+    "Herne": "gysenberghalle-herne",
+    "Iserlohn": "seilersee-iserlohn",
+    "Kockelscheuer": "patinoire-kockelscheuer",
+    "Krefeld": "rheinlandhalle-krefeld",
+    "Köln": "koelnarena-2",
+    "Kölnarena 2": "koelnarena-2",
+    "Lauterbach": "eissport-arena-lauterbach",
+    "Lentpark": "lentpark-koeln",
+    "Lippstadt": "der-eisschuppen",
+    "Lüttich": "patinoire-mediacite-liege",
+    "Mannheim": "sap-arena-mannheim",
+    "Maximilian Eissporthalle": "helinet-eissportarena",
+    "Mechelen": "ice-skating-center-mechelen",
+    "Moers": "eissporthalle-moers",
+    "Médiacité": "patinoire-mediacite-liege",
+    "Möhnesee": "eissportzentrum-moehnesee",
+    "Neuss": "eissporthalle-neuss",
+    "Neuwied": "ice-house-neuwied",
+    "Paderborn": "eisbahn-paderborn",
+    "Pferdeturm": "eisstadion-am-pferdeturm",
+    "Ratingen": "eissporthalle-ratingen",
+    "Rheine": "rheiner-eissporthalle",
+    "Rheinlandhalle": "rheinlandhalle-krefeld",
+    "Seilersee": "seilersee-iserlohn",
+    "Solingen": "eissporthalle-solingen",
+    "Sportparadies": "emscher-lippe-halle",
+    "Stellingen": "eisbahn-stellingen",
+    "Tivoli Eissporthalle": "arena-aachen",
+    "Troisdorf": "icedome-troisdorf",
+    "Volksbank Arena": "volksbank-arena-hamburg",
+    "Wesel": "eislaufcenter-wesel",
+    "Wiehl": "eissporthalle-wiehl",
+    "Yayla Arena": "yayla-arena-krefeld",
+    "beta FINANZ Eissportarena": "helinet-eissportarena",
+    "q.beyond Arena": "volksbank-arena-hamburg"
+  }
+}

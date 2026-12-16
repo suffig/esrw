@@ -1,0 +1,58 @@
+{
+  "_hinweis": "Spielleitungsgebuehren des ESRW, abgetippt aus der Gebuehrenordnung. Wenn der ESRW etwas aendert, hier anpassen - die Abrechnung im Mitgliederbereich rechnet damit. Betraege in Euro je Schiedsrichter und Spiel.",
+  "stand": "Saison 2026/27",
+  "_rollen": "HSR und LSR gibt es nur bei den Herren (RL, LL, BL) und in der U20 RL. In allen anderen Klassen pfeifen Schiedsrichter - dort fehlt kein Satz, die Rolle kommt dort nicht vor.",
+
+  "senioren": {
+    "RL": { "HSR": 160, "LSR": 110, "SR": 180, "_": "Regionalliga West. HSR/LSR im 3-Mann-System, SR im 2-Mann-System. Zusaetzlicher HSR im 4-Mann-System 160." },
+    "LL": { "SR": 120, "HSR": 160, "LSR": 110, "_": "Landesliga NRW. HSR/LSR im 3-Mann-System wie RL West - vom Betreiber bestaetigt." },
+    "BL": { "SR": 100, "HSR": 100, "LSR": 100, "_": "Bezirksliga NRW. Zusaetzlicher SR im 3-Mann-System 100." }
+  },
+  "frauen": { "SR": 95, "_": "Frauen 2. Liga Nord, Landesliga, Bezirksliga - alle 95 im 2-Mann-System. Kein HSR/LSR." },
+  "nachwuchs": {
+    "U20": { "RL": { "HSR": 100, "LSR": 80, "SR": 90 }, "sonst": { "SR": 90 }, "_": "U20 Regionalliga mit 3-Mann-System; Landes-/Bezirksliga 2-Mann. HSR/LSR gibt es ausserhalb der RL nicht - dort pfeifen Schiedsrichter." },
+    "U17": { "SR": 85 },
+    "U15": { "SR": 80 },
+    "U13": { "SR": 80 },
+    "U11": { "SR": 85, "SR_allein": 80, "_": "Turnier-Modus 85, 1-Mann-System 80." },
+    "U9":  { "SR": 85, "SR_allein": 80 },
+    "U7":  { "SR": 85, "SR_allein": 80 }
+  },
+
+  "deb": {
+    "_": "Schiedsrichter-Gebuehrenordnung des DEB 2026/27 (Stand Juli 2026) fuer DEB-Spiele. Nettobetraege je Schiedsrichter, Fahrtkosten und Spesen sind enthalten. Schluessel 4er/3er/2er = Zahl der Schiedsrichter. Im 2er-System gilt der HSR-Satz fuer beide.",
+    "dnl1": { "4er": { "HSR": 185, "LSR": 155 }, "3er": { "HSR": 260, "LSR": 155 }, "2er": { "HSR": 270 } },
+    "dnl2": { "4er": { "HSR": 160, "LSR": 135 }, "3er": { "HSR": 240, "LSR": 135 }, "2er": { "HSR": 250 } },
+    "dnl3": { "4er": { "HSR": 120, "LSR": 85 }, "3er": { "HSR": 160, "LSR": 85 }, "2er": { "HSR": 170 } },
+    "u17_meisterrunde": { "4er": { "HSR": 145, "LSR": 100 }, "3er": { "HSR": 160, "LSR": 100 }, "_": "U17 Meisterrunde, Playoff ab Halbfinale" },
+    "u17": { "3er": { "HSR": 110, "LSR": 80 }, "2er": { "HSR": 125 }, "_": "U17 alle Gruppen und Runden (U17 I, U17 II)" },
+    "u15_endturnier": { "3er": { "HSR": 150, "LSR": 110 } },
+    "dfel": { "4er": { "HSR": 165, "LSR": 120 }, "3er": { "HSR": 165, "LSR": 120 }, "2er": { "HSR": 165 }, "_": "1. Frauen-Bundesliga. DFEL2 Nord rechnet der ESRW ab (frauen)." },
+    "oberliga": { "4er": { "HSR": 315, "LSR": 230 } },
+    "oberliga_playoffs": { "4er": { "HSR": 340, "LSR": 250 }, "_": "einschliesslich Pre-Playoffs" },
+    "allein_faktor": 1.5,
+    "mehrere_spiele_prozent": { "zweites": 50, "ab_drittem": 25, "_": "Mehrere Spiele am selben Tag: das 2. Spiel 50 %, ab dem 3. Spiel 25 % der Pauschale" },
+    "ausfall_abzug_prozent": { "oberliga": 50, "sonst": 30, "_": "Spielausfall mit Schiedsrichtern vor Ort oder auf der Anreise: die Gesamtkosten sinken um diesen Anteil und werden gleich verteilt" }
+  },
+
+  "zuschlag_zeit": {
+    "prozent": 20,
+    "bis_einschliesslich": "09:14",
+    "ab_einschliesslich": "21:46",
+    "_": "Die Pauschale erhoeht sich um 20 %, wenn der offizielle Spielbeginn bis einschliesslich 09:14 Uhr oder ab einschliesslich 21:46 Uhr liegt."
+  },
+  "zuschlag_uebergreifend": {
+    "je_sr": 50,
+    "je_sr_2mann": 75,
+    "gilt_fuer": ["RL", "frauen_2liga"],
+    "_": "Landesverbandsuebergreifend eingesetzte Schiedsrichter in der Regionalliga West und der Frauen 2. Liga Nord: +50 je SR, im 2-Mann-System +75. Nur auf Anforderung - deshalb je Spiel von Hand ankreuzen."
+  },
+  "ausfall_vor_ort_prozent": 50,
+
+  "kilometer": {
+    "_": "Steuerliche Voreinstellungen. Die Entfernungspauschale gilt seit 01.01.2026 mit 0,38 Euro ab dem ersten vollen Kilometer der einfachen Strecke (Steueraenderungsgesetz 2025). Fuer Reisekosten mit tatsaechlich gefahrenen Kilometern gelten 0,30 Euro je km. Welches Modell fuer Schiedsrichter passt, entscheidet der Einzelfall - hier ist nur die Voreinstellung.",
+    "satz_einfach": 0.38,
+    "satz_hinrueck": 0.30,
+    "strassenfaktor_luftlinie": 1.3
+  }
+}

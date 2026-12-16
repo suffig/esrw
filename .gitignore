@@ -1,0 +1,34 @@
+__pycache__/
+*.pyc
+meldung.txt
+rumpf.txt
+aenderungen.json
+aenderungen.json.bin
+vapid_privat.txt
+.claude/
+
+# Sicherungen liegen nur verschluesselt im Repository - der Klartext aus
+# "python sicherung.py --zeigen" bleibt auf dem Rechner
+sicherungen/*.json
+sicherung_alarm.txt
+srumpf.txt
+kalender_alarm.txt
+krumpf.txt
+wochenbericht.txt
+wrumpf.txt
+
+# Roher Spielplan des Verbands (Workflow "Spielplan holen")
+portal_roh.json
+
+# Daten gehoeren in den geschuetzten Speicher (ablage.py), nie ins Repository
+*.bin
+state.json
+historie.json
+config_privat.json
+docs/daten.json
+docs/archiv.json
+docs/protokoll.json
+docs/stand.json
+docs/archiv/
+docs/feeds/
+sicherungen/
