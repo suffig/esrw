@@ -203,6 +203,21 @@ window.EsrwAttrappe = (function () {
           });
           return Promise.resolve({ data: Object.keys(jeP).map(function (s) { return jeP[s]; }), error: null });
         }
+        // v101: zaehlt wie die Datenbank nur, wenn es freigegeben ist, und nie fuer Admins
+        if (name === "nutzung_zaehlen") {
+          var sN = sitzung(), ichN = sN && lies("profile", []).filter(function (x) { return x.id === sN.user.id; })[0];
+          var an = lies("funktionen", []).some(function (x) { return x.schluessel === "nutzung" && x.aktiv; });
+          if (!ichN || ichN.admin || !an) return Promise.resolve({ data: null, error: null });
+          var mo = new Date(); mo.setHours(12, 0, 0, 0); mo.setDate(mo.getDate() - (mo.getDay() + 6) % 7);
+          var wo = mo.toISOString().slice(0, 10), nz = lies("nutzung", []);
+          Object.keys(args.p).forEach(function (k) {
+            var z = nz.filter(function (x) { return x.woche === wo && x.schluessel === k; })[0];
+            if (!z) { z = { woche: wo, schluessel: k, besuche: 0, aufrufe: 0 }; nz.push(z); }
+            z.besuche += args.p[k][0]; z.aufrufe += args.p[k][1];
+          });
+          schreib("nutzung", nz);
+          return Promise.resolve({ data: null, error: null });
+        }
         // v82: Zahl der Push-Geraete je Konto, nur fuer Admins
         if (name === "push_geraete_je_konto") {
           var jeK = {}, sA = sitzung();

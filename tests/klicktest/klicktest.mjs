@@ -34,7 +34,7 @@ const ZIELE = ["#start", "#plan", "#mitglieder/kollegen", "#statistik", "#archiv
   "#karte/meine", "#mitglieder/abrechnung", "#mitglieder/info", "#mitglieder/notizen", "#mehr",
   "#einstellungen", "#mitfahren", "#regeln", "#rechner", "#spiel/s0", "#spiel/s10",
   "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#portal/ligen", "#mitglieder/admin", "#start"];
-const BEREICHE = ["freischaltung", "funktionen", "korrekturen", "einsaetze", "saison", "hallen", "zeiten", "push", "laeufe", "datenbank", "abzeichen"];
+const BEREICHE = ["freischaltung", "funktionen", "nutzung", "korrekturen", "einsaetze", "saison", "hallen", "zeiten", "push", "laeufe", "datenbank", "abzeichen"];
 // Was der Layout-Waechter zusaetzlich ansieht
 const AUCH = ["#karte/pucks", "#mitglieder/tausch", "#mitglieder/frei", "#mitglieder/profil", "#halle/sporthalle-nord", "#kollege-zwei",
   "#mitteilungen", "#status", "#versionen", "#suche", "#liga", "#strafen", "#rekorde", "#spiele", "#liga/Senioren%20RLW", "#bericht/b4", "#bericht/b3", "#bericht/gibt-es-nicht"].concat(BEREICHE.map((b) => "#mitglieder/admin/" + b));
@@ -149,6 +149,9 @@ async function oeffnen(rolle, opt) {
     const geaendert = (spiel, quelle, art, stunden) => ({ spiel, quelle, art, am: heute(-3), vorher_beginn: stunden === undefined ? null : heute(stunden), vorher_offen: false, vorher_ort: "Altstadt, Halle 1" });
     localStorage.setItem("mock_portal_aenderungen", JSON.stringify([geaendert("p3", "ehv", "verlegt", 100), geaendert("p3", "ehv", "halle"), geaendert("q1", "ehv", "neu"), geaendert("d1", "deb", "verlegt", 100)]));
     localStorage.setItem("mock_portal_spiele", JSON.stringify(spiele));
+    // Nutzung: fuenf Wochen, jede Seite anders oft
+    localStorage.setItem("mock_nutzung", JSON.stringify([0, 7, 14, 21, 28].flatMap((t) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - t);
+      const w = d.toISOString().slice(0, 10); return [["besuch", 40], ["start", 38], ["plan", 25], ["spiel", 19], ["abrechnung", 8], ["k_anfahrt", 6], ["rechner", t ? 0 : 1]].map(([s, n]) => ({ woche: w, schluessel: s, besuche: n, aufrufe: n * 2 })); })));
     localStorage.setItem("mock_portal_lauf", JSON.stringify([{ id: 1, geholt: heute(-5), spiele: spiele.length, listen: 12, leer: ["U15 Turnier"] }, { id: 2, geholt: heute(-60), spiele: 2, listen: 5, leer: [] }]));
     localStorage.setItem("mock_portal_meldungen", JSON.stringify([{ user_id: "u2", slug: "kollege-zwei", spiel: "p3", status: "kann", notiz: "ab 14 Uhr", geaendert: heute(-48) }, { user_id: "u3", slug: "dritte-person", spiel: "p3", status: "nicht", notiz: "" }]));
     // Eine Liga begrenzt, eine ausgewaehlt und offen; im Archiv steht, wer sie schon gepfiffen hat
@@ -191,7 +194,8 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 const BETA_SEITE = { spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
-  paarung_umbruch: "#plan", mit_wem: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung" };
+  paarung_umbruch: "#plan", mit_wem: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",
+  abrechnung_kommend: "#mitglieder/abrechnung", nutzung: "#einstellungen" };
 async function freigeben(k) {
   const a = await oeffnen({ ...BETREIBER, funktionen: [] }, { serviceWorkers: "block" });
   await a.seite.goto(BASIS + "#mitglieder/admin/funktionen"); await a.seite.waitForTimeout(3500);

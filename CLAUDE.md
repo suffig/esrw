@@ -226,6 +226,18 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `mappeFuss()`). Auf Start steht sie nur im Januar und Februar.
 * **Beta-Pakete** (1.82): jede neue Beta gehört in genau ein Paket in
   `BETA_PAKETE` (`app.js`), der Spielplantest prüft es.
+* **Gruppen unter Admin → Funktionen** (1.90): jede Funktion gehört in genau
+  eine Gruppe in `FUNKTION_GRUPPEN`, jedes Beta-Paket auch (Spielplantest).
+* **Nutzung zählen** (1.90, Beta `nutzung`, v101): nur Summen je Woche, nie
+  Konto, Gerät, Uhrzeit, Spiel oder Name; das Portal kommt nicht vor. Was
+  gezählt wird, steht in `NUTZUNG` (`app.js`): eine neue Seite oder Funktion
+  bekommt dort eine Zeile und `nutzen("…")` an der Stelle, an der sie wirklich
+  benutzt wird. Gezählt wird erst nach der Freigabe, Admins nie (App und
+  `nutzung_zaehlen()`). Auf dem Gerät liegt davon nichts, nur der Schalter
+  `nutzung-aus`. Unter drei Besuchen steht keine Zahl: bei wenigen Mitgliedern
+  ließe sich sonst raten, wer es war.
+* **`als()` im Zugriffstest nimmt alles zurück**: wer prüft, was ein Aufruf
+  hinterlässt, braucht einen eigenen Block wie `zaehlt()`.
 * **Bestätigte Hinweise in der Attrappe**: `abrechnung_ok` und
   `abrechnung_ok_fassung` stehen am Profil, nicht in `einstellungen`. Bis 1.80
   sah der Klicktest deshalb statt der Abrechnung nur „Bevor es losgeht“.

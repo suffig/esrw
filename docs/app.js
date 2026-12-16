@@ -15,6 +15,12 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.90", datum: "16.12.2026", leise: true, punkte: [
+      ["Die App zählt, welche Seiten und Funktionen gebraucht werden, ohne Namen. Abschalten unter Einstellungen → Daten", "nutzung"],
+      ["Abrechnung: kommende Spiele stehen zugeklappt über den gespielten", "abrechnung_kommend"],
+      ["Kollegen: die Buchstabenleiste sitzt links, rechts lag der Scrollbalken darüber", "kollegen_az"],
+      ["Admin → Funktionen: alle Schalter nach Themen zum Aufklappen", "admin"]
+    ] },
     { version: "1.82", datum: "16.12.2026", leise: true, punkte: [
       ["Jahresmappe: Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer Datei, ohne Gewähr und nur für dich privat", "jahresmappe"],
       ["Admin → Funktionen: Betas stehen nach Themen und lassen sich als Paket freigeben", "admin"],
@@ -304,7 +310,10 @@
     ["mit_wem", "Spielplan: „Mit André“", "An den eigenen Spielen im Spielplan stehen die Vornamen der anderen und die eigene Rolle, nicht der eigene Name", false, "beta"],
     ["abrechnung_ruhig", "Abrechnung: alles erledigt", "Ist in der Abrechnung nichts offen, steht dort eine Zeile statt der drei Schritte. Sobald wieder etwas offen ist, sind sie zurück", false, "beta"],
     // Version 1.82
-    ["jahresmappe", "Jahresmappe", "Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer ZIP-Datei, im Januar und Februar auch auf Start. Ohne Gewähr, nur für die private Nutzung, keine Steuerberatung", false, "beta"]
+    ["jahresmappe", "Jahresmappe", "Jahresabschluss, Fahrtenbuch, Jahresliste und Belege eines Jahres in einer ZIP-Datei, im Januar und Februar auch auf Start. Ohne Gewähr, nur für die private Nutzung, keine Steuerberatung", false, "beta"],
+    // Version 1.90
+    ["abrechnung_kommend", "Abrechnung: kommende Spiele zugeklappt", "In „Alle Spiele“ stehen kommende Spiele in einer Zeile zum Aufklappen über den gespielten, das nächste zuerst", false, "beta"],
+    ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
   // Version 1.82: die Betas nach Themen, freigeben geht auch als Paket. Eine
   // neue Beta gehoert in genau ein Paket (test_spielplan prueft es).
@@ -313,12 +322,127 @@
       ["spielbericht", "zeitleiste", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen"]],
-    ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe"]],
+    ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["paarung_umbruch", "mit_wem", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["strafcodes", "papierkorb", "meinedaten"]],
-    ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete"]]
+    ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
+  // Version 1.90: die freigegebenen Funktionen unter Admin -> Funktionen nach
+  // Themen. [Name, Funktionen, Beta-Pakete] - eine Beta kommt nach der
+  // Freigabe in die Gruppe ihres Pakets. Jede Funktion gehoert in genau eine
+  // Gruppe (test_spielplan prueft es).
+  var FUNKTION_GRUPPEN = [
+    ["Spieltag und Gespann", ["gespann", "chat", "ersatz", "checkliste", "wetter", "mitfahren", "hallen"], ["Kollegen und Hallen"]],
+    ["Einteilungen und Spielplan", ["tausch", "frei", "aenderungen"], ["Ligen und Spielplan"]],
+    ["Abrechnung und Spielmappe", ["abrechnung", "notizen"], ["Abrechnung"]],
+    ["Statistik und Archiv", ["statistik", "archiv", "abzeichen"], ["Spielberichte"]],
+    ["Regeln", ["regeln", "rechner"], ["Regeln und eigene Daten"]],
+    ["Mitteilungen und Kollegen", ["info", "push", "telefon", "bild", "obmann"], []],
+    ["Design", [], ["Design"]],
+    ["Für Admins", [], ["Für Admins"]],
+    ["Portal", ["portal", "portal_deb"], []]
+  ];
+  function funktionGruppen(schluessel) {
+    var rest = schluessel.slice(), aus = FUNKTION_GRUPPEN.map(function (g) {
+      var drin = g[1].concat.apply(g[1], BETA_PAKETE.filter(function (p) { return g[2].indexOf(p[0]) >= 0; }).map(function (p) { return p[2]; }));
+      var l = schluessel.filter(function (k) { return drin.indexOf(k) >= 0; });
+      rest = rest.filter(function (k) { return l.indexOf(k) < 0; });
+      return [g[0], l];
+    });
+    return aus.concat([["Weitere", rest]]).filter(function (g) { return g[1].length; });
+  }
+
+  // ---- Nutzung zaehlen (1.90, Beta "nutzung", v101) ----------------------
+  // [Schluessel, Name, Art, Funktion]. Nur was hier steht, wird gezaehlt: nie
+  // eine Adresse, nie ein Spiel, nie ein Name. Das Portal fehlt mit Absicht,
+  // davon darf ausser dem Betreiber niemand etwas merken.
+  var NUTZUNG = [
+    ["start", "Start", "seite"], ["plan", "Spielplan", "seite"], ["spiel", "Spielseite", "seite"],
+    ["kollege", "Einteilungen eines Kollegen", "seite"], ["suche", "Suche", "seite"],
+    ["kollegen", "Kollegen", "seite", "telefon"], ["abrechnung", "Abrechnung", "seite", "abrechnung"],
+    ["notizen", "Spielmappe", "seite", "notizen"], ["tausch", "Tausch", "seite", "tausch"], ["frei", "Verfügbarkeit", "seite", "frei"],
+    ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
+    ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
+    ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
+    ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
+    ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
+    ["k_regeln", "Regeln für dieses Spiel", "tat", "regeln"], ["k_ersatz", "Ersatz finden", "tat", "ersatz"], ["k_tausch", "Tauschoptionen", "tat", "tausch"],
+    ["k_notizen", "Notizen und Dokumente am Spiel", "tat", "notizen"], ["k_bericht", "Spielseite: Spielbericht", "tat", "spielbericht"],
+    ["k_vorgeschichte", "Vorgeschichte", "tat", "vorgeschichte"], ["k_bewerten", "Halle bewerten", "tat", "hallen"], ["k_verlauf", "Änderungsverlauf", "tat", "aenderungen"],
+    ["anrufen", "Anrufen von der Karte", "tat", "gespann"], ["abgeben", "Spiel abgeben", "tat"], ["chat", "Nachricht ans Gespann", "tat", "chat"],
+    ["rechnung", "Rechnung schreiben", "tat", "abrechnung"], ["scan", "Scannen", "tat", "notizen"], ["jahresabschluss", "Jahresabschluss", "tat", "abrechnung"],
+    ["fahrtenbuch", "Fahrtenbuch", "tat", "abrechnung"], ["jahresmappe", "Jahresmappe", "tat", "jahresmappe"]
+  ];
+  // Karten der Spielseite: gezaehlt wird, wer darin etwas antippt
+  var NUTZ_KARTEN = { "Anfahrt": "k_anfahrt", "Gespann": "k_gespann", "Spieltag-Checkliste": "k_checkliste", "Regeln für dieses Spiel": "k_regeln",
+    "Ersatz finden": "k_ersatz", "Tauschoptionen": "k_tausch", "Notizen": "k_notizen", "Dokumente": "k_notizen", "Spielbericht": "k_bericht",
+    "Vorgeschichte": "k_vorgeschichte", "Halle bewerten": "k_bewerten", "Änderungsverlauf": "k_verlauf" };
+  var NUTZ_REITER = ["abrechnung", "tausch", "frei", "info", "notizen", "kollegen", "profil"];
+  var NUTZ_GLEICH = ["plan", "spiel", "halle", "karte", "mehr", "einstellungen", "aenderungen", "mitfahren", "archiv", "regeln", "rechner", "versionen"];
+  function nutzSeite(name, hash, ich) {
+    var a = String(hash || "").replace(/^#/, ""), t = a.split("/");
+    if (name === "mitglieder") return t[0] === "mitglieder" && NUTZ_REITER.indexOf(t[1]) >= 0 ? t[1] : null;
+    if (name === "detail") return !a || a === "start" || a === ich ? "start" : "kollege";
+    if (name === "auswahl") return a === "suche" ? "suche" : null;
+    if (name === "statseite") return "statistik";
+    if (name === "liga") return ["liga", "strafen", "rekorde", "bericht", "spiele"].indexOf(t[0]) >= 0 ? t[0] : null;
+    return NUTZ_GLEICH.indexOf(name) >= 0 ? name : null;
+  }
+  // Nur im Speicher, nie auf dem Geraet. Ein Besuch ist ein Start der App
+  // oder die Rueckkehr nach einer halben Stunde.
+  var NUTZ_PAUSE = 30 * 60000, nutzZahl = {}, nutzGesehen = {}, nutzUhr = null, nutzWeg = 0, nutzLetzte = null;
+  function nutzen(k) {
+    if (!k || lesen("nutzung-aus") === "1") return;
+    if (k !== "besuch" && !nutzGesehen.besuch) nutzen("besuch");
+    var z = nutzZahl[k] = nutzZahl[k] || [0, 0];
+    if (!nutzGesehen[k]) { nutzGesehen[k] = true; z[0]++; }
+    z[1]++;
+    if (!nutzUhr) nutzUhr = setTimeout(nutzSenden, 60000);
+  }
+  function nutzSenden() {
+    clearTimeout(nutzUhr); nutzUhr = null;
+    var p = nutzZahl; nutzZahl = {};
+    if (!Object.keys(p).length || lesen("nutzung-aus") === "1" || funktionenLesen().nutzung !== true || !window.Mitglieder) return;
+    window.Mitglieder.nutzungSenden(p).then(function (ok) {
+      // Kein Netz: mit dem naechsten Mal nachreichen
+      if (!ok) Object.keys(p).forEach(function (k) { var z = nutzZahl[k] = nutzZahl[k] || [0, 0]; z[0] += p[k][0]; z[1] += p[k][1]; });
+    });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { nutzWeg = Date.now(); nutzSenden(); return; }
+    if (nutzWeg && Date.now() - nutzWeg > NUTZ_PAUSE) { nutzGesehen = {}; nutzen(nutzLetzte); }
+  });
+  document.addEventListener("click", function (e) {
+    var k = e.target && e.target.closest && e.target.closest(".abschnitt-karte");
+    if (k && k._titel && !e.target.closest(".abschnitt-kopf")) nutzen(NUTZ_KARTEN[k._titel]);
+  }, true);
+  // Anteil an allen Besuchen, ueber die letzten "wochen" (0 = alle). Was
+  // abgeschaltet ist, kommt nicht vor. "kaum" erst mit genug Besuchen.
+  function nutzungRechnen(zeilen, wochen, jetzt, an) {
+    var ab = "", d = new Date(jetzt), jede = {};
+    if (wochen) {
+      d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - 7 * (wochen - 1));
+      ab = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    }
+    var summe = {};
+    (zeilen || []).forEach(function (z) {
+      if (String(z.woche) < ab) return;
+      jede[z.woche] = 1;
+      var s = summe[z.schluessel] = summe[z.schluessel] || [0, 0]; s[0] += z.besuche || 0; s[1] += z.aufrufe || 0;
+    });
+    var alle = (summe.besuch || [0])[0], n = Object.keys(jede).length;
+    var punkte = NUTZUNG.filter(function (x) { return !x[3] || an(x[3]); }).map(function (x) {
+      var s = summe[x[0]] || [0, 0];
+      return { k: x[0], name: x[1], art: x[2], funktion: x[3] || null, besuche: s[0], aufrufe: s[1], anteil: alle ? Math.min(1, s[0] / alle) : 0 };
+    }).sort(function (a, b) { return b.besuche - a.besuche || b.aufrufe - a.aufrufe || a.name.localeCompare(b.name, "de"); });
+    var reicht = n >= 4 && alle >= 50, je = {};
+    punkte.forEach(function (p) { if (p.funktion) je[p.funktion] = Math.max(je[p.funktion] || 0, p.anteil); });
+    return { besuche: alle, wochen: n, reicht: reicht, punkte: punkte, jeFunktion: je,
+      kaum: reicht ? Object.keys(je).filter(function (k) { return je[k] < 0.02; }) : [] };
+  }
   // Wer Beta sieht: nur ein Admin (profile.admin), mit eingeschaltetem
   // Admin-Modus und nicht im Testmodus. Der letzte Stand liegt im Geraet,
   // damit beim Start nichts springt; mitglieder.js bestaetigt ihn.
@@ -1508,6 +1632,8 @@
     kalenderEinstRendern();
     el("karten-app").value = lesen("karten") || "auto";
     if (!nurAnwenden) el("karten-app").addEventListener("change", function (e) { schreiben("karten", e.target.value === "auto" ? null : e.target.value); if (aktuell && !el("detail").classList.contains("versteckt")) zeigePerson(aktuell, true); toast("Karten-App: " + e.target.options[e.target.selectedIndex].text, ""); einstellungenSync(); });
+    el("nutzung-mit").checked = lesen("nutzung-aus") !== "1";
+    if (!nurAnwenden) el("nutzung-mit").addEventListener("change", function (e) { schreiben("nutzung-aus", e.target.checked ? null : "1"); if (!e.target.checked) nutzZahl = {}; einstellungenSync(); });
     var k = lesen("kompakt") === "1"; el("kompakt").checked = k; document.body.classList.toggle("kompakt", k);
     if (!nurAnwenden) el("kompakt").addEventListener("change", function (e) { schreiben("kompakt", e.target.checked ? "1" : null); document.body.classList.toggle("kompakt", e.target.checked); einstellungenSync(); });
     function schriftSetzen(stufe) {
@@ -2596,7 +2722,7 @@
     var danach = meins && !!s.vergangen;
     var RANG = ["Nach dem Spiel", "Spielbericht", "Vorgeschichte", "Dokumente", "Halle bewerten", "Notizen", "Gespann", "Anfahrt", "Regeln für dieses Spiel", "Änderungsverlauf", "Korrigieren"];
     function karteAbschnitt(titel, marke) {
-      var k = document.createElement("div"); k.className = "karte abschnitt-karte";
+      var k = document.createElement("div"); k.className = "karte abschnitt-karte"; k._titel = titel;
       var rang = danach ? RANG.indexOf(titel) : -1;
       if (titel) {
         var hh = document.createElement("h4"); if (symbole[titel]) hh.appendChild(ikone(symbole[titel]));
@@ -2996,6 +3122,7 @@
   // Spiel schon eine Rechnung, fragt das Blatt danach, wohin ihre Nummer
   // soll (rechnungBeimAbgeben in mitglieder.js).
   function spielAbgeben(s, vorher) {
+    nutzen("abgeben");
     var kennung = kennungVon(s), d = new Date(s.beginn);
     var ich = (s.besetzung || []).filter(function (b) { return b.slug === profil.slug; })[0];
     if (!ich) return;
@@ -3947,6 +4074,7 @@
       return n;
     });
     a.addEventListener("click", function (ev) {
+      nutzen("anrufen");
       ev.stopPropagation();
       if (a.getAttribute("href") !== "#") return;
       ev.preventDefault();
@@ -7826,6 +7954,8 @@
   function ansicht(name) {
     var vorher = letzteAnsicht;
     letzteAnsicht = name;
+    var nutz = nutzSeite(name, location.hash, profil && profil.slug);
+    if (nutz !== nutzLetzte) { nutzLetzte = nutz; nutzen(nutz); }
     document.documentElement.setAttribute("data-ansicht", name);
     kopfZurueckSetzen(name);
     var titel = titelAnpassen();
@@ -7957,7 +8087,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -12404,6 +12534,7 @@
     setze("falt-extras", x[0] ? x[0] + " an" : "aus");
     setze("falt-bereiche", b[0] === b[1] ? "alle an" : (b[1] - b[0]) + " aus");
     setze("falt-start", st[0] + " von " + st[1]);
+    setze("falt-nutzung", el("nutzung-mit").checked ? "an" : "aus");
     setze("falt-unterwegs", ka.value === "auto" || !ka.options[ka.selectedIndex] ? "" : ka.options[ka.selectedIndex].text);
   }
   ["change", "click"].forEach(function (art) {
@@ -13779,6 +13910,8 @@
     "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
     // Spiele frueherer Saisons, selbst nachgetragen (Fassung 365)
     "frueher",
+    // Nicht mitgezaehlt werden (1.90)
+    "nutzung-aus",
     // Admin -> "Wer fehlt noch?": wem man schon geschrieben hat
     "angeschrieben",
     // Die Anleitung lief einmal, die Einrichtungsliste ist weggetippt - das
@@ -15530,7 +15663,7 @@
       ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
       ersatzTag: ersatzTag, ersatzSpielSatz: ersatzSpielSatz,
       ersatzAnfrageText: ersatzAnfrageText, ersatzMerken: ersatzMerken, ersatzStaende: ersatzStaende,
-      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, BETA_PAKETE: BETA_PAKETE, funktionBraucht: funktionBraucht,
+      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, BETA_PAKETE: BETA_PAKETE, FUNKTION_GRUPPEN: FUNKTION_GRUPPEN, funktionGruppen: funktionGruppen, NUTZUNG: NUTZUNG, NUTZ_KARTEN: NUTZ_KARTEN, nutzSeite: nutzSeite, nutzungRechnen: nutzungRechnen, funktionBraucht: funktionBraucht,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,

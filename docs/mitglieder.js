@@ -3174,6 +3174,7 @@ window.Mitglieder = (function () {
   // Fassung 335: Dokumentenscanner (scanner.js) - erst beim ersten Scan geladen
   var scannerGeladen = null;
   function ladeScanner() {
+    if (ctx && ctx.nutzen) ctx.nutzen("scan");
     if (!scannerGeladen) {
       scannerGeladen = new Promise(function (ok, nein) {
         if (window.Scanner) return ok(window.Scanner);
@@ -5041,6 +5042,7 @@ window.Mitglieder = (function () {
   // mehrere Downloads hintereinander nicht zuverlaessig durch, also
   // entscheidet hinterher der Nutzer, wann sie kommen.
   function laufEine(b, stamm, R) {
+    if (ctx && ctx.nutzen) ctx.nutzen("rechnung");
     var f = laufForm(b, stamm);
     var s = rechnungSummeAus(f.pauschale, f.zuschlag, f.klein);
     return R.bauen(rechnungWerte(stamm, f, s, b.nummer)).then(function (blob) {
@@ -5383,6 +5385,7 @@ window.Mitglieder = (function () {
   }
 
   function rechnungErzeugen(stamm, f, betraege, nummer) {
+    if (ctx && ctx.nutzen) ctx.nutzen("rechnung");
     kurzMeldung("Rechnung wird gebaut …", "");
     ladeRechnung().then(function (R) {
       return R.bauen(rechnungWerte(stamm, f, betraege, nummer)).then(function (blob) {
@@ -7054,6 +7057,7 @@ window.Mitglieder = (function () {
     if (nurErledigt) return "erledigt";
     return "alle";
   }
+  var kommendOffen = false;
   function stufeZumNachsehen() {
     var st = arbeitsStufe();
     return st === "alle" || st === "erledigt";
@@ -8046,16 +8050,38 @@ window.Mitglieder = (function () {
         onclick: function () { anfangGesetzt = true; nurOffene = false; nurOhneRechnung = true; rendereAbrechnung(); window.scrollTo(0, 0); } }));
     }
 
+    // Version 1.90 (Beta "abrechnung_kommend"): an kommenden Spielen ist noch
+    // nichts zu tun, in "Alle Spiele" lagen sie ueber allen gespielten
+    var jetztAbr = new Date(), kommende = [], imKasten = null, kasten = inhalt;
+    function istKommend(sp) { return new Date(sp.beginn) > jetztAbr; }
+    if (fn("abrechnung_kommend") && stufeZumNachsehen() && !auswahlModus) {
+      kommende = liste.filter(istKommend);
+      if (kommende.length === liste.length) kommende = [];
+    }
+    if (kommende.length) {
+      kommende.sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
+      imKasten = h("div", { class: "falt-inhalt" });
+      var kd = h("details", { class: "falt" }, [h("summary", { class: "falt-kopf" }, [h("b", {}, ["Kommende Spiele", ctx.betaMarke("abrechnung_kommend")]),
+        h("span", { class: "falt-wert", text: String(kommende.length) })]), imKasten]);
+      kd.open = kommendOffen || kommende.some(function (sp) { return sp.kennung === abrechnungZiel; });
+      kd.addEventListener("toggle", function () { kommendOffen = kd.open; });
+      inhalt.appendChild(h("div", { class: "falt-gruppe mg-kommende" }, [kd]));
+      liste = kommende.concat(liste.filter(function (sp) { return !istKommend(sp); }));
+    }
+
     // Nach Monat gruppiert: Anzahl, Summe, fehlende Betraege
     var monat = null, gruppe = null;
     liste.forEach(function (sp) {
+      // Der laufende Monat steht zweimal: einmal im Kasten, einmal darunter
+      var wohin = imKasten && istKommend(sp) ? imKasten : inhalt;
+      if (wohin !== kasten) { kasten = wohin; monat = null; }
       var d = new Date(sp.beginn), m = d.getFullYear() + "-" + d.getMonth();
       if (m !== monat) {
         monat = m;
         // Fassung 342: In "Pruefen" stand "5 Spiele · 650 Euro" ueber zwei
         // Karten. In den Arbeitsstufen zaehlt der Kopf, was darunter steht;
         // zum Nachsehen weiter der ganze Monat.
-        var imMonat = (stufeZumNachsehen() ? spiele : liste).filter(function (x) { var y = new Date(x.beginn); return y.getFullYear() + "-" + y.getMonth() === m; });
+        var imMonat = (stufeZumNachsehen() ? spiele : liste).filter(function (x) { var y = new Date(x.beginn); return y.getFullYear() + "-" + y.getMonth() === m && (!imKasten || istKommend(x) === (wohin === imKasten)); });
         var summeMonat = 0, fehlt = 0; imMonat.forEach(function (x) { var e = einsaetze[x.kennung]; summeMonat += e ? (betragFuer(x, e).betrag || 0) : 0; if (new Date(x.beginn) < new Date() && (!e || e.verguetung == null)) fehlt++; });
         var kopf = h("div", { class: "mg-monat" }, [h("span", {}, [h("b", { text: MONATE[d.getMonth()] + " " + d.getFullYear() }),
           // "0,00 EUR" klingt nach einem Monat ohne Geld - gemeint ist
@@ -8065,11 +8091,11 @@ window.Mitglieder = (function () {
             + (fehlt ? " · " + fehlt + " ohne Betrag" : "") })])]);
         var rechts = h("span", { class: "mg-monat-aktion" });
         kopf.appendChild(rechts);
-        inhalt.appendChild(kopf);
+        wohin.appendChild(kopf);
         // Die Karten eines Monats in einem Behaelter - auf breiten
         // Bildschirmen stehen sie zweispaltig (Fassung 325)
         gruppe = h("div", { class: "mg-monatsgruppe" });
-        inhalt.appendChild(gruppe);
+        wohin.appendChild(gruppe);
       }
       gruppe.appendChild(eintrag(sp));
     });
@@ -10114,6 +10140,16 @@ window.Mitglieder = (function () {
   // Version 1.10: der Adminbereich zeigt je Geraet, welche Version laeuft -
   // so sieht man, wer noch an einer alten haengt. Geschrieben wird nur, wenn
   // sich die Version geaendert hat oder einmal am Tag (zuletzt).
+  // Version 1.90 (v101): Summen ohne Namen. true heisst erledigt, auch wenn
+  // nichts gezaehlt wurde; false: kein Netz, spaeter noch einmal. Admins
+  // zaehlt auch die Datenbank nicht mit.
+  function nutzungSenden(p) {
+    if (!sb || !session || !profil) return Promise.resolve(false);
+    if (profil.admin || !frei()) return Promise.resolve(true);
+    return Promise.resolve(sb.rpc("nutzung_zaehlen", { p: p })).then(function (r) {
+      return !r.error || r.error.code === "PGRST202" || r.error.code === "42883";
+    }, function () { return false; });
+  }
   function versionMelden() {
     var v = String((ctx && ctx.fassung) || "").slice(0, 20);
     if (!session || !sb || !v || v === "0" || !navigator.serviceWorker || !("PushManager" in window)) return;
@@ -10818,6 +10854,7 @@ window.Mitglieder = (function () {
           var t = ki.value.trim(); if (!t) return;
           var slugs = (spiel.gespann || []).map(function (g) { return g.slug; }).filter(Boolean).concat([profil.slug]);
           sperren(kSenden, "Ans Gespann schicken");
+          if (ctx.nutzen) ctx.nutzen("chat");
           sb.from("spielkommentare").insert({ user_id: session.user.id, slug: profil.slug, name: profil.name || profil.slug, kennung: kennung, beginn: spiel.beginn, paarung: spiel.paarung, gespann: slugs, text: t })
             .then(function (r) { freigeben(kSenden);
               if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
@@ -11696,7 +11733,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 100;
+  var SCHEMA_SOLL = 101;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.
@@ -12820,6 +12857,7 @@ window.Mitglieder = (function () {
   // Mit "still" kommt das PDF zurueck, statt geladen zu werden (Jahresmappe);
   // "still" bekommt dabei den Fortschritt als Text
   function fahrtenbuchPdf(alle, jahr, knopf, still) {
+    if (!still && ctx && ctx.nutzen) ctx.nutzen("fahrtenbuch");
     var liste = alle.filter(function (sp) { return new Date(sp.beginn).getFullYear() === jahr; })
       .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
     if (!liste.length && still) return Promise.resolve(null);
@@ -12906,6 +12944,7 @@ window.Mitglieder = (function () {
   // Dieselben Zahlen wie die Ansicht, als Datei fuers Finanzamt oder den
   // Steuerberater. Gebaut mit dem eigenen PDF-Schreiber aus rechnung.js.
   function jahresabschlussPdf(alle, jahr, still) {
+    if (!still && ctx && ctx.nutzen) ctx.nutzen("jahresabschluss");
     var liste = alle.filter(function (sp) { return new Date(sp.beginn).getFullYear() === jahr; })
       .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
     if (!liste.length && still) return Promise.resolve(null);
@@ -13042,6 +13081,7 @@ window.Mitglieder = (function () {
   }
   function jahresmappeLaden(jahr) {
     if (mappeText) return Promise.resolve();
+    if (ctx && ctx.nutzen) ctx.nutzen("jahresmappe");
     function stand(t) {
       mappeText = t;
       var k = inhalt && inhalt.querySelector(".jahresmappe .mg-haupt");
@@ -14084,7 +14124,7 @@ window.Mitglieder = (function () {
     mailVorschlag: mailVorschlag, geraetSchluessel: geraetSchluessel, mappeJahr: mappeJahr, MAPPE_HINWEISE: MAPPE_HINWEISE
   };
 
-  return { oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand, mitteilungenSchritte: mitteilungenSchritte,
+  return { nutzungSenden: nutzungSenden, oeffnen: oeffnen, bereit: bereit, angemeldet: angemeldet, pruefstand: pruefstand, mitteilungenSchritte: mitteilungenSchritte,
            sperrenAm: sperrenAm, gesuchAnlegen: gesuchAnlegen, offeneAbrechnungen: offeneAbrechnungen,
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            jahresmappeStand: jahresmappeStand, jahresmappeZeigen: jahresmappeZeigen,

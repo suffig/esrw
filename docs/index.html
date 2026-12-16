@@ -6358,8 +6358,8 @@
   .bis-zeile { display:grid; grid-template-columns:auto minmax(0, 1fr); align-items:center; gap:4px 10px; margin:0; font-size:var(--s-s); font-weight:600; }
   .bis-zeile > small { grid-column:1 / -1; margin:0; font-weight:400; }
   .bis-zeile > input.bis-feld { min-height:44px; font-size:var(--s-l); }
-  /* Kollegen: Buchstabenleiste am rechten Rand */
-  .az-leiste { position:fixed; right:0; top:50%; transform:translateY(-50%); z-index:20; display:flex; flex-direction:column; align-items:center;
+  /* Kollegen: Buchstabenleiste am linken Rand, rechts lag der Scrollbalken darueber */
+  .az-leiste { position:fixed; left:0; top:50%; transform:translateY(-50%); z-index:20; display:flex; flex-direction:column; align-items:center;
     padding:4px 0; border-radius:var(--radius-pille); background:color-mix(in srgb, var(--karte) 85%, transparent);
     touch-action:none; user-select:none; -webkit-user-select:none; }
   .az-leiste > span { display:block; width:14px; padding:1px 0; text-align:center; font-size:var(--s-xs); font-weight:700; line-height:1.15; color:var(--akzent); cursor:pointer; }
@@ -6647,6 +6647,21 @@
   .mappe-hinweis > p { margin:0; font-size:var(--s-s); line-height:1.45; }
   .mappe-hinweis > p + p { margin-top:8px; }
   .beta-pakete .beta-eintrag:last-of-type { border-bottom:0; }
+  /* Version 1.90: Nutzung. Ein Farbton, die Laenge sagt den Anteil */
+  :root.ohne-nutzung #falt-nutzung { display:none; }
+  .nutz-aus { margin:12px 0; padding:12px; border-radius:var(--radius-s); background:color-mix(in srgb, var(--akzent) 8%, transparent); }
+  .nutz-aus > p { margin:0 0 10px; }
+  .melde.admin-bereich > p.nutz-summe { margin:14px 0 0; }
+  .nutz-summe > b { font-size:var(--s-xl); font-variant-numeric:tabular-nums; }
+  .admin-bereich > .nutz-titel { margin:20px 0 4px; }
+  .nutz-liste { list-style:none; margin:0; padding:0; }
+  .nutz-liste > li { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:4px 12px; padding:8px 0; font-size:var(--s-m); }
+  .nutz-liste > li > b { font-variant-numeric:tabular-nums; text-align:right; }
+  .nutz-balken { grid-column:1 / -1; height:6px; border-radius:var(--radius-xs); background:color-mix(in srgb, var(--text) 8%, transparent); overflow:hidden; }
+  .nutz-balken > i { display:block; height:100%; border-radius:var(--radius-xs); background:var(--viz-1); }
+  .nutz-hinweis:empty { display:none; }
+  .mg-funktion small.nutz-hinweis { color:var(--text); }
+  .mg-kommende { margin:12px 0; }
 </style>
 </head>
 <body>
@@ -6972,6 +6987,15 @@
     </div>
     <p class="falt-titel">Daten</p>
     <div class="falt-gruppe" id="konto-unten">
+      <details class="falt" id="falt-nutzung">
+        <summary class="falt-kopf"><b>Nutzung zählen</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
+    <div class="karte einstellungen-liste">
+      <label><span><b>Mitzählen lassen</b><small>Gilt für alle deine Geräte</small></span><input type="checkbox" id="nutzung-mit"></label>
+    </div>
+          <p class="meta">Die App zählt, wie oft eine Seite oder Funktion gebraucht wird, damit der Betreiber weiß, was sich lohnt und was weg kann. Gespeichert wird eine Summe je Woche über alle zusammen, ohne Namen, Gerät und Uhrzeit. Nicht dabei ist, welches Spiel oder wessen Seite du ansiehst.</p>
+        </div>
+      </details>
       <details class="falt" id="falt-sicherung">
         <summary class="falt-kopf"><b>Sicherung</b><span class="falt-wert"></span></summary>
         <div class="falt-inhalt">
@@ -7190,6 +7214,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.82"></script>
+<script src="app.js?v=1.90"></script>
 </body>
 </html>

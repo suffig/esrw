@@ -1645,6 +1645,8 @@ window.AdminTeil = function (kern) {
        "Spiele nachtragen, die auf esrw.de fehlen, und gemeldete Ausfälle"],
       ["korrekturen", "Korrekturen", "i-note", korrekturenRendern, "korrekturen",
        "Halle, Bully, Treffpunkt, Hinweis, Absage, Gespann"],
+      ["nutzung", "Nutzung", "i-balken", nutzungRendern, null,
+       "Was gebraucht wird und was weg kann, ohne Namen"],
       // Haengt Eintraege aller Kollegen um - kein delegierbares Recht.
       ["doppelt", "Doppelte Spiele", "i-cal", doppelteRendern, null,
        "Doppelt angelegte Ansetzungen und mögliche Verlegungen"],
@@ -1700,13 +1702,14 @@ window.AdminTeil = function (kern) {
     ].filter(function (b) {
       // Zahlen je Kollege sind dessen Statistik: nur Betreiber und Obmann
       if (b[0] === "einsaetze") return kern.fremdeStatistik();
+      if (b[0] === "nutzung") return nutzungSichtbar();
       if (b[0] === "spiele" && !(kern.ctx && kern.ctx.funktion && kern.ctx.funktion("gesamtplan"))) return false;
       return istAdminAn() || (b[4] && darf(b[4]));
     });
   }
   // Reihenfolge nach Haeufigkeit des Gebrauchs, nicht alphabetisch.
   var ADMIN_GRUPPEN = [
-    ["Konten und Rechte", "i-users", ["freischaltung", "fehlt", "funktionen", "ansehen"]],
+    ["Konten und Rechte", "i-users", ["freischaltung", "fehlt", "funktionen", "nutzung", "ansehen"]],
     ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "spiele", "einsaetze"]],
     ["Stammdaten", "i-pin", ["saison", "hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
     ["System", "i-shield", ["laeufe", "betrieb", "push", "speicher", "datenbank", "abo", "probleme", "fehler", "abzeichen"]]
@@ -3638,48 +3641,137 @@ window.AdminTeil = function (kern) {
       });
     });
   }
+  // ---- Admin -> Nutzung (1.90, Beta, v101): was gebraucht wird und was weg
+  // kann. Gerechnet wird in nutzungRechnen() in app.js.
+  function nutzungSichtbar() { return istAdminAn() && !!(kern.ctx && kern.ctx.nutzungRechnen && kern.ctx.funktion("nutzung")); }
+  function nutzungLaden() {
+    return speichern(kern.alleSeiten(function () { return kern.sb.from("nutzung").select("woche,schluessel,besuche,aufrufe").order("woche").order("schluessel"); })).then(function (r) {
+      if (r && r.error) throw r.error;
+      return (r && r.data) || [];
+    }).catch(function () { return null; });
+  }
+  function prozent(a) { return a > 0 && a < 0.01 ? "unter 1 %" : Math.round(a * 100) + " %"; }
+  function nutzungRendern(box) {
+    var wochen = box._wochen === undefined ? 12 : box._wochen;
+    var zaehlt = (kern.ctx.funktionen || []).some(function (f) { return f[0] === "nutzung"; }) && !kern.ctx.betaMarke("nutzung");
+    Promise.all([nutzungLaden(), speichern(kern.sb.from("funktionen").select("schluessel,geaendert")).catch(function () { return null; })]).then(function (r) {
+      var zeilen = r[0], frisch = {};
+      // Was erst vier Wochen frei ist, kann noch keiner kennen
+      ((r[1] && r[1].data) || []).forEach(function (f) { if (Date.now() - new Date(f.geaendert) < 28 * 864e5) frisch[f.schluessel] = 1; });
+      leeren(box);
+      box.appendChild(h("h4", {}, [ikone("i-balken"), " Nutzung", kern.ctx.betaMarke("nutzung")]));
+      if (!zeilen) {
+        box.appendChild(h("p", { class: "achtung", text: "Die Zahlen lassen sich gerade nicht laden. Fehlt die Tabelle „nutzung“, einmal supabase/schema.sql (v101) ausführen." }));
+        return;
+      }
+      box.appendChild(h("p", { class: "meta", text: "In wie vielen Besuchen eine Seite oder Funktion vorkam. Ohne Namen, Admins zählen nicht mit. Ein Besuch ist ein Start der App oder die Rückkehr nach einer halben Stunde." }));
+      if (!zaehlt) box.appendChild(h("div", { class: "nutz-aus" }, [
+        h("p", { text: "Gezählt wird noch nicht. Es beginnt, wenn du „Nutzung zählen“ freigibst. Dann steht es auch bei jedem Mitglied unter Einstellungen → Daten, mit einem Schalter zum Abwählen." }),
+        h("button", { type: "button", class: "anfrage zweit", text: "Zu den Funktionen ›", onclick: function () { adminHinein("funktionen"); } })]));
+      if (!zeilen.length) { if (zaehlt) box.appendChild(h("p", { class: "leer", text: "Noch keine Zahlen. Die ersten kommen, sobald jemand die App öffnet." })); return; }
+      var wahl = h("select", { class: "mg-select", "aria-label": "Zeitraum" }, [[4, "Letzte 4 Wochen"], [12, "Letzte 12 Wochen"], [52, "Letztes Jahr"], [0, "Alles"]].map(function (x) {
+        var o = h("option", { value: String(x[0]), text: x[1] }); if (x[0] === wochen) o.selected = true; return o; }));
+      wahl.addEventListener("change", function () { box._wochen = +wahl.value; nutzungRendern(box); });
+      box.appendChild(wahl);
+      // Eine Beta sehen nur Admins, und die zaehlen nicht: sie stuende immer auf "nie"
+      var n = kern.ctx.nutzungRechnen(zeilen, wochen, new Date(), function (k) { return kern.ctx.funktion(k) && !kern.ctx.betaMarke(k); });
+      var kaum = n.kaum.filter(function (k) { return !frisch[k]; });
+      box.appendChild(h("p", { class: "nutz-summe" }, [h("b", { text: tausender(n.besuche) }), " " + (n.besuche === 1 ? "Besuch" : "Besuche") + " in " + n.wochen + (n.wochen === 1 ? " Woche" : " Wochen")]));
+      var namen = {}; (kern.ctx.funktionen || []).forEach(function (f) { namen[f[0]] = f[1]; });
+      box.appendChild(h("h4", { class: "nutz-titel", text: "Kaum gebraucht" }));
+      box.appendChild(h("p", { class: "meta", text: !n.reicht ? "Steht hier, sobald vier Wochen und 50 Besuche zusammen sind."
+        : kaum.length ? "In weniger als 2 % der Besuche: " + kaum.map(function (k) { return namen[k] || k; }).join(", ") + ". Manches braucht man nur selten oder nur zu einer Zeit im Jahr, die Jahresmappe etwa."
+        : "Nichts. Jede Funktion kommt in mindestens 2 % der Besuche vor." }));
+      [["seite", "Seiten"], ["tat", "Funktionen"]].forEach(function (a) {
+        box.appendChild(h("h4", { class: "nutz-titel", text: a[1] }));
+        box.appendChild(h("ul", { class: "nutz-liste" }, n.punkte.filter(function (p) { return p.art === a[0] && p.besuche; }).map(function (p) {
+          var balken = h("i"); balken.style.width = Math.round(p.anteil * 100) + "%";
+          // Unter drei Besuchen liesse sich bei wenigen Mitgliedern raten, wer es war
+          return h("li", {}, [h("span", { text: p.name }), h("b", { text: p.besuche < 3 ? "unter 3 Besuche" : prozent(p.anteil) }),
+            h("span", { class: "nutz-balken", "aria-hidden": "true" }, [balken])]);
+        })));
+        var nie = n.punkte.filter(function (p) { return p.art === a[0] && !p.besuche; }).map(function (p) { return p.name; });
+        if (nie.length) box.appendChild(h("p", { class: "meta", text: "In diesem Zeitraum nie: " + nie.join(", ") + "." }));
+      });
+    });
+  }
   // Admin -> Funktionen: Schalter je Funktion, Tabelle "funktionen"
   function funktionenRendern(box) {
     var liste = (kern.ctx && kern.ctx.funktionen) || [];
     kern.sb.from("funktionen").select("schluessel,aktiv").then(function (r) {
       if (r.error) throw r.error;
       var stand = {}; (r.data || []).forEach(function (z) { stand[z.schluessel] = !!z.aktiv; });
-      function aktiv(k) { var d = liste.filter(function (f) { return f[0] === k; })[0]; return stand[k] !== undefined ? stand[k] : (d ? d[3] : true); }
+      // Chat und Mitfahren gelten wie "gespann", solange sie niemand setzt
+      // (ERBT_VON in app.js) - der Schalter zeigte bis 1.82 trotzdem "an"
+      function aktiv(k) { if (stand[k] === undefined && (k === "chat" || k === "mitfahren") && stand.gespann !== undefined) return stand.gespann; var d = liste.filter(function (f) { return f[0] === k; })[0]; return stand[k] !== undefined ? stand[k] : (d ? d[3] : true); }
       leeren(box);
       box.appendChild(h("h4", {}, [ikone("i-check"), " Funktionen"]));
       box.appendChild(h("p", { class: "meta", text: "Gilt für alle Mitglieder, sofort nach dem Umschalten. Abgeschaltete Bereiche verschwinden aus Leiste, „Mehr“ und den Spielseiten; eingetragene Daten bleiben erhalten." }));
       // Version 1.20: Beta. Was "beta" traegt und nicht freigegeben ist, sehen
       // nur Admins - es steht unten unter "In Beta", nicht in der Liste.
       var inBeta = liste.filter(function (f) { return f[4] === "beta" && stand[f[0]] !== true; });
-      liste.forEach(function (f) {
+      // Version 1.90: auch die freigegebenen nach Themen - 24 Schalter
+      // untereinander waren eine lange Rolle
+      var auf = box._gruppenOffen = box._gruppenOffen || {}, kasten = h("div", { class: "falt-gruppe funktion-gruppen" });
+      var frei = liste.filter(function (f) {
         // Das Portal schaltet nur der Betreiber (v83), auch nicht, wer sonst
         // Funktionen schalten darf
-        if (/^portal/.test(f[0]) && !istAdminAn()) return;
-        if (inBeta.indexOf(f) >= 0) return;
+        return inBeta.indexOf(f) < 0 && (istAdminAn() || !/^portal/.test(f[0]));
+      });
+      var gruppen = kern.ctx.funktionGruppen ? kern.ctx.funktionGruppen(frei.map(function (f) { return f[0]; })) : [["Alle", frei.map(function (f) { return f[0]; })]];
+      box.appendChild(kasten);
+      gruppen.forEach(function (g) {
+        var innen = h("div", { class: "falt-inhalt" }), wert = h("span", { class: "falt-wert" });
+        function zaehle() {
+          var an = g[1].filter(aktiv).length;
+          wert.textContent = an === g[1].length ? (an === 1 ? "an" : "alle " + an + " an") : an + " von " + g[1].length + " an";
+        }
+        g[1].forEach(function (k) { schalter(frei.filter(function (f) { return f[0] === k; })[0], innen, zaehle); });
+        zaehle();
+        var d = h("details", { class: "falt" }, [h("summary", { class: "falt-kopf" }, [h("b", { text: g[0] }), wert]), innen]);
+        d.open = !!auf[g[0]];
+        d.addEventListener("toggle", function () { auf[g[0]] = d.open; });
+        kasten.appendChild(d);
+      });
+      function verteilen() {
+        // Erst alles, was in der Tabelle steht, dann die Liste darueber:
+        // in der Tabelle stehen auch Schluessel, die hier nicht
+        // aufgefuehrt sind - "design" zum Beispiel. Wer sie wegliesse,
+        // schaltete das neue Design beim Umlegen einer beliebigen
+        // Funktion still wieder ab.
+        var alle = {};
+        Object.keys(stand).forEach(function (k) { alle[k] = stand[k]; });
+        liste.forEach(function (g) { alle[g[0]] = aktiv(g[0]); });
+        document.dispatchEvent(new CustomEvent("mg-funktionen", { detail: alle }));
+      }
+      function schalter(f, wohin, danach) {
         var c = h("input", { type: "checkbox" }); c.checked = aktiv(f[0]);
         c.addEventListener("change", function () {
           c.disabled = true;
           kern.sb.from("funktionen").upsert({ schluessel: f[0], aktiv: c.checked, geaendert: new Date().toISOString() }, { onConflict: "schluessel" }).then(function (r2) {
             c.disabled = false;
             if (r2.error) { c.checked = !c.checked; meldung(fehlerText(r2.error), "warn"); return; }
-            stand[f[0]] = c.checked;
-            // Erst alles, was in der Tabelle steht, dann die Liste darueber:
-            // in der Tabelle stehen auch Schluessel, die hier nicht
-            // aufgefuehrt sind - "design" zum Beispiel. Wer sie wegliesse,
-            // schaltete das neue Design beim Umlegen einer beliebigen
-            // Funktion still wieder ab.
-            var alle = {};
-            Object.keys(stand).forEach(function (k) { alle[k] = stand[k]; });
-            liste.forEach(function (g) { alle[g[0]] = aktiv(g[0]); });
+            stand[f[0]] = c.checked; danach();
             kurzMeldung(f[1] + (c.checked ? " eingeschaltet ✓" : " abgeschaltet"), "gut");
-            document.dispatchEvent(new CustomEvent("mg-funktionen", { detail: alle }));
+            verteilen();
           });
         });
-        box.appendChild(h("label", { class: "mg-funktion" }, [h("span", {}, [h("b", { text: f[1] }), h("small", { text: f[2] + (f[4] === "beta" ? " Ausschalten legt es zurück in die Beta." : "") })]), c]));
+        wohin.appendChild(h("label", { class: "mg-funktion" }, [h("span", {}, [h("b", { text: f[1] }),
+          h("small", { text: f[2] + (f[4] === "beta" ? (/[.!]$/.test(f[2]) ? "" : ".") + " Ausschalten legt es zurück in die Beta." : "") }),
+          h("small", { class: "nutz-hinweis", "data-nutz": f[0] })]), c]));
+      }
+      // Wie oft es gebraucht wird, steht gleich am Schalter
+      if (nutzungSichtbar()) nutzungLaden().then(function (z) {
+        var n = z && kern.ctx.nutzungRechnen(z, 12, new Date(), function () { return true; });
+        if (!n || !n.besuche || !box.isConnected) return;
+        [].forEach.call(box.querySelectorAll(".nutz-hinweis"), function (s) {
+          var a = n.jeFunktion[s.getAttribute("data-nutz")];
+          if (a !== undefined) s.textContent = "Gebraucht in " + prozent(a) + " der Besuche, letzte 12 Wochen";
+        });
       });
       if (!istAdminAn() || !inBeta.length) return;
       box.appendChild(h("h4", { style: "margin-top:18px" }, [ikone("i-shield"), " In Beta"]));
-      box.appendChild(h("p", { class: "meta", text: "Das sehen bisher nur Admins, mit der Marke „Beta“. Der Schalter nimmt eine Funktion ganz weg, auch für Admins. Nach dem Freigeben sehen es alle Freigeschalteten, und es steht oben in der Liste wie jede andere Funktion." }));
+      box.appendChild(h("p", { class: "meta", text: "Das sehen bisher nur Admins, mit der Marke „Beta“. Der Schalter nimmt eine Funktion ganz weg, auch für Admins. Nach dem Freigeben sehen es alle Freigeschalteten, und es steht oben bei seinem Thema wie jede andere Funktion." }));
       // Version 1.44: der Schalter je Zeile schaltet die Beta ganz ab, auch
       // fuer Admins ("aus:<k>" = true); freigeben geht je Zeile oder alle
       var los = { disabled: false }, zaehlen = function () {};
@@ -3713,11 +3805,8 @@ window.AdminTeil = function (kern) {
             c.disabled = false;
             if (r2.error) { c.checked = !c.checked; meldung(fehlerText(r2.error), "warn"); return; }
             stand["aus:" + f[0]] = !c.checked;
-            var alle = {};
-            Object.keys(stand).forEach(function (k) { alle[k] = stand[k]; });
-            liste.forEach(function (g) { alle[g[0]] = aktiv(g[0]); });
             kurzMeldung(f[1] + (c.checked ? " in der Beta an ✓" : " ganz aus, auch für Admins"), "gut");
-            document.dispatchEvent(new CustomEvent("mg-funktionen", { detail: alle }));
+            verteilen();
           });
         });
         var frei = h("button", { type: "button", class: "textknopf beta-frei", "data-beta": f[0], text: "Für alle freigeben ›",
@@ -3747,11 +3836,8 @@ window.AdminTeil = function (kern) {
         kern.sb.from("funktionen").upsert(welche.map(function (f) { return { schluessel: f[0], aktiv: true, geaendert: jetzt }; }), { onConflict: "schluessel" }).then(function (r2) {
           if (r2.error) { alleLos.disabled = false; zaehlen(); meldung(fehlerText(r2.error), "warn"); return; }
           welche.forEach(function (f) { stand[f[0]] = true; });
-          var alle = {};
-          Object.keys(stand).forEach(function (k) { alle[k] = stand[k]; });
-          liste.forEach(function (g) { alle[g[0]] = aktiv(g[0]); });
           kurzMeldung((welche.length === 1 ? namen[0] : welche.length + " Funktionen") + " freigegeben ✓", "gut");
-          document.dispatchEvent(new CustomEvent("mg-funktionen", { detail: alle }));
+          verteilen();
           funktionenRendern(box);
         });
       }

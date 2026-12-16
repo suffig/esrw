@@ -317,6 +317,53 @@ def main():
         r, f = als("Wartend", "select public.datei_platz()")
         pruefe(r == [(True,)], "ohne Dateien ist Platz", (r, f))
 
+        print("\nNutzung ohne Namen (v101)")
+        zaehle = "select public.nutzung_zaehlen('%s'::jsonb)"
+        zahl = lambda: db.execute("select schluessel, besuche, aufrufe from public.nutzung order by schluessel").fetchall()
+
+        def zaehlt(wer, p):
+            """Wie als(), aber was gezaehlt wurde, bleibt bis zum Ende des Blocks"""
+            db.execute("select set_config('probe.uid', %s, true)", (KONTEN[wer][0],))
+            db.execute("set local role authenticated")
+            try:
+                with db.transaction():
+                    db.execute(zaehle % p)
+                return ""
+            except psycopg.Error as e:
+                return type(e).__name__
+            finally:
+                db.execute("reset role")
+
+        with db.transaction(force_rollback=True):
+            zaehlt("Mitglied", '{"besuch": [1, 1]}')
+            pruefe(zahl() == [], "vor der Freigabe zaehlt nichts", zahl())
+            db.execute("insert into public.funktionen (schluessel, aktiv) values ('nutzung', true) on conflict (schluessel) do update set aktiv = true")
+            for wer in ("Betreiber", "Wartend"):
+                zaehlt(wer, '{"besuch": [1, 1]}')
+            r, f = als(None, zaehle % '{"besuch": [1, 1]}')
+            pruefe(bool(f), "ohne Konto laesst sich nichts aufrufen", r)
+            pruefe(zahl() == [], "Admins und Wartende zaehlen nicht", zahl())
+            f = zaehlt("Mitglied", '{"besuch": [1, 1], "plan": [1, 3]}')
+            pruefe(not f, "ein Mitglied zaehlt", f)
+            zaehlt("Kollege", '{"plan": [99, 99999], "portal_x": [1, 1], "Klar Name": [1, 1], "x": 5, "regeln": ["a", -4]}')
+            soll = [("besuch", 1, 1), ("plan", 6, 203), ("regeln", 0, 0)]
+            pruefe(zahl() == soll, "Unsinn faellt weg, Zahlen haben eine Grenze", zahl())
+            for p in ("[1, 2]", "null", '"x"', '{"lang": "%s"}' % ("x" * 7000)):
+                f = zaehlt("Mitglied", p)
+                pruefe(not f, "kaputte Eingabe stoert nicht", f)
+            zaehlt("Mitglied", ("{%s}" % ", ".join('"erfunden_%s%s": [1, 1]' % (chr(97 + i // 26), chr(97 + i % 26)) for i in range(120))))
+            zaehlt("Mitglied", ("{%s}" % ", ".join('"weiter_%s%s": [1, 1]' % (chr(97 + i // 26), chr(97 + i % 26)) for i in range(120))))
+            zaehlt("Mitglied", ("{%s}" % ", ".join('"mehr_%s%s": [1, 1]' % (chr(97 + i // 26), chr(97 + i % 26)) for i in range(120))))
+            pruefe(len(zahl()) < 180, "niemand fuellt die Tabelle", len(zahl()))
+            for wer, darf in (("Betreiber", True), ("Obmann", False), ("Leitung", False), ("Mitglied", False), ("Wartend", False), (None, False)):
+                r, f = als(wer, "select * from public.nutzung")
+                pruefe(bool(not f and r) == darf, "%s liest die Nutzung%s" % (wer or "Ohne Konto", "" if darf else " nicht"), (r and len(r), f))
+            for wer in ("Mitglied", "Betreiber"):
+                r, f = als(wer, "insert into public.nutzung (woche, schluessel, besuche) values (current_date, 'direkt', 5)")
+                pruefe(bool(f), "%s schreibt nicht an der Funktion vorbei" % wer, (r, f))
+                r, f = als(wer, "update public.nutzung set besuche = 0")
+                pruefe(bool(f) or r == 0, "%s aendert keine Zahlen" % wer, (r, f))
+
         db.execute("set session_replication_role = replica")
         print("\nPapierkorb, Vereinsnamen, gepruefte Namen (v94)")
         legen = "insert into public.papierkorb (user_id, art, titel, zeile) values ('%s', 'notiz', 'Probe', '{}')"

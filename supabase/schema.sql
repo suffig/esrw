@@ -5016,3 +5016,57 @@ create policy "Meldebilder hochladen" on storage.objects for insert to authentic
   with check (bucket_id = 'rueckmeldungen' and (storage.foldername(name))[1] = auth.uid()::text and public.datei_platz());
 
 select public.schema_stand_setzen(100);
+
+
+-- ======================================================================
+-- v101: Nutzung zaehlen, ohne zu wissen, wer es war
+-- ======================================================================
+-- Der Betreiber will wissen, was gebraucht wird und was weg kann. Dafuer
+-- reicht eine Summe je Woche: in wie vielen Besuchen kam eine Seite oder
+-- eine Funktion vor, und wie oft. Kein Konto, kein Geraet, kein Tag, keine
+-- Uhrzeit, deshalb gibt es hier auch nichts einer Person zuzuordnen und
+-- keine Spalte user_id. "besuch" ist die Summe aller Besuche, der Massstab
+-- fuer die Anteile.
+create table if not exists public.nutzung (
+  woche       date not null,                 -- Montag
+  schluessel  text not null check (schluessel ~ '^[a-z_]{2,30}$'),
+  besuche     integer not null default 0,
+  aufrufe     integer not null default 0,
+  primary key (woche, schluessel)
+);
+alter table public.nutzung enable row level security;
+drop policy if exists "Nutzung lesen" on public.nutzung;
+create policy "Nutzung lesen" on public.nutzung for select to authenticated using ((select public.ist_admin()));
+-- Geschrieben wird nur ueber die Funktion darunter
+revoke all on public.nutzung from anon, authenticated;
+grant select on public.nutzung to authenticated;
+
+-- p: { "plan": [besuche, aufrufe], … }. Gezaehlt wird erst, wenn der
+-- Betreiber "nutzung" freigegeben hat, und nie fuer Admins: wer die App
+-- pflegt, klickt sich durch alles. Das Portal sieht bisher nur der
+-- Betreiber, es taucht auch hier nicht auf.
+create or replace function public.nutzung_zaehlen(p jsonb)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare
+  w date := date_trunc('week', now() at time zone 'Europe/Berlin')::date;
+begin
+  if not public.funktion_an('nutzung') or not public.ist_freigeschaltet() or public.ist_admin() then return; end if;
+  if p is null or jsonb_typeof(p) <> 'object' or length(p::text) > 6000 then return; end if;
+  insert into public.nutzung as n (woche, schluessel, besuche, aufrufe)
+    select w, e.key,
+           case when jsonb_typeof(e.value -> 0) = 'number' then least(greatest((e.value ->> 0)::numeric, 0), 5)::integer else 0 end,
+           case when jsonb_typeof(e.value -> 1) = 'number' then least(greatest((e.value ->> 1)::numeric, 0), 200)::integer else 0 end
+      from jsonb_each(p) e
+     where e.key ~ '^[a-z_]{2,30}$' and e.key !~ '^portal' and jsonb_typeof(e.value) = 'array'
+       -- Niemand fuellt die Tabelle mit erfundenen Namen
+       and ((select count(*) from public.nutzung x where x.woche = w) < 100
+            or exists (select 1 from public.nutzung x where x.woche = w and x.schluessel = e.key))
+     order by e.key limit 80
+  on conflict (woche, schluessel) do update
+    set besuche = n.besuche + excluded.besuche, aufrufe = n.aufrufe + excluded.aufrufe;
+end;
+$$;
+revoke all on function public.nutzung_zaehlen(jsonb) from public, anon;
+grant execute on function public.nutzung_zaehlen(jsonb) to authenticated;
+
+select public.schema_stand_setzen(101);

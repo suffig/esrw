@@ -2218,6 +2218,36 @@ gleich(P.vornamen(["Muster, Max", "Probe, Max", "Test, Eva"]).join("|"), "Max M.
   gleich(alle.filter(function (k) { return betas.indexOf(k) < 0; }).join(), "", "Pakete nennen nur Betas, die es gibt");
 })();
 
+// ---- Version 1.90: Funktionen in Gruppen, Nutzung ohne Namen
+(function () {
+  var alle = P.FUNKTIONEN.map(function (f) { return f[0]; }), g = P.funktionGruppen(alle), flach = g.reduce(function (a, x) { return a.concat(x[1]); }, []);
+  gleich(g.filter(function (x) { return x[0] === "Weitere"; }).length, 0, "keine Funktion faellt durch die Gruppen");
+  gleich(flach.slice().sort().join(), alle.slice().sort().join(), "jede Funktion steht in genau einer Gruppe");
+  gleich(P.BETA_PAKETE.filter(function (p) { return P.FUNKTION_GRUPPEN.filter(function (x) { return x[2].indexOf(p[0]) >= 0; }).length !== 1; }).length, 0, "jedes Beta-Paket gehoert zu einer Gruppe");
+  gleich(P.funktionGruppen(["neu"])[0][0], "Weitere", "Unbekanntes geht nicht verloren");
+
+  var k = P.NUTZUNG.map(function (x) { return x[0]; });
+  gleich(k.filter(function (x, i) { return k.indexOf(x) !== i || !/^[a-z_]{2,30}$/.test(x) || /^portal/.test(x); }).join(), "", "Schluessel sind eindeutig, passen zur Datenbank, kein Portal");
+  gleich(P.NUTZUNG.filter(function (x) { return x[3] && alle.indexOf(x[3]) < 0; }).length, 0, "jede genannte Funktion gibt es");
+  gleich(Object.keys(P.NUTZ_KARTEN).filter(function (t) { return k.indexOf(P.NUTZ_KARTEN[t]) < 0; }).length, 0, "jede Karte hat einen Eintrag");
+  [["detail", "", "start"], ["detail", "#start", "start"], ["detail", "#ich", "start"], ["detail", "#kollege-zwei", "kollege"], ["mitglieder", "#mitglieder/abrechnung", "abrechnung"],
+   ["mitglieder", "#mitglieder/notizen/2026-01-01|A%20B", "notizen"], ["mitglieder", "#mitglieder/admin", null], ["mitglieder", "", null], ["spiel", "#spiel/2026|A – B", "spiel"],
+   ["liga", "#bericht/b4", "bericht"], ["liga", "#liga/Senioren%20RLW", "liga"], ["statseite", "#statistik/kollege-zwei", "statistik"], ["portal", "#portal", null], ["auswahl", "#suche", "suche"]
+  ].forEach(function (f) { gleich(P.nutzSeite(f[0], f[1], "ich"), f[2], "Nutzung: " + f[0] + " " + f[1]); });
+
+  var zeilen = [];
+  ["2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"].forEach(function (w) {
+    zeilen.push({ woche: w, schluessel: "besuch", besuche: 20, aufrufe: 20 }, { woche: w, schluessel: "plan", besuche: 10, aufrufe: 40 }, { woche: w, schluessel: "rechner", besuche: w === "2026-11-16" ? 1 : 0, aufrufe: 1 });
+  });
+  var jetzt = new Date(2026, 11, 16, 9), an = function (x) { return x !== "tausch"; }, n = P.nutzungRechnen(zeilen, 4, jetzt, an);
+  gleich(n.besuche + "|" + n.wochen, "80|4", "vier Wochen sind diese und drei davor");
+  gleich(n.punkte[0].k + "|" + n.punkte[0].anteil, "plan|0.5", "Anteil an den Besuchen");
+  pruefe(n.kaum.indexOf("rechner") >= 0 && n.kaum.indexOf("tausch") < 0, "kaum gebraucht, ohne Abgeschaltetes");
+  gleich(P.nutzungRechnen(zeilen, 0, jetzt, an).besuche, 100, "0 heisst alles");
+  gleich(P.nutzungRechnen(zeilen.slice(0, 3), 0, jetzt, an).kaum.length, 0, "aus einer Woche folgt nichts");
+  gleich(P.nutzungRechnen([], 4, jetzt, an).punkte[0].anteil, 0, "ohne Zahlen kein NaN");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was
