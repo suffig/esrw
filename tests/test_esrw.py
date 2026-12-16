@@ -1948,7 +1948,8 @@ def test_nichts_oeffentlich():
     # oder Einteilungen darin steht.
     erlaubt = {"docs/gebuehren.json", "docs/spielzeiten.json", "docs/strafen.json", "docs/bestimmungen.json",
                "docs/vereine-vorschlag.json", "docs/push.json", "docs/supabase.json", "docs/manifest.json",
-               "docs/manifest.webmanifest", "docs/abrechnung/vorlage.json", "config.json", "venues.json"}
+               "docs/manifest.webmanifest", "docs/abrechnung/vorlage.json", "config.json", "venues.json",
+               "docs/fonts/OFL.txt"}              # Lizenz der Schrift
     daten = [f for f in liste if f.endswith((".bin", ".ics")) or f.startswith(("docs/feeds/", "docs/archiv/", "sicherungen/"))
              or f in ("config_privat.json", "docs/stand.json")]
     pruefe(not daten, "keine Daten im Repository, auch nicht verschluesselt", daten)
