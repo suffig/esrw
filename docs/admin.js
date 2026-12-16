@@ -3656,11 +3656,11 @@ window.AdminTeil = function (kern) {
   function nutzVerlaufBild(v, zahl) {
     var hoch = Math.max.apply(null, v.wochen.map(function (w) { return zahl ? w.alle : w.anteil || 0; }).concat([zahl ? 1 : 0.01]));
     function tag(w) { var t = w.woche.split("-"); return +t[2] + "." + +t[1] + "."; }
-    return h("div", { class: "nutz-verlauf" }, [h("ol", {}, v.wochen.map(function (w) {
+    return h("div", { class: "nutz-verlauf" }, [h("ol", {}, v.wochen.map(function (w, i) {
       var klein = !zahl && w.besuche > 0 && w.besuche < 3, wert = zahl ? w.alle : w.anteil;
       var text = wert === null ? "–" : zahl ? tausender(w.alle) : !w.besuche ? "0" : klein ? "<3" : String(Math.round(wert * 100));
       var s = h("i", { "aria-hidden": "true" }); s.style.height = klein ? "3px" : Math.round((wert || 0) / hoch * 56) + "px";
-      return h("li", { class: w.laeuft ? "laeuft" : "" }, [h("b", { text: text }), s, h("small", { text: tag(w) })]);
+      return h("li", { class: w.laeuft ? "laeuft" : "" }, [h("b", { text: text }), s, h("small", { text: (v.wochen.length - i) % 2 ? tag(w) : "\u00a0" })]);
     })), h("p", { class: "meta", text: (zahl ? "Besuche je Woche" : "Prozent der Besuche je Woche") + ", unten der Montag. Die letzte Säule läuft noch." })]);
   }
   function nutzungRendern(box) {
