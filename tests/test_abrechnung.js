@@ -314,6 +314,60 @@ grundstellung({ profil: { einstellungen: {}, rechnung: {} }, rechnungListe: [],
                 rechnungWahl: { k9: { beginn: "2024-03-01T19:30:00" } } });
 gleich(P.nummerVorschlag({ kennungen: ["k9"] }), "2024-001", "das Jahr kommt vom Spiel, nicht von heute");
 
+// 1.94: nach dem Loeschen zaehlt es von der letzten verbliebenen weiter,
+// auch wenn der Zaehler vorher schon davongelaufen war.
+(function () {
+  var liste, kommend = [];
+  function nr(zahl, nummern, rest) {
+    liste = nummern.map(function (n, i) { return { id: "r" + i, nummer: n, kennungen: ["2026-01-0" + (i + 1) + "T10:00:00|A - B"] }; });
+    grundstellung({ profil: { einstellungen: {}, rechnung: Object.assign(zahl ? { nummer: zahl } : {}, rest || {}) },
+                    rechnungListe: liste,
+                    ctx: { daten: {}, personMit: function () { return { spiele: kommend }; }, kennungVon: function (x) { return x.beginn + "|" + x.paarung; } } });
+  }
+  function weg(i) { return P.loeschPlan(liste[i]); }
+  nr(13, ["2026-010", "2026-011", "2026-012"]);
+  gleich([weg(2).frei, weg(2).zaehler].join("|"), "2026-012|12", "letzte geloescht: Zaehler eins zurueck");
+  nr(17, ["2026-010", "2026-011", "2026-012"]);
+  gleich([weg(2).frei, weg(2).zaehler].join("|"), "2026-012|12", "auch wenn der Zaehler zu weit stand");
+  nr(17, ["2026-008", "2026-012"]);
+  gleich([weg(1).frei, weg(1).zaehler].join("|"), "2026-009|9", "hinter die letzte verbliebene, nicht auf die geloeschte");
+  nr(17, ["2026-010", "2026-011", "2026-012"]);
+  gleich([weg(0).luecke, weg(0).frei, weg(0).zaehler].join("|"), "true|2026-013|13", "Luecke: gezaehlt wird hinter der letzten");
+  nr(13, ["2026-012"]);
+  gleich(weg(0).frei, "2026-012", "die einzige: ihre Nummer wird wieder frei");
+  kommend = [{ beginn: "2099-03-01T19:00:00", paarung: "A - B", besetzung: [] }, { beginn: "2099-03-02T19:00:00", paarung: "A - B", besetzung: [] }];
+  nr(17, ["2026-010", "2026-011", "2026-012"]);
+  liste.forEach(function (r, i) { r.kennungen = ["2099-03-0" + Math.max(1, i) + "T19:00:00|A - B"]; });
+  gleich([weg(0).ruecken.length, weg(0).frei, weg(0).zaehler].join("|"), "2|2026-012|12", "spaetere ruecken auf, der Zaehler steht dahinter");
+  kommend = [];
+  nr(5, ["2026-010", "2026-011"]);
+  gleich([weg(1).frei, weg(1).zaehler].join("|"), "2026-005|", "ein selbst kleiner gesetzter Zaehler bleibt");
+  nr(13, ["2026-012", "2027-003"], { nummer_fuer: "2026-" });
+  gleich([weg(1).frei, weg(1).zaehler].join("|"), "2027-003|", "anderes Jahr: der Zaehler bleibt");
+  nr(13, ["2026-011", "2026-012", "2026-012"]);
+  gleich([weg(1).frei, weg(1).ruecken.length].join("|"), "2026-013|0", "doppelte Nummer: es wird nichts frei");
+
+  nr(13, ["2026-012"]);
+  gleich(P.zaehlerNach({ nummer: 13 }, "2026-013").nummer, 14, "geschrieben: eins weiter");
+  gleich(P.zaehlerNach({ nummer: 13 }, "2026-007").nummer, 13, "Luecke von Hand gefuellt: Zaehler bleibt");
+  gleich(P.zaehlerNach({ nummer: 13 }, "2026-020").nummer, 21, "von Hand groesser: zaehlt von dort");
+  gleich(P.zaehlerNach({ nummer: 13 }, "Sonder").nummer, 13, "ohne Zahl bleibt er stehen");
+  gleich(JSON.stringify(P.zaehlerNach({ nummer: 13 }, "2027-001")), '{"nummer":2,"nummer_fuer":"2027-"}', "neues Jahr, neue Reihe");
+  gleich(P.zaehlerNach({ nummer: 2, nummer_fuer: "2027-" }, "2026-013").nummer, 2, "Nachzuegler aus dem alten Jahr");
+  gleich(P.zaehlerLuecke("2026-"), null, "keine Luecke");
+  nr(17, ["2026-012"]);
+  gleich(P.zaehlerLuecke("2026-").naechste, "2026-013", "Zaehler zu weit: die App bietet die naechste an");
+  nr(13, ["2026-012"]);
+  var neu = [{ gewaehlt: true, tag: new Date("2027-01-04T12:00:00") }];
+  P.laufNummern(neu);
+  gleich(neu[0].nummer, "2027-001", "Januar beginnt bei eins, nicht bei dreizehn");
+  nr(2026, ["2026005"], { praefix: "2026" });
+  gleich(weg(0).frei, "2026005", "Praefix ohne Strich");
+})();
+
+gleich([P.mitfahrtStand([], null, 0), P.mitfahrtStand([], null, 2), P.mitfahrtStand([{ art: "biete" }, { art: "suche" }], null, 0), P.mitfahrtStand([], { art: "suche" }, 0)].join("|"),
+  "noch niemand|2 auf dem Weg|1 bietet an, 1 sucht|du suchst", "Absprachen: Stand der Mitfahrt");
+
 
 abschnitt("Nummern im Rechnungslauf");
 (function () {

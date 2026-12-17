@@ -250,6 +250,21 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   passt, kürzt `titelAnpassen()` auf das letzte Wort. Ohne die Beta bleibt
   `WEITERE` unter der Liste. Die Anleitung beschreibt
   seit der Freigabe (16.12.2026) den neuen Weg.
+* **Zähler der Rechnungsnummern** (1.94): `zaehlerGilt()`, `zaehlerStand()` und
+  `zaehlerNach()` in `mitglieder.js` sind die einzigen Stellen, die ihn deuten.
+  `nummer` ist die nächste Zahl, `nummer_fuer` das Präfix, zu dem sie gehört:
+  jedes Jahr zählt für sich. Nach dem Löschen steht er hinter der letzten
+  verbliebenen Rechnung (`loeschPlan().zaehler`), nie höher. Ein von Hand
+  kleiner gesetzter bleibt. Steht er zu weit, bietet `zaehlerHinweis()` die
+  richtige Nummer an, von selbst ändert sich nichts: Lücken können Absicht sein.
+* **Pfeil zurück auf jeder Seite außer Start** (1.94, Vorgabe des Betreibers):
+  `zurueckWeg()` in `app.js`, auch auf Seiten aus der Leiste unten. Der
+  Klicktest meldet jede Adresse ohne.
+* **Vier Betas in 1.94**: `absprachen_zeilen` (`thema()` in `spielExtras()`),
+  `kopf_spiel` (`miniSpiel`), `start_anpassen` (`startPanelRendern()`, dieselben
+  Schlüssel wie die Einstellungen) und `plan_ansichten` (Schlüssel
+  `plan-ansichten`, wandert mit dem Konto). Mit der Freigabe die Anleitung
+  nachziehen.
 * **Verlauf in der Nutzung** (1.91): `nutzungVerlauf()` vergleicht die letzten
   vier vollen Wochen mit den vier davor, erst ab 20 Besuchen je Block. Die
   laufende Woche zählt dafür nicht.

@@ -2282,6 +2282,13 @@ gleich(P.vornamen(["Muster, Max", "Probe, Max", "Test, Eva"]).join("|"), "Max M.
   gleich(V.concat(P.SPIEL_REIHE.nach).filter(function (k) { return namen.indexOf(k) < 0; }).join(), "", "Spielseite: jede Karte hat einen Namen");
 })();
 
+// 1.94: eigene Ansichten im Spielplan
+gleich(P.planAnsichtName({ m: true, q: "wochenende" }), "Meine Spiele · Wochenende", "Ansicht: Name aus den Filtern");
+gleich(P.planAnsichtName({ l: ["A", "B", "C"] }), "3 Ligen", "Ansicht: viele Ligen als Zahl");
+gleich(P.planAnsichtName({}), "Meine Ansicht", "Ansicht: ohne Filter");
+pruefe(P.planStandGleich({ l: ["B", "A"], s: "Essen" }, { v: false, l: ["A", "B"], s: "essen" }), "Ansicht: Reihenfolge und Gross/Klein egal");
+pruefe(!P.planStandGleich({ m: true }, {}), "Ansicht: anderer Filter ist eine andere");
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

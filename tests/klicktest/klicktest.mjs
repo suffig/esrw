@@ -177,11 +177,14 @@ for (const rolle of NUR_LAYOUT || NUR_FREIGABE ? [] : [MITGLIED, FREIGEGEBEN, BE
       const klein = [].slice.call(document.querySelectorAll("button, a[href], input, select, summary"))
         .filter((e) => { const r = e.getBoundingClientRect(); return e.offsetParent && r.height && r.height < 40; })
         .map((e) => (e.textContent || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 30));
-      return { ansicht: document.documentElement.getAttribute("data-ansicht"), breit: document.documentElement.scrollWidth, fenster: window.innerWidth, klein };
+      const z = document.getElementById("kopf-zurueck");
+      return { zurueck: !!(z && z._weg && z.offsetParent), ansicht: document.documentElement.getAttribute("data-ansicht"), breit: document.documentElement.scrollWidth, fenster: window.innerWidth, klein };
     });
     if (m.breit > m.fenster + 1) fehler.push(`${rolle.name} ${ziel}: waagerechter Ueberlauf (${m.breit} > ${m.fenster} px)`);
     // Eine unbekannte Adresse zeigt den Start, und alles sieht gut aus
     if (rolle.admin && m.ansicht === "detail" && ziel !== "#start") fehler.push(`${ziel}: diese Adresse kennt die App nicht, sie zeigt den Start`);
+    // Vorgabe seit 1.94: ein Pfeil auf jeder Seite ausser Start
+    if (m.zurueck === (m.ansicht === "detail")) fehler.push(`${rolle.name} ${ziel}: ${m.zurueck ? "Zurueck-Pfeil auf Start" : "kein Zurueck-Pfeil"}`);
     if (m.klein.length) hinweise.push(`${rolle.name} ${ziel}: ${m.klein.length} Tippflaeche(n) unter 40 px: ${m.klein.slice(0, 4).join(" | ")}`);
   }
   await ctx.close();
@@ -191,7 +194,7 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 // ------------------------------------------------------------ 1b. Freigeben
 // Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
 // Mitglied mit genau diesem Stand die Seite, um die es geht.
-const BETA_SEITE = { spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
+const BETA_SEITE = { absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
   paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",
@@ -239,6 +242,8 @@ async function ausmessen([breite, thema, schrift]) {
   for (const ziel of [...new Set(ZIELE.concat(AUCH))].filter((z) => !NUR_SEITE || z.includes(NUR_SEITE))) {
     await seite.evaluate((h) => { location.hash = h; }, ziel);
     await seite.waitForTimeout(1500);
+    const ohne = await seite.evaluate(() => { const z = document.getElementById("kopf-zurueck"); return !z._weg || !z.offsetParent; });
+    if (ohne && ziel !== "#start") layoutFund(ziel, "kein Zurueck-Pfeil im Kopf", String(breite));
     const funde = await seite.evaluate((gross) => {
       // Grosse Textgroesse am Handy, so wie grossTextPruefen() sie erkennt
       if (gross) { document.documentElement.style.fontSize = gross + "px"; document.documentElement.setAttribute("data-grosstext", ""); }

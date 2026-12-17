@@ -15,6 +15,14 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.94", datum: "17.12.2026", leise: true, punkte: [
+      "Rechnungsnummern: löschst du eine Rechnung, geht es nach der letzten verbliebenen weiter. Steht der Zähler schon zu weit, bietet die Abrechnung die richtige Nummer an. Jedes Jahr beginnt bei 001",
+      "Oben links steht jetzt auf jeder Seite außer Start ein Pfeil zurück",
+      ["Spielseite: Mitfahrt, Chat und Notiz stehen in drei Zeilen mit ihrem Stand", "absprachen_zeilen"],
+      ["Spielseite: beim Scrollen stehen oben Paarung und Bully", "kopf_spiel"],
+      ["Start: „Startseite anpassen“ klappt gleich dort auf", "start_anpassen"],
+      ["Spielplan: Filter unter einem Namen merken und mit einem Tipp aufrufen", "plan_ansichten"]
+    ] },
     { version: "1.93", datum: "17.12.2026", leise: true, punkte: [
       ["Spielseite: die Vorgeschichte steht weiter oben, was man selten braucht, ist zugeklappt", "spielseite"],
       ["Spielseite: ganz unten unter „Seite anpassen“ ordnest du die Karten selbst und blendest aus, was du nicht brauchst", "spielseite"],
@@ -328,6 +336,11 @@
     ["abrechnung_kommend", "Abrechnung: kommende Spiele zugeklappt", "In „Alle Spiele“ stehen kommende Spiele in einer Zeile zum Aufklappen über den gespielten, das nächste zuerst", false, "beta"],
     // Version 1.93
     ["spielseite", "Spielseite anpassen", "Auf der Spielseite steht die Vorgeschichte weiter oben, Seltenes ist zugeklappt. Unten ordnet jeder die Karten selbst und blendet aus, was er nicht braucht", false, "beta"],
+    // Version 1.94
+    ["absprachen_zeilen", "Spielseite: Absprachen in Zeilen", "Mitfahrt, Chat und Notiz am Spiel stehen als drei Zeilen mit ihrem Stand da und klappen beim Antippen auf", false, "beta"],
+    ["kopf_spiel", "Spielseite: Paarung oben", "Beim Scrollen stehen auf der Spielseite oben Paarung und Bully statt „In 9 Tagen“", false, "beta"],
+    ["start_anpassen", "Start an Ort und Stelle anpassen", "„Startseite anpassen“ klappt unten auf Start auf: verschieben und ausblenden, ohne in die Einstellungen zu wechseln", false, "beta"],
+    ["plan_ansichten", "Eigene Ansichten im Spielplan", "Filter und Suche unter einem Namen merken und mit einem Tipp über der Liste wieder aufrufen", false, "beta"],
     // Version 1.92
     ["diagramme", "Diagramme mit Zahlen", "Saisonverlauf in der Statistik und Jahresüberblick in der Abrechnung: an jedem Balken steht die Zahl, nichts muss man antippen", false, "beta"],
     // Version 1.91
@@ -340,10 +353,10 @@
     ["Spielberichte", "Endstände, Tore und Strafen aus den Berichten des Verbands",
       ["spielbericht", "zeitleiste", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
-      ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen"]],
+      ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten"]],
     ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
-    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
@@ -391,7 +404,8 @@
     ["k_regeln", "Regeln für dieses Spiel", "tat", "regeln"], ["k_ersatz", "Ersatz finden", "tat", "ersatz"], ["k_tausch", "Tauschoptionen", "tat", "tausch"],
     ["k_notizen", "Notizen und Dokumente am Spiel", "tat", "notizen"], ["k_bericht", "Spielseite: Spielbericht", "tat", "spielbericht"],
     ["k_vorgeschichte", "Vorgeschichte", "tat", "vorgeschichte"], ["k_bewerten", "Halle bewerten", "tat", "hallen"], ["k_verlauf", "Änderungsverlauf", "tat", "aenderungen"],
-    ["spielseite", "Spielseite angepasst", "tat", "spielseite"],
+    ["spielseite", "Spielseite angepasst", "tat", "spielseite"], ["start_anpassen", "Start angepasst", "tat", "start_anpassen"],
+    ["plan_ansicht", "Eigene Ansicht im Spielplan", "tat", "plan_ansichten"],
     ["anrufen", "Anrufen von der Karte", "tat", "gespann"], ["abgeben", "Spiel abgeben", "tat"], ["chat", "Nachricht ans Gespann", "tat", "chat"],
     ["rechnung", "Rechnung schreiben", "tat", "abrechnung"], ["scan", "Scannen", "tat", "notizen"], ["jahresabschluss", "Jahresabschluss", "tat", "abrechnung"],
     ["fahrtenbuch", "Fahrtenbuch", "tat", "abrechnung"], ["jahresmappe", "Jahresmappe", "tat", "jahresmappe"],
@@ -1106,8 +1120,10 @@
   }
   // Fassung 368: Unterseiten hatten zwei Kopfzeilen uebereinander - oben den
   // Namen der Seite, darunter noch einmal ein Zeichen, einen halben Satz und
-  // "Zurueck". Jetzt sitzt ein Pfeil im Kopf, er tippt denselben Knopf an. Wer
-  // die Seite in seiner Leiste unten hat, braucht keinen.
+  // "Zurueck". Jetzt sitzt ein Pfeil im Kopf, er tippt denselben Knopf an.
+  // Seit 1.94 steht er auf jeder Seite ausser Start (Vorgabe des Betreibers):
+  // mal da, mal nicht, je nachdem was unten in der Leiste lag, sah aus wie
+  // vergessen. Der Klicktest prueft es fuer jede Adresse.
   var mgBlatt = null;   // offene Rechnung: { titel, zu } aus mitglieder.js
   document.addEventListener("mg-blatt", function (e) {
     mgBlatt = e.detail || null;
@@ -1115,17 +1131,18 @@
   });
   function zurueckWeg(name) {
     if (!daten || document.documentElement.classList.contains("abgemeldet") || name === "gesperrt") return null;
-    var teile = location.hash.replace(/^#/, "").split("?")[0].split("/");
-    if (name === "status") return function () { seiteZurueck("mehr"); };
-    if (name === "versionen") return function () { seiteZurueck("mehr"); };
+    if (name === "detail" && (!aktuell || !profil || aktuell.slug === profil.slug)) return null;
+    if (name === "auswahl") {
+      if (!profil) return null;
+      return wechselModus ? function () { el("abbrechen").click(); } : function () { seiteZurueck(""); };
+    }
     if (name === "mitglieder") {
       if (mgBlatt) return mgBlatt.zu;
-      if (!sitzungVorhanden() || !teile[1] || inLeiste("mitglieder/" + teile[1])) return null;
-      return function () { seiteZurueck("mehr"); };
+      if (!sitzungVorhanden()) return null;
     }
     var sek = el(name), zb = sek && sek.querySelector(":scope > .profilzeile .zurueck");
-    if (!zb || zb.classList.contains("versteckt") || (!teile[1] && inLeiste(teile[0]))) return null;
-    return function () { zb.click(); };
+    if (zb && !zb.classList.contains("versteckt")) return function () { zb.click(); };
+    return function () { seiteZurueck(name === "mehr" || name === "plan" || name === "detail" ? "" : "mehr"); };
   }
   function kopfZurueckSetzen(name) {
     var weg = zurueckWeg(name), k = el("kopf-zurueck");
@@ -2828,6 +2845,7 @@
     var marke = betaMarke("spielseite"); if (marke) huelle.insertBefore(marke, box);
     return huelle;
   }
+  var miniSpiel = null;   // Paarung und Bully fuer die schmale Kopfleiste
   function spielRendern(s0, kennung) {
     var meins = !!(profil && profil.slug && s0.besetzung.some(function (b) { return b.slug === profil.slug; }));
     var ps = meins ? (personMit(profil.slug).spiele.filter(function (x) { return kennungVon(x) === kennung; })[0] || null) : null;
@@ -2835,6 +2853,7 @@
     if (!s.ort && s.halle && daten.adressen && daten.adressen[s.halle]) s.ort = s.halle + ", " + daten.adressen[s.halle];
     ansicht("spiel"); aktuell = null;
     var d = new Date(s.beginn), treff = new Date(s.treffpunkt);
+    miniSpiel = [s.paarung, datumKurz(d) + " · Bully " + uhr(d) + " Uhr"];
     // Die Kopfzeile sagte Paarung, Datum, Uhrzeit und Rolle - und die
     // Karte direkt darunter noch einmal dasselbe, nur groesser. Auf dem
     // Handy waren das zwei lange Zeilen vor dem eigentlichen Inhalt.
@@ -3387,7 +3406,7 @@
     wahl.push(zeile("entfaellt", "Rechnung entfällt", "liegt schon beim Verein"));
     var rat = n ? " Am einfachsten geht ihre Nummer auf dein nächstes Spiel (" + amStueck(n.paarung) + "), dann hat die Reihe keine Lücke."
       : r0 ? " Löschst du sie, rücken deine späteren Rechnungen eine Nummer auf (" + r0.alt + " wird " + r0.neu + "), dann hat die Reihe keine Lücke."
-      : !l.luecke ? " Löschst du sie, bekommt die nächste Rechnung ihre Nummer."
+      : l.frei ? " Löschst du sie, bekommt die nächste Rechnung " + (l.frei === p.nummer ? "ihre Nummer." : "die Nummer " + l.frei + ".")
       : "";
     return nachfrage({ titel: "Rechnung " + p.nummer,
       text: "Sie gehört zum abgegebenen Spiel." + rat + "\n\nLiegt sie schon beim Verein, nimm „entfällt“: dann bleibt sie mit ihrer Nummer stehen.",
@@ -3406,7 +3425,7 @@
     else if (p && p.gemacht === "entfaellt") text += " Rechnung " + p.nummer + " entfällt.";
     else if (p && p.gemacht === "loeschen" && p.geloescht) text += " " + (p.geloescht.umbenannt.length
       ? "Rechnung " + p.nummer + " ist gelöscht. " + p.geloescht.umbenannt.map(function (u) { return u.alt + " heißt jetzt " + u.neu; }).join(", ") + ", lade deren PDF neu."
-      : "Rechnung " + p.nummer + " ist gelöscht" + (p.geloescht.frei === p.nummer ? ", die nächste Rechnung bekommt wieder ihre Nummer." : "."));
+      : "Rechnung " + p.nummer + " ist gelöscht" + (p.geloescht.frei === p.nummer ? ", die nächste Rechnung bekommt wieder ihre Nummer." : p.geloescht.frei ? ". Die nächste Rechnung bekommt die Nummer " + p.geloescht.frei + "." : "."));
     else if (p && p.art === "bezahlt") text += " Rechnung " + p.nummer + " ist schon bezahlt und bleibt, wie sie ist.";
     else if (p && p.art === "buendel") text += " Rechnung " + p.nummer + " hat noch weitere Spiele und bleibt, wie sie ist. Sieh sie dir unter Abrechnung an.";
     else if (p && p.art === "offen") text += " Rechnung " + p.nummer + " bleibt, wie sie ist.";
@@ -5707,6 +5726,79 @@
     el("plan-filter-knopf").classList.toggle("aktiv", n > 0);
     return n;
   }
+  // ---- Eigene Ansichten im Spielplan (1.94, Beta "plan_ansichten") -------
+  // [{ n: Name, f: Filterstand }], wandert mit dem Konto.
+  function planAnsichten() { try { var l = JSON.parse(lesen("plan-ansichten") || "[]"); return Array.isArray(l) ? l.filter(function (a) { return a && a.n && a.f; }) : []; } catch (e) { return []; } }
+  function planStand() {
+    return { v: el("plan-vergangene").checked, o: el("plan-offen").checked, h: el("plan-hallen").checked, m: el("plan-meine").checked,
+      l: Object.keys(ligenWahl).sort(), q: schnellWahl || "", s: el("plan-filter").value.trim() };
+  }
+  function planStandGleich(a, b) {
+    function text(f) { return JSON.stringify([!!f.v, !!f.o, !!f.h, !!f.m, (f.l || []).slice().sort(), f.q || "", (f.s || "").toLowerCase()]); }
+    return text(a) === text(b);
+  }
+  var PLAN_SCHNELL = { wochenende: "Wochenende", woche: "Nächste 7 Tage", abends: "Abends", frueh: "Früh" };
+  // Vorschlag fuer den Namen aus dem, was gefiltert ist
+  function planAnsichtName(f) {
+    var t = [];
+    if (f.s) t.push("„" + f.s + "“");
+    if (f.m) t.push("Meine Spiele");
+    if (f.h) t.push("Meine Hallen");
+    if (f.o) t.push("Unbesetzt");
+    if (f.q) t.push(PLAN_SCHNELL[f.q] || f.q);
+    if ((f.l || []).length) t.push(f.l.length > 2 ? f.l.length + " Ligen" : f.l.join(", "));
+    if (f.v) t.push("mit vergangenen");
+    return t.join(" · ").slice(0, 30) || "Meine Ansicht";
+  }
+  function planAnsichtRufen(f) {
+    meineVonHand = true; planTag = null;
+    el("plan-vergangene").checked = !!f.v; el("plan-offen").checked = !!f.o; el("plan-hallen").checked = !!f.h; el("plan-meine").checked = !!f.m;
+    ligenWahl = {}; (f.l || []).forEach(function (g) { ligenWahl[g] = 1; });
+    schnellWahl = f.q || null; el("plan-filter").value = f.s || "";
+    el("plan-suchzeile").classList.toggle("versteckt", !f.s); el("plan-suche-knopf").classList.toggle("aktiv", !!f.s);
+    nutzen("plan_ansicht"); zeigePlan(); filterHoehe();
+  }
+  function planAnsichtenSetzen(liste) {
+    schreiben("plan-ansichten", liste.length ? JSON.stringify(liste) : null); einstellungenSync(); planAnsichtenRendern();
+  }
+  function planAnsichtMerken() {
+    var f = planStand();
+    eingabeFrage({ titel: "Ansicht merken", text: "Filter und Suche, wie sie gerade stehen. Aufrufen geht dann mit einem Tipp über der Liste.", ja: "Merken",
+      eingabe: { wert: planAnsichtName(f), max: 30, pruefen: function (v) { return !!v.trim(); } } }).then(function (name) {
+      name = String(name || "").trim(); if (!name) return;
+      var l = planAnsichten().filter(function (a) { return a.n.toLowerCase() !== name.toLowerCase(); });
+      l.push({ n: name, f: f }); planAnsichtenSetzen(l.slice(-8)); toast("„" + name + "“ gemerkt ✓", "gut");
+    });
+  }
+  function planAnsichtenRendern() {
+    var an = funktion("plan_ansichten"), l = an ? planAnsichten() : [], jetzt = planStand();
+    var reihe = el("plan-ansichten"), box = el("plan-ansichten-blatt"); reihe.innerHTML = ""; box.innerHTML = "";
+    reihe.classList.toggle("versteckt", !l.length); box.classList.toggle("versteckt", !an);
+    if (!an) return;
+    l.forEach(function (a) {
+      var aktiv = planStandGleich(a.f, jetzt), c = document.createElement("button"); c.type = "button"; c.className = "chip" + (aktiv ? " aktiv" : ""); c.textContent = a.n;
+      c.setAttribute("aria-pressed", aktiv ? "true" : "false");
+      c.addEventListener("click", function () { if (aktiv) planFilterLeeren(); else planAnsichtRufen(a.f); });
+      reihe.appendChild(c);
+    });
+    var h = document.createElement("h5"); h.textContent = "Meine Ansichten"; var marke = betaMarke("plan_ansichten"); if (marke) { h.appendChild(document.createTextNode(" ")); h.appendChild(marke); } box.appendChild(h);
+    l.forEach(function (a) {
+      var z = document.createElement("div"); z.className = "ansicht-zeile" + (planStandGleich(a.f, jetzt) ? " aktiv" : "");
+      var b = document.createElement("button"); b.type = "button"; b.className = "ansicht-name"; b.textContent = a.n; b.addEventListener("click", function () { planAnsichtRufen(a.f); });
+      var x = document.createElement("button"); x.type = "button"; x.className = "rund klein"; x.textContent = "✕"; x.setAttribute("aria-label", "Ansicht „" + a.n + "“ löschen");
+      x.addEventListener("click", function weiter() {
+        if (!gefragt(weiter, this, arguments)("Ansicht „" + a.n + "“ löschen?")) return;
+        planAnsichtenSetzen(planAnsichten().filter(function (y) { return y.n !== a.n; }));
+      });
+      z.appendChild(b); z.appendChild(x); box.appendChild(z);
+    });
+    var leer = planStandGleich(jetzt, {}), schon = l.some(function (a) { return planStandGleich(a.f, jetzt); });
+    if (leer || schon) {
+      if (!l.length) { var p = document.createElement("p"); p.className = "meta"; p.textContent = "Erst unten filtern oder suchen, dann hier unter einem Namen merken."; box.appendChild(p); }
+    } else {
+      var neu = document.createElement("button"); neu.type = "button"; neu.className = "textknopf"; neu.textContent = "+ Diese Auswahl merken"; neu.addEventListener("click", planAnsichtMerken); box.appendChild(neu);
+    }
+  }
   // Neue Aenderungen als Zahl an der Zeile im Filterblatt des Spielplans
   function aenderungenKnopf() {
     var k = el("plan-aenderungen"); if (!k) return;
@@ -5736,6 +5828,7 @@
     el("plan-hallen-label").classList.toggle("versteckt", !meineHallen());
     el("plan-meine-label").classList.toggle("versteckt", !(profil && profil.slug));
     filterAktiv();
+    planAnsichtenRendern();
     aenderungenKnopf();
     var modus = planModus();
     if (el("plan-monate")) el("plan-monate").classList.add("versteckt");
@@ -7427,6 +7520,7 @@
       }
     }
     el("start-liste").classList.toggle("versteckt", !meins);
+    startPanelStand(meins);
     if (meins) startListe(gewesen);
     else if (gewesen.length && startEinstellung("vergangene")) {
       var box = document.createElement("details"); box.className = "karte zuletzt-box";
@@ -8226,6 +8320,7 @@
       z.appendChild(c);
     });
     z.classList.toggle("versteckt", !z.childNodes.length);
+    kopfZurueckSetzen("auswahl");   // erst jetzt steht fest, ob es die Suche ist
   }
 
   var mitgliederGeladen = null;
@@ -13804,6 +13899,72 @@
     var pz = haupt.querySelector(":scope > .profilzeile");
     if (pz && profil && aktuell && profil.slug === aktuell.slug) haupt.insertBefore(pz, anker);
   }
+  // Version 1.94 (Beta "start_anpassen"): dieselbe Reihenfolge und dieselben
+  // Schalter wie in den Einstellungen, aber dort, wo man sie sieht. Im ruhigen
+  // Start gibt es nichts zu ordnen, da fuehrt die Zeile weiter hinueber.
+  var START_SCHALTER = { schnellzugriff: "schnell", pins: "pins", uebersicht: "termine", radar: "radar", wochenkarte: "wochenkarte" };
+  function startPanelGeht() { return funktion("start_anpassen") && !startEinstellung("ruhig"); }
+  function startPanelStand(meins) {
+    var box = el("start-panel"), auf = meins && startPanelGeht() && !box.classList.contains("versteckt");
+    box.classList.toggle("versteckt", !auf);
+    el("start-anpassen").setAttribute("aria-expanded", auf ? "true" : "false");
+    if (auf) startPanelRendern();
+  }
+  function startPanelRendern() {
+    var box = el("start-panel"), o = startOrdnung(); box.innerHTML = "";
+    function bau(k) { return START_BAUSTEINE.filter(function (b) { return b[0] === START_SCHALTER[k]; })[0]; }
+    var sichtbar = o.filter(function (k) { var b = bau(k); return !b || !b[4] || funktion(b[4]); });
+    function setzen(wie) {
+      var vorher = box.getBoundingClientRect().top, selbst = false, arten = ["touchstart", "wheel", "keydown", "mousedown"];
+      wie(); einstellungenSync(); nutzen("start_anpassen");
+      if (aktuell) zeigePerson(aktuell);
+      // Oben kommt oder geht ein Block, manche erst mit den Daten: die Liste
+      // bleibt unter dem Finger, bis man selbst scrollt
+      function weg() { selbst = true; }
+      arten.forEach(function (a) { window.addEventListener(a, weg, { passive: true }); });
+      [0, 150, 450, 900].forEach(function (t, i) {
+        setTimeout(function () {
+          if (!selbst && !el("detail").classList.contains("versteckt")) window.scrollBy(0, box.getBoundingClientRect().top - vorher);
+          if (i === 3) arten.forEach(function (a) { window.removeEventListener(a, weg); });
+        }, t);
+      });
+    }
+    var karte = document.createElement("div"); karte.className = "karte einstellungen-liste";
+    sichtbar.forEach(function (k, i) {
+      var b = bau(k), an = !b || startEinstellung(b[0]), name = START_NAMEN[k] || k;
+      var z = document.createElement("div"); z.className = "ordnung-zeile" + (an ? "" : " aus");
+      var t = document.createElement("span"); t.textContent = name; z.appendChild(t);
+      var kn = document.createElement("span"); kn.className = "knoepfe";
+      [["↑", -1], ["↓", 1]].forEach(function (x) {
+        var p = document.createElement("button"); p.type = "button"; p.className = "rund klein"; p.textContent = x[0];
+        p.setAttribute("aria-label", (x[1] < 0 ? "nach oben" : "nach unten") + ": " + name); p.disabled = !sichtbar[i + x[1]];
+        p.addEventListener("click", function () { setzen(function () { schreiben("start-ordnung", JSON.stringify(spielSchieben(o, sichtbar, k, x[1]))); }); });
+        kn.appendChild(p);
+      });
+      if (!b) { var fest = document.createElement("small"); fest.className = "ordnung-fest"; fest.textContent = "immer da"; kn.appendChild(fest); }
+      else {
+        var l = document.createElement("label"); l.className = "ordnung-schalter";
+        var c = document.createElement("input"); c.type = "checkbox"; c.checked = an; c.setAttribute("aria-label", name + " zeigen");
+        c.addEventListener("change", function () {
+          setzen(function () { var st = {}; try { st = JSON.parse(lesen("start") || "{}"); } catch (e) {} st[b[0]] = c.checked; schreiben("start", JSON.stringify(st)); });
+        });
+        l.appendChild(c); kn.appendChild(l);
+      }
+      z.appendChild(kn); karte.appendChild(z);
+    });
+    var fuss = document.createElement("div"); fuss.className = "start-panel-fuss";
+    var zur = document.createElement("button"); zur.type = "button"; zur.className = "textknopf"; zur.textContent = "Standard-Reihenfolge";
+    zur.addEventListener("click", function () { setzen(function () { schreiben("start-ordnung", null); }); });
+    var mehr = document.createElement("a"); mehr.className = "textknopf"; mehr.href = "#einstellungen/falt-start"; mehr.textContent = "Alle Einstellungen zu Start";
+    fuss.appendChild(zur); fuss.appendChild(mehr); karte.appendChild(fuss);
+    var marke = betaMarke("start_anpassen"); if (marke) box.appendChild(marke);
+    box.appendChild(karte);
+  }
+  el("start-anpassen").addEventListener("click", function (e) {
+    if (!startPanelGeht()) return;
+    e.preventDefault();
+    el("start-panel").classList.toggle("versteckt"); startPanelStand(true);
+  });
   function startOrdnungRendern() {
     var box = el("start-ordnung"); if (!box) return; box.innerHTML = "";
     var o = startOrdnung();
@@ -13928,7 +14089,7 @@
   // Sicherung: alles, was nur hier liegt und nach einem verlorenen Konto
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
-    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "spielseite", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
+    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "spielseite", "plan-ansichten", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
     "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
     "frueher"];
   function sicherungBauen() {
@@ -14079,7 +14240,7 @@
   // "pushvorlauf", "pushgespann" und den Kalenderwuenschen).
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
     "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
-    "kalender", "schnell-aus", "start-ordnung", "spielseite", "tab2", "tab3", "tab4",
+    "kalender", "schnell-aus", "start-ordnung", "spielseite", "plan-ansichten", "tab2", "tab3", "tab4",
     "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
     // Spiele frueherer Saisons, selbst nachgetragen (Fassung 365)
     "frueher",
@@ -14612,12 +14773,15 @@
   var miniKopf = document.createElement("div"); miniKopf.className = "mini-kopf"; miniKopf.setAttribute("aria-hidden", "true");
   var miniLogo = document.createElement("img"); miniLogo.src = "logo-96.png"; miniLogo.alt = ""; miniLogo.width = 24; miniLogo.height = 24;
   var miniTitel = document.createElement("b");
+  // Version 1.94 (Beta "kopf_spiel"): auf der Spielseite zwei Zeilen
+  var miniText = document.createElement("span"), miniUnter = document.createElement("small"); miniText.className = "mini-text";
+  miniText.appendChild(miniTitel); miniText.appendChild(miniUnter);
   // Fassung 330: auf Unterseiten ein Zurueck-Pfeil links - er tippt den
   // "Zurueck"-Knopf der Seite an, damit beide dasselbe tun.
   var miniZurueck = document.createElement("button"); miniZurueck.type = "button"; miniZurueck.className = "mini-zurueck";
   miniZurueck.setAttribute("aria-label", "Zurück"); miniZurueck.hidden = true; miniZurueck.appendChild(ikone("i-back"));
   miniZurueck.addEventListener("click", function (e) { e.stopPropagation(); if (miniZurueck._weg) miniZurueck._weg(); });
-  miniKopf.appendChild(miniZurueck); miniKopf.appendChild(miniLogo); miniKopf.appendChild(miniTitel);
+  miniKopf.appendChild(miniZurueck); miniKopf.appendChild(miniLogo); miniKopf.appendChild(miniText);
   miniKopf.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   document.body.appendChild(miniKopf);
   var MINI_NICHT = { gesperrt: 1 };
@@ -14625,7 +14789,9 @@
     var r = document.documentElement;
     var an = !MINI_NICHT[r.getAttribute("data-ansicht")] && window.scrollY > 90 && !r.classList.contains("abgemeldet");
     if (an) {
-      miniTitel.textContent = (el("titel") && el("titel").textContent) || "ESRW App";
+      var sp = r.getAttribute("data-ansicht") === "spiel" && funktion("kopf_spiel") ? miniSpiel : null;
+      miniTitel.textContent = sp ? sp[0] : (el("titel") && el("titel").textContent) || "ESRW App";
+      miniUnter.textContent = sp ? sp[1] : "";
       miniZurueck._weg = el("kopf-zurueck")._weg;
       miniZurueck.hidden = !miniZurueck._weg;
     }
@@ -15814,7 +15980,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;

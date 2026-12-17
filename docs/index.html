@@ -6737,6 +6737,26 @@
   .mg-rechnet > summary::after { content:"›"; color:var(--dim); transform:rotate(90deg); }
   .mg-rechnet[open] > summary::after { transform:rotate(-90deg); }
   .mg-hallenkm .mg-regel-neu > select { flex-basis:100%; }
+
+  /* Version 1.94: schmale Kopfleiste mit zweiter Zeile, Start anpassen,
+     eigene Ansichten, Absprachen in Zeilen */
+  .mini-text { display:flex; flex-direction:column; min-width:0; line-height:1.25; }
+  .mini-text small { font-size:var(--s-xs); font-weight:500; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mini-text small:empty { display:none; }
+  .start-panel-fuss { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 16px; border-top:1px solid var(--linie); }
+  .start-panel-fuss .textknopf { min-height:44px; display:inline-flex; align-items:center; }
+  .plan-ansichten { margin:2px 0 6px; }
+  .plan-ansichten .chip { flex:none; min-height:44px; }
+  .plan-ansichten.versteckt { display:none; }
+  .ansicht-zeile { display:flex; align-items:center; gap:8px; border-top:1px solid var(--linie); }
+  .ansicht-zeile > .ansicht-name { flex:1 1 auto; min-width:0; min-height:48px; padding:6px 0; border:0; background:none; color:var(--text); font:inherit; font-size:var(--s-l); font-weight:600; text-align:left; overflow-wrap:anywhere; }
+  .ansicht-zeile.aktiv > .ansicht-name { color:var(--akzent); }
+  .ansicht-zeile > .rund.klein { flex:none; width:44px; height:44px; }
+  .absprachen-zeilen { margin:0 -14px; }
+  .absprachen-zeilen > .falt + .falt { border-top:1px solid var(--linie); }
+  :root[data-design="neu"] .abschnitt-karte .absprachen-zeilen .falt > .falt-kopf { padding:6px 14px; color:var(--text); }
+  #start-anpassen[aria-expanded="true"]::after { transform:translateY(2px) rotate(-135deg); }
+  .absprachen-zeilen .falt-kopf > .falt-wert { flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -6840,6 +6860,7 @@
       <div class="filterblatt karte blatt versteckt" id="plan-filter-blatt" role="dialog" aria-modal="true" aria-label="Filter">
         <div class="blatt-griff" aria-hidden="true"></div>
         <div class="blatt-kopf"><b>Filter</b><span class="meta" id="plan-zaehler"></span><button type="button" class="rund" id="plan-filter-zu" aria-label="Filter schließen">✕</button></div>
+        <div id="plan-ansichten-blatt" class="versteckt"></div>
         <h5>Schnell</h5>
         <div class="ligen schnell" id="plan-schnell">
       <span class="chip" data-schnell="wochenende">Dieses Wochenende</span><span class="chip" data-schnell="woche">Nächste 7 Tage</span><span class="chip" data-schnell="abends">Abends</span><span class="chip" data-schnell="frueh">Vormittags</span>
@@ -6859,6 +6880,7 @@
         <div class="blatt-fertig"><button type="button" id="plan-filter-fertig">Fertig</button></div>
       </div>
     </div>
+    <div class="ligen plan-ansichten versteckt" id="plan-ansichten" role="group" aria-label="Meine Ansichten"></div>
     <div class="woche" id="plan-woche"></div>
     <div id="plan-wochenansicht" class="versteckt"></div>
     <div id="plan-monat" class="versteckt"></div>
@@ -6959,6 +6981,7 @@
       </details>
       <a class="falt-kopf" id="start-anpassen" href="#einstellungen/falt-start"><b>Startseite anpassen</b><span class="falt-wert"></span></a>
     </div>
+    <div class="spiel-anpassen start-panel versteckt" id="start-panel"></div>
     </div>
     <div class="spalte-seite" id="spalte-seite"></div>
     </div>
@@ -7290,6 +7313,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.93"></script>
+<script src="app.js?v=1.94"></script>
 </body>
 </html>

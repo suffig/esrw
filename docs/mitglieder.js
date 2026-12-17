@@ -527,7 +527,7 @@ window.Mitglieder = (function () {
   // Einstellungen des Vorgaengers in sein eigenes.
   var PERSOENLICH = ["tresor", "profil", "person", "konto-slug", "mein-bild", "bilder", "vitrinen", "mg_profil_cache",
     "mg_einsaetze_cache", "mg_rechnung", "suchverlauf", "suchziele", "zuletzt", "zuletzt-spiel", "zuletzt-ziele",
-    "ersatz-anfragen", "jahresmappe-fertig", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name"];
+    "ersatz-anfragen", "jahresmappe-fertig", "plan-ansichten", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name"];
   // Darf auch beim naechsten Konto bleiben: nichts davon sagt etwas ueber die Person
   var VOM_GERAET = ["thema", "funktionen", "install-weg", "sw-neu", "vollbild-an", "vollbild-zu", "geraet-konto"];
   // Beim Abmelden bleibt, was noch nicht gespeichert werden konnte (mg_queue,
@@ -3368,18 +3368,9 @@ window.Mitglieder = (function () {
   // dahinter aus dem, was in diesem Jahr schon geschrieben wurde. Wer eine
   // andere Nummer braucht, schreibt sie einfach ins Feld.
   function nummerVorschlag(f) {
-    var stamm = rechnungDaten();
     var k = ((f && f.kennungen) || [])[0], sp = k && rechnungWahl[k];
     var jahr = (sp ? new Date(sp.beginn) : new Date()).getFullYear();
-    var praefix = stamm.praefix != null && stamm.praefix !== "" ? String(stamm.praefix) : jahr + "-";
-    if (/\d{4}/.test(praefix)) praefix = praefix.replace(/\d{4}/, String(jahr));
-    var hoechste = 0;
-    (rechnungListe || []).forEach(function (rg) {
-      var s = String(rg.nummer || "");
-      if (s.indexOf(praefix) !== 0) return;
-      var n = parseInt(s.slice(praefix.length).replace(/\D/g, ""), 10);
-      if (n > hoechste) hoechste = n;
-    });
+    var praefix = laufPraefix(jahr);
     // Frueher stand hier Math.max(hoechste + 1, stamm.nummer). Damit
     // verlor die Einstellung im Profil immer, sobald sie kleiner war als
     // die hoechste schon vergebene Nummer - wer von 005 auf 002 zurueck
@@ -3391,22 +3382,67 @@ window.Mitglieder = (function () {
     // gesetzt. Nur wenn gar keiner da ist, zaehlt die Liste.
     // Doppelte Nummern faengt nummerPruefen() ab - mit einem Knopf auf die
     // naechste freie.
-    var gesetzt = parseInt(stamm.nummer, 10);
-    var zahl = gesetzt > 0 ? gesetzt : hoechste + 1;
-    return praefix + String(zahl).padStart(3, "0");
+    return praefix + String(zaehlerStand(praefix)).padStart(3, "0");
+  }
+  // ---- Zaehler der Rechnungsnummern (1.94) -------------------------------
+  // Es gibt einen Zaehler, aber je Jahr eine eigene Reihe. "nummer_fuer" haelt
+  // fest, zu welcher er gehoert; aeltere Staende haben das Feld nicht, dann
+  // verraet es die Liste: passt der Zaehler genau hinter die letzte Nummer
+  // eines anderen Jahres, gehoert er dorthin. Sonst begann 2027 bei 041.
+  function zaehlerGilt(praefix) {
+    var stamm = rechnungDaten(), gesetzt = parseInt(stamm.nummer, 10);
+    if (!(gesetzt > 0)) return false;
+    if (stamm.nummer_fuer) return stamm.nummer_fuer === praefix;
+    if (gesetzt === laufHoechste(praefix) + 1) return true;
+    return !(rechnungListe || []).some(function (rg) {
+      var t = nummerTeile(rg.nummer);
+      return t && t.praefix !== praefix && t.praefix.replace(/\d{4}/, "") === praefix.replace(/\d{4}/, "") && t.zahl + 1 === gesetzt
+        && laufHoechste(t.praefix) === t.zahl;
+    });
+  }
+  // Die Zahl, die in dieser Reihe als naechste dran ist
+  function zaehlerStand(praefix) {
+    return zaehlerGilt(praefix) ? parseInt(rechnungDaten().nummer, 10) : laufHoechste(praefix) + 1;
+  }
+  // Stammdaten, nachdem "nummer" vergeben wurde. Eine kleinere von Hand (eine
+  // Luecke gefuellt) schiebt den Zaehler nicht weiter - bis 1.93 tat sie es,
+  // und danach passte er nie wieder zur letzten Rechnung.
+  function zaehlerNach(stamm, nummer) {
+    var neu = {}, t = nummerTeile(nummer);
+    Object.keys(stamm).forEach(function (k) { neu[k] = stamm[k]; });
+    if (!t) return neu;
+    var jahr = (t.praefix.match(/\d{4}/) || [])[0];
+    if (t.praefix !== laufPraefix(jahr || new Date().getFullYear())) return neu;
+    // Im Januar noch eine Rechnung vom Dezember: der Zaehler bleibt im neuen Jahr
+    if (stamm.nummer_fuer && stamm.nummer_fuer > t.praefix && parseInt(stamm.nummer, 10) > 0) return neu;
+    neu.nummer = Math.max(zaehlerStand(t.praefix), t.zahl + 1);
+    neu.nummer_fuer = t.praefix;
+    return neu;
+  }
+  // Steht der Zaehler weiter als die letzte Rechnung, fehlt dazwischen etwas.
+  // Das kann Absicht sein (auf Papier geschrieben), deshalb nur ein Knopf.
+  function zaehlerLuecke(praefix) {
+    var hoch = laufHoechste(praefix), stand = zaehlerStand(praefix);
+    if (!rechnungListe || !hoch || stand <= hoch + 1) return null;
+    function name(n) { return praefix + String(n).padStart(3, "0"); }
+    return { letzte: name(hoch), naechste: name(hoch + 1), zahl: hoch + 1, stand: name(stand) };
+  }
+  function zaehlerZurueck(praefix, zahl) {
+    return rechnungDatenSpeichern(Object.assign({}, rechnungDaten(), { nummer: zahl, nummer_fuer: praefix }));
+  }
+  function zaehlerHinweis(praefix, nachher) {
+    var l = zaehlerLuecke(praefix); if (!l) return null;
+    var k = h("button", { type: "button", class: "textknopf", text: "Mit " + l.naechste + " weitermachen" });
+    k.addEventListener("click", function () {
+      k.disabled = true;
+      zaehlerZurueck(praefix, l.zahl).then(function (ok) { k.disabled = false; if (ok) { kurzMeldung("Die nächste Rechnung ist " + l.naechste + " ✓", "gut"); nachher(); } });
+    });
+    return h("p", { class: "meta zaehler-luecke", style: "margin:0 0 8px" }, ["Deine letzte Rechnung ist " + l.letzte + ", gezählt wird ab " + l.stand + ". ", k]);
   }
   // Die naechste Nummer, die es mit diesem Praefix noch nicht gibt.
   function naechsteFreieNummer(f) {
-    var vor = nummerVorschlag(f);
-    var praefix = String(vor).replace(/\d+\s*$/, "");
-    var hoechste = 0;
-    (rechnungListe || []).forEach(function (rg) {
-      var s = String(rg.nummer || "");
-      if (s.indexOf(praefix) !== 0) return;
-      var n = parseInt(s.slice(praefix.length).replace(/\D/g, ""), 10);
-      if (n > hoechste) hoechste = n;
-    });
-    return praefix + String(hoechste + 1).padStart(3, "0");
+    var t = nummerTeile(nummerVorschlag(f));
+    return t.praefix + String(laufHoechste(t.praefix) + 1).padStart(3, "0");
   }
 
   // Von aussen (Spielseite, Abrechnungsliste): dieses Spiel vormerken und das
@@ -3769,7 +3805,10 @@ window.Mitglieder = (function () {
           nummerPruefen();
         });
         nummerHinweis.appendChild(k);
+        return;
       }
+      var t = nummerTeile(f.nummer), l = !f.nummerManuell && t && zaehlerHinweis(t.praefix, function () { f.nummer = nummerVorschlag(f); nochmal(); });
+      if (l) { leeren(nummerHinweis); nummerHinweis.appendChild(l); }
     }
     nummerFeld.addEventListener("input", function () {
       f.nummer = nummerFeld.value.trim(); f.nummerManuell = true;
@@ -4502,29 +4541,48 @@ window.Mitglieder = (function () {
   // der Hand hat), ruecken sie eine Nummer auf, und der Zaehler geht mit
   // zurueck. Sonst bleibt die Nummer eine Luecke - eine schon verschickte
   // Rechnung umzunummerieren waere schlimmer.
+  // Der Zaehler steht danach immer hinter der letzten verbliebenen Rechnung
+  // (1.94). Bis 1.93 ging er nur zurueck, wenn er vorher genau passte.
   function nummerTeile(nr) {
-    var m = String(nr || "").match(/^(.*?)(\d+)\s*$/);
+    // Erst das eigene Praefix: "2026" ohne Strich las sich sonst als Teil der Zahl
+    var s = String(nr || "").trim(), jahr = (s.match(/20\d\d/) || [])[0];
+    var p = laufPraefix(jahr || new Date().getFullYear()), rest = s.indexOf(p) === 0 ? s.slice(p.length) : "";
+    if (/^\d+$/.test(rest)) return { praefix: p, zahl: parseInt(rest, 10), breite: rest.length };
+    var m = s.match(/^(.*?)(\d+)$/);
     return m ? { praefix: m[1], zahl: parseInt(m[2], 10), breite: m[2].length } : null;
   }
   function loeschPlan(rg) {
-    var t = nummerTeile(rg.nummer), lp = { rg: rg, teile: t, ruecken: [], luecke: false, frei: null };
+    var t = nummerTeile(rg.nummer), lp = { rg: rg, teile: t, ruecken: [], luecke: false, frei: null, zaehler: null };
     if (!t) return lp;
-    var spaeter = (rechnungListe || []).filter(function (x) {
+    var andere = (rechnungListe || []).filter(function (x) {
       var u = x.id !== rg.id && nummerTeile(x.nummer);
-      return u && u.praefix === t.praefix && u.zahl > t.zahl;
-    }).sort(function (a, b) { return nummerTeile(a.nummer).zahl - nummerTeile(b.nummer).zahl; });
+      return u && u.praefix === t.praefix;
+    });
+    var spaeter = andere.filter(function (x) { return nummerTeile(x.nummer).zahl > t.zahl; })
+      .sort(function (a, b) { return nummerTeile(a.nummer).zahl - nummerTeile(b.nummer).zahl; });
+    // Steht dieselbe Nummer noch auf einer zweiten Rechnung, wird nichts frei
+    var doppelt = andere.some(function (x) { return nummerTeile(x.nummer).zahl === t.zahl; });
+    function fertig() {
+      var hoch = 0;
+      andere.forEach(function (x) { var i = lp.ruecken.indexOf(x); hoch = Math.max(hoch, i < 0 ? nummerTeile(x.nummer).zahl : t.zahl + i); });
+      var naechste = hoch ? hoch + 1 : t.zahl;
+      if (zaehlerGilt(t.praefix)) {
+        // Wer den Zaehler selbst kleiner gesetzt hat, behaelt ihn
+        var gesetzt = parseInt(rechnungDaten().nummer, 10);
+        if (gesetzt > naechste) lp.zaehler = naechste; else naechste = gesetzt;
+      }
+      lp.frei = t.praefix + String(naechste).padStart(t.breite, "0");
+      return lp;
+    }
+    if (doppelt) return fertig();
     var von = anstossSucher(), jetzt = new Date();
     var nochNichtDraussen = function (x) {
       if (rechnungBezahlt(x) || rechnungEntfallen(x) || !(x.kennungen || []).length) return false;
       return x.kennungen.every(function (k) { var a = von(k); return a && a > jetzt; });
     };
-    if (!spaeter.every(nochNichtDraussen)) { lp.luecke = true; return lp; }
+    if (!spaeter.every(nochNichtDraussen)) { lp.luecke = true; return fertig(); }
     lp.ruecken = spaeter;
-    // Der Zaehler im Profil ist die naechste Nummer. Zeigt er hinter die
-    // letzte dieser Reihe (oder fehlt), gehoert er zu ihr und geht mit.
-    var gesetzt = parseInt(rechnungDaten().nummer, 10), naechste = t.zahl + spaeter.length;
-    if (!(gesetzt > 0) || gesetzt === naechste + 1) lp.frei = t.praefix + String(naechste).padStart(t.breite, "0");
-    return lp;
+    return fertig();
   }
   function loeschUmbenennung(lp) {
     return lp.ruecken.map(function (x, i) {
@@ -4551,14 +4609,12 @@ window.Mitglieder = (function () {
           });
         });
       }, Promise.resolve(true)).then(function (alle) {
-        var zaehler = Promise.resolve(true), stamm = rechnungDaten();
-        if (alle && lp.frei && parseInt(stamm.nummer, 10) > 0) {
-          var neu = {}; Object.keys(stamm).forEach(function (k) { neu[k] = stamm[k]; });
-          neu.nummer = nummerTeile(lp.frei).zahl;
-          zaehler = rechnungDatenSpeichern(neu);
-        }
+        var zaehler = alle && lp.zaehler ? zaehlerZurueck(lp.teile.praefix, lp.zaehler) : Promise.resolve(true);
         return zaehler.then(function () {
           rechnungenVergessen(); rechnungsstandLaden();
+          // Ein vorbereiteter Rechnungslauf traegt noch die alten Nummern
+          if (!laufLaeuft) laufListe = null;
+          if (rechnungForm && !rechnungForm.nummerManuell) rechnungForm.nummer = "";
           return { umbenannt: umbenannt, frei: alle ? lp.frei : null };
         });
       });
@@ -4622,14 +4678,15 @@ window.Mitglieder = (function () {
   }
   function loeschErgebnisText(nummer, e) {
     var t = "Rechnung " + nummer + " ist gelöscht";
-    if (e.umbenannt.length) return t + ". " + e.umbenannt.map(function (u) { return u.alt + " heißt jetzt " + u.neu; }).join(", ") + ", lade deren PDF neu.";
-    return t + (e.frei === nummer ? ", die nächste Rechnung bekommt wieder ihre Nummer." : ".");
+    if (e.umbenannt.length) return t + ". " + e.umbenannt.map(function (u) { return u.alt + " heißt jetzt " + u.neu; }).join(", ") + ", lade deren PDF neu." + (e.frei ? " Die nächste neue ist " + e.frei + "." : "");
+    return t + (e.frei === nummer ? ", die nächste Rechnung bekommt wieder ihre Nummer." : e.frei ? ". Die nächste Rechnung bekommt die Nummer " + e.frei + "." : ".");
   }
   function rechnungLoeschenFragen(rg) {
     var lp = loeschPlan(rg), um = loeschUmbenennung(lp);
     var text = um.length ? "Die späteren Rechnungen rücken eine Nummer auf: " + um.map(function (u) { return u.alt + " wird " + u.neu + (u.verein ? " (" + u.verein + ")" : ""); }).join(", ") + "."
-      : lp.luecke ? "Ihre Nummer bleibt eine Lücke: spätere Rechnungen können schon beim Verein sein."
+      : lp.luecke ? "Ihre Nummer bleibt eine Lücke: spätere Rechnungen können schon beim Verein sein. Die nächste Rechnung bekommt die Nummer " + lp.frei + "."
       : lp.frei === rg.nummer ? "Die nächste Rechnung bekommt wieder die Nummer " + rg.nummer + "."
+      : lp.frei ? "Die nächste Rechnung bekommt die Nummer " + lp.frei + "."
       : "Sie verschwindet aus der Liste.";
     var rat = rechnungEntfallen(rg) ? "Lösch sie nur, wenn sie nie beim Verein war. Sonst lass sie als „entfällt“ stehen."
       : rechnungBezahlt(rg) ? "Sie ist als bezahlt vermerkt. Ihre Spiele stehen danach wieder ohne Rechnung da."
@@ -4779,7 +4836,10 @@ window.Mitglieder = (function () {
         }
         rechnungDatenSpeichern({ name: fName.value.trim(), strasse: fStr.value.trim(), plz_ort: fOrt.value.trim(),
                                  verein: fVer.value.trim(), sr_nummer: fNr.value.trim(), steuernummer: fSt.value.trim(),
-                                 klein: fKlein.checked, praefix: fPraefix.value.trim(), nummer: parseInt(fNummer.value, 10) || 1 })
+                                 klein: fKlein.checked, praefix: fPraefix.value.trim(), nummer: parseInt(fNummer.value, 10) || 1,
+                                 // Von Hand geaendert gilt ab jetzt, also fuer dieses Jahr
+                                 nummer_fuer: fNummer.value === String(d.nummer || 1) && fPraefix.value.trim() === String(d.praefix || "") ? d.nummer_fuer || null
+                                   : (fPraefix.value.trim() || new Date().getFullYear() + "-").replace(/\d{4}/, String(new Date().getFullYear())) })
           .then(function (ok) {
             kurzMeldung(ok ? "Gemerkt ✓ Gilt auf allen Geräten." : "Konnte nicht gespeichert werden.", ok ? "gut" : "warn");
             if (ok && fertig) fertig();
@@ -4920,8 +4980,7 @@ window.Mitglieder = (function () {
       if (!b.gewaehlt) { b.nummer = null; return; }
       var praefix = laufPraefix(b.tag.getFullYear());
       if (zaehler[praefix] === undefined) {
-        var gesetzt = parseInt(stamm.nummer, 10);
-        zaehler[praefix] = erstes && gesetzt > 0 ? gesetzt : laufHoechste(praefix) + 1;
+        zaehler[praefix] = erstes || stamm.nummer_fuer ? zaehlerStand(praefix) : laufHoechste(praefix) + 1;
         erstes = false;
       }
       var n;
@@ -5147,17 +5206,17 @@ window.Mitglieder = (function () {
   function laufAbschliessen(stamm) {
     laufLaeuft = false;
     laufListe = null;      // beim naechsten Oeffnen neu bilden
+    var letzte = laufFertig.fertig[laufFertig.fertig.length - 1];
+    // Erst zaehlen, dann die Liste vergessen: zu welchem Jahr der Zaehler
+    // gehoert, steht nur in ihr
+    var gezaehlt = letzte && zaehlerNach(stamm, letzte.nummer);
     rechnungenVergessen(); // die geschriebenen Nummern neu holen
     if (rechnungForm) rechnungForm = rechnungFormAusWahl();
-    var letzte = laufFertig.fertig[laufFertig.fertig.length - 1];
     var weiter = Promise.resolve(true);
     if (letzte) {
       // Der Zaehler im Profil steht hinterher auf der naechsten Nummer -
       // einmal am Ende, nicht nach jeder einzelnen Rechnung.
-      var neu = {}; Object.keys(stamm).forEach(function (k) { neu[k] = stamm[k]; });
-      var hinten = String(letzte.nummer).match(/(\d+)\s*$/);
-      neu.nummer = (hinten ? parseInt(hinten[1], 10) : 0) + 1;
-      weiter = rechnungDatenSpeichern(neu);
+      weiter = rechnungDatenSpeichern(gezaehlt);
     }
     weiter.then(function () {
       if (laufFertig.fehler) {
@@ -5266,6 +5325,10 @@ window.Mitglieder = (function () {
         + "Ohne die kann der Lauf keine brauchbaren Rechnungen schreiben." }));
       return box;
     }
+
+    var erstes = buendel.filter(function (b) { return b.gewaehlt; })[0];
+    var luecke = erstes && zaehlerHinweis(laufPraefix(erstes.tag.getFullYear()), function () { laufListe = null; nochmal(); });
+    if (luecke) box.appendChild(luecke);
 
     var formDa = {};
     buendel.forEach(function (b) {
@@ -5393,10 +5456,8 @@ window.Mitglieder = (function () {
         pdfHerunterladen(blob, name);
         // Ab hier ist die Rechnung fertig - was jetzt schiefgeht, darf sie
         // nicht mehr in Frage stellen.
-        var neu = {}; Object.keys(stamm).forEach(function (k) { neu[k] = stamm[k]; });
         // Die benutzte Nummer zaehlt weiter - auch wenn sie von Hand kam.
-        var hinten = String(nummer).match(/(\d+)\s*$/);
-        neu.nummer = Math.max((parseInt(stamm.nummer, 10) || 1) + 1, (hinten ? parseInt(hinten[1], 10) : 0) + 1);
+        var neu = zaehlerNach(stamm, nummer);
         var wann = new Date();
         if (f.kennungen && f.kennungen.length && rechnungWahl[f.kennungen[0]]) wann = new Date(rechnungWahl[f.kennungen[0]].beginn);
         rechnungWahl = {}; rechnungenVergessen(); rechnungForm = rechnungFormLeer(); rechnungEntwurfWeg();
@@ -10801,6 +10862,13 @@ window.Mitglieder = (function () {
   }
   function hinweisAnzahl(halle) { return (cache.hallen[halle] || []).length; }
 
+  // Stand der Mitfahrt in einer Zeile. Rechnet ohne DOM
+  function mitfahrtStand(andere, mein, aufDemWeg) {
+    if (mein) return mein.art === "suche" ? "du suchst" : "du nimmst mit";
+    var b = andere.filter(function (m) { return m.art !== "suche"; }).length, s = andere.length - b;
+    if (andere.length) return [b ? b + (b === 1 ? " bietet an" : " bieten an") : "", s ? s + (s === 1 ? " sucht" : " suchen") : ""].filter(Boolean).join(", ");
+    return aufDemWeg ? aufDemWeg + " auf dem Weg" : "noch niemand";
+  }
   function spielExtras(spiel, ziel, istIch, ohneHalle) {
     if (!session || !profil) return;
     leeren(ziel);
@@ -10829,6 +10897,24 @@ window.Mitglieder = (function () {
 
     var box = h("details", { class: "tausch extras" }, [h("summary", { text: teile.join(" · ") })]);
     var innen = h("div"); box.appendChild(innen);
+    // Nach dem Speichern steht dieselbe Seite wieder da: mit denselben offenen
+    // Zeilen und ohne die Halle, die auf der Spielseite oben steht
+    function nochmal() { spielExtras(spiel, ziel, istIch, ohneHalle); var d = ziel.querySelector("details"); if (d) d.open = true; }
+    // Version 1.94 (Beta "absprachen_zeilen"): auf der Spielseite je Thema eine
+    // Zeile mit ihrem Stand statt drei Formularen untereinander. Steht nur ein
+    // Thema da, braucht es nichts zum Aufklappen.
+    var themen = (!spiel.vergangen && mitMitfahrt ? 1 : 0) + (istIch && mitChat ? 1 : 0) + (mitNotiz ? 1 : 0);
+    var inZeilen = ohneHalle && themen > 1 && fn("absprachen_zeilen"), offen = ziel._offen = ziel._offen || {}, gruppe = null;
+    function thema(key, titel, kurz, wert, frisch) {
+      if (!inZeilen) { innen.appendChild(h("h4", { text: titel })); return innen; }
+      if (!gruppe) { gruppe = h("div", { class: "absprachen-zeilen" }); innen.appendChild(gruppe); }
+      var z = faltZeile(null, kurz, wert, []);
+      if (frisch) z._wert.classList.add("frisch");
+      z.open = !!offen[key];
+      z.addEventListener("toggle", function () { offen[key] = z.open; if (z.open && z._gelesen) z._gelesen(); });
+      gruppe.appendChild(z);
+      var r = z.querySelector(".falt-inhalt"); r._zeile = z; return r;
+    }
     box.addEventListener("toggle", function () {
       if (!box.open || innen.childNodes.length) return;
 
@@ -10881,14 +10967,14 @@ window.Mitglieder = (function () {
 
       // Fahrgemeinschaft
       if (!spiel.vergangen && mitMitfahrt) {
-        innen.appendChild(h("h4", { text: "Fahrgemeinschaft" }));
         var vorschlaege = wegVorschlaege(spiel, (spiel.gespann || []).map(function (g) { return g.slug; }));
+        var rF = thema("fahrt", "Fahrgemeinschaft", "Mitfahrt", mitfahrtStand(mitfahrten, meineMitfahrt, Object.keys(vorschlaege).length));
         Object.keys(vorschlaege).forEach(function (s) {
           var g = (spiel.gespann || []).filter(function (x) { return x.slug === s; })[0], v = vorschlaege[s]; if (!g) return;
           var vorn = v.richtung === "ich" ? anzeigeName(g.name, g.slug) + " (" + (v.ort || "Wohnort geteilt") + ") liegt auf deinem Weg"
                                           : "Du liegst auf dem Weg von " + anzeigeName(g.name, g.slug) + " (" + (v.ort || "Wohnort geteilt") + ")";
           var satz = h("span", { text: vorn + " – " + umwegText(v) + " (geschätzt)" });
-          innen.appendChild(h("p", { class: "meta mf-wegsatz", style: "margin:0 0 6px" }, [h("span", { class: "offiziell-badge", text: "auf dem Weg" }), satz]));
+          rF.appendChild(h("p", { class: "meta mf-wegsatz", style: "margin:0 0 6px" }, [h("span", { class: "offiziell-badge", text: "auf dem Weg" }), satz]));
           (function (satz, vorn, v, s) {
             umwegRoute(spiel, s, v.richtung).then(function (r) {
               if (!r || !satz.isConnected) return;
@@ -10896,17 +10982,17 @@ window.Mitglieder = (function () {
             });
           })(satz, vorn, v, s);
         });
-        innen.appendChild(mitfahrtBlock(spiel, cache.mitfahrten[kennung] || [], { eigenes: istIch, nachher: function () {
+        rF.appendChild(mitfahrtBlock(spiel, cache.mitfahrten[kennung] || [], { eigenes: istIch, nachher: function () {
           delete cache.geladen["k|" + kennung];
-          extrasLaden([spiel]).then(function () { spielExtras(spiel, ziel, istIch); var d = ziel.querySelector("details"); if (d) d.open = true; });
+          extrasLaden([spiel]).then(nochmal);
         } }));
       }
 
       // Gespann-Notizen: nur fuer die, die im Spiel stehen
       if (istIch && mitChat) {
         // Der Titel brach in zwei Zeilen, wer mitliest, steht darunter
-        innen.appendChild(h("h4", { text: "Gespann-Chat" }));
-        innen.appendChild(h("p", { class: "meta", text: "Lesen nur die Kollegen in diesem Spiel, sie bekommen Push."
+        var rC = thema("chat", "Gespann-Chat", "Gespann-Chat", kommentare.length ? kommentare.length + (kommentare.length === 1 ? " Nachricht" : " Nachrichten") + (ungelesen ? ", " + ungelesen + " neu" : "") : "noch leer", ungelesen > 0);
+        rC.appendChild(h("p", { class: "meta", text: "Lesen nur die Kollegen in diesem Spiel, sie bekommen Push."
           + (kommentare.length ? "" : " Zum Beispiel „Ich bringe die Pucks“ oder „Bin 10 Min. später“.") }));
         // Verlauf wie ein kleiner Chat: eigene Nachrichten rechts, neue markiert
         var gelesenBis = 0; try { gelesenBis = parseInt(localStorage.getItem("gespann-gelesen:" + kennung) || "0", 10) || 0; } catch (e) {}
@@ -10919,12 +11005,14 @@ window.Mitglieder = (function () {
             h("div", { text: k.text }),
             h("div", { class: "zeit" }, [zeit.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
               meins ? h("button", { type: "button", class: "textknopf", style: "margin-left:8px", text: "löschen", onclick: function () {
-                sb.from("spielkommentare").delete().eq("id", k.id).then(function () { delete cache.geladen["k|" + kennung]; extrasLaden([spiel]).then(function () { spielExtras(spiel, ziel, istIch); var d = ziel.querySelector("details"); if (d) d.open = true; }); });
+                sb.from("spielkommentare").delete().eq("id", k.id).then(function () { delete cache.geladen["k|" + kennung]; extrasLaden([spiel]).then(nochmal); });
               } }) : null])]);
           verlauf.appendChild(b);
         });
-        innen.appendChild(verlauf);
-        try { if (kommentare.length) localStorage.setItem("gespann-gelesen:" + kennung, String(Date.now())); } catch (e) {}
+        rC.appendChild(verlauf);
+        var gelesen = function () { try { if (kommentare.length) localStorage.setItem("gespann-gelesen:" + kennung, String(Date.now())); } catch (e) {} };
+        // Zugeklappt hat es noch niemand gelesen
+        if (!rC._zeile || rC._zeile.open) gelesen(); else rC._zeile._gelesen = gelesen;
         var ki = h("input", { type: "text", placeholder: "Nachricht ans Gespann …", maxlength: "300", enterkeyhint: "send" });
         var kiWeg = entwurfFeld(ki, "chat|" + kennung);
         // Ohne Sperre schickte ein zweiter Tipp dieselbe Nachricht noch
@@ -10938,18 +11026,19 @@ window.Mitglieder = (function () {
             .then(function (r) { freigeben(kSenden);
               if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
               kiWeg(); kurzMeldung("Geschickt ✓ Push geht beim nächsten Lauf raus.", "gut"); delete cache.geladen["k|" + kennung];
-              extrasLaden([spiel]).then(function () { spielExtras(spiel, ziel, istIch); var d = ziel.querySelector("details"); if (d) d.open = true; }); })
+              extrasLaden([spiel]).then(nochmal); })
             .catch(function (e) { freigeben(kSenden); meldung(fehlerText(e), "warn"); });
         } });
         // Seit 355 traegt die Tastatur "Senden" - dann soll Enter auch senden,
         // statt nur die Tastatur zu schliessen (formularHilfen in app.js).
         ki.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); kSenden.click(); } });
-        innen.appendChild(h("div", { class: "mg-form" }, [ki, kSenden]));
+        rC.appendChild(h("div", { class: "mg-form" }, [ki, kSenden]));
       }
 
       // Private Notiz
       if (mitNotiz) {
-        innen.appendChild(h("h4", { text: "Meine Notiz (nur für mich)" }));
+        var entw = entwuerfe()[kennung], nt = String((entw != null ? entw : notiz && notiz.text) || "").replace(/\s+/g, " ").trim();
+        var rN = thema("notiz", "Meine Notiz (nur für mich)", "Meine Notiz", nt ? (nt.length > 24 ? nt.slice(0, 22).trim() + " …" : nt) : "noch leer");
         var ta = h("textarea", { rows: "3", placeholder: "Vorkommnisse, Strafen, Lernpunkte …", maxlength: "4000" });
         // Ein Entwurf liegt vor, wenn das Speichern beim letzten Mal nicht
         // durchkam oder die App mittendrin geschlossen wurde
@@ -10969,7 +11058,7 @@ window.Mitglieder = (function () {
             });
           }, 800);
         });
-        innen.appendChild(h("div", { class: "mg-form" }, [ta, fuss]));
+        rN.appendChild(h("div", { class: "mg-form" }, [inZeilen ? h("p", { class: "meta", text: "Siehst nur du." }) : null, ta, fuss]));
       }
     });
     ziel.appendChild(box);
@@ -14176,7 +14265,7 @@ window.Mitglieder = (function () {
     uebergreifendMoeglich: uebergreifendMoeglich, betragFuer: betragFuer,
     fahrtkosten: fahrtkosten, summen: summen,
     rechnungSummeAus: rechnungSummeAus, rechnungDateiname: rechnungDateiname,
-    nummerVorschlag: nummerVorschlag, rueckNummer: rueckNummer, laufNummern: laufNummern,
+    nummerVorschlag: nummerVorschlag, zaehlerNach: zaehlerNach, zaehlerLuecke: zaehlerLuecke, loeschPlan: loeschPlan, mitfahrtStand: mitfahrtStand, rueckNummer: rueckNummer, laufNummern: laufNummern,
     heimVereinVon: heimVereinVon,
     hallenVorschlag: hallenVorschlag, nameWoerter: nameWoerter,
     scanRahmen: scanRahmen, scanTon: scanTon, laengsterLauf: laengsterLauf,
