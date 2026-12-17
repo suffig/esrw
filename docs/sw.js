@@ -5,7 +5,7 @@
  * Parkhaus, Zug - kommt die zuletzt gespeicherte Fassung zum Zug.
  */
 
-const VERSION = "v1.94";
+const VERSION = "v1.95";
 const CACHE = "einteilungen-" + VERSION;
 
 // Wird beim ersten Besuch gespeichert, damit die App auch dann startet,
@@ -180,8 +180,11 @@ self.addEventListener("fetch", (e) => {
   // keine Antwort.
   if (url.pathname.endsWith(".ics")) return;
 
+  // Die Seite selbst beim Server nachfragen (1.95): der Browser darf sie sonst
+  // zehn Minuten lang aus seinem Speicher nehmen, samt der alten Version.
+  const frage = anfrage.mode === "navigate" ? new Request(anfrage, { cache: "no-cache" }) : anfrage;
   e.respondWith(
-    fetch(anfrage)
+    fetch(frage)
       .then((antwort) => {
         netzMelden(true);
         if (antwort && antwort.ok) {

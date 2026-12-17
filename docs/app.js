@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.95", datum: "17.12.2026", leise: true, punkte: [
+      ["Spielplan: mit dem Stern an einer eigenen Ansicht öffnet der Spielplan nach jedem Start der App gleich mit ihr", "plan_standard"],
+      "Die App holt neue Versionen jetzt auch, wenn du sie nur aus dem Hintergrund zurückholst",
+      "Anleitung: Spielseite anpassen, Startseite anpassen und eigene Ansichten im Spielplan sind beschrieben"
+    ] },
     { version: "1.94", datum: "17.12.2026", leise: true, punkte: [
       "Rechnungsnummern: löschst du eine Rechnung, geht es nach der letzten verbliebenen weiter. Steht der Zähler schon zu weit, bietet die Abrechnung die richtige Nummer an. Jedes Jahr beginnt bei 001",
       "Oben links steht jetzt auf jeder Seite außer Start ein Pfeil zurück",
@@ -336,6 +341,8 @@
     ["abrechnung_kommend", "Abrechnung: kommende Spiele zugeklappt", "In „Alle Spiele“ stehen kommende Spiele in einer Zeile zum Aufklappen über den gespielten, das nächste zuerst", false, "beta"],
     // Version 1.93
     ["spielseite", "Spielseite anpassen", "Auf der Spielseite steht die Vorgeschichte weiter oben, Seltenes ist zugeklappt. Unten ordnet jeder die Karten selbst und blendet aus, was er nicht braucht", false, "beta"],
+    // Version 1.95
+    ["plan_standard", "Ansicht als Standard", "Der Stern an einer eigenen Ansicht im Spielplan-Filter: damit öffnet der Spielplan nach jedem Start der App. Braucht „Eigene Ansichten im Spielplan“", false, "beta"],
     // Version 1.94
     ["absprachen_zeilen", "Spielseite: Absprachen in Zeilen", "Mitfahrt, Chat und Notiz am Spiel stehen als drei Zeilen mit ihrem Stand da und klappen beim Antippen auf", false, "beta"],
     ["kopf_spiel", "Spielseite: Paarung oben", "Beim Scrollen stehen auf der Spielseite oben Paarung und Bully statt „In 9 Tagen“", false, "beta"],
@@ -353,7 +360,7 @@
     ["Spielberichte", "Endstände, Tore und Strafen aus den Berichten des Verbands",
       ["spielbericht", "zeitleiste", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
-      ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten"]],
+      ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
     ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
@@ -5696,7 +5703,7 @@
   }
 
   function filterMerken() {
-    try { sessionStorage.setItem("plan-filter", JSON.stringify({ v: el("plan-vergangene").checked, o: el("plan-offen").checked, h: el("plan-hallen").checked, m: el("plan-meine").checked, l: ligenWahl, s: el("plan-filter").value })); } catch (e) {}
+    try { sessionStorage.setItem("plan-filter", JSON.stringify({ v: el("plan-vergangene").checked, o: el("plan-offen").checked, h: el("plan-hallen").checked, m: el("plan-meine").checked, l: ligenWahl, q: schnellWahl, s: el("plan-filter").value })); } catch (e) {}
   }
   // Fassung 342: Auf einem neuen Geraet kommt der eigene Name erst mit dem
   // Konto (mg-profil) - nach filterLaden(). "nur meine Spiele" blieb dann
@@ -5712,9 +5719,11 @@
   function filterLaden() {
     try {
       var f = JSON.parse(sessionStorage.getItem("plan-filter") || "null");
+      var std = !f && planStandard(planAnsichten());
+      if (std) { meineVonHand = true; planStandSetzen(std.f); return; }
       if (!f) { el("plan-meine").checked = !!(profil && profil.slug && lesen("plan-meine-aus") !== "1"); return; }
       el("plan-vergangene").checked = !!f.v; el("plan-offen").checked = !!f.o; el("plan-hallen").checked = !!f.h; el("plan-meine").checked = !!f.m;
-      ligenWahl = f.l || {}; el("plan-filter").value = f.s || "";
+      ligenWahl = f.l || {}; schnellWahl = f.q || null; el("plan-filter").value = f.s || "";
     } catch (e) {}
   }
   function filterAktiv() {
@@ -5750,12 +5759,19 @@
     if (f.v) t.push("mit vergangenen");
     return t.join(" · ").slice(0, 30) || "Meine Ansicht";
   }
-  function planAnsichtRufen(f) {
-    meineVonHand = true; planTag = null;
+  // 1.95 (Beta "plan_standard"): hoechstens eine Ansicht traegt d
+  function planStandard(l) { return funktion("plan_ansichten") && funktion("plan_standard") && l.filter(function (a) { return a.d; })[0] || null; }
+  function planStandardUm(l, name) {
+    return l.map(function (a) { var n = { n: a.n, f: a.f }; if (a.n === name && !a.d) n.d = true; return n; });
+  }
+  function planStandSetzen(f) {
     el("plan-vergangene").checked = !!f.v; el("plan-offen").checked = !!f.o; el("plan-hallen").checked = !!f.h; el("plan-meine").checked = !!f.m;
     ligenWahl = {}; (f.l || []).forEach(function (g) { ligenWahl[g] = 1; });
     schnellWahl = f.q || null; el("plan-filter").value = f.s || "";
     el("plan-suchzeile").classList.toggle("versteckt", !f.s); el("plan-suche-knopf").classList.toggle("aktiv", !!f.s);
+  }
+  function planAnsichtRufen(f) {
+    meineVonHand = true; planTag = null; planStandSetzen(f);
     nutzen("plan_ansicht"); zeigePlan(); filterHoehe();
   }
   function planAnsichtenSetzen(liste) {
@@ -5766,8 +5782,12 @@
     eingabeFrage({ titel: "Ansicht merken", text: "Filter und Suche, wie sie gerade stehen. Aufrufen geht dann mit einem Tipp über der Liste.", ja: "Merken",
       eingabe: { wert: planAnsichtName(f), max: 30, pruefen: function (v) { return !!v.trim(); } } }).then(function (name) {
       name = String(name || "").trim(); if (!name) return;
-      var l = planAnsichten().filter(function (a) { return a.n.toLowerCase() !== name.toLowerCase(); });
-      l.push({ n: name, f: f }); planAnsichtenSetzen(l.slice(-8)); toast("„" + name + "“ gemerkt ✓", "gut");
+      var alle = planAnsichten(), gleich = function (a) { return a.n.toLowerCase() === name.toLowerCase(); };
+      var neu = { n: name, f: f }; if (alle.some(function (a) { return gleich(a) && a.d; })) neu.d = true;
+      var l = alle.filter(function (a) { return !gleich(a); });
+      // Acht reichen; die Standard-Ansicht faellt dabei nie heraus
+      if (l.length > 7) l.splice(l[0].d ? 1 : 0, 1);
+      l.push(neu); planAnsichtenSetzen(l); toast("„" + name + "“ gemerkt ✓", "gut");
     });
   }
   function planAnsichtenRendern() {
@@ -5781,16 +5801,26 @@
       c.addEventListener("click", function () { if (aktiv) planFilterLeeren(); else planAnsichtRufen(a.f); });
       reihe.appendChild(c);
     });
-    var h = document.createElement("h5"); h.textContent = "Meine Ansichten"; var marke = betaMarke("plan_ansichten"); if (marke) { h.appendChild(document.createTextNode(" ")); h.appendChild(marke); } box.appendChild(h);
+    var h = document.createElement("h5"); h.textContent = "Meine Ansichten"; var marke = betaMarke("plan_ansichten") || betaMarke("plan_standard"); if (marke) { h.appendChild(document.createTextNode(" ")); h.appendChild(marke); } box.appendChild(h);
     l.forEach(function (a) {
       var z = document.createElement("div"); z.className = "ansicht-zeile" + (planStandGleich(a.f, jetzt) ? " aktiv" : "");
       var b = document.createElement("button"); b.type = "button"; b.className = "ansicht-name"; b.textContent = a.n; b.addEventListener("click", function () { planAnsichtRufen(a.f); });
+      var st = null;
+      if (funktion("plan_standard")) {
+        if (a.d) { var u = document.createElement("small"); u.textContent = "öffnet beim Start der App"; b.appendChild(u); }
+        st = document.createElement("button"); st.type = "button"; st.className = "rund klein ansicht-stern" + (a.d ? " an" : ""); st.textContent = a.d ? "★" : "☆";
+        st.setAttribute("aria-pressed", a.d ? "true" : "false"); st.setAttribute("aria-label", "Spielplan mit „" + a.n + "“ öffnen");
+        st.addEventListener("click", function () {
+          planAnsichtenSetzen(planStandardUm(planAnsichten(), a.n));
+          toast(a.d ? "Der Spielplan öffnet wieder wie gewohnt." : "Der Spielplan öffnet jetzt mit „" + a.n + "“ ✓", "gut");
+        });
+      }
       var x = document.createElement("button"); x.type = "button"; x.className = "rund klein"; x.textContent = "✕"; x.setAttribute("aria-label", "Ansicht „" + a.n + "“ löschen");
       x.addEventListener("click", function weiter() {
         if (!gefragt(weiter, this, arguments)("Ansicht „" + a.n + "“ löschen?")) return;
         planAnsichtenSetzen(planAnsichten().filter(function (y) { return y.n !== a.n; }));
       });
-      z.appendChild(b); z.appendChild(x); box.appendChild(z);
+      z.appendChild(b); if (st) z.appendChild(st); z.appendChild(x); box.appendChild(z);
     });
     var leer = planStandGleich(jetzt, {}), schon = l.some(function (a) { return planStandGleich(a.f, jetzt); });
     if (leer || schon) {
@@ -15980,7 +16010,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;
@@ -16025,25 +16055,49 @@
     }
   };
 
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    var hatteController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
-      // Erster Worker ueberhaupt: nichts zu ersetzen.
-      if (!hatteController) { hatteController = true; return; }
-      var schon = false;
-      try { schon = sessionStorage.getItem("sw-neu") === "1"; } catch (e) {}
-      // Wer gerade tippt, verliert sonst die Eingabe.
-      var a = document.activeElement;
-      var tippt = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-      if (schon || tippt) {
-        // Die Meldung lag ueber der Liste und verdeckte die naechste
-        // Karte. Jetzt sagt es die Stand-Pille oben - antippen laedt neu.
-        fassungWartetZeigen();
-        return;
-      }
-      try { sessionStorage.setItem("sw-neu", "1"); } catch (e) {}
-      location.reload();
+  // ---- Immer auf der neuesten Version (1.95) -----------------------------
+  // Die Nummer steht in der Seite selbst (app.js?v=). Auf sw.js ist dafuer kein
+  // Verlass: Cloudflare haelt die Datei bis zu vier Stunden fest. Und wer die App
+  // nur aus dem Hintergrund holt, startet sie nie neu - bis 1.94 blieb so ein
+  // Geraet tagelang auf der alten Version. Deshalb auch beim Zurueckkommen.
+  var versionGeprueft = 0, sichtbarSeit = Date.now(), neueVersion = null, VERSION_ABSTAND = 10 * 60000;
+  function versionAus(html) { return (String(html || "").match(/app\.js\?v=(\d+(?:\.\d+)*)/) || [])[1] || null; }
+  // Neu laden, ohne jemandem etwas wegzunehmen: nicht beim Tippen, nicht mit
+  // offenem Blatt, Scanner oder ungespeichertem Formular.
+  function geradeBeschaeftigt() {
+    var a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!document.querySelector("form.ungespeichert, .frage-blatt, .scanner-buehne") || mgBlatt !== null;
+  }
+  function versionUmsteigen() {
+    if (!neueVersion) return;
+    var versucht = null; try { versucht = sessionStorage.getItem("sw-neu"); } catch (e) {}
+    // Je Version ein Versuch: kaeme trotzdem wieder die alte, liefe es sonst im
+    // Kreis. Mitten in der Benutzung laedt nichts neu, dann beim naechsten Oeffnen.
+    if (versucht === neueVersion || geradeBeschaeftigt() || Date.now() - sichtbarSeit > 8000) { fassungWartetZeigen(); return; }
+    try { sessionStorage.setItem("sw-neu", neueVersion); } catch (e) { fassungWartetZeigen(); return; }
+    location.reload();
+  }
+  function versionPruefen(sofort) {
+    if (document.hidden || APP_VERSION === "0" || !navigator.onLine) return;
+    if (!sofort && Date.now() - versionGeprueft < VERSION_ABSTAND) return;
+    versionGeprueft = Date.now();
+    fetch("./", { cache: "no-cache" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (html) {
+      var v = versionAus(html);
+      if (!v || v === APP_VERSION) return;
+      neueVersion = v; versionUmsteigen();
+    }).catch(function () { versionGeprueft = 0; });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    sichtbarSeit = Date.now();
+    if (neueVersion) versionUmsteigen(); else versionPruefen();
+  });
+  if (location.protocol !== "file:") {
+    window.addEventListener("load", function () {
+      // Mit Nummer: so kommt der neue Service Worker sofort, nicht erst, wenn
+      // die Zwischenspeicher unterwegs abgelaufen sind.
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js" + (APP_VERSION === "0" ? "" : "?v=" + APP_VERSION)).catch(function () {});
+      versionPruefen(true);
     });
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
   }
 })();

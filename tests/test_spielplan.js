@@ -2282,11 +2282,15 @@ gleich(P.vornamen(["Muster, Max", "Probe, Max", "Test, Eva"]).join("|"), "Max M.
   gleich(V.concat(P.SPIEL_REIHE.nach).filter(function (k) { return namen.indexOf(k) < 0; }).join(), "", "Spielseite: jede Karte hat einen Namen");
 })();
 
+// 1.95: an der Seite erkennt die App eine neue Version
+gleich([P.versionAus('<script src="app.js?v=1.95">'), P.versionAus(""), P.versionAus("<h1>Fehler</h1>")].join("|"), "1.95||", "Version aus der Seite");
 // 1.94: eigene Ansichten im Spielplan
 gleich(P.planAnsichtName({ m: true, q: "wochenende" }), "Meine Spiele · Wochenende", "Ansicht: Name aus den Filtern");
 gleich(P.planAnsichtName({ l: ["A", "B", "C"] }), "3 Ligen", "Ansicht: viele Ligen als Zahl");
 gleich(P.planAnsichtName({}), "Meine Ansicht", "Ansicht: ohne Filter");
 pruefe(P.planStandGleich({ l: ["B", "A"], s: "Essen" }, { v: false, l: ["A", "B"], s: "essen" }), "Ansicht: Reihenfolge und Gross/Klein egal");
+gleich(JSON.stringify(P.planStandardUm([{ n: "A", f: {}, d: true }, { n: "B", f: {} }], "B")), '[{"n":"A","f":{}},{"n":"B","f":{},"d":true}]', "Ansicht: nur eine ist Standard");
+gleich(JSON.stringify(P.planStandardUm([{ n: "A", f: {}, d: true }], "A")), '[{"n":"A","f":{}}]', "Ansicht: zweiter Tipp nimmt den Standard weg");
 pruefe(!P.planStandGleich({ m: true }, {}), "Ansicht: anderer Filter ist eine andere");
 
 // ------------------------------------------------------------- Ergebnis

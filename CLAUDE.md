@@ -242,7 +242,7 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `SPIEL_KARTEN`, `SPIEL_TITEL` und `SPIEL_REIHE`, sonst landet sie unter der
   Spiel-ID. Die eigene Wahl liegt unter `spielseite` (wandert mit dem Konto).
   Anfahrt lässt sich nicht ausblenden: dort stehen Absage und Änderung. Ohne
-  die Beta gilt weiter `RANG`. Mit der Freigabe die Anleitung nachziehen.
+  die Beta gilt weiter `RANG`. Freigegeben am 17.12.2026.
 * **Werkzeuge der Abrechnung** (1.91, Beta `abrechnung_werkzeuge`): Knopf neben
   der Saison, Seite `panelInhalt.alle`. Jedes Werkzeug steht allein
   (`WERKZEUG_BLATT`, `werkzeugAuf()`, Titel über `blattTitel()`), der Pfeil im
@@ -263,8 +263,17 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Vier Betas in 1.94**: `absprachen_zeilen` (`thema()` in `spielExtras()`),
   `kopf_spiel` (`miniSpiel`), `start_anpassen` (`startPanelRendern()`, dieselben
   Schlüssel wie die Einstellungen) und `plan_ansichten` (Schlüssel
-  `plan-ansichten`, wandert mit dem Konto). Mit der Freigabe die Anleitung
-  nachziehen.
+  `plan-ansichten`, wandert mit dem Konto). Freigegeben am 17.12.2026,
+  Anleitung nachgezogen.
+* **Neue Version holen** (1.95): `versionPruefen()` in `app.js` vergleicht
+  `app.js?v=` der Seite mit `APP_VERSION`, beim Start und beim Zurückkommen aus
+  dem Hintergrund (höchstens alle zehn Minuten). Neu geladen wird nur in den
+  ersten acht Sekunden und nur, wenn niemand etwas offen hat
+  (`geradeBeschaeftigt()`), sonst steht „Neue Version · antippen“ oben. Nicht an
+  `sw.js` festmachen: Cloudflare hält `.js` vier Stunden fest.
+* **Ansicht als Standard** (1.95, Beta `plan_standard`): `d: true` an höchstens
+  einer Ansicht. `filterLaden()` nimmt sie nur, wenn es in dieser Sitzung noch
+  keinen Filter gibt: wer vom Spiel zurückkommt, behält seinen.
 * **Verlauf in der Nutzung** (1.91): `nutzungVerlauf()` vergleicht die letzten
   vier vollen Wochen mit den vier davor, erst ab 20 Besuchen je Block. Die
   laufende Woche zählt dafür nicht.
