@@ -5070,3 +5070,42 @@ revoke all on function public.nutzung_zaehlen(jsonb) from public, anon;
 grant execute on function public.nutzung_zaehlen(jsonb) to authenticated;
 
 select public.schema_stand_setzen(101);
+
+
+-- ======================================================================
+-- v102: Kurzregeln (Beta "kurzregeln") und Stellen zum Klaeren
+-- ======================================================================
+-- Alle Regeln des IIHF-Regelbuchs in eigenen Worten. Der Text steht nicht
+-- hier und nicht im Repository (das ist oeffentlich): der Betreiber spielt
+-- ihn mit einer eigenen Datei im SQL-Editor ein. Lesen darf nur, wer
+-- freigeschaltet ist, und solange die Funktion Beta ist nur ein Admin.
+create table if not exists public.kurzregeln (
+  nr         integer primary key check (nr between 1 and 999),
+  abschnitt  text not null check (length(abschnitt) between 1 and 80),
+  titel      text not null check (length(titel) between 1 and 120),
+  seite      integer not null check (seite between 1 and 400),
+  inhalt     jsonb not null,
+  geaendert  timestamptz not null default now()
+);
+alter table public.kurzregeln enable row level security;
+drop policy if exists "Kurzregeln lesen" on public.kurzregeln;
+create policy "Kurzregeln lesen" on public.kurzregeln for select to authenticated
+  using ((select public.ist_freigeschaltet()) and ((select public.ist_admin()) or (select public.funktion_an('kurzregeln'))));
+revoke all on public.kurzregeln from anon, authenticated;
+grant select on public.kurzregeln to authenticated;
+
+-- Wo das Regelbuch sich selbst widerspricht. Das sehen nur Admins und
+-- Obmaenner, auch nach der Freigabe (Vorgabe des Betreibers). Obmann heisst
+-- wie bei der fremden Statistik: Kennzeichen und Recht "archiv".
+create table if not exists public.kurzregeln_offen (
+  nr      integer primary key references public.kurzregeln (nr) on delete cascade,
+  punkte  jsonb not null default '[]'::jsonb
+);
+alter table public.kurzregeln_offen enable row level security;
+drop policy if exists "Offene Stellen lesen" on public.kurzregeln_offen;
+create policy "Offene Stellen lesen" on public.kurzregeln_offen for select to authenticated
+  using ((select public.ist_freigeschaltet()) and (select public.fremde_statistik()));
+revoke all on public.kurzregeln_offen from anon, authenticated;
+grant select on public.kurzregeln_offen to authenticated;
+
+select public.schema_stand_setzen(102);

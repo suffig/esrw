@@ -1289,7 +1289,8 @@ window.AdminTeil = function (kern) {
   var LAEUFE = [
     { k: "einteilungen", titel: "Einteilungen von esrw.de", takt: "alle 15 Minuten", max: 2, wf: "einteilungen",
       was: "Liest esrw.de, baut Spielplan, Archiv und Kalender. Verschickt danach Push und räumt den Papierkorb auf." },
-    { k: "push", titel: "Push", takt: "nach jedem Lauf der Einteilungen", max: 2, bereich: "push", was: "Meldet Änderungen und Erinnerungen an die Geräte." },
+    { k: "push", titel: "Push", takt: "nach jedem Lauf der Einteilungen", max: 2, wf: "einteilungen", mitLauf: true, bereich: "push",
+      was: "Meldet Änderungen und Erinnerungen an die Geräte. Gibt es nichts zu melden, entsteht kein Eintrag: dann zählt der Lauf der Einteilungen." },
     { k: "ehv", titel: "Spielplan des EHV", takt: "viermal am Tag", max: 14, wf: "spielplan", was: "Spiele, Ergebnisse und Tabellen von ehv-nrw.de." },
     { k: "deb", titel: "Spielplan des DEB", takt: "viermal am Tag", max: 14, wf: "spielplan", was: "Spiele von deb-online.live." },
     { k: "berichte", titel: "Spielberichte", takt: "mit dem Spielplan des EHV", wf: "spielplan", was: "Holt je Lauf bis zu 160 Berichte, jeden einmal und am Tag danach noch einmal." },
@@ -1311,6 +1312,8 @@ window.AdminTeil = function (kern) {
     q = q || {};
     var rot = gh && /^(failure|timed_out|startup_failure)$/.test(gh.ergebnis || "");
     var zeit = q.zeit || (!q.keine && gh && gh.zeit) || null;
+    // Laeuft im selben Workflow mit und schreibt nur, wenn es etwas tat
+    if (l.mitLauf && gh && gh.zeit && !rot && (!zeit || new Date(gh.zeit) > new Date(zeit))) zeit = gh.zeit;
     var r = { k: l.k, zeit: zeit, art: "gut", text: zeit ? seitKurz(zeit, jetzt) : "" };
     if (q.fehler) { r.art = "offen"; r.text = q.fehler; }
     else if (rot) { r.art = "offen"; r.text = "letzter Lauf gescheitert"; }

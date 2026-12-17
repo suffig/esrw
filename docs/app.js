@@ -15,6 +15,10 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.96", datum: "18.12.2026", leise: true, punkte: [
+      ["Regeln: alle Regeln des IIHF-Regelbuchs als Kurzfassung in eigenen Worten, mit Link zur Stelle im Regelbuch", "kurzregeln"],
+      "Beta-Marken sieht nur noch, wer die Beta auch sehen darf"
+    ] },
     { version: "1.95", datum: "17.12.2026", leise: true, punkte: [
       ["Spielplan: mit dem Stern an einer eigenen Ansicht öffnet der Spielplan nach jedem Start der App gleich mit ihr", "plan_standard"],
       "Die App holt neue Versionen jetzt auch, wenn du sie nur aus dem Hintergrund zurückholst",
@@ -352,6 +356,8 @@
     ["diagramme", "Diagramme mit Zahlen", "Saisonverlauf in der Statistik und Jahresüberblick in der Abrechnung: an jedem Balken steht die Zahl, nichts muss man antippen", false, "beta"],
     // Version 1.91
     ["abrechnung_werkzeuge", "Abrechnung: Werkzeuge oben", "Ein Knopf neben der Saison statt „Weitere Werkzeuge“ unter der Liste: Belege, Nachträge, Steuer und Ausfuhr auf einer Seite", false, "beta"],
+    // Version 1.96
+    ["kurzregeln", "Kurzregeln", "Unter Regeln: alle Regeln des IIHF-Regelbuchs in eigenen Worten, nach Abschnitten, mit Suche und Link zur Stelle im Regelbuch. Stellen, die im Regelbuch nicht eindeutig sind, sehen nur Admins und Obmänner", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
   // Version 1.82: die Betas nach Themen, freigeben geht auch als Paket. Eine
@@ -364,7 +370,7 @@
     ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
-    ["Regeln und eigene Daten", "Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["strafcodes", "papierkorb", "meinedaten"]],
+    ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
   // Version 1.90: die freigegebenen Funktionen unter Admin -> Funktionen nach
@@ -404,7 +410,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
@@ -544,7 +550,7 @@
   // Zurueckgenommen (aktiv = false) ist es wieder Beta, nicht weg
   function istBeta(k) { var d = funktionDef(k); return !!(d && d[4] === "beta" && funktionenLesen()[k] !== true); }
   function betaMarke(k) {
-    if (!istBeta(k)) return null;
+    if (!istBeta(k) || !betaSicht()) return null;
     var m = document.createElement("span"); m.className = "beta-marke"; m.textContent = "Beta";
     m.title = "Sehen nur Admins, bis es unter Admin → Funktionen freigegeben ist";
     return m;
@@ -5801,7 +5807,7 @@
       c.addEventListener("click", function () { if (aktiv) planFilterLeeren(); else planAnsichtRufen(a.f); });
       reihe.appendChild(c);
     });
-    var h = document.createElement("h5"); h.textContent = "Meine Ansichten"; var marke = betaMarke("plan_ansichten") || betaMarke("plan_standard"); if (marke) { h.appendChild(document.createTextNode(" ")); h.appendChild(marke); } box.appendChild(h);
+    var h = document.createElement("h5"); h.textContent = "Meine Ansichten"; var marke = betaMarke("plan_ansichten") || (funktion("plan_standard") && betaMarke("plan_standard")); if (marke) { h.appendChild(document.createTextNode(" ")); h.appendChild(marke); } box.appendChild(h);
     l.forEach(function (a) {
       var z = document.createElement("div"); z.className = "ansicht-zeile" + (planStandGleich(a.f, jetzt) ? " aktiv" : "");
       var b = document.createElement("button"); b.type = "button"; b.className = "ansicht-name"; b.textContent = a.n; b.addEventListener("click", function () { planAnsichtRufen(a.f); });
@@ -11952,6 +11958,10 @@
     // Neuzeichnen im Hintergrund laesst stehen, was getippt ist
     if (regelnFrage || el("regeln").classList.contains("versteckt")) { suche.value = regelnFrage; regelnFrage = ""; }
     ansicht("regeln"); aktuell = null;
+    if (regelnTeil === "kurz" && !kurzAn()) regelnTeil = "strafen";
+    var kurzReiter = el("regeln-modus").querySelector("[data-teil=kurz]");
+    kurzReiter.classList.toggle("versteckt", !kurzAn());
+    if (kurzAn() && !kurzReiter._marke) { var km = betaMarke("kurzregeln"); if (km) { kurzReiter.appendChild(km); kurzReiter._marke = true; } }
     Array.prototype.forEach.call(el("regeln-modus").querySelectorAll("button"), function (b) {
       var an = b.getAttribute("data-teil") === regelnTeil;
       b.classList.toggle("aktiv", an); b.setAttribute("aria-selected", an ? "true" : "false");
@@ -11964,7 +11974,8 @@
       regelnDaten ? Promise.resolve(regelnDaten) : hole("strafen.json").catch(function () { return null; }),
       bestimmungenDaten ? Promise.resolve(bestimmungenDaten) : hole("bestimmungen.json").catch(function () { return null; }),
       zeitenDaten ? Promise.resolve(zeitenDaten) : zeitenLaden(),
-      staerkenDaten ? Promise.resolve(staerkenDaten) : staerkenLaden()
+      staerkenDaten ? Promise.resolve(staerkenDaten) : staerkenLaden(),
+      kurzLaden()
     ]).then(function (r) {
       regelnDaten = r[0] || regelnDaten; bestimmungenDaten = r[1] || bestimmungenDaten;
       zeitenDaten = r[2] || zeitenDaten; staerkenDaten = r[3] || staerkenDaten;
@@ -12796,20 +12807,163 @@
     alle.classList.add("regeln-dokliste"); gg.appendChild(alle);
     if (bestimmungenDaten._hinweis) ziel.appendChild(hinweisKarte(bestimmungenDaten._hinweis));
   }
+  // ---- Kurzregeln (1.96, Beta "kurzregeln", v102) ------------------------
+  // Alle Regeln in eigenen Worten, nie Text aus dem Regelbuch (alle Rechte
+  // beim Verband). Der Inhalt steht in der Tabelle kurzregeln und nicht im
+  // Repository, denn das ist oeffentlich. Die Stellen zum Klaeren sehen nur
+  // Admins und Obmaenner, auch nach der Freigabe (Vorgabe des Betreibers):
+  // die Datenbank gibt kurzregeln_offen nur ihnen heraus, die App fragt gar
+  // nicht erst. Gemerkt wird die Liste fuer die Halle ohne Netz; beim
+  // Abmelden geht sie mit (PERSOENLICH in mitglieder.js).
+  var kurzDaten = null, kurzOffen = {}, kurzLauf = null;
+  function kurzAn() { return funktion("kurzregeln") && sitzungVorhanden(); }
+  function kurzOffenSicht() { return lesen("beta-admin") === "1" || !!(profil && profil.obmann); }
+  function kurzLaden() {
+    if (!kurzAn()) return Promise.resolve(null);
+    if (kurzDaten) return Promise.resolve(kurzDaten);
+    if (kurzLauf) return kurzLauf;
+    var gemerkt = null;
+    try { gemerkt = JSON.parse(lesen("kurzregeln") || "null"); } catch (e) {}
+    var regeln = alleZeilen("kurzregeln?select=nr,abschnitt,titel,seite,inhalt&order=nr").then(function (z) {
+      if (z.length) schreiben("kurzregeln", JSON.stringify(z));
+      return z;
+    }).catch(function () { return gemerkt; });
+    var offen = kurzOffenSicht() ? alleZeilen("kurzregeln_offen?select=nr,punkte&order=nr").catch(function () { return []; }) : Promise.resolve([]);
+    kurzLauf = Promise.all([regeln, offen]).then(function (r) {
+      kurzLauf = null; kurzOffen = {};
+      (r[1] || []).forEach(function (o) { kurzOffen[o.nr] = o.punkte || []; });
+      kurzDaten = r[0] || null;
+      return kurzDaten;
+    });
+    return kurzLauf;
+  }
+  // "5 Min + Spieldauer, wenn …" -> Strafe und Rest. Rechnet ohne DOM.
+  var KURZ_STRAFE = /^(\d+(?: \+ \d+)?(?: oder \d+)? Min(?: \+ Spieldauer)?(?: Bank)?|Spieldauer|zusätzlich 2 Min)([\s\S]*)$/;
+  function kurzStrafe(text) {
+    var m = KURZ_STRAFE.exec(String(text || ""));
+    if (!m) return { strafe: "", rest: String(text || ""), code: "" };
+    var s = m[1], code = /^5.*Spieldauer/.test(s) ? "5spd" : s === "Spieldauer" ? "spd" : /^2 \+ 2/.test(s) ? "22" : /^5/.test(s) ? "5" : /^(2|zus)/.test(s) ? "2" : "";
+    return { strafe: s, rest: m[2].replace(/^[:,]?\s*/, ""), code: code };
+  }
+  // Die Zeile unter dem Namen: welche Strafen es gibt, in Worten - Kuerzel
+  // wie "5+SD" versteht auf dem Handy niemand ohne Legende
+  function kurzStrafenSatz(r) {
+    var gesehen = [];
+    ((r.inhalt && r.inhalt.z) || []).forEach(function (z) {
+      if (z[0] !== "s") return;
+      var s = kurzStrafe(z[1]).strafe.replace(/ Bank$/, "");
+      if (s && gesehen.indexOf(s) < 0) gesehen.push(s);
+    });
+    return gesehen.length > 3 ? gesehen.slice(0, 3).join(" · ") + " …" : gesehen.join(" · ");
+  }
+  function kurzVerweise(r, alle) {
+    var nr = {}, aus = [];
+    ((r.inhalt && r.inhalt.z) || []).forEach(function (z) {
+      String(z[1]).replace(/Regel (\d+)/g, function (_, n) { n = parseInt(n, 10); if (n !== r.nr && !nr[n]) { nr[n] = 1; aus.push(n); } return _; });
+    });
+    return aus.filter(function (n) { return alle.some(function (x) { return x.nr === n; }); });
+  }
+  function kurzPasst(r, frage) {
+    var f = String(frage || "").trim();
+    if (!f) return true;
+    if (/^\d+$/.test(f)) return String(r.nr) === f;
+    var text = ohneZeichen(r.titel + " " + ((r.inhalt && r.inhalt.z) || []).map(function (z) { return z[1]; }).join(" "));
+    return ohneZeichen(f).split(" ").every(function (w) { return !w || text.indexOf(w) >= 0; });
+  }
+  function kurzOeffnen(nr) {
+    var r = (kurzDaten || []).filter(function (x) { return x.nr === nr; })[0];
+    if (!r) return;
+    regelnTeil = "kurz"; regelnAuf = {}; regelnAuf["kurz|" + nr + " · " + r.titel] = true;
+    el("regeln-filter").value = "";
+    zeigeRegeln();
+    setTimeout(function () {
+      var d = el("kr-" + nr); if (!d) return;
+      window.scrollTo({ top: Math.max(0, d.getBoundingClientRect().top + window.scrollY - 70), behavior: "auto" });
+    }, 60);
+  }
+  function kurzInhalt(box, r) {
+    nutzen("kurzregeln");
+    var zeilen = (r.inhalt && r.inhalt.z) || [], liste = null;
+    function absatz(kl, text) { var p = document.createElement("p"); p.className = kl; p.textContent = text; box.appendChild(p); liste = null; return p; }
+    zeilen.forEach(function (z) {
+      var art = z[0], text = z[1];
+      if (art === "k") absatz("kurz-satz", text);
+      else if (art === "s") {
+        var st = kurzStrafe(text), zl = document.createElement("div"); zl.className = "kurz-strafe";
+        if (st.strafe) zl.appendChild(strafMarke(st.code || "x", st.strafe));
+        var t = document.createElement("span"); t.textContent = st.rest; zl.appendChild(t);
+        box.appendChild(zl); liste = null;
+      } else if (art === "+") absatz("regeln-kopf kurz-teil", text);
+      else if (art === "-") {
+        if (!liste) { liste = document.createElement("ul"); liste.className = "kurz-liste"; box.appendChild(liste); }
+        var li = document.createElement("li"); li.textContent = text; liste.appendChild(li);
+      } else if (art === ">") absatz("meta kurz-siehe", text);
+    });
+    if (kurzOffenSicht() && (kurzOffen[r.nr] || []).length) {
+      var o = document.createElement("div"); o.className = "kurz-offen";
+      var ob = document.createElement("b"); ob.textContent = "Im Regelbuch nicht eindeutig"; o.appendChild(ob);
+      kurzOffen[r.nr].forEach(function (t) { var p = document.createElement("p"); p.textContent = t; o.appendChild(p); });
+      var os = document.createElement("small"); os.textContent = "Sehen nur Admins und Obmänner."; o.appendChild(os);
+      box.appendChild(o);
+    }
+    kurzVerweise(r, kurzDaten || []).forEach(function (n) {
+      var ziel = kurzDaten.filter(function (x) { return x.nr === n; })[0];
+      var b = document.createElement("button"); b.type = "button"; b.className = "falt-kopf kurz-sprung";
+      var tb = document.createElement("b"); tb.textContent = "Regel " + n + " · " + ziel.titel; b.appendChild(tb);
+      b.addEventListener("click", function () { kurzOeffnen(n); });
+      box.appendChild(b);
+    });
+    var a = document.createElement("a"); a.className = "falt-kopf kurz-buch";
+    a.href = REGELBUCH.url + "#page=" + r.seite; a.target = "_blank"; a.rel = "noopener";
+    a.appendChild(ikone("i-buch"));
+    var ab = document.createElement("b"); ab.className = "mit-unter"; ab.textContent = "Im Regelbuch nachlesen";
+    var sm = document.createElement("small"); sm.textContent = "Regel " + r.nr + ", Seite " + r.seite + " · PDF"; ab.appendChild(sm);
+    a.appendChild(ab); box.appendChild(a);
+    absatz("meta kurz-fuss", "Eigene Kurzfassung, ohne Gewähr. Es gilt das Regelbuch.");
+  }
+  function kurzZeile(r) {
+    var d = regelnZeile(r.nr + " · " + r.titel, "", kurzStrafenSatz(r), function (box) { kurzInhalt(box, r); });
+    d.id = "kr-" + r.nr; d.classList.add("kurz-regel");
+    return d;
+  }
+  function regelnKurz(ziel, frage) {
+    if (!kurzAn()) return;
+    if (!kurzDaten) {
+      if (!frage) ziel.appendChild(hinweisKarte(kurzLauf ? "Kurzregeln werden geladen …" : "Kurzregeln nicht geladen. Ohne Netz geht es erst, wenn sie einmal geladen waren."));
+      return;
+    }
+    if (!kurzDaten.length) { if (!frage) ziel.appendChild(hinweisKarte("Die Kurzregeln sind noch nicht eingespielt.")); return; }
+    var treffer = kurzDaten.filter(function (r) { return kurzPasst(r, frage); });
+    if (frage) {
+      if (!treffer.length) return;
+      var g = regelnGruppe(ziel, "Kurzregeln");
+      treffer.slice(0, 40).forEach(function (r) { g.appendChild(kurzZeile(r)); });
+      return;
+    }
+    ziel.appendChild(hinweisKarte("Alle Regeln in eigenen Worten, mit Link zur Stelle im Regelbuch. Ohne Gewähr, es gilt das Regelbuch."));
+    var gruppe = null, abschnitt = null;
+    treffer.forEach(function (r) {
+      if (r.abschnitt !== abschnitt) { abschnitt = r.abschnitt; gruppe = regelnGruppe(ziel, abschnitt); }
+      gruppe.appendChild(kurzZeile(r));
+    });
+  }
   function regelnZeichnen() {
     var ziel = el("regeln-liste"), frage = el("regeln-filter").value.trim(); ziel.innerHTML = "";
     var stand = { strafen: regelnDaten && regelnDaten.stand, zeiten: zeitenDaten && zeitenDaten.stand,
-                  staerken: "Mindestantrittsstärken", bestimmungen: bestimmungenDaten && "EHV NRW, " + bestimmungenDaten.stand }[regelnTeil];
+                  staerken: "Mindestantrittsstärken", bestimmungen: bestimmungenDaten && "EHV NRW, " + bestimmungenDaten.stand,
+                  kurz: "IIHF-Regelbuch 2026/27, in eigenen Worten" }[regelnTeil];
     el("regeln-unter").textContent = stand || "";
     // Gesucht wird ueberall, dann sagen die Reiter nichts mehr
     el("regeln-modus").parentNode.classList.toggle("versteckt", !!frage);
     if (!frage) {
-      ({ strafen: regelnStrafen, zeiten: regelnZeiten, staerken: regelnStaerken, bestimmungen: regelnBestimmungen })[regelnTeil](ziel, "");
+      ({ strafen: regelnStrafen, zeiten: regelnZeiten, staerken: regelnStaerken, bestimmungen: regelnBestimmungen, kurz: regelnKurz })[regelnTeil](ziel, "");
       return;
     }
     regelnStrafen(ziel, frage);
     // "2" oder "5" meint eine Strafe, keine Ziffer in den Bestimmungen
     if (ohneZeichen(frage).length >= 2) { regelnZeiten(ziel, frage); regelnStaerken(ziel, frage); regelnBestimmungen(ziel, frage); }
+    // Die Regelnummer allein findet die Kurzregel, "2" ist sonst eine Strafe
+    if (ohneZeichen(frage).length >= 2 || /^\d+$/.test(frage)) regelnKurz(ziel, frage);
     if (!ziel.childNodes.length) ziel.appendChild(hinweisKarte("Nichts gefunden. Versuch es mit einem kürzeren Wort."));
   }
   function hinweisKarte(text) {

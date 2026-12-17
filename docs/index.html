@@ -6760,6 +6760,28 @@
   .ansicht-name > small { display:block; margin-top:2px; font-size:var(--s-s); font-weight:400; color:var(--dim); }
   .ansicht-stern { font-size:var(--s-xl); line-height:1; }
   .ansicht-stern.an { color:var(--akzent); }
+
+  /* Version 1.96: Kurzregeln unter Regeln */
+  .regeln-reiter > button.versteckt { display:none; }
+  .regeln-reiter > button .beta-marke { margin-left:4px; }
+  .kurz-regel .falt-inhalt { padding-bottom:4px; }
+  .kurz-satz { margin:0 0 10px; font-size:var(--s-l); line-height:1.45; }
+  .kurz-strafe { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; padding:6px 0; border-top:1px solid var(--linie); }
+  .kurz-strafe:first-of-type { border-top:0; }
+  .kurz-strafe > span:last-child { flex:1 1 12em; min-width:0; font-size:var(--s-m); }
+  .kurz-strafe .strafmarke { white-space:normal; }
+  .kurz-teil { margin:14px 0 4px; }
+  .kurz-liste { margin:0; padding-left:20px; font-size:var(--s-m); line-height:1.45; }
+  .kurz-liste li { margin:4px 0; }
+  .kurz-siehe { margin:10px 0 0; }
+  .kurz-offen { margin:12px 0 0; padding:10px 12px; border:1px solid var(--gelb, #b27a00); border-radius:var(--radius-s); font-size:var(--s-m); }
+  .kurz-offen p { margin:4px 0; }
+  .kurz-offen small { color:var(--dim); font-size:var(--s-xs); }
+  .kurz-sprung, .kurz-buch { margin:0 -14px; padding-left:14px; padding-right:14px; border-top:1px solid var(--linie); width:calc(100% + 28px); }
+  .kurz-sprung:first-of-type, .kurz-offen + .kurz-sprung { margin-top:12px; }
+  .kurz-buch { display:flex; align-items:center; gap:10px; }
+  .kurz-buch > svg.i { flex:none; }
+  .kurz-fuss { margin:8px 0 0; font-size:var(--s-xs); }
 </style>
 </head>
 <body>
@@ -7124,7 +7146,7 @@
     </div>
     <div class="filterleiste regeln-leiste">
       <div class="regeln-reiter" id="regeln-modus" role="tablist" aria-label="Regeln">
-        <button type="button" role="tab" data-teil="strafen" class="aktiv">Strafen</button><button type="button" role="tab" data-teil="zeiten">Spielzeiten</button><button type="button" role="tab" data-teil="staerken">Antrittsstärke</button><button type="button" role="tab" data-teil="bestimmungen">Bestimmungen</button>
+        <button type="button" role="tab" data-teil="kurz" class="versteckt">Kurzregeln</button><button type="button" role="tab" data-teil="strafen" class="aktiv">Strafen</button><button type="button" role="tab" data-teil="zeiten">Spielzeiten</button><button type="button" role="tab" data-teil="staerken">Antrittsstärke</button><button type="button" role="tab" data-teil="bestimmungen">Bestimmungen</button>
       </div>
     </div>
     <div id="regeln-liste"></div>
@@ -7316,6 +7338,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.95"></script>
+<script src="app.js?v=1.96"></script>
 </body>
 </html>

@@ -364,6 +364,31 @@ def main():
                 r, f = als(wer, "update public.nutzung set besuche = 0")
                 pruefe(bool(f) or r == 0, "%s aendert keine Zahlen" % wer, (r, f))
 
+        print("\nKurzregeln und Stellen zum Klaeren (v102)")
+        db.execute("insert into public.kurzregeln (nr, abschnitt, titel, seite, inhalt) values (1, 'A', 'Probe', 17, %s::jsonb)", ('{"z": []}',))
+        db.execute("insert into public.kurzregeln_offen (nr, punkte) values (1, %s::jsonb)", ('["Probe"]',))
+        for wer, n in (("Betreiber", 1), ("Leitung", 0), ("Obmann", 0), ("Mitglied", 0), ("Wartend", 0), (None, 0)):
+            r, f = als(wer, "select * from public.kurzregeln")
+            pruefe((0 if f else len(r)) == n, "in Beta: %s liest %d Kurzregeln" % (wer or "Ohne Konto", n), (r, f))
+        db.execute("insert into public.funktionen (schluessel, aktiv) values ('kurzregeln', true) "
+                   "on conflict (schluessel) do update set aktiv = true")
+        for wer, n in (("Mitglied", 1), ("Leitung", 1), ("Wartend", 0), ("Wartleitung", 0), (None, 0)):
+            r, f = als(wer, "select * from public.kurzregeln")
+            pruefe((0 if f else len(r)) == n, "freigegeben: %s liest %d Kurzregeln" % (wer or "Ohne Konto", n), (r, f))
+        for wer, n in (("Betreiber", 1), ("Leitung", 1), ("Selbsternannt", 0), ("Archivar", 0), ("Obmann", 0),
+                       ("Mitglied", 0), ("Wartend", 0), ("Wartleitung", 0), (None, 0)):
+            r, f = als(wer, "select * from public.kurzregeln_offen")
+            pruefe((0 if f else len(r)) == n, "offene Stellen: %s liest %d" % (wer or "Ohne Konto", n), (r, f))
+        for wer in ("Betreiber", "Leitung", "Mitglied"):
+            for t in ("kurzregeln", "kurzregeln_offen"):
+                r, f = als(wer, "delete from public." + t)
+                pruefe(bool(f) or r == 0, "%s loescht nichts aus %s" % (wer, t), (r, f))
+            r, f = als(wer, "insert into public.kurzregeln (nr, abschnitt, titel, seite, inhalt) values (2, 'A', 'B', 1, '{}')")
+            pruefe(bool(f), "%s schreibt keine Kurzregel" % wer, (r, f))
+            r, f = als(wer, "update public.kurzregeln set titel = 'X'")
+            pruefe(bool(f) or r == 0, "%s aendert keine Kurzregel" % wer, (r, f))
+        db.execute("delete from public.funktionen where schluessel = 'kurzregeln'")
+
         db.execute("set session_replication_role = replica")
         print("\nPapierkorb, Vereinsnamen, gepruefte Namen (v94)")
         legen = "insert into public.papierkorb (user_id, art, titel, zeile) values ('%s', 'notiz', 'Probe', '{}')"

@@ -328,6 +328,20 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Vergehen nachschlagen** (1.54, Beta `strafcodes`, Regeln → Strafen):
   `strafSuche()` sucht in `STRAF_LISTE` nach Code, Namen und den Suchwörtern
   der dritten Spalte. Ein neuer Alltagsname für ein Vergehen gehört dorthin.
+* **Kurzregeln** (1.96, Beta `kurzregeln`, v102, Regeln → Kurzregeln): alle
+  Regeln des IIHF-Regelbuchs in eigenen Worten, je Regel ein Link auf die
+  PDF-Seite (`seite`). Der Text liegt nur in der Tabelle `kurzregeln`, nie im
+  Repository; eingespielt wird er mit einer eigenen SQL-Datei, die nur lokal
+  liegt. Wo das Regelbuch nicht eindeutig ist, steht es in `kurzregeln_offen`:
+  lesen nur Admins und Obmänner (`fremde_statistik()`), auch nach der Freigabe
+  (Vorgabe des Betreibers). `regelnKurz()` und `kurzInhalt()` in `app.js`; im
+  Klicktest erfundene Regeln.
+* **Beta-Marke nur für Admins** (seit 1.96): `betaMarke()` liefert ohne
+  `betaSicht()` nichts. Bis 1.95 sah ein Mitglied die Marke einer Beta neben
+  einer freigegebenen Funktion (Klicktest, `plan_standard`).
+* **Push in Admin → System** (seit 1.96): `push_lauf` bekommt nur eine Zeile,
+  wenn etwas zu senden war. `mitLauf` in `LAEUFE` nimmt dann den Lauf der
+  Einteilungen als Lebenszeichen.
 * **Saisonwechsel** (geprüft in 1.54): Ablauf, Handgriffe und Speicherorte
   stehen in `konzept_saisonwechsel.md`. `tabellen_saison()` speichert eine
   Tabelle nur, wenn ihre Saison feststeht, sonst überschriebe die alte im

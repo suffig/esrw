@@ -62,6 +62,12 @@ export function berichte(jetzt = Date.now()) {
   return { mock_spiel_berichte: zeilen, mock_liga_tabellen: tabellen, mock_saison_zahlen: zahlen, mock_liga_namen: [{ alt: ALT, neu: "Senioren RLW" }],
     // Papierkorb und umbenannte Vereine (1.60)
     mock_verein_namen: [{ alt: "EV Muster (alt)", neu: "EV Muster" }],
+    // Kurzregeln (1.96): erfunden, der echte Text liegt nur in der Datenbank
+    mock_kurzregeln: [
+      { nr: 1, abschnitt: "Probeabschnitt", titel: "Proberegel", seite: 17, inhalt: { z: [["k", "Ein erfundener Satz für den Test."], ["s", "2 Min für ein erfundenes Vergehen"],
+        ["s", "5 Min + Spieldauer, wenn es schlimmer war"], ["+", "Gut zu wissen"], ["-", "Erster Punkt"], ["-", "Zweiter Punkt"], [">", "Mehr dazu: Regel 2."]] } },
+      { nr: 2, abschnitt: "Probeabschnitt", titel: "Zweite Proberegel", seite: 18, inhalt: { z: [["k", "Noch ein erfundener Satz."], ["-", "Ein Punkt ohne Strafe"]] } }],
+    mock_kurzregeln_offen: [{ nr: 1, punkte: ["Eine erfundene offene Frage."] }],
     mock_papierkorb: [{ id: "pk1", user_id: "u1", art: "notiz", titel: "Notiz, ESC Probe 1b – EV Muster", geloescht_am: vorgestern, dateien: [],
       zeile: { kennung: "pk-spiel", beginn: vorgestern, paarung: "ESC Probe 1b – EV Muster", text: "Alte Notiz" } }],
     mock_datei_sicherung: [{ id: 1, zeitpunkt: vorgestern, dateien: 12, bytes: 4200000, fehler: null }],

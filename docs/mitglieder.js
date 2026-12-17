@@ -527,7 +527,9 @@ window.Mitglieder = (function () {
   // Einstellungen des Vorgaengers in sein eigenes.
   var PERSOENLICH = ["tresor", "profil", "person", "konto-slug", "mein-bild", "bilder", "vitrinen", "mg_profil_cache",
     "mg_einsaetze_cache", "mg_rechnung", "suchverlauf", "suchziele", "zuletzt", "zuletzt-spiel", "zuletzt-ziele",
-    "ersatz-anfragen", "jahresmappe-fertig", "plan-ansichten", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name"];
+    "ersatz-anfragen", "jahresmappe-fertig", "plan-ansichten", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name",
+    // Kurzregeln (1.96): kein Name darin, aber nur fuer Freigeschaltete
+    "kurzregeln"];
   // Darf auch beim naechsten Konto bleiben: nichts davon sagt etwas ueber die Person
   var VOM_GERAET = ["thema", "funktionen", "install-weg", "sw-neu", "vollbild-an", "vollbild-zu", "geraet-konto"];
   // Beim Abmelden bleibt, was noch nicht gespeichert werden konnte (mg_queue,
@@ -11901,7 +11903,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 101;
+  var SCHEMA_SOLL = 102;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.

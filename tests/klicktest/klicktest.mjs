@@ -195,7 +195,7 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 // Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
 // Mitglied mit genau diesem Stand die Seite, um die es geht.
 const BETA_SEITE = { absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", plan_standard: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
-  strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", papierkorb: "#einstellungen",
+  strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", kurzregeln: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
   paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",
   abrechnung_kommend: "#mitglieder/abrechnung", nutzung: "#einstellungen",
