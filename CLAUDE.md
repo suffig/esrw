@@ -649,6 +649,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Schlüssel in `PERSOENLICH` ein. Meldet sich ein anderes Konto an, geht alles
   außer `VOM_GERAET`. Nie etwas vom Gerät ins Konto schreiben, ohne zu wissen,
   wem es gehört.
+* **Erst bestätigt, dann zählt die Registrierung** (v103): `neues_konto()` legt
+  beim Registrieren nur das leere Profil an. Name, Obmann und Einladung
+  (Admin, Freischaltung) kommen erst mit `email_confirmed_at` – vorher konnte,
+  wer eine eingeladene Adresse kannte, die Einladung verbrauchen, und
+  erfundene Adressen belegten Namen aus der Liste.
+* **Spieldokumente ohne `.doc`** (seit 1.97): das alte Word-Format kann Makros
+  tragen und ginge an das ganze Gespann; `.docx` kann das nicht.
 * **Absender setzt die Datenbank** (v99): eine neue Tabelle mit `user_id` und
   `slug` oder `name`, die andere lesen, gehört in die Liste bei
   `absender_echt`.
