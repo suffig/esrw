@@ -15,6 +15,9 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.98", datum: "18.12.2026", leise: true, punkte: [
+      "Sicherheit: jede Zugriffsregel der Datenbank gilt nur noch für angemeldete Konten"
+    ] },
     { version: "1.97", datum: "18.12.2026", leise: true, punkte: [
       "Sicherheit: Name und Einladung gelten erst, wenn die E-Mail-Adresse bestätigt ist",
       "Spieldokumente: Word nur noch als .docx (alte .doc-Dateien können Makros enthalten)"

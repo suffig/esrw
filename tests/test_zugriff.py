@@ -153,6 +153,10 @@ def main():
         offen = [r[0] + ": " + r[1] for r in db.execute(
             "select tablename, policyname from pg_policies where 'anon' = any(roles)").fetchall()]
         pruefe(offen == ["personen_liste: freie Namen zur Registrierung"], "nur die Namensliste nennt anon", offen)
+        offen = [r[0] + "." + r[1] + ": " + r[2] for r in db.execute(
+            "select schemaname, tablename, policyname from pg_policies where roles = '{public}' "
+            "and (schemaname = 'public' or (schemaname = 'storage' and tablename = 'objects'))").fetchall()]
+        pruefe(not offen, "keine Regel gilt fuer public (v104)", offen)
         db.execute("insert into public.personen_liste (slug, name) values ('probe', 'Probe, Person') on conflict do nothing")
         for wer, n in (("Wartend", True), ("Mitglied", True)):
             r, f = als(wer, "select name from public.personen_liste")

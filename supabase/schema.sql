@@ -5173,3 +5173,29 @@ create trigger konto_angelegt after insert or update of email, email_confirmed_a
   for each row execute function public.neues_konto();
 
 select public.schema_stand_setzen(103);
+
+
+-- ======================================================================
+-- v104: keine Regel mehr fuer "public"
+-- ======================================================================
+-- 52 Regeln aus den ersten Abschnitten nennen keine Rolle und gelten damit
+-- fuer "public", also auch fuer anon. Offen war dadurch nichts: anon hat
+-- seit v95 an keiner Tabelle ein Recht, und die Bedingungen fragen
+-- auth.uid(), das ohne Konto leer ist. Im Dashboard sieht es aber aus wie
+-- eine offene Tuer, und es haengt an zwei Schutzschichten statt an drei.
+-- Weil die alten Abschnitte die Regeln bei jedem Einspielen neu anlegen,
+-- stellt dieser Abschnitt sie jedes Mal wieder um.
+do $$
+declare r record;
+begin
+  for r in
+    select schemaname, tablename, policyname from pg_policies
+     where roles = '{public}'
+       and (schemaname = 'public'
+            or (schemaname = 'storage' and tablename = 'objects'))
+  loop
+    execute format('alter policy %I on %I.%I to authenticated', r.policyname, r.schemaname, r.tablename);
+  end loop;
+end $$;
+
+select public.schema_stand_setzen(104);
