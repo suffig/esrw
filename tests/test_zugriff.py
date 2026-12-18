@@ -364,6 +364,38 @@ def main():
                 r, f = als(wer, "update public.nutzung set besuche = 0")
                 pruefe(bool(f) or r == 0, "%s aendert keine Zahlen" % wer, (r, f))
 
+        print("\nRegistrierung: Einladung und Name erst nach Bestaetigung (v103)")
+        db.execute("set session_replication_role = origin")
+        db.execute("insert into public.einladungen (email, admin, freischalten, slug, name) "
+                   "values ('eingeladen@example.test', true, true, 'eingeladen', 'Eingeladen, Probe')")
+        neu = "00000000-0000-0000-0000-0000000000a1"
+        db.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, 'Eingeladen@example.test', %s::jsonb)",
+                   (neu, '{"slug": "frei-gewaehlt", "obmann": true}'))
+        z = db.execute("select admin, freigeschaltet, slug, obmann from public.profile where id = %s", (neu,)).fetchone()
+        pruefe(z == (False, False, None, False), "unbestaetigt: kein Admin, keine Freischaltung, kein Name", z)
+        z = db.execute("select eingeloest_am from public.einladungen where email = 'eingeladen@example.test'").fetchone()
+        pruefe(z[0] is None, "unbestaetigt: die Einladung bleibt offen", z)
+        fremd = "00000000-0000-0000-0000-0000000000a2"
+        db.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, 'sperre@example.test', %s::jsonb)",
+                   (fremd, '{"slug": "begehrt"}'))
+        z = db.execute("select slug from public.profile where id = %s", (fremd,)).fetchone()
+        pruefe(z[0] is None, "unbestaetigt belegt niemand einen Namen", z)
+        db.execute("update auth.users set email_confirmed_at = now() where id = %s", (neu,))
+        z = db.execute("select admin, freigeschaltet, slug, obmann from public.profile where id = %s", (neu,)).fetchone()
+        pruefe(z == (True, True, "eingeladen", True), "bestaetigt: Einladung gilt", z)
+        z = db.execute("select eingeloest_am from public.einladungen where email = 'eingeladen@example.test'").fetchone()
+        pruefe(z[0] is not None, "bestaetigt: Einladung eingeloest", z)
+        sofort = "00000000-0000-0000-0000-0000000000a3"
+        db.execute("insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values (%s, 'sofort@example.test', %s::jsonb, now())",
+                   (sofort, '{"slug": "sofort-name", "name": "Sofort, Name"}'))
+        z = db.execute("select slug, admin, freigeschaltet from public.profile where id = %s", (sofort,)).fetchone()
+        pruefe(z == ("sofort-name", False, False), "gleich bestaetigt: eigener Name, sonst nichts", z)
+        db.execute("set session_replication_role = replica")
+        for u in (neu, fremd, sofort):
+            db.execute("delete from public.profile where id = %s", (u,))
+            db.execute("delete from auth.users where id = %s", (u,))
+        db.execute("delete from public.einladungen where email = 'eingeladen@example.test'")
+
         print("\nKurzregeln und Stellen zum Klaeren (v102)")
         db.execute("insert into public.kurzregeln (nr, abschnitt, titel, seite, inhalt) values (1, 'A', 'Probe', 17, %s::jsonb)", ('{"z": []}',))
         db.execute("insert into public.kurzregeln_offen (nr, punkte) values (1, %s::jsonb)", ('["Probe"]',))

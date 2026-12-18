@@ -5598,7 +5598,7 @@ window.Mitglieder = (function () {
       // Fassung 335: Scannen ist der Hauptweg, die Datei aus dem Speicher der zweite
       var knopf = h("button", { type: "button", class: "mg-neben dok-knopf", text: "Datei wählen" });
       var datei = h("input", { type: "file", style: "display:none",
-        accept: ".pdf,.doc,.docx,.txt,image/*",
+        accept: ".pdf,.docx,.txt,image/*",
         onchange: function (ev) {
           var f = ev.target.files && ev.target.files[0];
           ev.target.value = "";
@@ -11903,7 +11903,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 102;
+  var SCHEMA_SOLL = 103;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.

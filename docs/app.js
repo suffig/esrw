@@ -15,6 +15,10 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.97", datum: "18.12.2026", leise: true, punkte: [
+      "Sicherheit: Name und Einladung gelten erst, wenn die E-Mail-Adresse bestätigt ist",
+      "Spieldokumente: Word nur noch als .docx (alte .doc-Dateien können Makros enthalten)"
+    ] },
     { version: "1.96", datum: "18.12.2026", leise: true, punkte: [
       ["Regeln: alle Regeln des IIHF-Regelbuchs als Kurzfassung in eigenen Worten, mit Link zur Stelle im Regelbuch", "kurzregeln"],
       "Beta-Marken sieht nur noch, wer die Beta auch sehen darf"

@@ -2909,7 +2909,7 @@ update storage.buckets
    set file_size_limit = 20971520,
        allowed_mime_types = array['application/pdf','image/jpeg','image/png','image/webp','image/heic','image/heif',
                                   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                                  'application/msword','text/plain']
+                                  'text/plain']
  where id = 'dokumente';
 
 drop policy if exists "Spieldokumente lesen"     on storage.objects;
@@ -5109,3 +5109,67 @@ revoke all on public.kurzregeln_offen from anon, authenticated;
 grant select on public.kurzregeln_offen to authenticated;
 
 select public.schema_stand_setzen(102);
+
+
+-- ======================================================================
+-- v103: Einladung und Name erst mit bestaetigter Adresse
+-- ======================================================================
+-- Bis v102 lief neues_konto() schon beim Registrieren. Wer die Adresse
+-- eines Eingeladenen kannte, loeste so dessen Einladung ein (Admin,
+-- Freischaltung) - anmelden konnte er sich zwar nicht, aber die Einladung
+-- war verbraucht. Und jede unbestaetigte Registrierung belegte einen Namen
+-- aus der Liste: mit erfundenen Adressen liessen sich alle Namen sperren.
+-- Jetzt entsteht beim Registrieren nur das leere Profil; Name, Obmann und
+-- Einladung kommen, sobald die Mail bestaetigt ist. Bestaetigt Supabase
+-- gleich beim Anlegen, ist es dieselbe Stelle.
+create or replace function public.neues_konto()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  e        public.einladungen%rowtype;
+  m_slug   text;
+  m_name   text;
+  m_obmann boolean;
+  w_slug   text;
+  w_name   text;
+begin
+  insert into public.profile (id, email) values (new.id, new.email)
+    on conflict (id) do nothing;
+  if new.email_confirmed_at is null then
+    return new;
+  end if;
+
+  select * into e from public.einladungen where lower(email) = lower(new.email);
+  m_slug   := nullif(new.raw_user_meta_data ->> 'slug', '');
+  m_name   := nullif(new.raw_user_meta_data ->> 'name', '');
+  m_obmann := coalesce((new.raw_user_meta_data ->> 'obmann')::boolean, false);
+
+  -- Einladung des Betreibers geht vor der eigenen Wahl
+  w_slug := coalesce(e.slug, m_slug);
+  w_name := coalesce(e.name, m_name);
+  if w_slug is not null and exists (
+       select 1 from public.profile x where x.slug = w_slug and x.id <> new.id) then
+    w_slug := null; w_name := null;      -- schon vergeben: der Betreiber klaert das
+  end if;
+
+  update public.profile p
+     set email          = new.email,
+         slug           = coalesce(p.slug, w_slug),
+         name           = coalesce(p.name, w_name),
+         obmann         = p.obmann or m_obmann,
+         freigeschaltet = p.freigeschaltet or coalesce(e.freischalten, false),
+         admin          = p.admin or coalesce(e.admin, false)
+   where p.id = new.id;
+
+  if e.email is not null and e.eingeloest_am is null then
+    update public.einladungen set eingeloest_am = now() where email = e.email;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.neues_konto() from public, anon, authenticated;
+
+drop trigger if exists konto_angelegt on auth.users;
+create trigger konto_angelegt after insert or update of email, email_confirmed_at on auth.users
+  for each row execute function public.neues_konto();
+
+select public.schema_stand_setzen(103);
