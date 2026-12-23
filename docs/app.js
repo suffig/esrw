@@ -15,6 +15,9 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.02", datum: "23.12.2026", leise: true, punkte: [
+      "Behoben: Bei großer Handyschrift lag „Zuletzt“ auf der Hallenseite über dem Hinweis"
+    ] },
     { version: "2.01", datum: "23.12.2026", leise: true, punkte: [
       ["Hallenhinweise: eigene bearbeiten und löschen, auf der Hallenseite und in der Spielmappe", "hallen_eigene"],
       ["Kurzregeln auch nach Lage, etwa „Tor zählt nicht“ oder „Stock verloren“", "kurz_lage"],
