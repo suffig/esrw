@@ -6936,6 +6936,8 @@
   .km-halle-knoepfe { display:flex; gap:8px; }
   .km-halle-knoepfe button { flex:1 1 0; min-height:44px; margin:0; justify-content:center; text-align:center; }
   .karte.km-halle { padding:14px; }
+  /* Version 2.06: "Weiter" ist 48 px hoch, die Knoepfe daneben waren es nicht */
+  :root[data-design="neu"] .karte.mg-schrittweise > button { min-height:48px; margin-top:0; }
   .abgleich { flex-wrap:wrap; }
   .abgleich > span:first-child { flex:1 1 100%; }
   .abgleich .ort-zuordnen-zeile { flex:1 1 100%; flex-wrap:wrap; }
@@ -7497,6 +7499,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.05"></script>
+<script src="app.js?v=2.06"></script>
 </body>
 </html>

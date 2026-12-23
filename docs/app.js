@@ -15,6 +15,9 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.06", datum: "24.12.2026", leise: true, punkte: [
+      "Abrechnung, Schritt für Schritt: Knöpfe wieder in einer Reihe"
+    ] },
     { version: "2.05", datum: "24.12.2026", leise: true, punkte: [
       ["Abrechnung: Spielt ihr in einer anderen Halle als gedacht, bietet die App die neuen Kilometer an", "km_halle"],
       "Fehler behoben und Verbesserungen in der Pflege"
