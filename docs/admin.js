@@ -1295,7 +1295,7 @@ window.AdminTeil = function (kern) {
     { k: "deb", titel: "Spielplan des DEB", takt: "viermal am Tag", max: 14, wf: "spielplan", was: "Spiele von deb-online.live." },
     { k: "berichte", titel: "Spielberichte", takt: "mit dem Spielplan des EHV", wf: "spielplan", was: "Holt je Lauf bis zu 160 Berichte, jeden einmal und am Tag danach noch einmal." },
     { k: "tabellen", titel: "Tabellen der Ligen", takt: "mit dem Spielplan des EHV", wf: "spielplan", was: "Schreibt die Tabellen des Verbands je Saison fort. In der Sommerpause steht das still." },
-    { k: "sicherung", titel: "Sicherung der Datenbank", takt: "einmal am Tag", max: 48, wf: "einteilungen", bereich: "speicher", was: "Verschlüsselt ins Repository, montags zusätzlich die Berichte je Saison." },
+    { k: "sicherung", titel: "Sicherung der Datenbank", takt: "einmal am Tag", max: 48, wf: "einteilungen", bereich: "speicher", was: "Verschlüsselt in den geschützten Speicher, dazu 90 Tage bei GitHub. Montags zusätzlich die Berichte je Saison." },
     { k: "dateien", titel: "Sicherung der Dateien", takt: "sonntags", max: 24 * 10, wf: "dateien-sichern", bereich: "speicher", was: "Belege, Scans und Fotos, verschlüsselt bei GitHub." },
     { k: "probe", titel: "Probe der Sicherung", takt: "sonntags", max: 24 * 9, wf: "sicherung-probe", bereich: "datenbank", was: "Spielt die Sicherung in eine leere Datenbank und übt den Saisonwechsel." },
     { k: "klicktest", titel: "Klicktest der App", takt: "nach jeder Freigabe", wf: "klicktest", was: "Tippt jeden Knopf an und misst jede Seite." },

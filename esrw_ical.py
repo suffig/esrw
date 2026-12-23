@@ -160,9 +160,11 @@ def schreibe(pfad, inhalt, **json_args):
         json.dump(inhalt, f, ensure_ascii=False, **json_args)
 
 
-def hole(url, versuche=3):
+def hole(url, versuche=5):
     """Laedt eine Seite. Bei Netzproblemen wird wiederholt - ein einzelner
-    Aussetzer soll nicht dazu fuehren, dass alle Feeds leer werden."""
+    Aussetzer soll nicht dazu fuehren, dass alle Feeds leer werden. Fuenf
+    Versuche ueber gut eine Minute: esrw.de ist nachts manchmal kurz weg,
+    mit dreien in neun Sekunden brach dann der ganze Lauf ab (bis 1.98)."""
     letzter = None
     for versuch in range(versuche):
         try:
@@ -172,7 +174,7 @@ def hole(url, versuche=3):
         except (urllib.error.URLError, OSError) as e:
             letzter = e
             if versuch < versuche - 1:
-                time.sleep(3 * (versuch + 1))
+                time.sleep((3, 8, 20, 40)[min(versuch, 3)])
     raise SystemExit("FEHLER: %s nicht erreichbar (%s)" % (url, letzter))
 
 

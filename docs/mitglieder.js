@@ -3173,20 +3173,22 @@ window.Mitglieder = (function () {
       speichern(sb.from("rechnungen").update({ gezahlt_am: tag }).eq("id", rg.id));
     });
   }
-  // Fassung 335: Dokumentenscanner (scanner.js) - erst beim ersten Scan geladen
-  var scannerGeladen = null;
+  // Dokumentenscanner - erst beim ersten Scan geladen. Seit Version 1.99 der
+  // neue (scan.js) fuer alle, die seine Beta sehen, sonst weiter scanner.js.
+  var scannerGeladen = {};
   function ladeScanner() {
     if (ctx && ctx.nutzen) ctx.nutzen("scan");
-    if (!scannerGeladen) {
-      scannerGeladen = new Promise(function (ok, nein) {
-        if (window.Scanner) return ok(window.Scanner);
-        var s = document.createElement("script"); s.src = "scanner.js?v=3";
-        s.onload = function () { ok(window.Scanner); };
-        s.onerror = function () { scannerGeladen = null; nein(new Error("scanner.js nicht ladbar")); };
+    var neu = fn("scanner_neu"), datei = neu ? "scan.js?v=1" : "scanner.js?v=3", name = neu ? "Scan" : "Scanner";
+    if (!scannerGeladen[name]) {
+      scannerGeladen[name] = new Promise(function (ok, nein) {
+        if (window[name]) return ok(window[name]);
+        var s = document.createElement("script"); s.src = datei;
+        s.onload = function () { ok(window[name]); };
+        s.onerror = function () { scannerGeladen[name] = null; nein(new Error(datei.split("?")[0] + " nicht ladbar")); };
         document.head.appendChild(s);
       });
     }
-    return scannerGeladen;
+    return scannerGeladen[name];
   }
   // Liefert eine Datei (JPEG, bei mehreren Seiten PDF) oder null
   function scannen(titel) {

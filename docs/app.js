@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "1.99", datum: "23.12.2026", leise: true, punkte: [
+      ["Scannen neu gebaut: findet das Blatt auch auf hellem Tisch und im Schatten, der Rahmen läuft ruhig mit, und die Kamera bleibt für die nächste Seite offen", "scanner_neu"],
+      ["Gescannte Seiten groß ansehen, mit Lupe zuschneiden, umsortieren oder neu aufnehmen. Mehrere Fotos auf einmal wählen geht auch", "scanner_neu"],
+      "Einteilungen: ein kurzer Aussetzer von esrw.de bricht den Abruf nicht mehr ab"
+    ] },
     { version: "1.98", datum: "18.12.2026", leise: true, punkte: [
       "Sicherheit: jede Zugriffsregel der Datenbank gilt nur noch für angemeldete Konten"
     ] },
@@ -365,6 +370,8 @@
     ["abrechnung_werkzeuge", "Abrechnung: Werkzeuge oben", "Ein Knopf neben der Saison statt „Weitere Werkzeuge“ unter der Liste: Belege, Nachträge, Steuer und Ausfuhr auf einer Seite", false, "beta"],
     // Version 1.96
     ["kurzregeln", "Kurzregeln", "Unter Regeln: alle Regeln des IIHF-Regelbuchs in eigenen Worten, nach Abschnitten, mit Suche und Link zur Stelle im Regelbuch. Stellen, die im Regelbuch nicht eindeutig sind, sehen nur Admins und Obmänner", false, "beta"],
+    // Version 1.99
+    ["scanner_neu", "Neuer Scanner", "Belege und Dokumente scannen: findet das Blatt auf jedem Tisch, löst ruhig von selbst aus und bleibt für die nächste Seite offen. Seiten groß ansehen, mit Lupe zuschneiden, umsortieren", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
   // Version 1.82: die Betas nach Themen, freigeben geht auch als Paket. Eine
@@ -374,7 +381,7 @@
       ["spielbericht", "zeitleiste", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
-    ["Abrechnung", "Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge"]],
+    ["Abrechnung", "Scanner, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "scanner_neu"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "strafcodes", "papierkorb", "meinedaten"]],

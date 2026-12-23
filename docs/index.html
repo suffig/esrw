@@ -6782,6 +6782,61 @@
   .kurz-buch { display:flex; align-items:center; gap:10px; }
   .kurz-buch > svg.i { flex:none; }
   .kurz-fuss { margin:8px 0 0; font-size:var(--s-xs); }
+
+  /* Version 1.99: der neue Scanner (scan.js), im selben schwarzen Rahmen */
+  .scanner .weg { display:none; }
+  .scanner-platz { flex:0 0 84px; }
+  .scanner-kopf .scanner-text { flex:0 0 auto; min-width:84px; text-align:left; }
+  .scanner-kopf .scanner-text.warn { text-align:right; }
+  .scanner.neu .scanner-seiten { grid-column:1; }
+  .scanner.neu .scanner-sichern { grid-column:3; }
+  .scanner-tipp.gross { font-size:var(--s-l); font-weight:700; color:#fff; min-height:24px; }
+  .scanner-schalter { display:flex; justify-content:center; gap:8px; padding:0 12px 4px; min-height:44px; }
+  .scanner.neu .scanner-seite { flex-basis:46px; height:62px; }
+  .scanner.neu .scanner-seite img { width:100%; height:100%; object-fit:cover; display:block; background:#fff; }
+  .scanner.neu .scanner-seite.pruefen { border-color:#ff6b5e; }
+  .scanner.neu .scanner-seite.laedt::after, .scanner-gross.laedt::after { content:""; position:absolute; left:50%; top:50%; width:20px; height:20px; margin:-12px 0 0 -12px;
+    border-radius:50%; border:3px solid rgba(255,204,0,.35); border-top-color:#ffcc00; animation:scannerDreh .8s linear infinite; }
+  .scanner-gross.laedt::after { width:36px; height:36px; margin:-20px 0 0 -20px; }
+  @keyframes scannerDreh { to { transform:rotate(360deg); } }
+  /* Der Ring um den Ausloeser fuellt sich, solange das Blatt ruhig liegt */
+  .scanner-ausloeser.ring { position:relative; border:0; padding:8px; background:conic-gradient(#ffcc00 calc(var(--ruhig, 0) * 360deg), rgba(255,255,255,.45) 0); }
+  .scanner-ausloeser.ring::before { content:""; position:absolute; inset:4px; border-radius:50%; background:#000; }
+  .scanner-ausloeser.ring i { position:relative; }
+  .scanner-gross { position:relative; flex:1 1 auto; min-height:0; margin:4px 12px; display:flex; align-items:center; justify-content:center; touch-action:none; }
+  .scanner-gross img { max-width:100%; max-height:100%; object-fit:contain; background:#fff; border-radius:var(--radius-xs); user-select:none; -webkit-user-select:none; }
+  .scanner-gross.laedt img { opacity:.45; }
+  .scanner-pfeil { position:absolute; top:50%; width:44px; height:44px; margin-top:-22px; padding:0 0 4px; border:0; border-radius:50%; background:rgba(0,0,0,.6); color:#fff;
+    font:inherit; font-size:28px; line-height:1; cursor:pointer; }
+  .scanner-pfeil.links { left:0; }
+  .scanner-pfeil.rechts { right:0; }
+  .scanner-pfeil:disabled { visibility:hidden; }
+  .scanner .scanner-knopf:disabled { opacity:.4; cursor:default; }
+  .scanner-knopf.rot { background:#ff6b5e; color:#000; }
+  .scanner-werkzeug.unten { padding-bottom:12px; }
+  .scanner-werkzeug.unten .scanner-knopf { min-height:48px; font-size:var(--s-m); }
+  /* Ohne den grauen Grund, den Knoepfe sonst haben: er verdeckte die Ecke */
+  .scanner.neu .scanner-griff { min-width:0; min-height:0; padding:0; border:0; background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .scanner-griff.kante::before { inset:16px; border-width:2px; background:#ffcc00; }
+  .scanner-griff.kante.zieht::before, .scanner-griff.kante:focus-visible::before { inset:12px; background:#ffcc00; }
+  .scanner-lupe { position:absolute; left:0; top:0; width:120px; height:120px; border-radius:50%; border:3px solid #fff; box-shadow:0 2px 12px rgba(0,0,0,.6); pointer-events:none; z-index:2; }
+  .scanner-lupe.rechts { left:auto; right:0; }
+  .scanner-frage { position:absolute; inset:0; z-index:4; display:flex; align-items:flex-end; justify-content:center; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); background:rgba(0,0,0,.65); }
+  .scanner-frage > div { width:100%; max-width:420px; display:flex; flex-direction:column; gap:8px; padding:16px; border-radius:var(--radius); background:#1c1c1e; }
+  .scanner-frage p { margin:0 0 8px; text-align:center; font-weight:700; }
+  @media (prefers-reduced-motion: reduce) { .scanner.neu .scanner-seite.laedt::after, .scanner-gross.laedt::after { animation-duration:3s; } }
+  /* Quer gehalten: Bild links, Bedienung rechts, sonst bleibt fuers Bild nichts */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .scanner.neu { display:grid; grid-template-columns:1fr 220px; grid-template-rows:auto 1fr auto auto; }
+    .scanner.neu > .scanner-kopf { grid-column:2; }
+    .scanner.neu > .scanner-kopf > b, .scanner.neu > .scanner-kopf > .scanner-platz { display:none; }
+    .scanner.neu > .scanner-buehne { grid-column:1; grid-row:1 / 5; }
+    .scanner.neu > .scanner-tipp { grid-column:2; align-self:center; }
+    .scanner.neu > .scanner-schalter { grid-column:2; flex-wrap:wrap; }
+    .scanner.neu > .scanner-fuss { grid-column:2; grid-template-columns:1fr auto; }
+    .scanner.neu > .scanner-fuss .scanner-seiten { grid-column:1 / 3; }
+    .scanner.neu > .scanner-fuss .scanner-sichern { grid-column:2; }
+  }
 </style>
 </head>
 <body>
@@ -7338,6 +7393,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.98"></script>
+<script src="app.js?v=1.99"></script>
 </body>
 </html>

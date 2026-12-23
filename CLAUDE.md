@@ -15,6 +15,7 @@ GitHub Actions läuft.
 | Attrappe | `docs/attrappe.js` | Nachgestelltes Supabase, nur bei `"mock": true` geladen |
 | Rechnung | `docs/rechnung.js` | PDF der Gebührenabrechnung (eigener PDF-Schreiber) |
 | Scanner | `docs/scanner.js` | Dokumentenscanner (Kamera, Ecken, Entzerren, Filter), erst beim ersten Scan geladen |
+| Scanner, neu | `docs/scan.js` | Ersetzt `scanner.js`, sobald die Beta `scanner_neu` frei ist (seit 1.99). Dieselbe Datei läuft als Worker und rechnet dort |
 | Portal | `docs/portal.js` | Alle Spiele von EHV und DEB, Kollegen geben sich frei (seit 359, DEB seit 360, **startet abgeschaltet, nur Admins**) – erst beim Öffnen von `#portal` geladen |
 | Offline | `docs/sw.js` | Service Worker, netz-zuerst |
 | Anleitung | `docs/tutorial/index.html` | www.esrw.app/tutorial – eigene Seite, Kapitel als `<section>`, Pflegehinweise im Kopf. Knopfnamen wie in der App: wer einen umbenennt, ändert ihn hier mit |
@@ -339,6 +340,15 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Beta-Marke nur für Admins** (seit 1.96): `betaMarke()` liefert ohne
   `betaSicht()` nichts. Bis 1.95 sah ein Mitglied die Marke einer Beta neben
   einer freigegebenen Funktion (Klicktest, `plan_standard`).
+* **Neuer Scanner** (1.99, Beta `scanner_neu`, `docs/scan.js`): sucht vier
+  gerade Kanten statt der hellsten Fläche, `verfolgen()` glättet den Rahmen und
+  entscheidet, wann ausgelöst wird, `aehnlich()` erkennt das schon aufgenommene
+  Blatt. Gerechnet und als JPEG geschrieben wird im Worker (`packen()`):
+  `canvas.toBlob()` in der Seite wartet auf Leerlauf und brauchte Sekunden.
+  Seiten liegen als JPEG im Speicher, nie als Canvas (Grenze am iPhone). Wer
+  `scan.js` ändert, erhöht `scan.js?v=` in `ladeScanner()`. Ohne DOM Rechnendes
+  prüft `tests/test_scan.js`. Nach der Freigabe kann `scanner.js` weg und die
+  Anleitung braucht den neuen Ablauf.
 * **Push in Admin → System** (seit 1.96): `push_lauf` bekommt nur eine Zeile,
   wenn etwas zu senden war. `mitLauf` in `LAEUFE` nimmt dann den Lauf der
   Einteilungen als Lebenszeichen.
@@ -483,7 +493,8 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 ## Prüfen
 
 * `node --check docs/*.js`, `python tests/test_esrw.py`,
-  `node tests/test_abrechnung.js` und `node tests/test_spielplan.js` –
+  `node tests/test_abrechnung.js`, `node tests/test_spielplan.js` und
+  `node tests/test_scan.js` –
   die ersten beiden laufen auch als Hook automatisch.
 * Die beiden Node-Tests laden `docs/mitglieder.js` bzw. `docs/app.js`
   mit der Browser-Attrappe aus `tests/attrappe_browser.js` in Node und
