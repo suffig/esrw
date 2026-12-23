@@ -75,7 +75,13 @@ def test_hallen():
         ("U17 FS: Herner EV - Eisadler Dortmund",
          "Gysenberghalle Herne", "'Dortmund' ist hier Vereinsname, kein Ort"),
         ("BL FS: Herner EV 1b - EHC Essen Ruhr",
-         "Emscher-Lippe-Halle Gelsenkirchen", "1b hat eigene Halle"),
+         "Gysenberghalle Herne", "1b spielt in Herne (bis 2.02 Gelsenkirchen)"),
+        ("Senioren BZL: Herner EV 1b - ESV Bergisch Gladbach 1b",
+         "Gysenberghalle Herne", "Herner EV 1b, 23.12.2026"),
+        ("U15 LL: SpG EHC Gelsenkirchen / Herner EV 1b - Eisadler Dortmund",
+         "Emscher-Lippe-Halle Gelsenkirchen", "die SpG mit Gelsenkirchen vorn bleibt dort"),
+        ("BL FS: Herner EV 1b - EHC Essen Ruhr in Gelsenkirchen !!!",
+         "Emscher-Lippe-Halle Gelsenkirchen", "steht es dabei, gilt es"),
         ("U11 RL: Kölner Junghaie - Kölnarena 2",
          "Kölnarena 2", "Halle steht an Gaststelle"),
         ("U9 RL: Düsseldorfer EG - Brehmstraße",
@@ -107,6 +113,17 @@ def test_hallen():
         halle, heim, gast, erkannt = E.finde_halle(begegnung, venues)
         ist = halle["name"] if halle else "(keine)"
         pruefe(ist == halle_soll, "%s: %s" % (warum, halle_soll), "-> %s" % ist)
+
+    # Schon gespielte Spiele bekommen die richtige Halle nach (2.03)
+    G, H = "Emscher-Lippe-Halle Gelsenkirchen", "Gysenberghalle Herne"
+    hi = {"a": {"beginn": "2026-11-13T20:00:00+01:00", "begegnung": "Senioren BZL: Herner EV 1b - EHC Troisdorf 1b", "halle": G},
+          "alt": {"beginn": "2026-01-10T20:00:00+01:00", "begegnung": "BL: Herner EV 1b - EHC Troisdorf 1b", "halle": G},
+          "dort": {"beginn": "2026-11-14T20:00:00+01:00", "begegnung": "BL: Herner EV 1b - EHC Troisdorf 1b in Gelsenkirchen !!!", "halle": G},
+          "geh": {"beginn": "2026-11-28T16:45:00+01:00", "begegnung": "BZL: EHC Gelsenkirchen - Herner EV 1b", "halle": G},
+          "leer": {}}
+    pruefe(E.hallen_berichtigen(hi, venues) == 1 and hi["a"]["halle"] == H, "gespieltes Spiel berichtigt", hi["a"])
+    pruefe([hi[k]["halle"] for k in ("alt", "dort", "geh")] == [G] * 3, "alles andere bleibt", hi)
+    pruefe(E.hallen_berichtigen(hi, venues) == 0, "beim zweiten Mal nichts mehr")
 
     # Tippfehler im Heimverein: der naechste bekannte Verein
     halle, _, _, _ = E.finde_halle("U17 FS: Ratingerr Ice Aliens - Herner EV", venues)

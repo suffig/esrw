@@ -15,6 +15,14 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.03", datum: "23.12.2026", leise: true, punkte: [
+      "Behoben: Heimspiele von Herner EV 1b standen in Gelsenkirchen, gespielt wird in Herne. Automatisch eingetragene Kilometer rechnet die Abrechnung neu. Und frisch Angeheftetes fehlte im PDF der Spielmappe",
+      ["Spielmappe als PDF: auch gescannte Dokumente und Belege sind mit drin", "mappe_scans"],
+      ["Seiten eines Scans umsortieren oder löschen, ohne neu zu scannen", "seiten_ordnen"],
+      ["Hallenhinweise: „Stimmt noch“ bestätigt mit einem Tipp, dass ein Hinweis noch gilt", "hinweis_stimmt"],
+      ["Hallenhinweise mit Symbolen für Parken, Eingang, Kabine und mehr", "hinweis_symbole"],
+      ["Spielmappe: Scannen, Foto und Notiz immer unten zur Hand", "mappe_leiste"]
+    ] },
     { version: "2.02", datum: "23.12.2026", leise: true, punkte: [
       "Behoben: Bei großer Handyschrift lag „Zuletzt“ auf der Hallenseite über dem Hinweis"
     ] },
@@ -391,6 +399,12 @@
     ["kurz_lage", "Kurzregeln nach Lage", "Die Kurzregeln nach dem, was gerade passiert, statt nach Nummer: „Tor zählt nicht“, „Kampf“, „Stock verloren“. Braucht „Kurzregeln“", false, "beta"],
     ["seite_nachreichen", "Seite nachreichen", "Eine weitere Seite an einen gespeicherten Scan oder ein Foto hängen, an Dokumenten und Belegen", false, "beta"],
     ["beleg_bilder", "Belege als Bilder", "In der Abrechnung stehen Belege als kleine Bilder statt nur mit Namen. Auch Scans zeigen dort und in der Spielmappe ihre erste Seite", false, "beta"],
+    // Version 2.03
+    ["mappe_scans", "Scans im PDF der Spielmappe", "„Als PDF“ in der Spielmappe nimmt auch die Seiten der Scans mit, bisher nur Fotos. Fremde PDFs bleiben einzeln in der App", false, "beta"],
+    ["seiten_ordnen", "Seiten eines Scans ordnen", "Die Seiten eines gespeicherten Scans umsortieren oder einzelne löschen, an eigenen Dokumenten und Belegen", false, "beta"],
+    ["hinweis_stimmt", "Hallenhinweise bestätigen", "„Stimmt noch“ an jedem Hallenhinweis. Alle sehen, wie viele das bestätigt haben und wann zuletzt, ohne Namen. Hinweise, die über ein Jahr alt sind, fallen auf", false, "beta"],
+    ["hinweis_symbole", "Symbole an Hallenhinweisen", "Parken, Eingang, Kabine, Schlüssel, Anfahrt und Verpflegung erkennt die App am Text und stellt ein Symbol davor", false, "beta"],
+    ["mappe_leiste", "Leiste in der Spielmappe", "Scannen, Foto und Notiz bleiben beim Scrollen unten stehen. Vor dem Ablegen fragt die App, ob es das Gespann sieht oder nur du", false, "beta"],
     ["zeitleiste_gross", "Zeitleiste im Querformat", "Die Zeitleiste eines Spielberichts über den ganzen Bildschirm, mit Torschützen und Spielstand an jedem Tor. Braucht „Zeitleiste im Spielbericht“", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
@@ -401,8 +415,8 @@
       ["spielbericht", "zeitleiste", "zeitleiste_gross", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
-    ["Abrechnung", "Belege mit Betrag, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen"]],
-    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene"]],
+    ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste"]],
+    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
@@ -444,7 +458,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],

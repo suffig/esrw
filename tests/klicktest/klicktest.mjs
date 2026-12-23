@@ -165,6 +165,7 @@ async function oeffnen(rolle, opt) {
       { id: "h1", user_id: "u1", slug: "probe-person", name: "Person, Probe", halle: "Sporthalle Nord", text: "Parken hinter der Halle", angelegt: heute(-900), offiziell: false },
       { id: "h2", user_id: "u2", slug: "kollege-zwei", name: "Kollege, Zwei", halle: "Sporthalle Nord", text: "Eingang links", angelegt: heute(-700), offiziell: true },
       { id: "h3", user_id: "u1", slug: "probe-person", name: "Person, Probe", halle: "Halle Ost", text: "Baustelle an der Zufahrt", angelegt: heute(-2000), gilt_bis: vor(30), offiziell: false }]));
+    localStorage.setItem("mock_hallen_bestaetigt", JSON.stringify([{ id: "hb1", hinweis: "h2", user_id: "u3", am: heute(-48) }]));
     const bild = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     const belege = ["u1/s0/1_Parken_4-50_EUR.png", "u1/s0/2_Maut.pdf"];
     localStorage.setItem("mock_datei_belege/" + belege[0], bild); localStorage.setItem("mock_datei_dokumente/u1/s0/3_Bericht.png", bild);
@@ -204,7 +205,7 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 // ------------------------------------------------------------ 1b. Freigeben
 // Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
 // Mitglied mit genau diesem Stand die Seite, um die es geht.
-const BETA_SEITE = { hallen_eigene: "#halle/sporthalle-nord", kurz_lage: "#regeln", seite_nachreichen: "#mitglieder/notizen", beleg_bilder: "#mitglieder/abrechnung", beleg_stapel: "#mitglieder/abrechnung", zeitleiste_gross: "#bericht/b4", absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", plan_standard: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
+const BETA_SEITE = { mappe_scans: "#mitglieder/notizen/s0", seiten_ordnen: "#mitglieder/notizen/s0", mappe_leiste: "#mitglieder/notizen/s0", hinweis_stimmt: "#halle/sporthalle-nord", hinweis_symbole: "#halle/sporthalle-nord", hallen_eigene: "#halle/sporthalle-nord", kurz_lage: "#regeln", seite_nachreichen: "#mitglieder/notizen", beleg_bilder: "#mitglieder/abrechnung", beleg_stapel: "#mitglieder/abrechnung", zeitleiste_gross: "#bericht/b4", absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", plan_standard: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", kurzregeln: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
   paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",

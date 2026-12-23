@@ -70,6 +70,8 @@ Termin, Gespann-Chat und die Saisondateien der Sicherung.
 | Abonnierte Kalender ohne Person | beim nächsten Lauf |
 | Übergangskalender für alte Abos | ab 01.04.2027 |
 | Papierkorb: was ein Mitglied gelöscht hat, samt Dateien (seit 1.60, Beta) | 30 Tage nach dem Löschen |
+| Scan vor dem Löschen einzelner Seiten (seit 2.03, Beta) | liegt im Papierkorb, 30 Tage; nur umsortiert: sofort durch die neue Datei ersetzt |
+| „Stimmt noch“ an einem Hallenhinweis (seit 2.03, Beta) | sobald der Text geändert oder der Hinweis gelöscht wird |
 | Tägliche Sicherung | nach 35 Tagen, die vom Monatsersten nach zwei Jahren |
 | Gesicherte Belege, Scans und Fotos | nach 90 Tagen; das Original bleibt |
 

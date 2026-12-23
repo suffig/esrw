@@ -6901,6 +6901,31 @@
   .kurz-lage .kurz-regel > .falt-kopf > b { font-weight:600; }
   .mappe-knoepfe > .mappe-scan { margin:0; }
   .kurz-lage .kurz-regel { border-top:1px solid var(--linie); }
+
+  /* ----- Version 2.03: Seiten ordnen, Symbole und Stand an Hallenhinweisen, Leiste in der Spielmappe ----- */
+  .seiten-ordnen { margin:4px 0 8px; }
+  .seiten-zeile { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--linie); }
+  .seiten-zeile:first-child { border-top:0; }
+  .seiten-zeile > img { flex:0 0 48px; width:48px; height:64px; object-fit:cover; object-position:top; border:1px solid var(--linie); border-radius:var(--radius-xs); background-color:#fff; }
+  .seiten-name { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; font-size:var(--s-m); }
+  .seiten-name > small { color:var(--dim); font-size:var(--s-xs); }
+  .seiten-knopf { flex:0 0 44px; width:44px; height:44px; padding:0; border:1px solid var(--linie); border-radius:var(--radius-m); background-color:var(--karte); color:var(--text); font:inherit; font-size:var(--s-l); font-weight:700; cursor:pointer; }
+  .seiten-knopf:disabled { opacity:.35; cursor:default; }
+  .seiten-dazu { width:100%; min-height:44px; margin:8px 0 0; }
+  .hinweis-themen { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:0 0 4px; }
+  .hinweis-themen > span { display:inline-flex; align-items:center; gap:4px; color:var(--dim); font-size:var(--s-xs); font-weight:700; }
+  .hinweis-themen svg.i { flex:0 0 auto; width:16px; height:16px; color:var(--akzent); }
+  .hinweis-stand.alt { color:var(--text); font-weight:700; }
+  .mappe-griffe { position:sticky; bottom:calc(var(--leiste-h, 64px) + 8px); z-index:9; display:flex; align-items:stretch; gap:4px; margin:14px 0 0; padding:4px;
+    border:1px solid var(--linie); border-radius:var(--radius); background-color:var(--karte); box-shadow:0 8px 24px rgba(0,0,0,.22); }
+  .mappe-griffe > button, .mappe-griffe > label { position:relative; flex:1 1 0; min-width:0; min-height:48px; margin:0; padding:4px; display:flex; align-items:center; justify-content:center; gap:6px;
+    border:0; border-radius:var(--radius-m); background-color:transparent; color:var(--text); font:inherit; font-size:var(--s-m); font-weight:700; cursor:pointer; }
+  .mappe-griffe > button:first-child { background-color:var(--akzent); color:var(--akzent-text); }
+  .mappe-griffe svg.i { flex:0 0 auto; width:18px; height:18px; }
+  .mappe-griffe input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+  .mappe-griffe > label:focus-within { outline:2px solid var(--akzent); }
+  /* "Nach oben" laege sonst auf der Leiste */
+  body:has(.mappe-griffe) .hoch { bottom:calc(150px + env(safe-area-inset-bottom)); }
 </style>
 </head>
 <body>
@@ -6943,7 +6968,7 @@
   <symbol id="i-suche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M15 7l2.5 2.5M12.5 9.5 15 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-parken" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 17V7.5h3a2.8 2.8 0 0 1 0 5.6h-3"/></symbol><symbol id="i-tuer" viewBox="0 0 24 24"><path d="M6 21V4h12v17M3.5 21h17M14.5 12v1.5"/></symbol><symbol id="i-kabine" viewBox="0 0 24 24"><path d="M12 9V7.5a2 2 0 1 0-2-2M12 9l8.5 6.5a1 1 0 0 1-.6 1.8H4.1a1 1 0 0 1-.6-1.8z"/></symbol><symbol id="i-tasse" viewBox="0 0 24 24"><path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M9 3v2.5M12.5 3v2.5"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M15 7l2.5 2.5M12.5 9.5 15 12"/></symbol>
 </svg>
 
 <header class="kopf">
@@ -7457,6 +7482,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.02"></script>
+<script src="app.js?v=2.03"></script>
 </body>
 </html>

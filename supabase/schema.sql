@@ -5225,3 +5225,67 @@ create policy "Pflege loescht Hinweise" on public.hallen_notizen for delete to a
   using (public.obmann_darf('stammdaten'));
 
 select public.schema_stand_setzen(105);
+
+
+-- ======================================================================
+-- v106: "Stimmt noch" an Hallenhinweisen (Beta "hinweis_stimmt")
+-- ======================================================================
+-- Ein Hinweis zum Parken von vor zwei Jahren sieht aus wie einer von
+-- gestern. Mitglieder bestaetigen mit einem Tipp, dass er noch gilt.
+-- Gespeichert wird nur Konto und Zeitpunkt, kein Name: angezeigt wird die
+-- Zahl. Den Zeitpunkt setzt die Datenbank, nicht das Geraet.
+create table if not exists public.hallen_bestaetigt (
+  hinweis  uuid not null references public.hallen_notizen (id) on delete cascade,
+  user_id  uuid not null references auth.users (id) on delete cascade,
+  am       timestamptz not null default now(),
+  primary key (hinweis, user_id)
+);
+create index if not exists hallen_bestaetigt_user on public.hallen_bestaetigt (user_id);
+alter table public.hallen_bestaetigt enable row level security;
+drop policy if exists "Bestaetigungen lesen"          on public.hallen_bestaetigt;
+drop policy if exists "eigene Bestaetigung setzen"    on public.hallen_bestaetigt;
+drop policy if exists "eigene Bestaetigung erneuern"  on public.hallen_bestaetigt;
+drop policy if exists "eigene Bestaetigung loeschen"  on public.hallen_bestaetigt;
+create policy "Bestaetigungen lesen" on public.hallen_bestaetigt for select to authenticated
+  using ((select public.ist_freigeschaltet()) and ((select public.ist_admin()) or (select public.funktion_an('hinweis_stimmt'))
+         or user_id = (select auth.uid())));
+create policy "eigene Bestaetigung setzen" on public.hallen_bestaetigt for insert to authenticated
+  with check (user_id = (select auth.uid()) and (select public.ist_freigeschaltet())
+              and ((select public.ist_admin()) or (select public.funktion_an('hinweis_stimmt'))));
+create policy "eigene Bestaetigung erneuern" on public.hallen_bestaetigt for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()) and (select public.ist_freigeschaltet())
+              and ((select public.ist_admin()) or (select public.funktion_an('hinweis_stimmt'))));
+create policy "eigene Bestaetigung loeschen" on public.hallen_bestaetigt for delete to authenticated
+  using (user_id = (select auth.uid()));
+revoke all on public.hallen_bestaetigt from anon, authenticated;
+grant select, insert, update, delete on public.hallen_bestaetigt to authenticated;
+
+create or replace function public.bestaetigt_am()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  -- Beim Zurueckspielen einer Sicherung gibt es kein auth.uid()
+  if auth.uid() is not null then new.am := now(); end if;
+  return new;
+end;
+$$;
+revoke all on function public.bestaetigt_am() from public, anon, authenticated;
+drop trigger if exists bestaetigt_am on public.hallen_bestaetigt;
+create trigger bestaetigt_am before insert or update on public.hallen_bestaetigt
+  for each row execute function public.bestaetigt_am();
+
+-- Bestaetigt wurde der alte Wortlaut. Steht etwas anderes da, zaehlt das
+-- nicht mehr. security definer, weil die Zeilen anderen gehoeren.
+create or replace function public.bestaetigung_verfaellt()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.hallen_bestaetigt where hinweis = new.id;
+  return null;
+end;
+$$;
+revoke all on function public.bestaetigung_verfaellt() from public, anon, authenticated;
+drop trigger if exists bestaetigung_verfaellt on public.hallen_notizen;
+create trigger bestaetigung_verfaellt after update on public.hallen_notizen
+  for each row when (old.text is distinct from new.text) execute function public.bestaetigung_verfaellt();
+
+select public.schema_stand_setzen(106);

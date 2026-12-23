@@ -1414,6 +1414,23 @@ console.log("\nBelege mit Art und Betrag");
   gleich(JSON.stringify(P.hinweisAenderung(hw, "Parken hinten", "")), '{"gilt_bis":null}', "Hinweis: leeres Datum heisst ohne Ende");
   gleich(JSON.stringify(P.hinweisAenderung(hw, "Parken hinten", "2026-12-31")), "{}", "Hinweis: nichts geaendert");
   gleich(P.hinweisAenderung(hw, "  ", ""), null, "Hinweis: leer geht nicht");
+  // 2.03: Stimmt noch, Symbole, Seiten ordnen
+  var heute = new Date("2027-06-01T12:00:00Z"), alt = { angelegt: "2025-01-01T10:00:00Z" };
+  gleich(P.hinweisStand(alt, [], "ich", heute).text, "Über ein Jahr alt. Stimmt das noch?", "alter Hinweis faellt auf");
+  gleich(P.hinweisStand({ angelegt: "2027-05-01T10:00:00Z" }, [], "ich", heute).text, "", "neuer Hinweis ohne Bestaetigung sagt nichts");
+  gleich(P.hinweisStand({ angelegt: "2025-01-01T10:00:00Z", geaendert: "2027-05-01T10:00:00Z" }, [], "ich", heute).alt, false, "neulich geaendert ist nicht alt");
+  var st = P.hinweisStand(alt, [{ user_id: "du", am: "2027-05-20T10:00:00Z" }, { user_id: "ich", am: "2027-03-01T10:00:00Z" }], "ich", heute);
+  gleich(st.text, "Stimmt laut 2 Personen, zuletzt am 20.5.2027", "Zahl und letztes Datum");
+  gleich([st.alt, st.frisch].join(), "false,false", "meine von Maerz darf ich erneuern");
+  gleich(P.hinweisStand(alt, [{ user_id: "ich", am: "2027-05-20T10:00:00Z" }], "ich", heute).frisch, true, "eben bestaetigt");
+  function th(t) { return P.hinweisThemen(t).map(function (x) { return x[0]; }).join(); }
+  gleich(th("Parken hinter der Halle, Eingang links"), "Parken,Eingang", "zwei Themen");
+  gleich(th("Parkplätze knapp"), "Parken", "Mehrzahl");
+  gleich(th("Am Revierpark, Schlüssel beim Eismeister in Essen"), "Schlüssel", "Revierpark ist kein Parkplatz, Essen kein Essen");
+  gleich(th("Umkleiden im Keller, Hintertür nehmen"), "Eingang,Kabine", "Umkleide und Hintertuer");
+  gleich(th("Eis ist weich, dafür kalt"), "", "sonst nichts");
+  gleich(P.seiteSchieben([1, 2, 3], 2, -1).join(), "1,3,2", "Seite hoch");
+  gleich(P.seiteSchieben([1, 2, 3], 0, -1).join(), "1,2,3", "am Rand bleibt sie");
   gleich(P.belegName("u/spiel/1733412345_Quittung.jpg"), "Quittung.jpg", "ein Wort, das keine Art ist, bleibt");
 })();
 

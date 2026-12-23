@@ -365,6 +365,22 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Spielseite, Hallenseite und Spielmappe, `hinweisZeile()`. Ändern und Löschen
   immer mit `.select()`: verbietet es eine Zugriffsregel, meldet Supabase keinen
   Fehler, sondern null Zeilen.
+* **Falsche Halle berichtigen** (2.03): esrw.de nennt oft keinen Ort, dann gilt
+  die Halle des Heimvereins aus `venues.json` bzw. Admin → Vereine. War sie
+  falsch, reicht der neue Eintrag nur für kommende Spiele. Für gespielte gehört
+  eine Zeile in `HALLE_BERICHTIGT`, in `esrw_ical.py` (Archiv) **und** in
+  `mitglieder.js` (automatische Kilometer; bestätigte, bezahlte und
+  abgerechnete Spiele bleiben).
+* **Seiten ordnen** (2.03, Beta `seiten_ordnen`): `seitenOrdnen()` für
+  Dokumente und Belege, gespeichert über `dokumentErsetzen()` bzw.
+  `belegErsetzen()`. Fällt eine Seite weg, liegt der alte Scan im Papierkorb.
+  Den Knopf „Seiten“ oder „+ Seite“ wählt `seitenKnopf()`.
+* **Stimmt noch** (2.03, Beta `hinweis_stimmt`, v106): Tabelle
+  `hallen_bestaetigt`, angezeigt wird nur die Zahl, nie wer. Ändert jemand den
+  Text, verfallen die Bestätigungen (Trigger).
+* **Symbole an Hallenhinweisen** (2.03, Beta `hinweis_symbole`): kommen aus den
+  Wörtern im Text, `HINWEIS_THEMEN` in `mitglieder.js`; gespeichert wird nichts.
+* **Leiste der Spielmappe** (2.03, Beta `mappe_leiste`): `mappeGriffe()`.
 * **Kurzregeln nach Lage** (2.01, Beta `kurz_lage`): `KURZ_LAGEN` in `app.js`
   nennt nur Themen und Regelnummern, nie was gilt. Ein Alltagswort für die Suche
   gehört in die zweite Spalte, bei einem neuen Regelbuch die Nummern prüfen.

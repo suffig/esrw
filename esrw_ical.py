@@ -693,6 +693,31 @@ def ergaenze_historie(historie, spiele, venues, stand, kennungen=None):
     return neu
 
 
+# Zuordnungen in venues.json, die sich als falsch herausgestellt haben:
+# (Heimverein, falsche Halle, ab wann). Version 2.03: "Herner EV 1b" stand
+# auf Gelsenkirchen, der Verband fuehrt alle Heimspiele 2026/27 in Herne.
+HALLE_BERICHTIGT = (("Herner EV 1b", "Emscher-Lippe-Halle Gelsenkirchen", "2026-07-01"),)
+
+
+def hallen_berichtigen(historie, venues):
+    """Setzt an schon gespielten Spielen die richtige Halle ein.
+
+    Ein Spiel, das esrw.de nicht mehr zeigt, wird nie wieder frisch gelesen:
+    die falsche Halle bliebe in Archiv, Statistik und Kilometern stehen.
+    Nur die Vereine aus der Liste, sonst schriebe jede spaetere Aenderung
+    an den Vereinen die Vergangenheit um. Beim zweiten Mal ein Nullschritt."""
+    n = 0
+    for e in historie.values():
+        for verein, falsch, ab in HALLE_BERICHTIGT:
+            if e.get("halle") != falsch or e.get("beginn", "") < ab:
+                continue
+            halle, heim, _gast, sicher = finde_halle(e.get("begegnung", ""), venues)
+            if heim == verein and sicher and halle and halle["name"] != falsch:
+                e["halle"] = halle["name"]
+                n += 1
+    return n
+
+
 def abgesetzte_entfernen(historie, gesehen=None, von=None, bis=None):
     """Nimmt Spiele aus der Historie, die esrw.de abgesetzt hat.
 
@@ -3219,6 +3244,9 @@ def main():
     # Archiv fortschreiben und daraus die Statistik rechnen
     # (historie ist oben geladen - die Registratur brauchte sie zuerst)
     frisch = ergaenze_historie(historie, spiele, venues, stand, kennungen)
+    berichtigt = hallen_berichtigen(historie, venues)
+    if berichtigt:
+        print("%d Spiel(e) im Archiv mit berichtigter Halle." % berichtigt)
     # Von esrw.de abgesetzte Spiele raus, bevor Statistik, Archiv und
     # Datenbank daraus entstehen (Begruendung bei abgesetzte_entfernen).
     # Der Zeitraum, den esrw.de heute vollstaendig zeigt: vom Anfang der

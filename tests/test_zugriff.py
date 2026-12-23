@@ -234,6 +234,38 @@ def main():
         r, f = als("Kollege", "insert into public.papierkorb (user_id, art, titel, zeile) values (%s, 'hinweis', 'Hinweis, H', '{}')", (kollege_id,))
         pruefe(r == 1, "ein Hinweis passt in den Papierkorb", (r, f))
         db.execute("delete from public.hallen_notizen where text = 'v105'")
+        # v106: "Stimmt noch" - erst nur Admins, nach der Freigabe alle Freigeschalteten
+        hinweis = db.execute("insert into public.hallen_notizen (user_id, slug, name, halle, text) values (%s, 'kollege', 'Kollege', 'H', 'v106') returning id",
+                             (kollege_id,)).fetchone()[0]
+        stimmt = "insert into public.hallen_bestaetigt (hinweis, user_id, am) values (%s, %s, '2020-01-01') returning am > now() - interval '1 day'"
+        db.execute("delete from public.funktionen where schluessel = 'hinweis_stimmt'")
+        r, f = als("Mitglied", stimmt, (hinweis, mitglied))
+        pruefe(bool(f), "Beta: ein Mitglied bestaetigt noch nichts", (r, f))
+        r, f = als("Betreiber", stimmt, (hinweis, KONTEN["Betreiber"][0]))
+        pruefe(r == [(True,)], "Beta: der Admin schon, die Zeit setzt die Datenbank", (r, f))
+        db.execute("insert into public.hallen_bestaetigt (hinweis, user_id) values (%s, %s)", (hinweis, kollege_id))
+        r, f = als("Mitglied", "select * from public.hallen_bestaetigt")
+        pruefe(r == [], "Beta: ein Mitglied sieht keine Bestaetigung", (r, f))
+        db.execute("insert into public.funktionen (schluessel, aktiv) values ('hinweis_stimmt', true)")
+        r, f = als("Mitglied", stimmt, (hinweis, mitglied))
+        pruefe(r == [(True,)], "frei: jedes Mitglied bestaetigt", (r, f))
+        r, f = als("Mitglied", stimmt, (hinweis, KONTEN["Leitung"][0]))
+        pruefe(bool(f), "nicht fuer andere", (r, f))
+        r, f = als("Wartend", stimmt, (hinweis, KONTEN["Wartend"][0]))
+        pruefe(bool(f), "nicht vor der Freischaltung", (r, f))
+        for wer, n in (("Mitglied", 1), ("Wartend", 0)):
+            r, f = als(wer, "select * from public.hallen_bestaetigt")
+            pruefe(r is not None and len(r) == n, "%s sieht %d Bestaetigung(en)" % (wer, n), (r, f))
+        r, f = als("Mitglied", "delete from public.hallen_bestaetigt")
+        pruefe(r == 0, "fremde Bestaetigung bleibt", (r, f))
+        r, f = als("Kollege", "delete from public.hallen_bestaetigt")
+        pruefe(r == 1, "eigene laesst sich zuruecknehmen", (r, f))
+        db.execute("update public.hallen_notizen set offiziell = true where id = %s", (hinweis,))
+        pruefe(db.execute("select count(*) from public.hallen_bestaetigt").fetchone()[0] == 1, "offiziell machen laesst sie stehen")
+        db.execute("update public.hallen_notizen set text = 'v106 neu' where id = %s", (hinweis,))
+        pruefe(db.execute("select count(*) from public.hallen_bestaetigt").fetchone()[0] == 0, "ein neuer Wortlaut braucht neue Bestaetigungen")
+        db.execute("delete from public.funktionen where schluessel = 'hinweis_stimmt'")
+        db.execute("delete from public.hallen_notizen where id = %s", (hinweis,))
         # Sich selbst mehr geben: der Ausloeser auf profile setzt es zurueck
         for wer in ("Mitglied", "Leitung", "Wartend"):
             r, f = als(wer, "update public.profile set admin = true, freigeschaltet = true, obmann = true, slug = 'anders', rechte = array['archiv', 'spiele'] "
