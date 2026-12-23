@@ -1665,6 +1665,8 @@ window.AdminTeil = function (kern) {
       // Halle findet), der andere pflegt Anschriften fuer die Rechnung.
       ["hallen", "Hallen und Zuordnung", "i-pin", hallenPflegeRendern, "stammdaten",
        "Welcher Vereinsname zu welcher Halle gehört, und neue Hallen"],
+      ["verband", "Abgleich mit dem Verband", "i-swap", verbandRendern, null,
+       "Wo der Spielplan des Verbands eine andere Zeit oder Halle nennt"],
       ["adressen", "Vereinsanschriften", "i-note", vereinsAdressenRendern, "stammdaten",
        "Name und Anschrift für die Gebührenabrechnung"],
       ["telefon", "Telefonliste", "i-users", telefonlisteRendern, "stammdaten",
@@ -1713,7 +1715,7 @@ window.AdminTeil = function (kern) {
   // Reihenfolge nach Haeufigkeit des Gebrauchs, nicht alphabetisch.
   var ADMIN_GRUPPEN = [
     ["Konten und Rechte", "i-users", ["freischaltung", "fehlt", "funktionen", "nutzung", "ansehen"]],
-    ["Spiele", "i-cal", ["spiel", "korrekturen", "doppelt", "spiele", "einsaetze"]],
+    ["Spiele", "i-cal", ["spiel", "korrekturen", "verband", "doppelt", "spiele", "einsaetze"]],
     ["Stammdaten", "i-pin", ["saison", "hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
     ["System", "i-shield", ["laeufe", "betrieb", "push", "speicher", "datenbank", "abo", "probleme", "fehler", "abzeichen"]]
   ];
@@ -1749,51 +1751,79 @@ window.AdminTeil = function (kern) {
       var heim = heimVon(x.spiel), merk = (heim + "|" + x.ort).slice(0, 120);
       if (geprueft[merk]) return;
       var k = merk + "|" + x.spiel.halle;
-      var g = je[k] = je[k] || { heim: heim, merk: merk, halle: x.spiel.halle, ort: x.ort, hallen: x.hallen, spiele: [], verein: !stimmt[heim], wartet: true };
-      g.spiele.push(x.spiel);
+      var g = je[k] = je[k] || { heim: heim, merk: merk, halle: x.spiel.halle, ort: x.ort, hallen: x.hallen, spiele: [], quellen: [], verein: !stimmt[heim], wartet: true };
+      g.spiele.push(x.spiel); g.quellen.push(x);
       if (x.getauscht || x.spiel.halle_quelle === "ort" || x.spiel.halle_quelle === "hand") g.verein = false;
       if (!x.wartet) g.wartet = false;
     });
     return Object.keys(je).map(function (k) { return je[k]; }).sort(function (a, b) { return a.wartet - b.wartet || b.spiele.length - a.spiele.length || (a.heim < b.heim ? -1 : 1); });
   }
-  function hallenAbgleichHolen(neu) {
+  function verbandHolen(neu) {
     if (!istAdminAn() || !kern.ctx.hallenAbgleich) return Promise.resolve(null);
     return Promise.all([kern.ctx.hallenAbgleich(neu),
-      speichern(kern.sb.from("namen_geprueft").select("name").eq("art", "halle"))]).then(function (r) {
-      var geprueft = {}; ((r[1] && r[1].data) || []).forEach(function (z) { geprueft[z.name] = 1; });
-      return { gruppen: hallenGruppen(r[0], geprueft, luekenSchluessel), verglichen: r[0].gut.length + r[0].anders.length, unklar: r[0].unklar };
+      speichern(kern.sb.from("namen_geprueft").select("art,name").in("art", ["halle", "zeit"]))]).then(function (r) {
+      var geprueft = { halle: {}, zeit: {} }; ((r[1] && r[1].data) || []).forEach(function (z) { geprueft[z.art][z.name] = 1; });
+      return { gruppen: hallenGruppen(r[0], geprueft.halle, luekenSchluessel), verglichen: r[0].gut.length + r[0].anders.length, unklar: r[0].unklar,
+        zeiten: r[0].zeiten.filter(function (z) { return !geprueft.zeit[z.merk]; }), spiele: r[0].spiele };
     });
   }
-  function abgleichRendern(platz, hallenWahl) {
-    if (!istAdminAn()) return;
-    hallenAbgleichHolen().then(function (st) {
+  // Je Seite des Verbands ein Link, bei mehreren Ligen mit deren Namen
+  function verbandLinks(liste) {
+    var je = {}; liste.forEach(function (x) { if (x.link && !je[x.link]) je[x.link] = x.spiel.liga || ""; });
+    var urls = Object.keys(je);
+    return urls.map(function (u) { return h("a", { href: u, target: "_blank", rel: "noopener", text: "Beim Verband ansehen" + (urls.length > 1 && je[u] ? " (" + je[u] + ")" : "") + " ↗" }); });
+  }
+  // 2.05: eigene Seite, vorher stand der Vergleich ueber "Hallen und Zuordnung"
+  function verbandRendern(box) {
+    leeren(box); box.appendChild(h("h4", {}, [ikone("i-swap"), " Abgleich mit dem Verband"]));
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 6px", text: "Vergleicht Zeiten und Hallen mit dem Spielplan des Verbands. Der wird viermal am Tag gelesen. Nur Admins sehen das." }));
+    var platz = h("div", {}, [h("p", { class: "meta", text: "Vergleicht …" })]); box.appendChild(platz);
+    verbandZeichnen(platz);
+  }
+  function verbandZeichnen(platz, neu) {
+    var hallenNamen = Object.keys(kern.ctx.daten.adressen || {}).sort(function (a, b) { return a.localeCompare(b, "de"); });
+    function zeile(text) { return h("small", { class: "meta", style: "display:block", text: text }); }
+    function spielLink(s, text) { return h("a", { href: "#spiel/" + encodeURIComponent(kern.ctx.kennungVon(s)), text: text }); }
+    function fertig(text) { return function (r) {
+      if (r && r.error) { meldung(/art_check/.test(r.error.message || "") ? "Dafür fehlt schema.sql (v108)." : fehlerText(r.error), "warn"); return; }
+      return betreiberNeu().then(function () { kurzMeldung(text, "gut"); verbandZeichnen(platz, true); });
+    }; }
+    function stimmtSo(art, name) { return h("button", { type: "button", class: "mg-neben", text: "Stimmt so", title: "Nicht mehr melden", onclick: function () {
+      speichern(kern.sb.from("namen_geprueft").upsert({ art: art, name: name }, { onConflict: "art,name" })).then(fertig("Gemerkt ✓"));
+    } }); }
+    function wann(iso, offen) { var d = new Date(iso); return datum(d) + (offen ? ", Uhrzeit offen" : ", " + uhr(d) + " Uhr"); }
+    return verbandHolen(neu).then(function (st) {
       if (!platz.isConnected || !st) return;
       leeren(platz);
-      if (!st.verglichen) return;
-      platz.appendChild(h("p", { text: st.gruppen.length ? "Verband nennt eine andere Halle (" + st.gruppen.length + "):" : "Mit dem Spielplan des Verbands verglichen: " + st.verglichen + " Spiele, alle Hallen stimmen ✓" }));
-      st.gruppen.forEach(function (g) {
-        var wahl = hallenWahl(); wahl.setAttribute("aria-label", "Halle für " + g.heim); if (g.hallen.length === 1) wahl.value = g.hallen[0];
-        function fertig(text) { return function (r) {
-          if (r && r.error) { meldung(/art_check/.test(r.error.message || "") ? "Dafür fehlt schema.sql (v107)." : fehlerText(r.error), "warn"); return; }
-          return betreiberNeu().then(function () { return kern.ctx.hallenAbgleich(true); }).then(function () { kurzMeldung(text, "gut"); abgleichRendern(platz, hallenWahl); });
-        }; }
+      if (!st.spiele) { platz.appendChild(h("p", { class: "meta", text: "Vom Verband liegen gerade keine passenden Spiele vor." })); return; }
+      platz.appendChild(h("p", { class: "listen-kopf", text: "Zeiten" + (st.zeiten.length ? " (" + st.zeiten.length + ")" : "") }));
+      if (!st.zeiten.length) platz.appendChild(h("p", { class: "meta", text: "Alle kommenden Spiele haben dieselbe Zeit ✓" }));
+      st.zeiten.forEach(function (z) {
         platz.appendChild(h("div", { class: "sperre abgleich" }, [
-          h("span", {}, [h("b", { text: g.heim }),
-            h("small", { class: "meta", style: "display:block", text: "App: " + g.halle }), h("small", { class: "meta", style: "display:block", text: "Verband: " + g.ort }),
-            h("span", { class: "abgleich-spiele" }, g.spiele.slice(0, 6).map(function (s) { return h("a", { href: "#spiel/" + encodeURIComponent(kern.ctx.kennungVon(s)), text: datum(new Date(s.beginn)) }); })
-              .concat(g.spiele.length > 6 ? [h("small", { class: "meta", text: "und " + (g.spiele.length - 6) + " weitere" })] : [])),
-            h("small", { class: "meta", style: "display:block", text: g.wartet ? "Zugeordnet, gilt ab dem nächsten Lauf."
-              : g.verein ? "Vermutlich ist der Verein falsch zugeordnet. Schon eingetragene Kilometer ändern sich dadurch nicht."
-              : "Nur " + (g.spiele.length === 1 ? "dieses Spiel weicht" : "diese Spiele weichen") + " ab. Datum antippen und dort unter „Korrigieren“ ändern." })]),
+          h("span", {}, [h("b", { text: kern.ctx.amStueck(z.spiel.paarung || "") }), zeile("App: " + wann(z.spiel.beginn)),
+            zeile("Verband: " + (z.art === "abgesagt" ? "abgesagt" : wann(z.beginn, z.offen))),
+            h("span", { class: "abgleich-spiele" }, [spielLink(z.spiel, "Spiel öffnen")].concat(verbandLinks([z]))),
+            zeile("Hat der Verband recht, das Spiel unter „Korrigieren“ ändern. Das Gespann bekommt dann Bescheid.")]),
+          h("span", { class: "ort-zuordnen-zeile" }, [stimmtSo("zeit", z.merk)])]));
+      });
+      platz.appendChild(h("p", { class: "listen-kopf", text: "Hallen" + (st.gruppen.length ? " (" + st.gruppen.length + ")" : "") }));
+      if (!st.gruppen.length) platz.appendChild(h("p", { class: "meta", text: st.verglichen ? st.verglichen + (st.verglichen === 1 ? " Spiel" : " Spiele") + " verglichen, alle Hallen stimmen ✓" : "Der Verband nennt gerade keine Halle, die sich vergleichen lässt." }));
+      st.gruppen.forEach(function (g) {
+        var wahl = h("select", { class: "mg-select", "aria-label": "Halle für " + g.heim }, [h("option", { value: "", text: "Halle wählen" })].concat(hallenNamen.map(function (n) { return h("option", { value: n, text: n }); })));
+        if (g.hallen.length === 1) wahl.value = g.hallen[0];
+        platz.appendChild(h("div", { class: "sperre abgleich" }, [
+          h("span", {}, [h("b", { text: g.heim }), zeile("App: " + g.halle), zeile("Verband: " + g.ort),
+            h("span", { class: "abgleich-spiele" }, g.spiele.slice(0, 6).map(function (s) { return spielLink(s, datum(new Date(s.beginn))); })
+              .concat(g.spiele.length > 6 ? [h("small", { class: "meta", text: "und " + (g.spiele.length - 6) + " weitere" })] : []).concat(verbandLinks(g.quellen))),
+            zeile(g.wartet ? (g.spiele.every(function (s) { return new Date(s.beginn) < new Date(); }) ? "Zugeordnet. Schon gespielte Spiele behalten ihre Halle." : "Zugeordnet, gilt ab dem nächsten Lauf.")
+              : g.verein ? "Vermutlich ist der Verein falsch zugeordnet."
+              : "Nur " + (g.spiele.length === 1 ? "dieses Spiel weicht" : "diese Spiele weichen") + " ab. Datum antippen und dort unter „Korrigieren“ ändern.")]),
           g.wartet ? null : h("span", { class: "ort-zuordnen-zeile" }, [g.verein ? wahl : null,
             g.verein ? h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
               if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
               speichern(kern.sb.from("vereine_extra").upsert({ verein: g.heim, halle: wahl.value, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" }))
                 .then(fertig(g.heim + " → " + wahl.value + " ✓ Gilt ab dem nächsten Lauf."));
-            } }) : null,
-            h("button", { type: "button", class: "mg-neben", text: "Stimmt so", title: "Nicht mehr melden", onclick: function () {
-              speichern(kern.sb.from("namen_geprueft").upsert({ art: "halle", name: g.merk }, { onConflict: "art,name" })).then(fertig("Gemerkt ✓"));
-            } })])
+            } }) : null, stimmtSo("halle", g.merk)])
         ]));
       });
       if (st.unklar) platz.appendChild(h("p", { class: "meta", text: "Bei " + st.unklar + (st.unklar === 1 ? " Spiel" : " Spielen") + " kennt die App die Halle des Verbands nicht." }));
@@ -1950,7 +1980,7 @@ window.AdminTeil = function (kern) {
       istAdminAn() ? fehltLaden().catch(function () { return null; }) : Promise.resolve(null),
       namenOffen("liga"), namenOffen("verein"),
       istAdminAn() ? laeufeLaden().catch(function () { return null; }) : Promise.resolve(null),
-      hallenAbgleichHolen().catch(function () { return null; })
+      verbandHolen().catch(function () { return null; })
     ]).then(function (r) {
       if (!karte.isConnected) return;
       var profile = (r[0] && r[0].data) || null;
@@ -2038,9 +2068,13 @@ window.AdminTeil = function (kern) {
             : "ohne Halle fehlen Adresse und km", "hallen");
       }
       // Ohne verglichene Spiele keine Zeile: ein Haken hiesse sonst "stimmt"
+      if (r[15] && r[15].spiele) {
+        var az = r[15].zeiten.length;
+        zeile(az, "Zeiten laut Verband", az ? "der Verband nennt eine andere Zeit oder sagt ab" : "alle kommenden Spiele stimmen", "verband");
+      }
       if (r[15] && r[15].verglichen) {
         var ab = r[15].gruppen.filter(function (g) { return !g.wartet; }).length;
-        zeile(ab, "Hallen laut Verband", ab ? "der Verband nennt eine andere Halle" : r[15].verglichen + " Spiele verglichen, alle stimmen", "hallen");
+        zeile(ab, "Hallen laut Verband", ab ? "der Verband nennt eine andere Halle" : r[15].verglichen + " Spiele verglichen, alle stimmen", "verband");
       }
 
       if (adressen) {
@@ -2239,8 +2273,6 @@ window.AdminTeil = function (kern) {
     // Fassung 349: Hallenhinweise der Kollegen stehen an der Luecke, zu der
     // sie gehoeren; "Uebernehmen" ordnet zu und hakt den Hinweis mit einer
     // Antwort ab - der Kollege bekommt beim naechsten Lauf seinen Dank.
-    var abgleich = h("div", { class: "hallen-abgleich" }); box.appendChild(abgleich);
-    abgleichRendern(abgleich, hallenWahl);
     var zeilen = {}, hinweise = {};
     function hinweiseErledigen(heim, halle) {
       var ids = hinweise[heim];

@@ -410,6 +410,15 @@ def test_pflege_hinweis():
     P.ohne_ausgeblendete(d2, {"k-aus"})
     pruefe(P.pflege_hinweis(d2, ["EV Bekannt"], {}, 0, jetzt) is None, "ausgeblendetes Spiel: weder Halle noch Verein gemeldet")
     pruefe(len(d2["personen"][0]["spiele"]) == 1, "ausgeblendet auch aus den Spielen der Person")
+    # Version 2.05: Abweichungen vom Verband
+    leer = {"spiele": []}
+    pruefe(P.pflege_hinweis(leer, [], {}, 0, jetzt, verband={"zeiten": [], "hallen": []}) is None, "Verband stimmt: keine Nachricht")
+    v = P.pflege_hinweis(leer, [], {}, 0, jetzt, verband={"zeiten": ["A - B am 09.01. 18:00"], "hallen": []})
+    pruefe(v and v[1]["url"].endswith("/verband") and "eine andere Zeit: A - B am 09.01. 18:00" in v[1]["text"], "Verband nennt andere Zeit", v)
+    v2 = P.pflege_hinweis(leer, [], {}, 0, jetzt, verband={"zeiten": ["A - B am 10.01. 18:00"], "hallen": []})
+    pruefe(v[0] != v2[0], "wieder andere Zeit: neue Nachricht")
+    pruefe(P.pflege_hinweis(daten, ["EV Bekannt"], {}, 1, jetzt, verband=None)[0] == n[0], "ohne Verband bleibt der Schluessel wie bisher")
+
     ohne_id = spiel(2, "Y - Z")
     pruefe(P.kennung_von(ohne_id) == ohne_id["beginn"] + "|Y - Z", "Kennung ohne id wie in der App")
     # Tippfehler gegen einen Namen, der nur in der Tabelle steht
@@ -424,6 +433,44 @@ def test_pflege_hinweis():
     sp2 = dict(sp, korrektur=None)
     pruefe(len(P.erinnerungen({"slug": "a", "spiele": [sp2]}, {"strecken": {"H": {"minuten": 60, "km": 50}}}, jetzt, set())) >= 1,
            "dasselbe Spiel nicht abgesagt: Erinnerung kommt")
+
+
+def test_verband_abgleich():
+    """Version 2.05 - dieselben Faelle wie in test_spielplan.js."""
+    print("\nAbgleich mit dem Verband")
+    import verband_abgleich as V
+    jetzt = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    with open(os.path.join(os.path.dirname(HIER), "venues.json"), encoding="utf-8") as f:
+        adr = {h["name"]: h["adresse"] for h in json.load(f)["hallen"].values()}
+
+    def e(paarung, halle, **mehr):
+        return dict({"id": paarung, "beginn": "2026-12-23T19:00:00+01:00", "liga": "Senioren BZL", "paarung": paarung, "halle": halle}, **mehr)
+
+    def v(nr, heim="GSC Moers", gast="Neusser EV", ort="Moers, Eissporthalle", **mehr):
+        return dict({"id": nr, "beginn": "2026-12-23T18:00:00Z", "liga": "Senioren BZL", "heim": heim, "gast": gast, "ort": ort}, **mehr)
+    moers = e("GSC Moers - Neusser EV", "Eissporthalle Moers")
+
+    def r(portal, verlegt=(), spiele=None, geprueft=None):
+        return V.abweichungen(spiele or [moers], portal, verlegt, adr, geprueft or {"halle": set(), "zeit": set()}, jetzt, lambda s: s["id"])
+    for ort, soll in (("Herne, Hannibal-Arena", "Gysenberghalle Herne"), ("Köln, Kölnarena 2", "Kölnarena 2"),
+                      ("Düsseldorf, Eisstadion an der Brehmstrasse Trainingshalle", "Eishalle Brehmstraße"), ("Unbekannt, Eishalle", "")):
+        ist = ",".join(V.halle_laut_verband(ort, adr))
+        pruefe(ist == soll, "Halle laut Verband: %s" % ort, ist)
+    spaet, tag = v("1", beginn="2026-12-23T19:30:00Z"), v("1", beginn="2027-01-09T18:00:00Z")
+    pruefe(r([v("1")]) == {"zeiten": [], "hallen": []}, "gleiche Zeit und Halle: nichts", r([v("1")]))
+    pruefe(r([spaet])["zeiten"] == ["GSC Moers - Neusser EV am 23.12. 20:30"], "andere Uhrzeit", r([spaet]))
+    pruefe(r([v("1", beginn="2026-12-22T23:00:00Z", zeit_offen=True)])["zeiten"] == [], "Uhrzeit offen am selben Tag: nichts")
+    pruefe(r([v("1", abgesagt=True)])["zeiten"] == ["GSC Moers - Neusser EV abgesagt"], "Absage")
+    pruefe(r([v("1", abgesagt=True), v("2")])["zeiten"] == [], "abgesagt und neu angelegt: das neue zaehlt")
+    pruefe(r([tag])["zeiten"] == [], "anderer Tag ohne Verlegung: ein anderes Spiel")
+    verlegt = [{"spiel": "1", "vorher_beginn": "2026-12-23T18:00:00Z"}]
+    pruefe(r([tag], verlegt)["zeiten"] == ["GSC Moers - Neusser EV am 09.01. 19:00"], "auf einen anderen Tag verlegt", r([tag], verlegt))
+    pruefe(r([v("1", gast="Grefrather EG", beginn="2026-12-23T19:30:00Z")])["zeiten"] == [], "nur ein Verein passt: keine Aussage zur Zeit")
+    pruefe(r([spaet], geprueft={"halle": set(), "zeit": {E.spiel_nr(moers["id"]) + "|2026-12-23T19:30"}})["zeiten"] == [], "Stimmt so gilt auch fuer den Push")
+    falsch = e("Herner EV 1b - ESV Bergisch Gladbach 1b", "Emscher-Lippe-Halle Gelsenkirchen")
+    herne = v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena")
+    pruefe(r([herne], spiele=[falsch])["hallen"] == ["Herner EV 1b in Herne, Hannibal-Arena"], "Herner EV 1b faellt auf", r([herne], spiele=[falsch]))
+    pruefe(r([herne], spiele=[falsch], geprueft={"halle": {"Herner EV 1b|Herne, Hannibal-Arena"}, "zeit": set()})["hallen"] == [], "Halle: Stimmt so gilt auch fuer den Push")
 
 
 def test_archivschluessel():
@@ -3362,7 +3409,7 @@ def main():
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
                  test_tresor, test_push_meldungen, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_schrift_lokal, test_nichts_von_fremden, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
-                 test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_saison_probe, test_dateien_sichern, test_papierkorb, test_meine_daten, test_portal, test_kalender_ablage, test_spielbericht):
+                 test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_saison_probe, test_dateien_sichern, test_papierkorb, test_meine_daten, test_portal, test_kalender_ablage, test_spielbericht, test_verband_abgleich):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

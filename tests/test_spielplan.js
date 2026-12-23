@@ -2233,6 +2233,25 @@ console.log("\nVersion 1.40: Strafen im Verband, leere Karten mit Grund");
   gleich(P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena")], adr, zuo, Q).anders[0].wartet, true, "schon zugeordnet, wartet auf den Lauf");
   gleich(P.hallenAbgleich([falsch], [v("1", "ESV Bergisch Gladbach 1b", "Herner EV 1b", "Bergisch Gladbach, Eissporthalle")], adr, zuo, Q).anders[0].getauscht, true, "Heimrecht getauscht erkannt");
   gleich(P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena", { abgesagt: true })], adr, {}, Q).anders.length, 0, "abgesagte zaehlen nicht");
+
+  // ---- Zeiten (2.05). Dieselben Faelle in test_esrw.py (verband_abgleich.py)
+  var j = new Date("2026-12-20T12:00:00Z").getTime(), moers = e("GSC|1", "GSC Moers - Neusser EV", "Eissporthalle Moers");
+  function z(p, verlegt, spiele) { return P.hallenAbgleich(spiele || [moers], p, adr, {}, Q, verlegt, j).zeiten.map(function (x) { return x.art + ":" + x.merk.slice(12); }).join(); }
+  function m(id, mehr) { return v(id, "GSC Moers", "Neusser EV", "Moers, Eissporthalle", mehr); }
+  gleich(z([m("1")]), "", "gleiche Zeit: nichts");
+  gleich(z([m("1", { beginn: "2026-12-23T19:30:00Z" })]), "zeit:2026-12-23T19:30", "andere Uhrzeit");
+  gleich(z([m("1", { beginn: "2026-12-22T23:00:00Z", zeit_offen: true })]), "", "Uhrzeit offen am selben Tag: nichts");
+  gleich(z([m("1", { abgesagt: true })]), "abgesagt:abgesagt", "Absage");
+  gleich(z([m("1", { abgesagt: true }), m("2")]), "", "abgesagt und neu angelegt: das neue zaehlt");
+  gleich(z([m("1", { beginn: "2027-01-09T18:00:00Z" })]), "", "anderer Tag ohne Verlegung: ein anderes Spiel");
+  gleich(z([m("1", { beginn: "2027-01-09T18:00:00Z" })], [{ spiel: "1", vorher_beginn: "2026-12-23T18:00:00Z" }]), "zeit:2027-01-09T18:00", "auf einen anderen Tag verlegt");
+  gleich(z([m("1", { gast: "Grefrather EG", beginn: "2026-12-23T19:30:00Z" })]), "", "nur ein Verein passt: keine Aussage zur Zeit");
+  gleich(z([m("1", { weg: true, beginn: "2026-12-23T19:30:00Z" })]), "", "nicht mehr im Plan: nichts");
+  var frueher = Object.assign({}, moers, { beginn: "2026-12-10T19:00:00+01:00" });
+  gleich(z([m("1", { beginn: "2026-12-10T19:30:00Z" })], [], [frueher]), "", "gespielt: die Zeit ist egal");
+  var l = P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena", { quelle: "ehv", liste: "/leagues/league/sen/bzl/94/" })], adr, {}, Q);
+  gleich(l.anders[0].link, "https://ehv-nrw.de/leagues/league/sen/bzl/94/", "Link zur Liga beim Verband");
+  gleich(P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena", { quelle: "ehv", liste: "javascript:x" })], adr, {}, Q).anders[0].link, "", "kein Link aus etwas anderem als einem Pfad");
 })();
 
 // Version 1.81: Paarung in zwei Stuecken, "Mit ..."

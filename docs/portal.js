@@ -294,7 +294,7 @@ window.Portal = (function () {
       lauf = r[4].data || null;
       spiele = r[0].concat(r[1]).sort(ordnen);
       var kommend = (ctx.daten.spiele || []).filter(function (s) {
-        return new Date(s.beginn) >= heute && !ctx.istAusgeblendet(s);
+        return new Date(s.beginn) >= heute && !ctx.istAusgeblendet(ctx.kennungVon(s));
       });
       einteilung = nachTag(kommend);
       function hier(s) { return istDeb(s) === (gefragt === "deb"); }

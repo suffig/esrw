@@ -6931,7 +6931,11 @@
   .halle-herkunft { margin:0 0 8px; }
   .halle-melden:not(:empty) { margin:4px 0 0; }
   .halle-melden .textknopf { display:inline-flex; align-items:center; gap:6px; min-height:44px; }
-  .hallen-abgleich:not(:empty) { margin:0 0 14px; }
+  /* Version 2.05: Kilometer nach einer anderen Halle */
+  .km-halle .sperre > span:first-child, .km-halle-knoepfe { flex:1 1 100%; }
+  .km-halle-knoepfe { display:flex; gap:8px; }
+  .km-halle-knoepfe button { flex:1 1 0; min-height:44px; margin:0; justify-content:center; text-align:center; }
+  .karte.km-halle { padding:14px; }
   .abgleich { flex-wrap:wrap; }
   .abgleich > span:first-child { flex:1 1 100%; }
   .abgleich .ort-zuordnen-zeile { flex:1 1 100%; flex-wrap:wrap; }
@@ -7493,6 +7497,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.04"></script>
+<script src="app.js?v=2.05"></script>
 </body>
 </html>

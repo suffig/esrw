@@ -954,6 +954,29 @@ grundstellung({ profil: { km_modell: "einfach", einstellungen: {},
 })();
 
 // ---------------------------------------------------------------------
+// Kilometer nach einer anderen Halle (2.05)
+abschnitt("Andere Halle");
+grundstellung({ ctx: { daten: { vorlauf_minuten: 60, spieldauer_minuten: 150, adressen: { "Halle Alt": "A", "Halle Neu": "B" } } } });
+(function () {
+  var sp = spiel({ kennung: "h1", halle: "Halle Neu" }), profil = { id: "u1", strecken: { "Halle Neu": { km: 54, art: "route" }, "Halle Alt": { km: 96, art: "route" } } };
+  function v(e, rest) { P.setze(Object.assign({ profil: profil, aufRechnung: {}, einsaetze: { h1: Object.assign({ km: 96, halle: "Halle Alt" }, e) } }, rest)); var x = P.kmNeuVorschlag(sp); return x ? x.halle + " " + x.km + ">" + x.neu.km : null; }
+  gleich(v({}), "Halle Alt 96>54", "Halle geaendert: neue Strecke anbieten");
+  gleich(v({ halle: "Halle Neu" }), null, "gleiche Halle: nichts");
+  gleich(v({ km: 54 }), null, "Strecke stimmt schon");
+  gleich(v({ bezahlt: "2026-10-10" }), null, "bezahlt: bleibt");
+  gleich(v({ privat: true }), null, "selbst eingetragen: bleibt");
+  gleich(v({ halle: "Halle Umbenannt" }), null, "Halle nur umbenannt: nichts");
+  gleich(v({ km: null }), null, "ohne Kilometer nichts zu tun");
+  gleich(v({}, { aufRechnung: { h1: 1 } }), null, "auf einer Rechnung: bleibt");
+  gleich(v({}, { aufRechnung: null }), null, "Rechnungen noch nicht geladen: abwarten");
+  gleich(P.kmGehoertZu(sp, { km: 96, halle: "Halle Alt" }, { notiz: "x" }), "Halle Alt", "Speichern laesst die Halle zur Strecke stehen");
+  gleich(P.kmGehoertZu(sp, { km: 96, halle: "Halle Alt" }, { km: 54 }), "Halle Neu", "neue Kilometer gehoeren zur neuen Halle");
+  P.setze({ aufRechnung: {}, einsaetze: { h1: { km: 96, halle: "Halle Alt" } } });
+  gleich(P.gelerntBauen([sp]).km["Halle Neu"], undefined, "aus der alten Strecke lernt die App nichts ueber die neue Halle");
+})();
+grundstellung();
+
+// ---------------------------------------------------------------------
 // Netto fuer die Steuer (Fassung 281)
 //
 // Einnahmen sind die Pauschalen nach der Ordnung, Fahrt, Verpflegung und

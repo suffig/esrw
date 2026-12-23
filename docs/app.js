@@ -15,6 +15,10 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.05", datum: "24.12.2026", leise: true, punkte: [
+      ["Abrechnung: Spielt ihr in einer anderen Halle als gedacht, bietet die App die neuen Kilometer an", "km_halle"],
+      "Fehler behoben und Verbesserungen in der Pflege"
+    ] },
     { version: "2.04", datum: "23.12.2026", leise: true, punkte: [
       ["Spielseite: „Halle stimmt nicht“ meldet eine falsche Halle mit zwei Tipps an die Pflege", "halle_melden"],
       ["Spielseite: Zu sehen ist, wenn die Halle nur die des Heimvereins ist, weil esrw.de keinen Ort nennt", "halle_herkunft"],
@@ -409,6 +413,7 @@
     ["seiten_ordnen", "Seiten eines Scans ordnen", "Die Seiten eines gespeicherten Scans umsortieren oder einzelne löschen, an eigenen Dokumenten und Belegen", false, "beta"],
     ["hinweis_stimmt", "Hallenhinweise bestätigen", "„Stimmt noch“ an jedem Hallenhinweis. Alle sehen, wie viele das bestätigt haben und wann zuletzt, ohne Namen. Hinweise, die über ein Jahr alt sind, fallen auf", false, "beta"],
     ["halle_melden", "Falsche Halle melden", "„Halle stimmt nicht“ unter der Anschrift auf der Spielseite. Die Meldung geht an die Pflege und steht unter Hallen und Zuordnung", false, "beta"],
+    ["km_halle", "Neue Kilometer bei anderer Halle", "Ändert sich die Halle, nachdem Kilometer eingetragen sind, bietet die Abrechnung die neue Strecke an. Abgerechnete und bezahlte Spiele bleiben, wie sie sind", false, "beta"],
     ["halle_herkunft", "Woher die Halle kommt", "Nennt esrw.de keinen Ort, nimmt die App die Halle des Heimvereins. Auf der Spielseite steht das dann dabei", false, "beta"],
     ["hinweis_symbole", "Symbole an Hallenhinweisen", "Parken, Eingang, Kabine, Schlüssel, Anfahrt und Verpflegung erkennt die App am Text und stellt ein Symbol davor", false, "beta"],
     ["mappe_leiste", "Leiste in der Spielmappe", "Scannen, Foto und Notiz bleiben beim Scrollen unten stehen. Vor dem Ablegen fragt die App, ob es das Gespann sieht oder nur du", false, "beta"],
@@ -422,7 +427,7 @@
       ["spielbericht", "zeitleiste", "zeitleiste_gross", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
-    ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste"]],
+    ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_herkunft"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
@@ -465,7 +470,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
@@ -1797,7 +1802,7 @@
     if (!nurAnwenden) Array.prototype.forEach.call(el("akzent").querySelectorAll("button"), function (b) {
       b.addEventListener("click", function () { var f = b.getAttribute("data-akzent"); schreiben("akzent", f === "logo" ? null : f); akzentSetzen(f); einstellungenSync(); });
     });
-    verkehrLaden(nurAnwenden);
+    verkehrLaden();
     el("ziel").value = lesen("ziel") || "";
     startBausteineRendern(); extrasRendern();
     if (["tafel", "eis", "zeichen", "lampe", "tuer", "striche"].some(extraAn)) ladeExtras().catch(function () {});
@@ -3938,7 +3943,7 @@
   }
 
   function zeigeUebersicht(p) {
-    zeigeStartWoche(p);
+    zeigeStartWoche();
     if (startEinstellung("radar") && funktion("tausch")) zeigeRadar(p); else el("radar").innerHTML = "";
     var ziel = el("uebersicht"); ziel.innerHTML = "";
     if (!profil || profil.slug !== p.slug || !sitzungVorhanden()) return;
@@ -9875,31 +9880,63 @@
     });
     return raus;
   }
+  // Wo der Verband das Spiel zeigt: die Seite der Liga
+  var VERBAND_BASIS = { ehv: "https://ehv-nrw.de", deb: "https://deb-online.live" };
+  function verbandLink(p) { return VERBAND_BASIS[p.quelle] && /^\/[a-z]/i.test(p.liste || "") ? VERBAND_BASIS[p.quelle] + p.liste : ""; }
   // Rechnet ohne DOM - im Spielplantest. zuordnen und woerter aus portal.js.
-  function hallenAbgleich(esrw, portal, adressen, zuo, P) {
-    var gut = [], anders = [], unklar = 0;
-    portal = portal.filter(function (p) { return p.beginn && p.ort && !p.weg && !p.abgesagt; });
-    var zu = P.zuordnen(portal, esrw.filter(function (s) { return s.halle && !s.manuell; })).zu;
-    portal.forEach(function (p) {
+  // 2.05: auch Zeiten und Absagen, nur fuer kommende Spiele. verlegt sind die
+  // Zeilen aus portal_aenderungen: ein auf einen anderen Tag verlegtes Spiel
+  // findet sich nur am alten Termin. verband_abgleich.py rechnet dasselbe.
+  function hallenAbgleich(esrw, portal, adressen, zuo, P, verlegt, jetzt) {
+    var gut = [], anders = [], unklar = 0, zeiten = [], zu = {}, je = {};
+    jetzt = jetzt || Date.now();
+    portal = portal.filter(function (p) { return p.beginn && !p.weg; });
+    esrw = esrw.filter(function (s) { return !s.manuell; });
+    function runde(liste) {
+      var schon = Object.keys(zu).map(function (k) { return zu[k]; });
+      Object.assign(zu, P.zuordnen(liste, esrw.filter(function (s) { return schon.indexOf(s) < 0; })).zu);
+    }
+    function teilt(a, b) { return a.some(function (x) { return b.some(function (y) { return P.gleichesWort(x, y); }); }); }
+    runde(portal.filter(function (p) { return !p.abgesagt; }));
+    runde(portal.filter(function (p) { return p.abgesagt; }));
+    portal.forEach(function (p) { je[p.id] = p; });
+    var alt = (verlegt || []).filter(function (v) { return v.vorher_beginn && je[v.spiel] && !zu[v.spiel]; }).map(function (v, i) {
+      return Object.assign({}, je[v.spiel], { id: v.spiel + "|" + i, beginn: v.vorher_beginn, neu: je[v.spiel] });
+    });
+    runde(alt);
+    portal.concat(alt).forEach(function (p) {
       var s = zu[p.id]; if (!s) return;
+      var t = String(s.paarung || "").split(/\s+-\s*/), eh = P.vereinswoerter(t[0]), eg = P.vereinswoerter(t.slice(1).join(" "));
+      var ph = P.vereinswoerter(p.heim), pg = P.vereinswoerter(p.gast), getauscht = !teilt(ph, eh);
+      var ziel = p.neu || p, unser = new Date(s.beginn), dort = new Date(ziel.beginn), link = verbandLink(p);
+      // Fuer eine Uhrzeit muessen beide Vereine passen: einer allein kann am
+      // selben Tag zweimal spielen
+      if (Math.max(unser, dort) >= jetzt && p.art !== "turnier" && ((teilt(ph, eh) && teilt(pg, eg)) || (teilt(ph, eg) && teilt(pg, eh)))) {
+        var nr = spielNr(kennungVon(s));
+        if (ziel.abgesagt) { zeiten.push({ spiel: s, art: "abgesagt", merk: nr + "|abgesagt", link: link }); return; }
+        if (ziel.zeit_offen ? dort.toDateString() !== unser.toDateString() : dort.getTime() !== unser.getTime())
+          zeiten.push({ spiel: s, art: "zeit", beginn: ziel.beginn, offen: !!ziel.zeit_offen, merk: nr + "|" + dort.toISOString().slice(0, 16), link: link });
+      }
+      if (p.neu || p.abgesagt || !p.ort || !s.halle) return;
       var hallen = halleLautVerband(p.ort, adressen);
       if (!hallen.length) { unklar++; return; }
       if (hallen.indexOf(s.halle) >= 0) { gut.push(s); return; }
       // Heimrecht getauscht: dann ist nicht der Verein falsch zugeordnet
-      var heim = P.vereinswoerter(String(s.paarung || "").split(/\s+-\s*/)[0]);
-      var getauscht = !P.vereinswoerter(p.heim).some(function (a) { return heim.some(function (b) { return P.gleichesWort(a, b); }); });
       var neu = s.halle_quelle !== "ort" && !getauscht ? zuordnungFuer(s.paarung, zuo, s.ort_hinweis) : null;
-      anders.push({ spiel: s, ort: p.ort, hallen: hallen, getauscht: getauscht, wartet: !!neu && hallen.indexOf(neu) >= 0 });
+      anders.push({ spiel: s, ort: p.ort, hallen: hallen, getauscht: getauscht, link: link, wartet: !!neu && hallen.indexOf(neu) >= 0 });
     });
-    return { gut: gut, anders: anders, unklar: unklar };
+    zeiten.sort(function (a, b) { return new Date(a.spiel.beginn) - new Date(b.spiel.beginn); });
+    return { gut: gut, anders: anders, unklar: unklar, zeiten: zeiten, spiele: Object.keys(zu).length };
   }
   var abgleichStand = null;
   function hallenAbgleichLaden(neu) {
     if (!neu && abgleichStand && Date.now() - abgleichStand.am < 300000) return abgleichStand.p;
-    var p = Promise.all([alleZeilen("portal_spiele?select=id,beginn,liga,heim,gast,ort,art,weg,abgesagt&order=id"), ladePortal()]).then(function (r) {
+    var p = Promise.all([alleZeilen("portal_spiele?select=id,quelle,liste,beginn,zeit_offen,liga,heim,gast,ort,art,weg,abgesagt&order=id"), ladePortal(),
+      alleZeilen("portal_aenderungen?select=spiel,art,am,vorher_beginn&art=eq.verlegt&order=spiel,art,am")]).then(function (r) {
       var zuo = {};
       (betreiber.vereine || []).forEach(function (z) { if (z && z.verein && z.halle) zuo[vereinSchluessel(z.verein)] = z.halle; });
-      return hallenAbgleich((daten.spiele || []).filter(function (s) { return !istAusgeblendet(s) && !istAbgesagt(s); }), r[0], daten.adressen || {}, zuo, r[1].pruefstand);
+      // Bis 2.04 bekam die Pruefung das Spiel statt der Kennung - abgesagte liefen mit
+      return hallenAbgleich((daten.spiele || []).filter(function (s) { return !istGeloescht(s) && !istAbgesagt(kennungVon(s)); }), r[0], daten.adressen || {}, zuo, r[1].pruefstand, r[2]);
     });
     abgleichStand = { am: Date.now(), p: p };
     p.catch(function () { abgleichStand = null; });
@@ -13842,7 +13879,7 @@
   function ortErledigt(m, om, ko) {
     m.closePopup();
     om.setStyle({ color: "#1d8a4a", dashArray: null, fillColor: "#1d8a4a", fillOpacity: 1 });
-    var hk = L.marker(ko, { interactive: false, icon: L.divIcon({ className: "ort-erledigt", html: "<span>✓</span>", iconSize: [30, 30] }) }).addTo(m);
+    var hk = window.L.marker(ko, { interactive: false, icon: window.L.divIcon({ className: "ort-erledigt", html: "<span>✓</span>", iconSize: [30, 30] }) }).addTo(m);
     setTimeout(function () { if (m.hasLayer(om)) m.removeLayer(om); if (m.hasLayer(hk)) m.removeLayer(hk); }, 1600);
   }
   // Fassung 348: Lage eines Orts fuer die Karte, einmal je Ort und Geraet
@@ -16503,7 +16540,7 @@
       ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
       ersatzTag: ersatzTag, ersatzSpielSatz: ersatzSpielSatz,
       ersatzAnfrageText: ersatzAnfrageText, ersatzMerken: ersatzMerken, ersatzStaende: ersatzStaende,
-      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, FUNKTIONEN: FUNKTIONEN, BETA_PAKETE: BETA_PAKETE, FUNKTION_GRUPPEN: FUNKTION_GRUPPEN, funktionGruppen: funktionGruppen, NUTZUNG: NUTZUNG, NUTZ_KARTEN: NUTZ_KARTEN, nutzSeite: nutzSeite, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, funktionBraucht: funktionBraucht,
+      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, BETA_PAKETE: BETA_PAKETE, FUNKTION_GRUPPEN: FUNKTION_GRUPPEN, funktionGruppen: funktionGruppen, NUTZUNG: NUTZUNG, NUTZ_KARTEN: NUTZ_KARTEN, nutzSeite: nutzSeite, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, funktionBraucht: funktionBraucht,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,

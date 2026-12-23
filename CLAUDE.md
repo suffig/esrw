@@ -24,6 +24,7 @@ GitHub Actions läuft.
 | Dateien sichern | `dateien_sichern.py` | Belege, Scans, Fotos einmal die Woche verschlüsselt als Artefakt (seit 1.55, Workflow `dateien-sichern.yml`) |
 | Saisonwechsel proben | `saison_probe.py`, `tests/saison_probe.js` | Trockenlauf mit Kopien, läuft in `sicherung_probe.py` mit (seit 1.55) |
 | Push | `push_senden.py` | Web Push über den Workflow |
+| Abgleich mit dem Verband | `verband_abgleich.py` | Abweichende Zeiten und Hallen für den Push an die Admins (seit 2.05), rechnet wie `hallenAbgleich()` in `app.js` |
 | Geschützter Speicher | `ablage.py` | Holt und legt die Daten und Sicherungen bei Supabase ab (seit 1.73, Ablagen `daten` und `sicherungen`, v97) |
 | Tresor | `tresor.py` | AES-256-GCM für die Daten in `docs/` |
 | Datenbank | `supabase/schema.sql` | Tabellen und Zugriffsregeln, fortlaufend v1…vN |
@@ -371,13 +372,23 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   eine Zeile in `HALLE_BERICHTIGT`, in `esrw_ical.py` (Archiv) **und** in
   `mitglieder.js` (automatische Kilometer; bestätigte, bezahlte und
   abgerechnete Spiele bleiben).
-* **Hallen mit dem Verband vergleichen** (2.04, v107): `hallenAbgleich()` in
-  `app.js`, gezeichnet von `abgleichRendern()` in `admin.js`, gezählt in „Was
+* **Zeiten und Hallen mit dem Verband vergleichen** (2.04, Zeiten seit 2.05,
+  v107, v108): `hallenAbgleich()` in `app.js`, gezeichnet von
+  `verbandRendern()` in `admin.js` (Admin → Abgleich mit dem Verband), gezählt in „Was
   ansteht“ aus derselben Funktion. Liest `portal_spiele`, läuft deshalb nur bei
   `istAdminAn()`, auch später: vom Portal darf sonst niemand etwas merken. Der
   Verband schreibt „Stadt, Halle“; verglichen werden Stadt und Namenswörter
   (`halleLautVerband()`), neue Schreibweisen gehören in den Spielplantest.
-  „Stimmt so“ steht in `namen_geprueft` mit der Art `halle`.
+  „Stimmt so“ steht in `namen_geprueft` mit der Art `halle` oder `zeit`. Den
+  Push an die Admins rechnet `verband_abgleich.py` genauso, die Fälle stehen in
+  beiden Tests. Ein auf einen anderen Tag verlegtes Spiel findet sich nur über
+  `portal_aenderungen` (alter Termin); über eine Zeit wird nur etwas gesagt, wenn
+  beide Vereine passen.
+* **`istAbgesagt()` und `istAusgeblendet()` nehmen die Kennung**, nie das Spiel:
+  mit dem Spiel liefern sie still `false` (bis 2.04 im Abgleich und im Portal).
+* **Kilometer gehören zu einer Halle** (2.05, Beta `km_halle`): `halle` an
+  `einsaetze` ist die Halle, zu der `km` eingetragen wurde (`kmGehoertZu()`), nicht
+  die heutige. Weichen beide ab, bietet `kmHalleKarte()` die neue Strecke an.
 * **Woher die Halle kommt** (2.04): `halle_quelle` in `daten.json` ist `ort`
   (steht auf esrw.de), `verein` (nur die Halle des Heimvereins) oder `hand`.
   Betas `halle_herkunft` und `halle_melden` auf der Spielseite; eine Meldung ist

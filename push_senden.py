@@ -67,7 +67,7 @@ PRIMAER = {
     "rechnungen": "id", "rueckmeldungen": "id", "saisons": "saison", "spiel_korrekturen": "kennung",
     "spiel_marken": "user_id,kennung", "spiel_status": "kennung,user_id", "vereine_adressen": "verein",
     "vereine_ignoriert": "verein", "mitfahrten": "id", "mitfahrt_zusagen": "id", "spielkommentare": "id",
-    "wohnorte": "user_id", "hallen_notizen": "id",
+    "wohnorte": "user_id", "hallen_notizen": "id", "portal_spiele": "id", "portal_aenderungen": "spiel,art,am", "namen_geprueft": "art,name",
 }
 
 
@@ -746,7 +746,25 @@ def pflege_empfaenger(admins):
     return aus
 
 
-def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, saison_neu=None):
+def verband_vergleich(url, service, daten, jetzt):
+    """Zeiten und Hallen, bei denen der Verband etwas anderes nennt (2.05).
+
+    Nur fuer den Pflege-Hinweis: vom Portal darf sonst niemand etwas merken."""
+    import verband_abgleich
+    q = urllib.parse.quote
+    seit = lambda tage: q((jetzt - timedelta(days=tage)).astimezone(timezone.utc).isoformat())
+    verband = api(url, service, "portal_spiele?select=id,beginn,zeit_offen,liga,heim,gast,ort,art,weg,abgesagt&beginn=gte." + seit(1)) or []
+    if not verband:
+        return None
+    verlegt = api(url, service, "portal_aenderungen?select=spiel,vorher_beginn&art=eq.verlegt&am=gte." + seit(60)) or []
+    geprueft = {"halle": set(), "zeit": set()}
+    for z in api(url, service, "namen_geprueft?select=art,name&art=in.(halle,zeit)") or []:
+        geprueft[z["art"]].add(z["name"])
+    spiele = [s for s in daten.get("spiele", []) if not abgesagt(s)]
+    return verband_abgleich.abweichungen(spiele, verband, verlegt, daten.get("adressen"), geprueft, jetzt, kennung_von)
+
+
+def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, saison_neu=None, verband=None):
     """Was der Betreiber nachpflegen sollte, gesammelt in einer Nachricht:
     Hallen, die die Pipeline nicht erkennt, Heimvereine der naechsten zwei
     Wochen ohne Anschrift, Konten, die auf die Freischaltung warten.
@@ -787,6 +805,13 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, sais
         if len(v) > 2 and k not in bekannt and _verein_schluessel(_verein_haupt(v)) not in bekannt:
             vereine.add(v)
     teile = []
+    # Version 2.05: steht vorn, weil es ein Spiel in den naechsten Tagen
+    # treffen kann
+    zeiten, orte = (verband or {}).get("zeiten") or [], (verband or {}).get("hallen") or []
+    if zeiten:
+        teile.append("Verband nennt %s: %s" % ("eine andere Zeit" if len(zeiten) == 1 else "%d andere Zeiten" % len(zeiten), ", ".join(zeiten[:3])))
+    if orte:
+        teile.append("Verband nennt %s: %s" % ("eine andere Halle" if len(orte) == 1 else "%d andere Hallen" % len(orte), ", ".join(orte[:3])))
     if hallen:
         teile.append("%d Spiel(e) ohne erkannte Halle: %s" % (len(hallen), ", ".join(sorted(hallen)[:3])))
     if vereine:
@@ -804,10 +829,10 @@ def pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, meldungen=0, sais
         return None
     # Fassung 343: der Tipp oeffnet den Bereich des ersten Punkts, nicht
     # die Admin-Startseite (#mitglieder/admin/<bereich>, app.js)
-    ziel = ("hallen" if hallen else "adressen" if vereine else "freischaltung" if wartend
+    ziel = ("verband" if zeiten or orte else "hallen" if hallen else "adressen" if vereine else "freischaltung" if wartend
             else "probleme" if meldungen else "saison")
     abdruck = hashlib.sha1(json.dumps([sorted(hallen), sorted(vereine), wartend] + ([meldungen] if meldungen else [])
-                                      + ([saison_neu] if saison_neu else []))
+                                      + ([saison_neu] if saison_neu else []) + ([zeiten, orte] if zeiten or orte else []))
                            .encode("utf-8")).hexdigest()[:12]
     return ("pflege|" + abdruck, {"titel": "Pflege: %d Punkt%s offen" % (len(teile), "" if len(teile) == 1 else "e"),
                                   "text": "\n".join(teile)[:900], "url": "./#mitglieder/admin/" + ziel, "tag": "pflege"})
@@ -1144,7 +1169,12 @@ def main():
                 # bei "Neusser EV", der Push nicht
                 vorschlag["vereine"] = list(vorschlag.get("vereine") or []) + [
                     {"verein": z["verein"]} for z in anschriften if z.get("verein")]
-                n = pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, offen, saison_offen(api, url, service))
+                try:
+                    verband = verband_vergleich(url, service, daten, jetzt)
+                except Exception as e:
+                    verband = None         # der Rest der Pflege haengt nicht daran
+                    print("Push: Vergleich mit dem Verband nicht moeglich: %s" % type(e).__name__, file=sys.stderr)
+                n = pflege_hinweis(daten, adressen, vorschlag, wartend, jetzt, offen, saison_offen(api, url, service), verband)
                 if n:
                     frueher = {g["user_id"] for g in (api(url, service, "push_gesendet?select=user_id&schluessel=eq."
                                                            + urllib.parse.quote(n[0])) or [])}

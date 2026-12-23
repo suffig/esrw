@@ -1997,7 +1997,8 @@ window.Mitglieder = (function () {
         if (e.verguetung != null && !her.verguetung) {
           var sl = ligaSchluessel(sp); (b[sl] = b[sl] || []).push(e.verguetung);
         }
-        if (e.km != null && !her.km && sp.halle) (k[sp.halle] = k[sp.halle] || []).push(e.km);
+        // Kilometer zur alten Halle lehren nichts ueber die neue
+        if (e.km != null && !her.km && sp.halle && !kmAndereHalle(sp)) (k[sp.halle] = k[sp.halle] || []).push(e.km);
       });
     var betrag = {}, km = {};
     Object.keys(b).forEach(function (x) { betrag[x] = haeufigster(b[x]); });
@@ -2507,6 +2508,49 @@ window.Mitglieder = (function () {
   // darf sie nicht verlieren. Zahlenfelder behalten ihre 600 ms, sonst
   // schickt jede Ziffer eine eigene Zeile.
   var stillSpeichern = false;
+  // Version 2.05: halle am Eintrag ist die Halle, zu der die Kilometer
+  // gehoeren. Bis 2.04 schrieb jedes Speichern die aktuelle hinein - aenderte
+  // sie sich, war nicht mehr zu sehen, dass die Strecke zur alten gehoert.
+  function kmGehoertZu(spiel, alt, aenderung) {
+    return alt.km == null || !alt.halle || alt.privat || (aenderung && "km" in aenderung) ? spiel.halle : alt.halle;
+  }
+  // null, solange alles passt. Eine Halle, die nur umbenannt wurde, steht
+  // nicht mehr in der Liste und zaehlt nicht.
+  function kmAndereHalle(sp) {
+    var e = einsaetze[sp.kennung], bekannt = (ctx && ctx.daten && ctx.daten.adressen) || {};
+    return !e || e.km == null || e.privat || !e.halle || !sp.halle || e.halle === sp.halle || bekannt[e.halle] === undefined ? null : e.halle;
+  }
+  function kmNeuVorschlag(sp) {
+    var alt = kmAndereHalle(sp), e = einsaetze[sp.kennung];
+    if (!alt || e.bezahlt || !aufRechnung || aufRechnung[sp.kennung]) return null;
+    var v = kmVorschlag(sp);
+    return v && v.km !== e.km ? { halle: alt, km: e.km, neu: v } : null;
+  }
+  function kmHalleKarte(spiele) {
+    if (!fn("km_halle")) return null;
+    var liste = spiele.filter(kmNeuVorschlag);
+    if (!liste.length) return null;
+    function zahl(n) { return String(n).replace(".", ",") + "\u00a0km"; }
+    function uebernehmen(sp) { var x = kmNeuVorschlag(sp); if (x) speichereEinsatz(sp, { km: x.neu.km, herkunft: { km: x.neu.art } }); }
+    function fertig(text) { ctx.nutzen("km_halle"); kurzMeldung(text, "gut"); rendereAbrechnung(); }
+    var karte = h("div", { class: "karte km-halle" }, [
+      h("p", { class: "listen-kopf" }, ["Andere Halle, andere Strecke", ctx.betaMarke("km_halle") ? " " : null, ctx.betaMarke("km_halle")]),
+      h("p", { class: "meta", style: "margin:0 0 4px", text: "Die Kilometer gehören noch zur früheren Halle." })]);
+    liste.forEach(function (sp) {
+      var x = kmNeuVorschlag(sp);
+      karte.appendChild(h("div", { class: "sperre" }, [
+        h("span", {}, [h("b", { text: ctx.amStueck(sp.paarung || "") }), h("small", { class: "meta", style: "display:block", text: datum(new Date(sp.beginn)) }),
+          h("small", { class: "meta", style: "display:block", text: "Bisher: " + x.halle + ", " + zahl(x.km) }),
+          h("small", { class: "meta", style: "display:block", text: "Jetzt: " + sp.halle + ", " + (x.neu.art === "luftlinie" ? "etwa " : "") + zahl(x.neu.km) })]),
+        h("span", { class: "km-halle-knoepfe" }, [
+          h("button", { type: "button", class: "anfrage", text: "Übernehmen", onclick: function () { uebernehmen(sp); fertig("Kilometer angepasst ✓"); } }),
+          h("button", { type: "button", class: "mg-neben", text: "So lassen", onclick: function () { speichereEinsatz(sp, { halle: sp.halle }); fertig("Bleibt bei " + zahl(x.km) + " ✓"); } })])]));
+    });
+    if (liste.length > 1) karte.appendChild(h("button", { type: "button", class: "mg-neben", text: "Alle " + liste.length + " übernehmen", onclick: function () {
+      liste.forEach(uebernehmen); fertig("Kilometer angepasst ✓"); } }));
+    return karte;
+  }
+
   function speichereEinsatz(spiel, aenderung, sofort) {
     // Was die App selbst eintraegt (Vorschlag mit Herkunftsvermerk), meldet
     // sich nicht: beim Oeffnen der Abrechnung stand sonst jedes Mal
@@ -2516,7 +2560,7 @@ window.Mitglieder = (function () {
     if (aenderung && "bezahlt" in aenderung && !aenderung.bezahlt && alt.bezahlt && !stillSpeichern) rechnungWiederOffen(spiel.kennung);
     var zeile = Object.assign({
       user_id: session.user.id, kennung: spiel.kennung, beginn: spiel.beginn,
-      liga: spiel.liga, paarung: spiel.paarung, halle: spiel.halle, rolle: spiel.rolle,
+      liga: spiel.liga, paarung: spiel.paarung, halle: kmGehoertZu(spiel, alt, aenderung), rolle: spiel.rolle,
       km: alt.km != null ? alt.km : null, km_satz: profil.km_satz != null ? profil.km_satz : null,
       verguetung: alt.verguetung != null ? alt.verguetung : null,
       auslagen: alt.auslagen != null ? alt.auslagen : null,
@@ -7948,6 +7992,7 @@ window.Mitglieder = (function () {
         h("small", { "aria-hidden": "true", text: "›" })])]));
     var wartet = warteBanner();
     if (wartet) inhalt.appendChild(wartet);
+    var andereHalle = kmHalleKarte(spiele); if (andereHalle) inhalt.appendChild(andereHalle);
     // In der Stufe "Geld" geht es um Rechnungen, nicht um Spiele: hier
     // stehen sie mit "Bezahlt" daneben. Die Spiele darauf folgen darunter.
     if ((nurUnterwegs || nurUnbezahlt) && rechnungListe && !abrechnungPanel) {
@@ -12367,7 +12412,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 107;
+  var SCHEMA_SOLL = 108;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.
@@ -14894,7 +14939,7 @@ window.Mitglieder = (function () {
       if (o.aufRechnung !== undefined) aufRechnung = o.aufRechnung;
       if (o.ctx !== undefined) ctx = o.ctx;
     },
-    gelerntBauen: gelerntBauen, gelerntBetrag: gelerntBetrag, gelerntKm: gelerntKm,
+    gelerntBauen: gelerntBauen, kmNeuVorschlag: kmNeuVorschlag, kmGehoertZu: kmGehoertZu, gelerntBetrag: gelerntBetrag, gelerntKm: gelerntKm,
     haeufigster: haeufigster, kmVorschlag: kmVorschlag,
     rechnungSuchtext: rechnungSuchtext,
     // Was der Adminbereich rechnet, steht im Pruefstand von admin.js

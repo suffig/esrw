@@ -34,7 +34,7 @@ const ZIELE = ["#start", "#plan", "#mitglieder/kollegen", "#statistik", "#archiv
   "#karte/meine", "#mitglieder/abrechnung", "#mitglieder/info", "#mitglieder/notizen", "#mehr",
   "#einstellungen", "#mitfahren", "#regeln", "#rechner", "#spiel/s0", "#spiel/s10",
   "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#portal/ligen", "#mitglieder/admin", "#start"];
-const BEREICHE = ["freischaltung", "funktionen", "nutzung", "korrekturen", "einsaetze", "saison", "hallen", "zeiten", "push", "laeufe", "datenbank", "abzeichen"];
+const BEREICHE = ["freischaltung", "funktionen", "nutzung", "korrekturen", "einsaetze", "saison", "hallen", "verband", "zeiten", "push", "laeufe", "datenbank", "abzeichen"];
 // Was der Layout-Waechter zusaetzlich ansieht
 const AUCH = ["#mitglieder/notizen/s0", "#karte/pucks", "#mitglieder/tausch", "#mitglieder/frei", "#mitglieder/profil", "#halle/sporthalle-nord", "#kollege-zwei",
   "#mitteilungen", "#status", "#versionen", "#suche", "#liga", "#strafen", "#rekorde", "#spiele", "#liga/Senioren%20RLW", "#bericht/b4", "#bericht/b3", "#bericht/gibt-es-nicht"].concat(BEREICHE.map((b) => "#mitglieder/admin/" + b));
@@ -169,7 +169,9 @@ async function oeffnen(rolle, opt) {
     const bild = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     const belege = ["u1/s0/1_Parken_4-50_EUR.png", "u1/s0/2_Maut.pdf"];
     localStorage.setItem("mock_datei_belege/" + belege[0], bild); localStorage.setItem("mock_datei_dokumente/u1/s0/3_Bericht.png", bild);
-    localStorage.setItem("mock_einsaetze", JSON.stringify([{ id: "e1", user_id: "u1", kennung: "s0", beginn: heute(-24), liga: "Landesliga Herren", paarung: "TuS Probe - SV Muster", halle: "Sporthalle Nord", rolle: "SR", km: 40, km_satz: 0.3, auslagen: 4.5, belege }]));
+    localStorage.setItem("mock_einsaetze", JSON.stringify([{ id: "e1", user_id: "u1", kennung: "s0", beginn: heute(-24), liga: "Landesliga Herren", paarung: "TuS Probe - SV Muster", halle: "Sporthalle Nord", rolle: "SR", km: 40, km_satz: 0.3, auslagen: 4.5, belege },
+      // Kilometer noch zur frueheren Halle (km_halle)
+      { id: "e2", user_id: "u1", kennung: "s4", beginn: heute(-300), liga: "DNL Division 1", paarung: "TSG Nord - SV Sued", halle: "Eisstadion West", rolle: "SR", km: 99.9, km_satz: 0.3, verguetung: 60 }]));
     localStorage.setItem("mock_spiel_dokumente", JSON.stringify([{ id: "d1", user_id: "u1", name: "Person, Probe", kennung: "s0", beginn: heute(-24), paarung: "TuS Probe - SV Muster", slugs: ["probe-person"], art: "Spielbericht", titel: "Bericht.png", pfad: "u1/s0/3_Bericht.png", groesse: 70, angelegt: heute(-20) }]));
     localStorage.setItem("mock_spiel_korrekturen", JSON.stringify([{ kennung: "s2", abgesagt: true }]));
   }, { ...rolle, berichte: berichte() });
@@ -205,7 +207,7 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 // ------------------------------------------------------------ 1b. Freigeben
 // Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
 // Mitglied mit genau diesem Stand die Seite, um die es geht.
-const BETA_SEITE = { halle_melden: "#spiel/s11", halle_herkunft: "#spiel/s11", mappe_scans: "#mitglieder/notizen/s0", seiten_ordnen: "#mitglieder/notizen/s0", mappe_leiste: "#mitglieder/notizen/s0", hinweis_stimmt: "#halle/sporthalle-nord", hinweis_symbole: "#halle/sporthalle-nord", hallen_eigene: "#halle/sporthalle-nord", kurz_lage: "#regeln", seite_nachreichen: "#mitglieder/notizen", beleg_bilder: "#mitglieder/abrechnung", beleg_stapel: "#mitglieder/abrechnung", zeitleiste_gross: "#bericht/b4", absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", plan_standard: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
+const BETA_SEITE = { km_halle: "#mitglieder/abrechnung", halle_melden: "#spiel/s11", halle_herkunft: "#spiel/s11", mappe_scans: "#mitglieder/notizen/s0", seiten_ordnen: "#mitglieder/notizen/s0", mappe_leiste: "#mitglieder/notizen/s0", hinweis_stimmt: "#halle/sporthalle-nord", hinweis_symbole: "#halle/sporthalle-nord", hallen_eigene: "#halle/sporthalle-nord", kurz_lage: "#regeln", seite_nachreichen: "#mitglieder/notizen", beleg_bilder: "#mitglieder/abrechnung", beleg_stapel: "#mitglieder/abrechnung", zeitleiste_gross: "#bericht/b4", absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", plan_standard: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", kurzregeln: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
   paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",

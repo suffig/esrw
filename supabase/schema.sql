@@ -5299,6 +5299,18 @@ select public.schema_stand_setzen(106);
 -- Namen, merkt "Stimmt so" sich das hier: name = Heimverein|Halle laut
 -- Verband. Lesen und schreiben wie bisher nur Admins (Regel aus v94).
 alter table public.namen_geprueft drop constraint if exists namen_geprueft_art_check;
-alter table public.namen_geprueft add constraint namen_geprueft_art_check check (art in ('liga', 'verein', 'halle'));
+alter table public.namen_geprueft add constraint namen_geprueft_art_check check (art in ('liga', 'verein', 'halle', 'zeit'));  -- 'zeit' seit v108, siehe dort
 
 select public.schema_stand_setzen(107);
+
+
+-- ======================================================================
+-- v108: Abgleich der Zeiten mit dem Verband
+-- ======================================================================
+-- Wie v107, nur fuer Uhrzeiten und Absagen: "Stimmt so" merkt sich
+-- name = Spiel-ID|Zeit laut Verband. Nennt der Verband danach wieder etwas
+-- anderes, meldet es sich neu.
+alter table public.namen_geprueft drop constraint if exists namen_geprueft_art_check;
+alter table public.namen_geprueft add constraint namen_geprueft_art_check check (art in ('liga', 'verein', 'halle', 'zeit'));
+
+select public.schema_stand_setzen(108);
