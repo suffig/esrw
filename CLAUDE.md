@@ -352,6 +352,22 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Dateinamen (`Parken_4-50_EUR.jpg`), gelesen wird es mit `belegName()` – nie
   den Pfad selbst zerlegen. „Tanken“ zählt nicht zu den Auslagen, Sprit steckt
   in den Kilometern. Beim Löschen bleibt der Betrag stehen und die App sagt es.
+* **Bild oder nicht** (seit 2.01): immer `dateiIstBild(x)`, nie nur der Titel –
+  ein Beleg heißt „Parken 4,50 €“, die Endung steht nur im Pfad. Hochgeladen
+  wird mit `sichererName()`, der die Endung beim Kürzen behält.
+* **Seite nachreichen** (2.01, Beta `seite_nachreichen`): `seiteNachreichen()`
+  liest die Seiten mit `scanSeiten()` (`rechnung.js`) aus dem PDF. Das kann nur
+  Dateien, die `blatt()` selbst geschrieben hat, sonst `null` – wer `blatt()`
+  ändert, ändert `scanSeiten()` mit (Abrechnungstest). Die alte Datei geht erst
+  weg, wenn die neue eingetragen ist. Dieselbe Funktion liefert die Vorschau
+  eines Scans (Beta `beleg_bilder`).
+* **Hallenhinweise** (2.01, Beta `hallen_eigene`, v105): eine Zeile für
+  Spielseite, Hallenseite und Spielmappe, `hinweisZeile()`. Ändern und Löschen
+  immer mit `.select()`: verbietet es eine Zugriffsregel, meldet Supabase keinen
+  Fehler, sondern null Zeilen.
+* **Kurzregeln nach Lage** (2.01, Beta `kurz_lage`): `KURZ_LAGEN` in `app.js`
+  nennt nur Themen und Regelnummern, nie was gilt. Ein Alltagswort für die Suche
+  gehört in die zweite Spalte, bei einem neuen Regelbuch die Nummern prüfen.
 * **Eigene Felder in der Nachfrage** (2.00): `nachfrage({ inhalt, vorJa })`.
 * **Zeitleiste im Querformat** (2.00, Beta `zeitleiste_gross`): das Manifest hält
   die App im Hochformat, deshalb dreht `zeitleisteGross()` sein Blatt per CSS.

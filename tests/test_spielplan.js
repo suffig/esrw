@@ -2297,6 +2297,20 @@ gleich(JSON.stringify(P.planStandardUm([{ n: "A", f: {}, d: true }, { n: "B", f:
 gleich(JSON.stringify(P.planStandardUm([{ n: "A", f: {}, d: true }], "A")), '[{"n":"A","f":{}}]', "Ansicht: zweiter Tipp nimmt den Standard weg");
 pruefe(!P.planStandGleich({ m: true }, {}), "Ansicht: anderer Filter ist eine andere");
 
+// 2.01: Kurzregeln nach Lage
+(function () {
+  var L = P.KURZ_LAGEN, titel = L.map(function (l) { return l[0]; });
+  function gibt(n) { return (n >= 1 && n <= 87) || (n >= 100 && n <= 102) || (n >= 200 && n <= 202); }
+  gleich(titel.filter(function (t, i) { return titel.indexOf(t) !== i; }).join(), "", "Lagen: kein Titel doppelt");
+  gleich(L.filter(function (l) { return l[2].some(function (r) { return !gibt(r[0]) || !r[1]; }); }).length, 0, "Lagen: nur Regeln, die es gibt, jede mit Stichwort");
+  gleich(L.filter(function (l) { var n = l[2].map(function (r) { return r[0]; }); return n.some(function (x, i) { return n.indexOf(x) !== i; }); }).length, 0, "Lagen: keine Regel zweimal in einer Lage");
+  function treffer(f) { return L.filter(function (l) { return P.lagePasst(l, f); }).map(function (l) { return l[0]; }); }
+  pruefe(treffer("Tor zählt nicht").indexOf("Zählt das Tor?") >= 0, "Lagen: „Tor zählt nicht“");
+  pruefe(treffer("prügelei")[0] === "Kampf oder Rangelei", "Lagen: Alltagswort");
+  pruefe(treffer("Stock verloren")[0] === "Stock verloren oder kaputt", "Lagen: „Stock verloren“");
+  gleich(treffer("quatschwort").length, 0, "Lagen: sonst nichts");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

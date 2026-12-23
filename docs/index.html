@@ -6876,6 +6876,31 @@
   :root.ohne-berichtfarben .zl-schild { box-shadow:inset 3px 0 0 var(--linie); }
   .zl-gross .zl-drittel { flex:none; margin:4px 7px 0; }
   .zl-gross .zl-info { flex:none; margin:6px 0 0; min-height:36px; }
+
+  /* ----- Version 2.01: Hallenhinweise pflegen, Seite nachreichen, Belege als Bilder, Kurzregeln nach Lage ----- */
+  .hinweis-text { white-space:pre-line; overflow-wrap:anywhere; }
+  .hinweis-tun { display:flex; flex-wrap:wrap; align-items:center; gap:0 16px; }
+  .hinweis-tun > button { min-height:44px; }
+  .hinweis-tun > .textknopf { padding-left:0; padding-right:0; }
+  .kandidat > .mg-form { margin:0; }
+  .mappe-teil .kandidat:first-child, .mappe-hallen .meta + .kandidat { border-top:0; padding-top:0; }
+  .mappe-teil .mg-form textarea { min-height:0; }
+  /* Die Notiz in der Mappe war als einziges Feld ungestaltet (bis 2.00) */
+  .mappe-teil > textarea { padding:12px; border:1px solid var(--linie); border-radius:var(--radius-m); background-color:var(--bg); color:var(--text); font-size:var(--s-l); }
+  .mappe-teil > textarea:focus { outline:2px solid var(--akzent); outline-offset:-1px; }
+  .mappe-hallen { margin-bottom:12px; }
+  .mappe-dazu { position:absolute; top:2px; left:2px; z-index:1; height:44px; padding:0 4px; border:0; background:transparent; color:#fff; font:inherit; font-size:var(--s-xs); font-weight:700; cursor:pointer;
+    display:flex; align-items:center; }
+  .mappe-dazu > span { padding:4px 8px; border-radius:var(--radius-pille); background-color:rgba(0,0,0,.55); white-space:nowrap; }
+  :root[data-design="neu"] .dok-weg.dok-dazu { width:auto; padding:0 10px; font-size:var(--s-xs); font-weight:700; color:var(--text); white-space:nowrap; }
+  .nachreich-tipp { margin:10px 0 0; }
+  .mg-belege > .beleg-raster { flex:1 1 100%; }
+  .datei-kachel.mit-vorschau > .datei-symbol { display:none; }
+  .kurz-wahl { margin:0 0 12px; }
+  .kurz-lage > .falt-inhalt { padding:0 0 6px 14px; }
+  .kurz-lage .kurz-regel > .falt-kopf > b { font-weight:600; }
+  .mappe-knoepfe > .mappe-scan { margin:0; }
+  .kurz-lage .kurz-regel { border-top:1px solid var(--linie); }
 </style>
 </head>
 <body>
@@ -7432,6 +7457,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.00"></script>
+<script src="app.js?v=2.01"></script>
 </body>
 </html>

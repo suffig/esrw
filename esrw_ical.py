@@ -2478,8 +2478,11 @@ def betreiber_daten(cfg, venues):
                         "treffpunkt": z.get("treffpunkt")},
         })
     hinweise = {}
-    for z in tabelle_laden(cfg, "hallen_notizen?select=halle,text&offiziell=eq.true&order=angelegt"):
-        if z.get("halle") and z.get("text"):
+    # "gilt bis" (v90): der Tag selbst zaehlt noch mit. Ohne diese Pruefung
+    # stand ein abgelaufener Hinweis weiter in den Kalendern.
+    heute = datetime.now(BERLIN).strftime("%Y-%m-%d")
+    for z in tabelle_laden(cfg, "hallen_notizen?select=halle,text,gilt_bis&offiziell=eq.true&order=angelegt"):
+        if z.get("halle") and z.get("text") and not (z.get("gilt_bis") and str(z["gilt_bis"])[:10] < heute):
             hinweise.setdefault(z["halle"], []).append(z["text"])
     if n_hallen or n_vereine or manuell or hinweise:
         print("Vom Betreiber: %d Hallen, %d Vereine, %d Spiele, %d Hallen-Hinweise."

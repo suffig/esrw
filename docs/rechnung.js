@@ -196,6 +196,38 @@
     }
     return null;
   }
+  // Version 2.01: die Seiten aus einem Blatt, das nur aus Scans besteht -
+  // damit eine weitere dahinter passt. Liest nur, was blatt() selbst
+  // geschrieben hat, Objekt fuer Objekt; bei allem anderen null. Ein fremdes
+  // PDF zerlegen hiesse raten, und dann fehlte womoeglich eine Seite.
+  function scanSeiten(b) {
+    var i = 9, nr = 0, bilder = [], anzahl = null, kopf, ende, d, m;
+    function text(von, bis) { return String.fromCharCode.apply(null, b.subarray(von, bis)); }
+    function da(s) { if (text(i, i + s.length) !== s) return false; i += s.length; return true; }
+    if (text(0, 9) !== "%PDF-1.4\n") return null;
+    while (text(i, i + 5) !== "xref\n") {
+      kopf = ++nr + " 0 obj\n";
+      if (!da(kopf)) return null;
+      ende = b.indexOf(10, i);
+      if (ende < 0) return null;
+      d = text(i, ende); i = ende + 1;
+      m = /\/Length (\d+) >>$/.exec(d);
+      if (m) {
+        if (!da("stream\n")) return null;
+        ende = i + parseInt(m[1], 10);
+        if (ende > b.length) return null;
+        if (d.indexOf("/DCTDecode") > 0) bilder.push(b.slice(i, ende));
+        else if (!/^q [\d.]+ 0 0 [\d.]+ 0 0 cm \/Im1 Do Q$/.test(text(i, Math.min(ende, i + 200)))) return null;
+        i = ende;
+        if (!da("\nendstream\nendobj\n")) return null;
+      } else {
+        m = /^<< \/Type \/Pages .*\/Count (\d+) >>$/.exec(d);
+        if (m) anzahl = parseInt(m[1], 10);
+        if (!da("endobj\n")) return null;
+      }
+    }
+    return anzahl && anzahl === bilder.length ? bilder : null;
+  }
   function binaer(b) {
     var s = "";
     for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
@@ -306,6 +338,7 @@
   window.Rechnung = {
     blatt: blatt,
     jpegMasse: jpegMasse,
+    scanSeiten: scanSeiten,
     bauen: bauen,
     felder: function () { return laden().then(function (v) { return v.plan.felder; }); }
   };

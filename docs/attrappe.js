@@ -76,8 +76,9 @@ window.EsrwAttrappe = (function () {
           return { data: geaendert, error: null };
         }
         if (aktion === "delete") {
+          var geloescht = zeilen.filter(passt);
           schreib(name, zeilen.filter(function (z) { return !passt(z); }));
-          return { data: null, error: null };
+          return { data: geloescht, error: null };
         }
         return { data: null, error: { message: "unbekannte Aktion" } };
       }

@@ -1404,6 +1404,16 @@ console.log("\nBelege mit Art und Betrag");
   gleich(P.belegName("u/spiel/1733412345_Beleg_1250-00_EUR.pdf"), "Beleg 1250,00 €", "PDF ohne Art");
   gleich(P.belegName("u/spiel/1733412345_Maut.jpg"), "Maut", "Art allein");
   gleich(P.belegName("u/spiel/1733412345_IMG_2041.jpg"), "IMG_2041.jpg", "alte Namen bleiben");
+  pruefe(P.dateiIstBild({ titel: "Parken 4,50 €", pfad: "u/spiel/1733412345_Parken_4-50_EUR.jpg" }), "Beleg mit Betrag ist ein Bild (2.00: fehlte in der Mappe)");
+  pruefe(!P.dateiIstBild({ titel: "Parken 4,50 €", pfad: "u/spiel/1733412345_Parken_4-50_EUR.pdf" }), "als PDF nicht");
+  var lang = P.sichererName(new Array(100).join("x") + ".jpeg");
+  gleich(lang.length + "|" + lang.slice(-5), "80|.jpeg", "langer Dateiname behaelt die Endung");
+  gleich(P.sichererName("Spielbericht 24.10.pdf"), "Spielbericht_24.10.pdf", "Leerzeichen im Dateinamen");
+  var hw = { text: "Parken hinten", gilt_bis: "2026-12-31" };
+  gleich(JSON.stringify(P.hinweisAenderung(hw, " Parken vorne ", undefined)), '{"text":"Parken vorne"}', "Hinweis: ohne Datumsfeld bleibt das Datum");
+  gleich(JSON.stringify(P.hinweisAenderung(hw, "Parken hinten", "")), '{"gilt_bis":null}', "Hinweis: leeres Datum heisst ohne Ende");
+  gleich(JSON.stringify(P.hinweisAenderung(hw, "Parken hinten", "2026-12-31")), "{}", "Hinweis: nichts geaendert");
+  gleich(P.hinweisAenderung(hw, "  ", ""), null, "Hinweis: leer geht nicht");
   gleich(P.belegName("u/spiel/1733412345_Quittung.jpg"), "Quittung.jpg", "ein Wort, das keine Art ist, bleibt");
 })();
 
@@ -1595,6 +1605,17 @@ console.log("\nScan als PDF: ganze Seiten");
   gleich((text.match(/\/Type \/Page /g) || []).length, 2, "zwei Scans, zwei Seiten - keine leere Textseite davor");
   pruefe(text.indexOf("/MediaBox [0 0 595.28 297.64]") >= 0, "Seite so hoch wie das Bild (A4-breit)");
   pruefe(text.indexOf("Seite 1 von") < 0, "keine Fusszeile auf Scanseiten");
+  // 2.01: Seite nachreichen liest die Seiten wieder heraus
+  var R = window.Rechnung, zweites = new Uint8Array([].slice.call(jpeg).concat([].slice.call(Buffer.from("\nendstream\nendobj\nxref\n"))));
+  function pdf(zeilen, bilder) { teile = null; global.Blob = function (t) { teile = t; }; try { R.blatt(zeilen, null, bilder); } finally { global.Blob = echt; } return teile[0]; }
+  var raus = R.scanSeiten(pdf([], [{ jpeg: jpeg, ganz: true }, { jpeg: zweites, ganz: true }]));
+  gleich(raus && raus.length, 2, "Nachreichen: beide Seiten gefunden");
+  pruefe(raus && Buffer.compare(Buffer.from(raus[0]), Buffer.from(jpeg)) === 0 && Buffer.compare(Buffer.from(raus[1]), Buffer.from(zweites)) === 0,
+    "Nachreichen: Byte fuer Byte gleich, auch wenn im Bild PDF-Woerter stehen");
+  gleich(R.scanSeiten(pdf([{ links: "Text" }], [{ jpeg: jpeg, ganz: true }])), null, "Nachreichen: ein Blatt mit Text ist kein Scan");
+  gleich(R.scanSeiten(pdf([], [{ jpeg: jpeg, titel: "Foto" }])), null, "Nachreichen: ein Bild mit Titel auch nicht");
+  gleich(R.scanSeiten(Buffer.from("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n")), null, "Nachreichen: fremdes PDF");
+  gleich(R.scanSeiten(pdf([], [{ jpeg: jpeg, ganz: true }]).slice(0, 300)), null, "Nachreichen: abgeschnittene Datei");
 })();
 
 (function () {

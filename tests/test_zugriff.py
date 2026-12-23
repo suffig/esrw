@@ -27,6 +27,8 @@ KONTEN = {  # Name -> (Kennung, admin, freigeschaltet, Rechte)
     "Leitung": ("00000000-0000-0000-0000-000000000006", False, True, ["archiv"]),
     "Archivar": ("00000000-0000-0000-0000-000000000007", False, True, ["archiv"]),
     "Selbsternannt": ("00000000-0000-0000-0000-000000000008", False, True, []),
+    # v105: Obmann mit dem Recht "stammdaten"
+    "Pflege": ("00000000-0000-0000-0000-000000000010", False, True, ["stammdaten"]),
     "Wartleitung": ("00000000-0000-0000-0000-000000000009", False, False, ["archiv"]),
 }
 TABELLEN = ("portal_spiele", "portal_lauf", "portal_tage", "portal_meldungen", "portal_aenderungen",
@@ -217,6 +219,21 @@ def main():
         r, f = als("Betreiber", "update public.hallen_notizen set offiziell = true, slug = 'betreiber' where text = 'v99' returning slug, name, offiziell")
         pruefe(r == [("kollege", "Kollege", True)], "Pflege laesst den Absender stehen", (r, f))
         db.execute("delete from public.hallen_notizen where text = 'v99'")
+        # v105: Hallenhinweise pflegen
+        neu = "insert into public.hallen_notizen (user_id, slug, name, halle, text) values (%s, 'kollege', 'Kollege', 'H', 'v105')"
+        db.execute(neu, (kollege_id,))
+        for wer, n in (("Mitglied", 0), ("Leitung", 0), ("Wartend", 0), ("Pflege", 1)):
+            r, f = als(wer, "update public.hallen_notizen set offiziell = true where text = 'v105'")
+            pruefe(r == n, "%s markiert %sals offiziell" % (wer, "" if n else "nicht "), (r, f))
+            r, f = als(wer, "delete from public.hallen_notizen where text = 'v105'")
+            pruefe(r == n, "%s loescht einen fremden Hinweis%s" % (wer, "" if n else " nicht"), (r, f))
+        r, f = als("Kollege", "update public.hallen_notizen set text = 'v105 neu', gilt_bis = current_date where text = 'v105' returning text, offiziell")
+        pruefe(r == [("v105 neu", False)], "den eigenen Hinweis bearbeiten", (r, f))
+        r, f = als("Kollege", "delete from public.hallen_notizen where text = 'v105'")
+        pruefe(r == 1, "den eigenen Hinweis loeschen", (r, f))
+        r, f = als("Kollege", "insert into public.papierkorb (user_id, art, titel, zeile) values (%s, 'hinweis', 'Hinweis, H', '{}')", (kollege_id,))
+        pruefe(r == 1, "ein Hinweis passt in den Papierkorb", (r, f))
+        db.execute("delete from public.hallen_notizen where text = 'v105'")
         # Sich selbst mehr geben: der Ausloeser auf profile setzt es zurueck
         for wer in ("Mitglied", "Leitung", "Wartend"):
             r, f = als(wer, "update public.profile set admin = true, freigeschaltet = true, obmann = true, slug = 'anders', rechte = array['archiv', 'spiele'] "

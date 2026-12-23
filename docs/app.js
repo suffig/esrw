@@ -15,6 +15,13 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.01", datum: "23.12.2026", leise: true, punkte: [
+      ["Hallenhinweise: eigene bearbeiten und löschen, auf der Hallenseite und in der Spielmappe", "hallen_eigene"],
+      ["Kurzregeln auch nach Lage, etwa „Tor zählt nicht“ oder „Stock verloren“", "kurz_lage"],
+      ["Seite nachreichen: eine vergessene Seite an einen gespeicherten Scan hängen", "seite_nachreichen"],
+      ["Belege in der Abrechnung als kleine Bilder", "beleg_bilder"],
+      "Behoben: Belege mit Betrag fehlten in der Spielmappe als Bild und im PDF"
+    ] },
     { version: "2.00", datum: "23.12.2026", punkte: [
       "Scannen neu gebaut: findet das Blatt auch auf hellem Tisch und im Schatten, löst von selbst aus, und die Kamera bleibt für die nächste Seite offen",
       "Gescannte Seiten groß ansehen, mit Lupe zuschneiden, umsortieren oder neu aufnehmen. Mehrere Fotos auf einmal wählen geht auch",
@@ -376,6 +383,11 @@
     ["kurzregeln", "Kurzregeln", "Unter Regeln: alle Regeln des IIHF-Regelbuchs in eigenen Worten, nach Abschnitten, mit Suche und Link zur Stelle im Regelbuch. Stellen, die im Regelbuch nicht eindeutig sind, sehen nur Admins und Obmänner", false, "beta"],
     // Version 2.00
     ["beleg_stapel", "Belege mit Betrag", "Nach dem Scannen fragt die App Art und Betrag, der Betrag geht zu den Auslagen des Spiels. Mehrere Quittungen lassen sich in einem Rutsch scannen und auf Spiele verteilen", false, "beta"],
+    // Version 2.01
+    ["hallen_eigene", "Eigene Hallenhinweise pflegen", "Eigene Hinweise bearbeiten und löschen, auf der Hallenseite und in der Spielmappe. Dort stehen die Hinweise zur Halle auch am Spiel und im PDF", false, "beta"],
+    ["kurz_lage", "Kurzregeln nach Lage", "Die Kurzregeln nach dem, was gerade passiert, statt nach Nummer: „Tor zählt nicht“, „Kampf“, „Stock verloren“. Braucht „Kurzregeln“", false, "beta"],
+    ["seite_nachreichen", "Seite nachreichen", "Eine weitere Seite an einen gespeicherten Scan oder ein Foto hängen, an Dokumenten und Belegen", false, "beta"],
+    ["beleg_bilder", "Belege als Bilder", "In der Abrechnung stehen Belege als kleine Bilder statt nur mit Namen. Auch Scans zeigen dort und in der Spielmappe ihre erste Seite", false, "beta"],
     ["zeitleiste_gross", "Zeitleiste im Querformat", "Die Zeitleiste eines Spielberichts über den ganzen Bildschirm, mit Torschützen und Spielstand an jedem Tor. Braucht „Zeitleiste im Spielbericht“", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
@@ -386,10 +398,10 @@
       ["spielbericht", "zeitleiste", "zeitleiste_gross", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
-    ["Abrechnung", "Belege mit Betrag, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel"]],
-    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
+    ["Abrechnung", "Belege mit Betrag, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen"]],
+    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
-    ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "strafcodes", "papierkorb", "meinedaten"]],
+    ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
   // Version 1.90: die freigegebenen Funktionen unter Admin -> Funktionen nach
@@ -429,7 +441,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
@@ -883,7 +895,7 @@
   // Manuelle Spiele, zusaetzliche Hallen und offizielle Hallen-Hinweise aus
   // Supabase. Der Workflow baut sie in daten.json ein; bis dahin ergaenzt die
   // App sie selbst (Spiele mit id "m:<uuid>" werden nicht doppelt angelegt).
-  var betreiber = { spiele: [], hallen: [], hinweise: {}, vereine: [] };
+  var betreiber = { spiele: [], hallen: [], hinweise: null, vereine: [] };
   // Fassung 333: Vereins- und Ortszuordnungen aus der Pflege
   // (vereine_extra) wendet jetzt auch die App an, nicht erst der naechste
   // Lauf. Bis dahin stand ein eben zugeordneter Verein weiter unter "Nicht
@@ -951,7 +963,9 @@
     if (!daten) return;
     daten.adressen = daten.adressen || {}; daten.hallen = daten.hallen || {}; daten.hallen_hinweise = daten.hallen_hinweise || {};
     betreiber.hallen.forEach(function (h) { if (!h.name) return; if (daten.adressen[h.name] === undefined) daten.adressen[h.name] = h.adresse || ""; if (h.lat != null && h.lon != null && !daten.hallen[h.name]) daten.hallen[h.name] = [h.lat, h.lon]; });
-    Object.keys(betreiber.hinweise).forEach(function (halle) { daten.hallen_hinweise[halle] = betreiber.hinweise[halle]; });
+    // Ersetzen, nicht ergaenzen: bis 2.00 blieb ein geloeschter oder
+    // abgelaufener Hinweis stehen, wenn er der letzte seiner Halle war
+    if (betreiber.hinweise) daten.hallen_hinweise = betreiber.hinweise;
     zuordnungenAnwenden();
     var vorhanden = {}; (daten.spiele || []).forEach(function (s) { if (s.id) vorhanden[s.id] = true; });
     var neu = false;
@@ -986,6 +1000,7 @@
     return String(n.gilt_bis).slice(0, 10) < h;
   }
   function betreiberLaden(neuZeichnen) {
+    var vorher = daten && JSON.stringify(daten.hallen_hinweise || {});
     return Promise.all([
       alleZeilen("spiele_manuell?select=id,beginn,treffpunkt,liga,paarung,halle,hinweis,besetzung,von,angelegt&order=id").catch(function () { return null; }),
       supabaseRest("hallen_extra?select=name,adresse,lat,lon"),
@@ -1000,7 +1015,9 @@
       if (r[2]) { var hw = {}; r[2].filter(function (z) { return z.offiziell !== false && z.halle && z.text && !hinweisAbgelaufen(z, new Date()); }).forEach(function (z) { (hw[z.halle] = hw[z.halle] || []).push(z.text); }); betreiber.hinweise = hw; }
       var neu = betreiberAnwenden();
       korrekturenAnwenden();
-      if (neu && neuZeichnen) ruhigNeu(ausHash);
+      // Auf der Hallenseite steht der offizielle Hinweis ueber der Liste
+      var hinweisNeu = /^#halle\//.test(location.hash) && daten && vorher !== JSON.stringify(daten.hallen_hinweise || {});
+      if ((neu || hinweisNeu) && neuZeichnen) ruhigNeu(ausHash);
     }).catch(function () {});
   }
   document.addEventListener("mg-betreiber", function () { betreiberLaden(true); });
@@ -8419,7 +8436,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -12998,7 +13015,7 @@
   function kurzOeffnen(nr) {
     var r = (kurzDaten || []).filter(function (x) { return x.nr === nr; })[0];
     if (!r) return;
-    regelnTeil = "kurz"; regelnAuf = {}; regelnAuf["kurz|" + nr + " · " + r.titel] = true;
+    regelnTeil = "kurz"; kurzSicht = "nummer"; regelnAuf = {}; regelnAuf["kurz|" + nr + " · " + r.titel] = true;
     el("regeln-filter").value = "";
     zeigeRegeln();
     setTimeout(function () {
@@ -13051,6 +13068,70 @@
     d.id = "kr-" + r.nr; d.classList.add("kurz-regel");
     return d;
   }
+  // ---- Kurzregeln nach Lage (2.01, Beta "kurz_lage"): was passiert ist,
+  // dazu die Regeln, die man dann braucht. [Titel, Alltagswoerter fuer die
+  // Suche, [[Regel, Stichwort], …]]. Hier stehen nur Themen, nie was gilt:
+  // das steht in der Datenbank. Mit einem neuen Regelbuch die Nummern pruefen.
+  var KURZ_LAGEN = [
+    ["Zählt das Tor?", "tor zählt nicht aberkannt kein tor treffer", [[78, "Wann es zählt und wann nicht"], [69, "Angreifer im Torraum"], [49, "Mit dem Schlittschuh"], [80, "Hoher Stock am Puck"], [67, "Mit der Hand"], [83, "Abseits davor"],
+      [74, "Zu viele Spieler auf dem Eis"], [70, "Jemand war unerlaubt auf dem Eis"], [5, "Nicht eingetragener Spieler"], [15, "Tor während der Anzeige"], [37, "Videoüberprüfung"]]],
+    ["Penaltyschuss oder Tor ohne Schuss", "penalty alleingang leeres tor strafschuss", [[24, "Wann und wie er läuft"], [25, "Tor ohne Schuss"], [53, "Etwas geworfen"], [67, "Puck im Torraum bedeckt"], [63, "Spiel verzögert, Tor verschoben"], [56, "Alleingang gestört"], [70, "Jemand kam unerlaubt aufs Eis"], [74, "Absichtlich zu viele Spieler"]]],
+    ["Kampf oder Rangelei", "schlägerei prügelei boxen fight gedränge handschuhe", [[46, "Faustkampf"], [51, "Kleiner Schlagabtausch"], [47, "Kopfstoß"], [75, "Trikot oder Helm ausgezogen"], [70, "Von der Bank gekommen"], [27, "Torhüter verlässt den Torraum"], [33, "Wer hat die Bank verlassen"], [19, "Strafen auf beiden Seiten"]]],
+    ["Harter Check", "foul bodycheck kopf bande rücken knie ellbogen", [[48, "Kopf oder Nacken"], [43, "Von hinten"], [41, "An der Bande"], [42, "Sprung, Anlauf, Wucht"], [45, "Ellbogen"], [44, "Gegen das Knie"], [50, "Mit dem Knie"], [52, "Beine weggezogen"], [59, "Mit dem Stock"], [101, "Bei den Frauen"], [20, "Große Strafe"], [21, "Gefährliche Aktionen"]]],
+    ["Foul mit dem Stock", "schläger stockfoul haken schlag stich", [[55, "Haken"], [61, "Stockschlag"], [60, "Hoher Stock am Gegner"], [57, "Beinstellen"], [59, "Check mit dem Stock"], [58, "Stockende"], [62, "Stockstich"]]],
+    ["Stock verloren oder kaputt", "schläger zerbrochen gebrochen ohne stock", [[10, "Weiterspielen, neuer Stock"], [53, "Stock geworfen oder weggeschoben"], [56, "Gegner nicht an den Stock gelassen"], [12, "Stock messen lassen"]]],
+    ["Helm oder Ausrüstung", "helm verloren maske handschuh visier trikot schutz", [[9, "Helm, Maske, Gesicht"], [65, "Wer verantwortlich ist"], [12, "Nicht erlaubte Ausrüstung"], [14, "Ausrüstung richten"], [11, "Torhüter"], [202, "Nachwuchs"], [102, "Frauen"], [51, "Helm abgenommen"]]],
+    ["Rund um den Torhüter", "goalie keeper torwart torraum", [[69, "Torhüter behindert"], [27, "Strafen gegen ihn"], [42, "Körperkontakt mit ihm"], [63, "Puck festhalten, hinter dem Tor spielen"], [8, "Verletzt"], [71, "Zu früh gewechselt"], [11, "Seine Ausrüstung"]]],
+    ["Puck mit der Hand oder hohem Stock", "handpass hand hoher stock", [[79, "Handpass"], [67, "Puck halten oder bedecken"], [80, "Puck mit hohem Stock"], [76, "Wo das Bully ist"]]],
+    ["Wo ist das Bully?", "bullypunkt anspielpunkt einwurf", [[76, "Bullypunkt und Ablauf"], [81, "Nach Icing"], [83, "Nach Abseits"], [85, "Puck aus dem Feld"], [79, "Nach Handpass"], [80, "Nach hohem Stock"], [15, "Nach einer Strafe"], [72, "Puck wird nicht gespielt"]]],
+    ["Mehrere Strafen auf einmal", "unterzahl zwei strafen koinzident gleichzeitig dritter spieler", [[19, "Auf beiden Seiten"], [26, "Dritte Strafe im selben Team"], [15, "Noch angezeigt, und es fällt ein Tor"], [16, "Wer nach einem Tor zurückkommt"], [18, "2 + 2 Minuten"], [20, "Große Strafe, Ersatz"], [22, "10 Minuten"]]],
+    ["Protest und Beleidigung", "meckern beschimpfung trainer respekt spucken anfassen", [[39, "Gegen Offizielle"], [40, "Offizielle angefasst oder angegriffen"], [75, "Gegen andere, Gesten"], [6, "Was der Kapitän darf"], [17, "Kleine Bankstrafe"], [22, "10 Minuten"], [23, "Spieldauer"]]],
+    ["Zu viele Spieler, Fehler beim Wechsel", "wechselfehler zu viele spieler bank strafbank zu früh", [[74, "Zu viele Spieler"], [82, "Ablauf des Wechsels"], [68, "Zu früh aufs Eis"], [70, "Bank oder Strafbank verlassen"], [71, "Torhüter zu früh gewechselt"], [56, "Von der Bank eingegriffen"]]],
+    ["Spiel verzögert", "zeitspiel über das glas tor verschoben", [[63, "Glas, Tor verschoben, Puck festgehalten"], [72, "Niemand spielt den Puck"], [73, "Team will nicht weiterspielen"], [85, "Puck auf dem Netz oder aus dem Feld"], [64, "Schwalbe"], [87, "Time-out"]]],
+    ["Jemand ist verletzt", "verletzung blut sanitäter arzt", [[8, "Was zu tun ist"], [76, "Wo es weitergeht"], [20, "Wer die Strafe absitzt"], [60, "Verletzt durch hohen Stock"], [64, "Vorgetäuscht"]]],
+    ["Gegenstand auf dem Eis, Zuschauer", "geworfen becher fans zuschauer", [[53, "Etwas geworfen"], [56, "Zuschauer greifen ein"], [24, "Störung beim Penaltyschuss"], [23, "Spieler gegen Zuschauer"], [31, "Vorfall melden"]]],
+    ["Team kommt nicht oder geht", "nicht angetreten abbruch spielabbruch zu wenig spieler", [[66, "Spielverzicht und Abbruch"], [73, "Weigerung zu spielen"], [86, "Zu spät zum Drittel"], [5, "Wie viele Spieler nötig sind"]]],
+    ["Time-out, Pause, Verlängerung", "auszeit penaltyschießen uhr drittel", [[87, "Time-out"], [77, "Spielzeit und Pausen"], [84, "Verlängerung und Penaltyschießen"], [86, "Beginn der Drittel"], [4, "Uhr und Signal"]]],
+    ["Was muss ich melden?", "bericht zusatzmeldung meldung spieldauer", [[31, "Was der Hauptschiedsrichter meldet"], [20, "Große Strafe"], [23, "Spieldauer"], [39, "Beschimpfung"], [40, "Tätlichkeit"], [46, "Faustkampf"], [66, "Abbruch"], [5, "Nicht eingetragener Spieler"], [28, "Nach dem Spiel"]]]
+  ];
+  var kurzSicht = "nummer";
+  // Rechnet ohne DOM, im Spielplantest
+  function lagePasst(l, frage) {
+    var text = ohneZeichen([l[0], l[1]].concat(l[2].map(function (r) { return r[1]; })).join(" "));
+    return ohneZeichen(frage).split(" ").every(function (w) { return !w || text.indexOf(w) >= 0; });
+  }
+  // Nur Regeln, die auch geladen sind
+  function kurzLagen(frage) {
+    if (!funktion("kurz_lage") || !kurzDaten) return [];
+    return KURZ_LAGEN.filter(function (l) { return !frage || lagePasst(l, frage); }).map(function (l) {
+      return { titel: l[0], regeln: l[2].map(function (x) { return { stich: x[1], r: kurzDaten.filter(function (r) { return r.nr === x[0]; })[0] }; }).filter(function (x) { return x.r; }) };
+    }).filter(function (l) { return l.regeln.length; });
+  }
+  function lageZeile(l) {
+    var d = regelnZeile(l.titel, "", l.regeln.slice(0, 3).map(function (x) { return x.stich; }).join(" · ") + (l.regeln.length > 3 ? " …" : ""), function (box) {
+      nutzen("kurz_lage");
+      l.regeln.forEach(function (x) {
+        var z = statZeile(x.stich, ""), b = z.querySelector("b"), sm = document.createElement("small");
+        b.className = "mit-unter"; sm.textContent = "Regel " + x.r.nr + " · " + x.r.titel; b.appendChild(sm);
+        z.classList.add("kurz-regel");
+        z.addEventListener("toggle", function () { if (z.open && !z._voll) { z._voll = true; kurzInhalt(z._inhalt, x.r); } });
+        box.appendChild(z);
+      });
+    });
+    d.classList.add("kurz-lage");
+    return d;
+  }
+  function kurzWahl(ziel) {
+    var leiste = document.createElement("div"); leiste.className = "datei-filter kurz-wahl"; leiste.setAttribute("role", "toolbar"); leiste.setAttribute("aria-label", "Kurzregeln ordnen");
+    [["nummer", "Nach Nummer"], ["lage", "Nach Lage"]].forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "datei-chip" + (kurzSicht === x[0] ? " aktiv" : ""); b.textContent = x[1];
+      b.setAttribute("aria-pressed", kurzSicht === x[0] ? "true" : "false");
+      b.addEventListener("click", function () { kurzSicht = x[0]; regelnAuf = {}; regelnZeichnen(); });
+      if (x[0] === "lage") { var m = betaMarke("kurz_lage"); if (m) b.appendChild(m); }
+      leiste.appendChild(b);
+    });
+    ziel.appendChild(leiste);
+  }
   function regelnKurz(ziel, frage) {
     if (!kurzAn()) return;
     if (!kurzDaten) {
@@ -13060,12 +13141,21 @@
     if (!kurzDaten.length) { if (!frage) ziel.appendChild(hinweisKarte("Die Kurzregeln sind noch nicht eingespielt.")); return; }
     var treffer = kurzDaten.filter(function (r) { return kurzPasst(r, frage); });
     if (frage) {
+      var lagen = /^\d+$/.test(frage) ? [] : kurzLagen(frage);
+      if (lagen.length) { var gl = regelnGruppe(ziel, "Kurzregeln nach Lage"); lagen.forEach(function (l) { gl.appendChild(lageZeile(l)); }); }
       if (!treffer.length) return;
       var g = regelnGruppe(ziel, "Kurzregeln");
       treffer.slice(0, 40).forEach(function (r) { g.appendChild(kurzZeile(r)); });
       return;
     }
     ziel.appendChild(hinweisKarte("Alle Regeln in eigenen Worten, mit Link zur Stelle im Regelbuch. Ohne Gewähr, es gilt das Regelbuch."));
+    var alleLagen = kurzLagen("");
+    if (alleLagen.length) kurzWahl(ziel);
+    if (alleLagen.length && kurzSicht === "lage") {
+      var lg = regelnGruppe(ziel, "");
+      alleLagen.forEach(function (l) { lg.appendChild(lageZeile(l)); });
+      return;
+    }
     var gruppe = null, abschnitt = null;
     treffer.forEach(function (r) {
       if (r.abschnitt !== abschnitt) { abschnitt = r.abschnitt; gruppe = regelnGruppe(ziel, abschnitt); }
@@ -16289,7 +16379,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;

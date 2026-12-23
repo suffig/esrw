@@ -145,6 +145,12 @@ window.Mitglieder = (function () {
   }
   function kennungVon(s) { return s.id || (s.beginn + "|" + s.paarung); }
   function sicher(s) { return String(s).replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80); }
+  // Dateiname: die Endung bleibt, auch wenn der Name gekuerzt wird. An ihr
+  // erkennt die App spaeter, ob es ein Bild ist (bis 2.00 ging sie verloren).
+  function sichererName(name) {
+    var n = String(name).replace(/[^a-zA-Z0-9._-]+/g, "_"), e = (n.match(/\.[a-zA-Z0-9]{1,5}$/) || [""])[0];
+    return n.slice(0, n.length - e.length).slice(0, 80 - e.length) + e;
+  }
 
   function kmZwischen(a, b) {
     var r = 6371, p1 = a[0] * Math.PI / 180, p2 = b[0] * Math.PI / 180;
@@ -3199,7 +3205,7 @@ window.Mitglieder = (function () {
     if (!rechnungGeladen) {
       rechnungGeladen = new Promise(function (ok, nein) {
         if (window.Rechnung) return ok(window.Rechnung);
-        var s = document.createElement("script"); s.src = "rechnung.js?v=4";
+        var s = document.createElement("script"); s.src = "rechnung.js?v=5";
         s.onload = function () { ok(window.Rechnung); };
         s.onerror = function () { rechnungGeladen = null; nein(new Error("rechnung.js nicht ladbar")); };
         document.head.appendChild(s);
@@ -5534,7 +5540,7 @@ window.Mitglieder = (function () {
     return (dateiRoh.gescannt ? Promise.resolve(dateiRoh) : belegVerkleinern(dateiRoh, 2400)).then(function (datei) {
     function merken() { return scanVormerken({ art: "dokument", sp: spKopie(sp), dokArt: art, name: datei.name, type: datei.type, blob: datei }).then(function (x) { if (x && fertig) fertig(); return x; }); }
     if (!nachgereicht && !navigator.onLine) return merken();
-    var pfad = session.user.id + "/" + sicher(sp.kennung) + "/" + Date.now() + "_" + sicher(datei.name);
+    var pfad = session.user.id + "/" + sicher(sp.kennung) + "/" + Date.now() + "_" + sichererName(datei.name);
     kurzMeldung("Lade " + datei.name + " hoch …", "");
     return sb.storage.from("dokumente").upload(pfad, datei, { upsert: false }).then(function (r) {
       if (r.error) {
@@ -5647,7 +5653,7 @@ window.Mitglieder = (function () {
         }
         var zeilen = (r && r.data) || [];
         if (!zeilen.length) box.appendChild(h("p", { class: "meta dok-leer", text: "Noch nichts angeheftet." }));
-        var liste = h("div", { class: "dok-liste" });
+        var liste = h("div", { class: "dok-liste" }), eigene = false;
         zeilen.forEach(function (z) {
           var art = DOK_ARTEN.filter(function (a) { return a[0] === z.art; })[0];
           var oeffnen = h("button", { type: "button", class: "dok-datei",
@@ -5658,6 +5664,11 @@ window.Mitglieder = (function () {
                 + (z.groesse ? " · " + dokumentGroesse(z.groesse) : "")
                 + " · " + new Date(z.angelegt).toLocaleDateString("de-DE") })])]);
           var zeile = h("div", { class: "dok-zeile" }, [oeffnen]);
+          if (z.user_id === session.user.id && fn("seite_nachreichen") && nachreichbar(z)) {
+            eigene = true;
+            zeile.appendChild(h("button", { type: "button", class: "dok-weg dok-dazu", text: "+ Seite", title: "Weitere Seite anhängen",
+              "aria-label": "Weitere Seite an „" + z.titel + "“ anhängen", onclick: function () { dokumentSeiteDazu(sp, z, neuLaden); } }));
+          }
           if (z.user_id === session.user.id || istAdminAn()) {
             zeile.appendChild(h("button", { type: "button", class: "dok-weg",
               title: "Entfernen", "aria-label": "„" + z.titel + "“ entfernen", text: "×",
@@ -5666,6 +5677,7 @@ window.Mitglieder = (function () {
           liste.appendChild(zeile);
         });
         if (zeilen.length) box.appendChild(liste);
+        if (eigene) box.appendChild(nachreichTipp());
         box.appendChild(waehler());
       });
     }
@@ -8436,7 +8448,7 @@ window.Mitglieder = (function () {
     }
     function merken() { return scanVormerken({ art: "beleg", sp: spKopie(sp), name: datei.name, type: datei.type, blob: datei }); }
     if (!nachgereicht && !navigator.onLine) return merken();
-    var pfad = session.user.id + "/" + sicher(sp.kennung) + "/" + Date.now() + "_" + sicher(datei.name);
+    var pfad = session.user.id + "/" + sicher(sp.kennung) + "/" + Date.now() + "_" + sichererName(datei.name);
     kurzMeldung("Lade " + datei.name + " hoch …", "");
     return sb.storage.from("belege").upload(pfad, datei, { upsert: false }).then(function (r) {
       if (r.error) {
@@ -8457,6 +8469,94 @@ window.Mitglieder = (function () {
       return true;
     });
     });
+  }
+
+  // ---- Seite nachreichen (2.01, Beta "seite_nachreichen")
+  //
+  // Eine Rueckseite, die beim Scannen vergessen wurde, lag bis 2.00 als
+  // eigene Datei daneben. Jetzt kommt sie hinter die gespeicherten Seiten.
+  // Die alte Datei geht erst weg, wenn die neue liegt und eingetragen ist.
+  function nachreichbar(x) { return dateiIstBild(x) || /\.pdf$/i.test(String(x.titel || "")) || /\.pdf$/i.test(String(x.pfad || "")); }
+  function nachreichTipp() {
+    return h("p", { class: "meta nachreich-tipp" }, ["Seite vergessen? „+ Seite“ hängt sie an den Scan oder das Foto an.", ctx.betaMarke("seite_nachreichen")]);
+  }
+  // Liefert die Seiten als JPEG oder null, wenn sich die Datei nicht zerlegen laesst
+  function seitenVon(blob) {
+    return Promise.all([ladeRechnung(), blob.arrayBuffer()]).then(function (e) {
+      var R = e[0], b = new Uint8Array(e[1]);
+      if (b[0] === 0x25 && b[1] === 0x50) return R.scanSeiten(b);
+      // Ein JPEG geht unveraendert hinein. Mit Exif kann es liegend
+      // gespeichert sein, das dreht im PDF niemand zurueck - dann neu zeichnen
+      if (R.jpegMasse(b) && String.fromCharCode.apply(null, b.subarray(0, 300)).indexOf("Exif") < 0) return [b];
+      return bildAlsJpeg(blob, 3000, 0.9).then(function (j) { return j ? [j] : null; });
+    });
+  }
+  // q: { quelle, pfad, titel, grenze (MB), ablegen(datei), einzeln(datei) }
+  function seiteNachreichen(q) {
+    function schluss(text) { var e = new Error(text); e.eigen = text; return e; }
+    if (!navigator.onLine) { meldung("Dafür braucht es Netz: Die App muss erst die gespeicherten Seiten holen.", "warn"); return Promise.resolve(false); }
+    kurzMeldung("Hole die gespeicherten Seiten …", "");
+    return dateiHolen(q.quelle, q.pfad).then(function (b) {
+      if (!b) throw schluss("Die Datei ließ sich nicht holen. Versuch es gleich noch einmal.");
+      return seitenVon(b);
+    }).then(function (alt) {
+      if (!alt) throw schluss("An diese Datei lässt sich nichts anhängen, sie kommt nicht aus dem Scanner der App. Scann die Seite als eigene Datei.");
+      return scannen("Seite " + (alt.length + 1) + " scannen").then(function (f) {
+        if (!f) return false;
+        if (ctx.nutzen) ctx.nutzen("seite_nachreichen");
+        // Ab hier gibt es eine Aufnahme, die nicht verloren gehen darf
+        return Promise.all([seitenVon(f), ladeRechnung()]).then(function (e) {
+          if (!e[0]) throw schluss("die neue Seite ließ sich nicht lesen");
+          var blob = e[1].blatt([], null, alt.concat(e[0]).map(function (j) { return { jpeg: j, ganz: true }; }));
+          if (blob.size > q.grenze * 1024 * 1024) throw schluss("zusammen wären es " + dokumentGroesse(blob.size) + ", mehr als " + q.grenze + " MB gehen nicht");
+          var datei = new File([blob], String(q.titel).replace(/\.[a-z0-9]{1,5}$/i, "") + ".pdf", { type: "application/pdf" });
+          kurzMeldung("Lade " + (alt.length + e[0].length) + " Seiten hoch …", "");
+          return q.ablegen(datei).then(function () { kurzMeldung("Seite angehängt ✓ · jetzt " + (alt.length + e[0].length) + " Seiten", "gut"); return true; });
+        }).catch(function (e) {
+          return Promise.resolve(q.einzeln(f)).then(function (ok) {
+            if (ok === true) meldung("Nicht angehängt: " + (e.eigen || fehlerText(e)) + ". Die Seite liegt jetzt als eigene Datei am Spiel.", "warn");
+            return !!ok;
+          });
+        });
+      });
+    }).catch(function (e) { meldung(e.eigen || "Nicht angehängt: " + fehlerText(e), "warn"); return false; });
+  }
+  function hochladenOderFehler(ablage, pfad, datei) {
+    return Promise.resolve(sb.storage.from(ablage).upload(pfad, datei, { upsert: false })).then(function (r) { if (r.error) throw r.error; });
+  }
+  function dokumentSeiteDazu(sp, z, fertig) {
+    return seiteNachreichen({ quelle: "dokumente", pfad: z.pfad, titel: z.titel || "Scan", grenze: 20,
+      ablegen: function (datei) {
+        var pfad = session.user.id + "/" + sicher(z.kennung) + "/" + Date.now() + "_" + sichererName(datei.name);
+        return hochladenOderFehler("dokumente", pfad, datei).then(function () {
+          // Aendern laesst die Datenbank bei Dokumenten nicht zu, also neue
+          // Zeile und dann die alte weg. "angelegt" bleibt: es ist kein neues.
+          var neu = kopieVon(z); delete neu.id;
+          neu.pfad = pfad; neu.titel = datei.name; neu.groesse = datei.size;
+          return Promise.resolve(sb.from("spiel_dokumente").insert(neu)).then(function (r) {
+            if (r.error) { sb.storage.from("dokumente").remove([pfad]); throw r.error; }
+            return Promise.resolve(sb.from("spiel_dokumente").delete().eq("id", z.id));
+          }).then(function (r) { if (!r.error) sb.storage.from("dokumente").remove([z.pfad]); });
+        });
+      },
+      einzeln: function (f) { return dokumentHochladen(sp, f, z.art, null); }
+    }).then(function (ok) { if (ok && fertig) fertig(); return ok; });
+  }
+  function belegSeiteDazu(sp, alt, fertig) {
+    var name = String(alt).split("/").pop().replace(/^\d+_/, "");
+    return seiteNachreichen({ quelle: "belege", pfad: alt, titel: name, grenze: 10,
+      ablegen: function (datei) {
+        var pfad = session.user.id + "/" + sicher(sp.kennung) + "/" + Date.now() + "_" + sichererName(datei.name);
+        return hochladenOderFehler("belege", pfad, datei).then(function () {
+          // Art und Betrag stehen im Namen und bleiben damit stehen
+          var liste = ((einsaetze[sp.kennung] || {}).belege || []).map(function (p) { return p === alt ? pfad : p; });
+          stillSpeichern = true;
+          try { speichereEinsatz(sp, { belege: liste }, true); } finally { stillSpeichern = false; }
+          sb.storage.from("belege").remove([alt]);
+        });
+      },
+      einzeln: function (f) { return belegHochladen(sp, f, null); }
+    }).then(function (ok) { if (ok && fertig) fertig(); return ok; });
   }
 
   // ---- Belege mit Art und Betrag (2.00, Beta "beleg_stapel")
@@ -8605,12 +8705,27 @@ window.Mitglieder = (function () {
     });
   }
 
+  // Der Knopf "+ Seite" an einem Beleg - oder nichts
+  function belegDazu(sp, x, fertig) {
+    return fn("seite_nachreichen") && nachreichbar(x) ? function () { belegSeiteDazu(sp, x.pfad, fertig); } : null;
+  }
   function belegeRendern(sp, zeile) {
     var box = zeile.querySelector(".mg-belege");
     if (!box) return;
     leeren(box);
     var e = einsaetze[sp.kennung] || {};
-    (e.belege || []).forEach(function (pfad) {
+    // Version 2.01 (Beta "beleg_bilder"): Bilder statt Namen. Geholt werden
+    // sie erst, wenn die Karte offen und die Kachel zu sehen ist.
+    var alsBild = fn("beleg_bilder") && (e.belege || []).length;
+    if (alsBild) {
+      var vorschau = vorschauLader(), nochmal = function () { belegeRendern(sp, zeile); };
+      box.appendChild(h("div", { class: "datei-raster beleg-raster" }, e.belege.map(function (pfad) {
+        var x = { quelle: "belege", pfad: pfad, titel: belegName(pfad), art: /\.pdf$/i.test(pfad) ? "PDF" : "Beleg" };
+        return dateiKachel(x, vorschau, function () { belegLoeschen(sp, pfad, zeile); }, belegDazu(sp, x, nochmal));
+      })));
+      var marke = ctx.betaMarke("beleg_bilder"); if (marke) box.appendChild(marke);
+    }
+    (alsBild ? [] : e.belege || []).forEach(function (pfad) {
       var name = belegName(pfad);
       box.appendChild(h("span", { class: "chip" }, [
         h("a", { href: "#", text: name, onclick: function (ev) { ev.preventDefault(); belegOeffnen(pfad); } }),
@@ -11058,35 +11173,10 @@ window.Mitglieder = (function () {
       // Hallen-Wiki (auf der Spielseite steht der Link oben in der Hallen-Karte)
       if (mitHallen) {
         innen.appendChild(h("h4", { text: "Hallen-Hinweise · " + spiel.halle }));
-        if (!hinweise.length) innen.appendChild(h("p", { class: "meta", text: "Noch nichts eingetragen. Parken, Kabineneingang, Schlüssel, Kantine, was Kollegen wissen sollten." }));
-        hinweise.slice().sort(function (a, b) { return (b.offiziell ? 1 : 0) - (a.offiziell ? 1 : 0); }).forEach(function (n) {
-          function neuZeichnen() { leeren(innen); box.open = false; spielExtras(spiel, ziel, istIch); var d2 = ziel.querySelector("details"); if (d2) d2.open = true; }
-          var z = h("div", { class: "kandidat" + (n.offiziell ? " offiziell" : "") }, [
-            h("div", {}, [n.offiziell ? h("span", { class: "offiziell-badge", text: "Offiziell" }) : null, n.text]),
-            h("div", { class: "meta" }, [n.name + " · " + new Date(n.angelegt).toLocaleDateString("de-DE") + bisText(n),
-              (n.user_id === session.user.id || darf("stammdaten")) ? h("button", { type: "button", class: "textknopf", style: "margin-left:8px", text: "löschen", onclick: function () {
-                sb.from("hallen_notizen").delete().eq("id", n.id).then(function () { cache.hallen[spiel.halle] = hinweise.filter(function (x) { return x !== n; }); neuZeichnen(); });
-              } }) : null,
-              darf("stammdaten") ? h("button", { type: "button", class: "textknopf", style: "margin-left:8px", text: n.offiziell ? "nicht mehr offiziell" : "als offiziell markieren", title: "Offizielle Hinweise stehen oben, auf der Spielseite für alle und im Kalender", onclick: function () {
-                sb.from("hallen_notizen").update({ offiziell: !n.offiziell }).eq("id", n.id).then(function (r) { if (r.error) { meldung(fehlerText(r.error), "warn"); return; } n.offiziell = !n.offiziell; document.dispatchEvent(new CustomEvent("mg-betreiber")); neuZeichnen(); });
-              } }) : null])
-          ]);
-          innen.appendChild(z);
-        });
-        var neu = h("textarea", { rows: "2", placeholder: "Hinweis zur Halle hinzufügen …", maxlength: "500" });
-        var neuWeg = entwurfFeld(neu, "halle|" + spiel.halle);
-        var bisF = bisFeld();
-        var hSpeichern = h("button", { type: "button", class: "anfrage", text: "Hinweis speichern", onclick: function () {
-          var t = neu.value.trim(); if (!t) return;
-          sperren(hSpeichern, "Hinweis speichern");
-          sb.from("hallen_notizen").insert(mitBis({ user_id: session.user.id, slug: profil.slug, name: profil.name || profil.slug, halle: spiel.halle, text: t }, bisF)).select()
-            .then(function (r) { freigeben(hSpeichern);
-              if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
-              (cache.hallen[spiel.halle] = cache.hallen[spiel.halle] || []).push((r.data && r.data[0]) || { user_id: session.user.id, name: profil.name, text: t, angelegt: new Date().toISOString() });
-              neuWeg(); kurzMeldung("Hinweis gespeichert ✓", "gut"); spielExtras(spiel, ziel, istIch); ziel.querySelector("details").open = true; })
-            .catch(function (e) { freigeben(hSpeichern); meldung(fehlerText(e), "warn"); });
-        } });
-        innen.appendChild(h("div", { class: "mg-form" }, [neu, bisF, hSpeichern]));
+        var hallenBox = h("div");
+        innen.appendChild(hallenBox);
+        // Nach einer Aenderung ganz neu: oben in der Zeile steht die Anzahl
+        hinweiseZeichnen(spiel.halle, hallenBox, true, function (n, geaendert) { if (geaendert) nochmal(); });
       }
 
       // Kontakte im Gespann (auf der Spielseite oben in der Kopfkarte)
@@ -11244,6 +11334,9 @@ window.Mitglieder = (function () {
   }
 
   function istBild(name) { return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(String(name || "")); }
+  // Titel und Pfad: ein Beleg heisst seit 2.00 "Parken 4,50 €", die Endung
+  // steht nur noch im Pfad. In 2.00 fehlte er deshalb als Bild und im PDF.
+  function dateiIstBild(x) { return istBild(x.titel) || istBild(x.pfad); }
   // Fassung 334: Platzhalter in der Form, die gleich kommt - Kopfzeile und
   // drei Kacheln - statt grauer Balken, nach denen die Seite springt.
   function dateiPlatzhalter() {
@@ -11293,12 +11386,14 @@ window.Mitglieder = (function () {
     var notiz = Promise.resolve(speichern(sb.from("spielnotizen").select("text").eq("user_id", session.user.id).eq("kennung", k)))
       .then(function (r) { return r && !r.error && r.data && r.data[0] ? r.data[0].text || "" : ""; }, function () { return ""; });
     var fotos = dateien.map(function (x) {
-      if (!istBild(x.titel || x.pfad)) return Promise.resolve(null);
+      if (!dateiIstBild(x)) return Promise.resolve(null);
       return dateiHolen(x.quelle, x.pfad).then(function (b) { return b ? bildAlsJpeg(b, 1600, 0.8) : null; })
         .then(function (jpeg) { return jpeg ? { titel: x.titel, unter: x.art + (x.von ? " · von " + x.von : ""), jpeg: jpeg } : null; })
         .catch(function () { return null; });
     });
-    return Promise.all([ladeRechnung(), notiz, Promise.all(fotos)]).then(function (erg) {
+    var zurHalle = !spiel.halle || !hinweisEigene() ? Promise.resolve([])
+      : extrasLaden([{ halle: spiel.halle, beginn: "", paarung: "", gespann: [] }]).then(function () { return hinweisListe(spiel.halle); }, function () { return []; });
+    return Promise.all([ladeRechnung(), notiz, Promise.all(fotos), zurHalle]).then(function (erg) {
       var R = erg[0], text = erg[1], bilder = erg[2];
       if (!R || !R.blatt) throw new Error("PDF-Schreiber fehlt");
       var d = spiel.beginn ? new Date(spiel.beginn) : null, z = [], fehlt = 0;
@@ -11318,6 +11413,11 @@ window.Mitglieder = (function () {
         z.push({ art: "abstand", hoehe: 10 });
         z.push({ links: "Eigene Notiz", fett: true });
         String(text).split(/\n+/).forEach(function (t) { if (t.trim()) z.push({ links: t.trim() }); });
+      }
+      if (erg[3].length) {
+        z.push({ art: "abstand", hoehe: 10 });
+        z.push({ links: "Hinweise zur Halle", fett: true });
+        erg[3].forEach(function (n) { z.push({ links: "– " + String(n.text).replace(/\s+/g, " ").trim() + (n.offiziell ? " (offiziell)" : "") }); });
       }
       z.push({ art: "abstand", hoehe: 10 });
       z.push({ links: "Inhalt", fett: true });
@@ -11418,7 +11518,7 @@ window.Mitglieder = (function () {
   // (Suche, Spielseite) direkt dort landen.
   var mappeFilter = "alle", mappeSuche = "", mappeScroll = 0, mappeVonListe = false;
   var MAPPE_FILTER = [["alle", "Alle"], ["markiert", "★ Markiert"], ["notiz", "Mit Notiz"], ["fotos", "Fotos"], ["dokumente", "Dokumente"], ["belege", "Belege"]];
-  function mappeArt(d) { return d.quelle === "belege" ? "belege" : istBild(d.titel || d.pfad) ? "fotos" : "dokumente"; }
+  function mappeArt(d) { return d.quelle === "belege" ? "belege" : dateiIstBild(d) ? "fotos" : "dokumente"; }
   function mappeZahlen(e) {
     var z = { fotos: 0, dokumente: 0, belege: 0 };
     (e.dateien || []).forEach(function (d) { z[mappeArt(d)]++; });
@@ -11509,9 +11609,11 @@ window.Mitglieder = (function () {
       .then(function (r) { if (r && r.error) throw r.error; return (r && r.data) || []; });
     var doks = Promise.resolve(speichern(alleSeiten(function () { return sb.from("spiel_dokumente").select("*").order("beginn", { ascending: false }).order("id"); })))
       .then(function (r) { return r && !r.error ? (r.data || []) : []; }, function () { return []; });
+    var hinweise = !hinweisEigene() ? Promise.resolve([]) : Promise.resolve(sb.from("hallen_notizen").select("*").eq("user_id", session.user.id).order("halle"))
+      .then(function (r) { return (r && r.data) || []; }, function () { return []; });
     var einsaetzeDa = Object.keys(einsaetze || {}).length ? Promise.resolve() : ladeEinsaetze().catch(function () {});
     var archiv = ladeArchiv().catch(function () {});
-    return Promise.all([notizen, doks, einsaetzeDa, archiv, markenLaden()]).then(function (erg) {
+    return Promise.all([notizen, doks, einsaetzeDa, archiv, markenLaden(), hinweise]).then(function (erg) {
       var spiele = alleSpiele(), nachKennung = {};
       spiele.forEach(function (sp) { nachKennung[sp.kennung] = sp; });
       // Der Betreiber darf alle lesen - hier stehen trotzdem nur die eigenen Spiele
@@ -11529,7 +11631,7 @@ window.Mitglieder = (function () {
                          von: null, kennung: k, beginn: sp.beginn || e.beginn, paarung: sp.paarung || e.paarung });
         });
       });
-      return { notizen: erg[0], dateien: dateien, spiele: spiele, eintraege: mappeEintraege(erg[0], dateien, spiele, erg[4]) };
+      return { hinweise: erg[5], notizen: erg[0], dateien: dateien, spiele: spiele, eintraege: mappeEintraege(erg[0], dateien, spiele, erg[4]) };
     });
   }
   // Vorschaubilder erst holen, wenn die Kachel ins Bild kommt - eine
@@ -11538,6 +11640,18 @@ window.Mitglieder = (function () {
     function laden(kachel) {
       var x = kachel._datei;
       function fertig() { kachel.classList.remove("datei-laedt"); }
+      // Version 2.01 (Beta "beleg_bilder"): ein Scan ist ein PDF, zeigt aber
+      // genauso seine erste Seite. Fremde PDFs behalten ihr Zeichen.
+      if (!dateiIstBild(x)) {
+        dateiHolen(x.quelle, x.pfad).then(function (b) { return b && seitenVon(b); }).then(function (seiten) {
+          if (!seiten) { fertig(); return; }
+          var url = URL.createObjectURL(new Blob([seiten[0]], { type: "image/jpeg" })), bild = h("img", { alt: "" });
+          bild.onload = function () { URL.revokeObjectURL(url); kachel.classList.add("ist-bild", "mit-vorschau"); fertig(); };
+          bild.onerror = function () { URL.revokeObjectURL(url); bild.remove(); fertig(); };
+          bild.src = url; kachel.insertBefore(bild, kachel.firstChild);
+        }).catch(fertig);
+        return;
+      }
       Promise.resolve(sb.storage.from(x.quelle).createSignedUrl(x.pfad, 3600)).then(function (r) {
         if (!r || r.error || !r.data || !r.data.signedUrl) { fertig(); return; }
         var img = h("img", { alt: "", loading: "lazy" }); img.src = r.data.signedUrl;
@@ -11551,8 +11665,8 @@ window.Mitglieder = (function () {
     }, { rootMargin: "200px" }) : null;
     return function (kachel, x) { kachel._datei = x; kachel.classList.add("datei-laedt"); if (b) b.observe(kachel); else laden(kachel); };
   }
-  function dateiKachel(x, vorschau, weg) {
-    var bild = istBild(x.titel || x.pfad);
+  function dateiKachel(x, vorschau, weg, dazu) {
+    var bild = dateiIstBild(x);
     var kachel = h("button", { type: "button", class: "datei-kachel" + (bild ? " ist-bild" : ""), title: x.titel,
       onclick: function () { if (x.quelle === "belege") belegOeffnen(x.pfad); else dokumentOeffnen(x.pfad); } }, [
       bild ? null : h("span", { class: "datei-symbol" }, [ikone(x.quelle === "belege" ? "i-euro" : "i-note")]),
@@ -11560,10 +11674,11 @@ window.Mitglieder = (function () {
         h("b", { text: x.titel }),
         h("small", { text: x.art + (x.von ? " · von " + x.von : "") + (x.groesse ? " · " + dokumentGroesse(x.groesse) : "") })])
     ].filter(Boolean));
-    if (bild) vorschau(kachel, x);
+    if (bild || (fn("beleg_bilder") && nachreichbar(x) && !(x.groesse > 5 * 1024 * 1024))) vorschau(kachel, x);
     if (!weg) return kachel;
     return h("div", { class: "mappe-kachel" }, [kachel,
-      h("button", { type: "button", class: "mappe-weg", title: "Löschen", "aria-label": "„" + x.titel + "“ löschen", text: "×", onclick: weg })]);
+      dazu ? h("button", { type: "button", class: "mappe-dazu", title: "Weitere Seite anhängen", "aria-label": "Weitere Seite an „" + x.titel + "“ anhängen", onclick: dazu }, [h("span", { text: "+ Seite" })]) : null,
+      h("button", { type: "button", class: "mappe-weg", title: "Löschen", "aria-label": "„" + x.titel + "“ löschen", text: "×", onclick: weg })].filter(Boolean));
   }
   function mappeAdresse(k) { return "#mitglieder/notizen/" + encodeURIComponent(k); }
   function mappeKennungAusAdresse() {
@@ -11593,6 +11708,14 @@ window.Mitglieder = (function () {
     inhalt.appendChild(h("div", { class: "mg-form mappe-suche" }, [suche]));
     inhalt.appendChild(chips);
     inhalt.appendChild(scanHinweis());
+    // Die eigenen Hinweise zu allen Hallen, auch abgelaufene: die sieht man
+    // sonst nirgends mehr und koennte sie nie verlaengern (2.01)
+    var hallenZeile = null;
+    if ((daten.hinweise || []).length) {
+      hallenZeile = h("div", { class: "falt-gruppe mappe-hallen" }, [faltZeile(null, "Meine Hallenhinweise", "", [])]);
+      meineHinweise(hallenZeile.firstChild, daten.hinweise);
+      inhalt.appendChild(hallenZeile);
+    }
     // Die letzten Spiele ohne Eintrag: von hier aus eine Notiz oder einen
     // Beleg anlegen, ohne erst die Spielseite zu suchen
     var schon = {}; alle.forEach(function (e) { schon[e.kennung] = 1; });
@@ -11622,6 +11745,7 @@ window.Mitglieder = (function () {
         chips.appendChild(b);
       });
       if (zuletzt) zuletzt.classList.toggle("versteckt", !!mappeSuche || mappeFilter !== "alle");
+      if (hallenZeile) hallenZeile.classList.toggle("versteckt", !!mappeSuche || mappeFilter !== "alle");
       // Leere Mappe: ein einzelner Chip "Alle · 0" filtert nichts
       chips.classList.toggle("versteckt", !alle.length);
       if (!alle.length) {
@@ -11660,7 +11784,7 @@ window.Mitglieder = (function () {
     if (e.markiert) zahlen.appendChild(h("span", { class: "mappe-stern", title: "Markiert", text: "★" }));
     if (String(e.notiz || "").trim()) zahlen.appendChild(h("span", { title: "Notiz" }, [ikone("i-note")]));
     zahl("i-kamera", z.fotos, "Fotos"); zahl("i-list", z.dokumente, "Dokumente"); zahl("i-euro", z.belege, "Belege");
-    var bilder = (e.dateien || []).filter(function (x) { return istBild(x.titel || x.pfad); });
+    var bilder = (e.dateien || []).filter(dateiIstBild);
     var streifen = null;
     if (bilder.length) {
       streifen = h("span", { class: "mappe-bilder" });
@@ -11788,6 +11912,13 @@ window.Mitglieder = (function () {
       dokumenteZeile({ kennung: k, beginn: info.beginn, paarung: info.paarung,
         gespann: besetzung.length ? besetzung.map(function (b) { return b.slug; }).filter(Boolean) : [profil.slug] })]));
 
+    // Hinweise zur Halle (2.01, Beta "hallen_eigene")
+    if (info.halle && hinweisEigene()) {
+      var hallenBox = h("div");
+      ziel.appendChild(h("div", { class: "karte mappe-teil" }, [h("h4", {}, [ikone("i-pin"), " Hinweise zur Halle", ctx.betaMarke("hallen_eigene")]), hallenBox]));
+      hinweiseZeichnen(info.halle, hallenBox);
+    }
+
     // Eigene Belege - nur wenn es das Spiel in der Abrechnung gibt
     if (fn("abrechnung") && sp) {
       var vorschau = vorschauLader();
@@ -11800,9 +11931,10 @@ window.Mitglieder = (function () {
       } });
       belegBox.appendChild(h("h4", {}, [ikone("i-euro"), " Belege (nur für dich)"]));
       if (belege.length) belegBox.appendChild(h("div", { class: "datei-raster" }, belege.map(function (x) {
-        return dateiKachel(x, vorschau, function () { belegLoeschen(sp, x.pfad, belegBox, neu); });
+        return dateiKachel(x, vorschau, function () { belegLoeschen(sp, x.pfad, belegBox, neu); }, belegDazu(sp, x, neu));
       })));
       else belegBox.appendChild(h("p", { class: "meta", text: "Tankquittung, Parkticket: Sie landen mit der Abrechnung im Steuerjahr." }));
+      if (fn("seite_nachreichen") && belege.some(nachreichbar)) belegBox.appendChild(nachreichTipp());
       belegBox.appendChild(h("div", { class: "mappe-knoepfe" }, [
         h("button", { type: "button", class: "mg-haupt mappe-scan", onclick: function () {
           belegAufnehmen(sp, null).then(function (ok) { if (ok) neu(); });
@@ -12038,7 +12170,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 104;
+  var SCHEMA_SOLL = 105;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.
@@ -12649,6 +12781,8 @@ window.Mitglieder = (function () {
     if (!fn("papierkorb")) return Promise.resolve(ohne);
     return Promise.resolve(sb.from("papierkorb").insert({ user_id: session.user.id, art: art, titel: String(titel).slice(0, 200), zeile: zeile, dateien: dateien || [], geloescht_am: new Date().toISOString() }).select()).then(function (r) {
       if (r.error && tabelleFehlt(r.error)) { spalteFehlt("papierkorb", 94, "Papierkorb"); return ohne; }
+      // Vor v105 kennt die Datenbank Hallenhinweise im Papierkorb nicht
+      if (r.error && art === "hinweis" && r.error.code === "23514") { spalteFehlt("papierkorb.hinweis", 105, "Hallenhinweise im Papierkorb"); return ohne; }
       if (r.error) throw r.error;
       var id = r.data && r.data[0] && r.data[0].id;
       return { drin: true, zurueck: function () { if (id) speichern(sb.from("papierkorb").delete().eq("id", id)); } };
@@ -12679,6 +12813,7 @@ window.Mitglieder = (function () {
         return da && da !== d.text ? "Notiz ist zurück, hinter deiner neuen ✓" : "Notiz ist zurück ✓";
       });
     });
+    if (z.art === "hinweis") return Promise.resolve(sb.from("hallen_notizen").insert(d)).then(ok).then(function () { delete cache.geladen["h|" + d.halle]; return "Hinweis ist zurück ✓"; });
     if (z.art === "dokument") return Promise.resolve(sb.from("spiel_dokumente").insert(d)).then(ok).then(function () { return "Scan ist zurück ✓"; });
     if (z.art === "beleg") return einsatz("belege").then(function (r) {
       if (!r.data) throw korbFehler("Das Spiel steht nicht mehr in deiner Abrechnung. Hol erst das Spiel zurück.");
@@ -12725,7 +12860,7 @@ window.Mitglieder = (function () {
       }
       var liste = r.data || [];
       zeile._wert.textContent = liste.length ? String(liste.length) : "leer";
-      box.appendChild(h("p", { class: "meta" }, ["Gelöschte Rechnungen, Notizen, Belege, Scans und eigene Spiele liegen hier " + KORB_TAGE + " Tage. Danach sind sie endgültig weg.", ctx.betaMarke("papierkorb")]));
+      box.appendChild(h("p", { class: "meta" }, ["Gelöschte Rechnungen, Notizen, Belege, Scans, Hallenhinweise und eigene Spiele liegen hier " + KORB_TAGE + " Tage. Danach sind sie endgültig weg.", ctx.betaMarke("papierkorb")]));
       liste.forEach(function (z) {
         var rest = Math.max(0, KORB_TAGE - Math.floor((Date.now() - new Date(z.geloescht_am).getTime()) / 86400000));
         var zurueck = h("button", { type: "button", class: "anfrage", text: "Zurückholen", "aria-label": z.titel + " zurückholen", onclick: function () {
@@ -13706,11 +13841,14 @@ window.Mitglieder = (function () {
   // zuletzt jemand eingetragen hat. Bewerten bleibt auf der Spielseite,
   // dort weiss die App, dass man wirklich dort war.
   function hallenSteckbrief(halle, ziel) {
-    leeren(ziel);
+    leeren(ziel); ziel._halle = halle;
     if (!halle || !session || !frei()) return;
     var hinweiseDa = extrasLaden([{ halle: halle, beginn: "", paarung: "", gespann: [] }]).catch(function () { return false; });
     Promise.all([hallenWertungen(), hinweiseDa]).then(function (e) {
-      if (!ziel.isConnected) return;
+      // Zeichnet die Seite zweimal kurz nacheinander, stand die Karte bis
+      // 2.00 doppelt da - oder die der vorigen Halle
+      if (!ziel.isConnected || ziel._halle !== halle) return;
+      leeren(ziel);
       var alle = e[0] || {}, w = alle[halle];
       var hinweise = (cache.hallen[halle] || []).slice().sort(function (a, b) {
         return String(b.angelegt || "").localeCompare(String(a.angelegt || "")); });
@@ -13783,28 +13921,139 @@ window.Mitglieder = (function () {
     leeren(ziel);
     if (!fn("hallen")) return;
     if (!session || !frei()) { ziel.appendChild(h("p", { class: "meta", text: "Hallen-Hinweise gibt es nach der Freischaltung." })); return; }
-    extrasLaden([{ halle: halle, beginn: "", paarung: "", gespann: [] }]).then(function () {
-      var liste = cache.hallen[halle] || [];
-      var box = h("div", { class: "karte", style: "padding:12px 14px; margin-bottom:12px" });
-      box.appendChild(h("h4", { style: "margin:0 0 6px; font-size:.95rem", text: "Hallen-Hinweise (" + liste.length + ")" }));
-      if (!liste.length) box.appendChild(h("p", { class: "meta", text: "Noch nichts eingetragen. Parken, Kabineneingang, Schlüssel, Kantine." }));
-      liste.forEach(function (n) {
-        box.appendChild(h("div", { class: "kandidat" }, [h("div", { text: n.text }), h("div", { class: "meta", text: n.name + " · " + new Date(n.angelegt).toLocaleDateString("de-DE") + bisText(n) })]));
+    var kopf = h("h4", { style: "margin:0 0 6px; font-size:.95rem", text: "Hallen-Hinweise" }), innen = h("div");
+    ziel.appendChild(h("div", { class: "karte", style: "padding:12px 14px; margin-bottom:12px" }, [kopf, innen]));
+    hinweiseZeichnen(halle, innen, false, function (n, geaendert) {
+      kopf.textContent = "Hallen-Hinweise (" + n + ")";
+      var marke = ctx.betaMarke("hallen_eigene"); if (marke) kopf.appendChild(marke);
+      // Der Steckbrief darueber zeigt den neuesten Hinweis
+      var oben = document.getElementById("halle-bewertung");
+      if (geaendert && oben) hallenSteckbrief(halle, oben);
+    });
+  }
+
+  // ---- Hallenhinweise: Zeile, Liste und Formular (2.01) ------------------
+  // Bis 2.00 stand das zweimal da, auf der Spielseite mit "loeschen" und auf
+  // der Hallenseite ganz ohne. Jetzt eine Zeile fuer Spielseite, Hallenseite
+  // und Spielmappe. Bearbeiten und Loeschen ausserhalb der Spielseite haengen
+  // an der Beta "hallen_eigene".
+  function hinweisEigene() { return fn("hallen") && fn("hallen_eigene") && !!session && frei(); }
+  function hinweisListe(halle) {
+    return (cache.hallen[halle] || []).slice().sort(function (a, b) { return (b.offiziell ? 1 : 0) - (a.offiziell ? 1 : 0); });
+  }
+  // Was gespeichert wird, wenn jemand bearbeitet. bis === undefined: das Feld
+  // stand nicht da, dann bleibt das Datum, wie es ist. Ohne DOM, im Test.
+  function hinweisAenderung(n, text, bis) {
+    var t = String(text || "").trim(), neu = {};
+    if (!t) return null;
+    if (t !== n.text) neu.text = t;
+    if (bis !== undefined && (bis || null) !== (n.gilt_bis ? String(n.gilt_bis).slice(0, 10) : null)) neu.gilt_bis = bis || null;
+    return neu;
+  }
+  function hinweisVergessen(n) {
+    delete cache.geladen["h|" + n.halle];
+    // Offizielle stehen auch in den Karten von app.js
+    if (n.offiziell) document.dispatchEvent(new CustomEvent("mg-betreiber"));
+  }
+  function hinweisLoeschen(n, fertig) {
+    if (!gefragt(hinweisLoeschen, this, arguments)("Hinweis löschen?\n\n„" + n.text + "“" + (n.offiziell ? "\n\nEr ist offiziell und verschwindet bei allen von der Spielseite." : ""))) return;
+    var korb = { drin: false };
+    // Ein fremder Hinweis (das darf die Pflege) kaeme in den falschen Korb
+    (n.user_id === session.user.id ? wegwerfen("hinweis", "Hinweis, " + n.halle, n, []) : Promise.resolve(korb)).then(function (kw) {
+      if (!kw) return;
+      korb = kw;
+      return Promise.resolve(sb.from("hallen_notizen").delete().eq("id", n.id).select()).then(function (r) {
+        if (r.error) throw r.error;
+        // Verbietet es eine Regel, meldet die Datenbank keinen Fehler, sie loescht nur nichts
+        if (!(r.data || []).length) throw new Error("Der Hinweis ist schon weg, oder dir fehlt das Recht dazu.");
+        cache.hallen[n.halle] = (cache.hallen[n.halle] || []).filter(function (x) { return x.id !== n.id; });
+        hinweisVergessen(n);
+        kurzMeldung(korb.drin ? "Liegt im Papierkorb ✓" : "Hinweis gelöscht ✓", "gut");
+        fertig();
       });
-      var neu = h("textarea", { rows: "2", placeholder: "Hinweis hinzufügen …", maxlength: "500" });
-      var neuWeg = entwurfFeld(neu, "halle|" + halle);
-      var bisF = bisFeld();
-      var hhSpeichern = h("button", { type: "button", class: "anfrage", text: "Hinweis speichern", onclick: function () {
-        var t = neu.value.trim(); if (!t) return;
-        sperren(hhSpeichern, "Hinweis speichern");
-        sb.from("hallen_notizen").insert(mitBis({ user_id: session.user.id, slug: profil.slug, name: profil.name || profil.slug, halle: halle, text: t }, bisF)).select()
-          .then(function (r) { freigeben(hhSpeichern);
-            if (r.error) { meldung(fehlerText(r.error), "warn"); return; }
-            neuWeg(); delete cache.geladen["h|" + halle]; kurzMeldung("Hinweis gespeichert ✓", "gut"); hallenHinweise(halle, ziel); })
-          .catch(function (e) { freigeben(hhSpeichern); meldung(fehlerText(e), "warn"); });
+    }).catch(function (e) { if (korb.drin) korb.zurueck(); meldung("Nicht gelöscht: " + fehlerText(e), "warn"); });
+  }
+  // opt: { immer: auch ohne die Beta, halle: Halle statt Name in der Nebenzeile }
+  function hinweisZeile(n, neuZeichnen, opt) {
+    var mein = n.user_id === session.user.id, pflege = darf("stammdaten"), eigene = hinweisEigene();
+    var box = h("div", { class: "kandidat" + (n.offiziell ? " offiziell" : "") });
+    function knopf(text, tun, titel) { return h("button", { type: "button", class: "textknopf", text: text, title: titel || null, onclick: tun }); }
+    function lesen() {
+      leeren(box);
+      box.appendChild(h("div", { class: "hinweis-text" }, [n.offiziell ? h("span", { class: "offiziell-badge", text: "Offiziell" }) : null, n.text]));
+      box.appendChild(h("div", { class: "meta" }, [opt.halle ? h("a", { href: "#halle/" + ctx.hallenSlug(n.halle), text: n.halle }) : n.name,
+        " · " + new Date(n.angelegt).toLocaleDateString("de-DE") + bisText(n) + (hinweisVorbei(n) ? ", abgelaufen" : "")]));
+      var tun = [];
+      // Den Text eines offiziellen haelt die Datenbank fest (v36)
+      if (mein && eigene && (!n.offiziell || pflege)) tun.push(knopf("Bearbeiten", bearbeiten));
+      if ((mein || pflege) && (opt.immer || eigene)) tun.push(knopf("Löschen", function () { hinweisLoeschen(n, neuZeichnen); }));
+      if (pflege && (opt.immer || eigene)) tun.push(knopf(n.offiziell ? "Nicht mehr offiziell" : "Offiziell machen", function () {
+        sb.from("hallen_notizen").update({ offiziell: !n.offiziell }).eq("id", n.id).select().then(function (r) {
+          if (r.error || !(r.data || []).length) { meldung(r.error ? fehlerText(r.error) : "Nicht geändert: Der Hinweis ist weg, oder dir fehlt das Recht dazu.", "warn"); return; }
+          n.offiziell = !n.offiziell; delete cache.geladen["h|" + n.halle];
+          document.dispatchEvent(new CustomEvent("mg-betreiber")); neuZeichnen();
+        });
+      }, "Offizielle Hinweise stehen oben, auf der Spielseite für alle und im Kalender"));
+      if (tun.length) box.appendChild(h("div", { class: "hinweis-tun" }, tun));
+    }
+    function bearbeiten() {
+      leeren(box);
+      var ta = h("textarea", { rows: "3", maxlength: "500", "aria-label": "Hinweis" }), bisF = bisFeld();
+      ta.value = n.text;
+      if (bisF && n.gilt_bis) bisF.querySelector("input").value = String(n.gilt_bis).slice(0, 10);
+      var sichern = h("button", { type: "button", class: "anfrage", text: "Speichern", onclick: function () {
+        var neu = hinweisAenderung(n, ta.value, bisF ? bisF.querySelector("input").value : undefined);
+        if (!neu) { meldung("Der Hinweis ist leer. Zum Entfernen gibt es „Löschen“.", "warn"); ta.focus(); return; }
+        if (!Object.keys(neu).length) { lesen(); return; }
+        sperren(sichern, "Speichern");
+        Promise.resolve(sb.from("hallen_notizen").update(neu).eq("id", n.id).select()).then(function (r) {
+          if (r.error) throw r.error;
+          var z = (r.data || [])[0];
+          if (!z) throw new Error("Der Hinweis ist inzwischen gelöscht.");
+          if (neu.text && z.text !== neu.text) meldung("Der Hinweis ist inzwischen offiziell. Den Text ändert jetzt nur noch ein Admin.", "warn");
+          else kurzMeldung("Hinweis geändert ✓", "gut");
+          if (ctx.nutzen) ctx.nutzen("hallen_eigene");
+          Object.assign(n, z); hinweisVergessen(n); neuZeichnen();
+        }).catch(function (e) { freigeben(sichern); meldung("Nicht gespeichert: " + fehlerText(e), "warn"); });
       } });
-      box.appendChild(h("div", { class: "mg-form", style: "margin-top:8px" }, [neu, bisF, hhSpeichern]));
-      ziel.appendChild(box);
+      box.appendChild(h("div", { class: "mg-form" }, [ta, bisF, h("div", { class: "hinweis-tun" }, [sichern, knopf("Abbrechen", lesen)])]));
+      ta.focus();
+    }
+    lesen();
+    return box;
+  }
+  // Liste und Formular einer Halle. fertig(Anzahl, ob sich etwas geaendert hat)
+  function hinweiseZeichnen(halle, ziel, immer, fertig, geaendert) {
+    function nochmal() { hinweiseZeichnen(halle, ziel, immer, fertig, true); }
+    return extrasLaden([{ halle: halle, beginn: "", paarung: "", gespann: [] }]).then(function () {
+      var liste = hinweisListe(halle);
+      leeren(ziel);
+      if (!liste.length) ziel.appendChild(h("p", { class: "meta", text: "Noch nichts eingetragen. Parken, Kabineneingang, Schlüssel, Kantine, was Kollegen wissen sollten." }));
+      liste.forEach(function (n) { ziel.appendChild(hinweisZeile(n, nochmal, { immer: immer })); });
+      var neu = h("textarea", { rows: "2", placeholder: "Hinweis hinzufügen …", maxlength: "500", "aria-label": "Neuer Hinweis zur Halle" });
+      var neuWeg = entwurfFeld(neu, "halle|" + halle), bisF = bisFeld();
+      var ab = h("button", { type: "button", class: "anfrage", text: "Hinweis speichern", onclick: function () {
+        var t = neu.value.trim(); if (!t) return;
+        sperren(ab, "Hinweis speichern");
+        Promise.resolve(sb.from("hallen_notizen").insert(mitBis({ user_id: session.user.id, slug: profil.slug, name: profil.name || profil.slug, halle: halle, text: t }, bisF)).select()).then(function (r) {
+          if (r.error) throw r.error;
+          neuWeg(); delete cache.geladen["h|" + halle]; kurzMeldung("Hinweis gespeichert ✓", "gut"); nochmal();
+        }).catch(function (e) { freigeben(ab); meldung(fehlerText(e), "warn"); });
+      } });
+      ziel.appendChild(h("div", { class: "mg-form", style: "margin-top:8px" }, [neu, bisF, ab]));
+      if (fertig) fertig(liste.length, !!geaendert);
+    });
+  }
+  // Aufklappzeile in der Spielmappe: alle eigenen, je Halle
+  function meineHinweise(zeile, liste) {
+    var box = zeile.querySelector(".falt-inhalt");
+    leeren(box);
+    zeile._wert.textContent = liste.length ? String(liste.length) : "keine";
+    box.appendChild(h("p", { class: "meta" }, ["Was du zu Hallen geschrieben hast. Lesen können es alle Mitglieder.", ctx.betaMarke("hallen_eigene")]));
+    liste.forEach(function (n) {
+      box.appendChild(hinweisZeile(n, function () {
+        Promise.resolve(sb.from("hallen_notizen").select("*").eq("user_id", session.user.id).order("halle")).then(function (r) { if (!r.error) meineHinweise(zeile, r.data || []); });
+      }, { halle: true }));
     });
   }
 
@@ -14423,7 +14672,7 @@ window.Mitglieder = (function () {
     vereinAliaseSetzen: vereinAliaseSetzen, vereinNaechster: vereinNaechster,
     umwegFuer: umwegFuer, umwegText: umwegText, fahrZeiten: fahrZeiten,
     luckenSatz: luckenSatz,
-    absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, belegName: belegName, belegDateiname: belegDateiname, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
+    absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, belegName: belegName, belegDateiname: belegDateiname, sichererName: sichererName, dateiIstBild: dateiIstBild, hinweisAenderung: hinweisAenderung, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
     debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag,
     ordnungFuer: ordnungFuer,
     mailVorschlag: mailVorschlag, geraetSchluessel: geraetSchluessel, mappeJahr: mappeJahr, MAPPE_HINWEISE: MAPPE_HINWEISE

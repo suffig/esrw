@@ -77,8 +77,8 @@ Termin, Gespann-Chat und die Saisondateien der Sicherung.
 
 * **Mitglied:** eigene Rechnungen, Belege, Scans, Notizen, Einträge in der
   Abrechnung, Gesuche, Angebote, Sperren, Mitfahrten, Kommentare,
-  Telefonnummer und Wohnort.
-  Rechnungen, Notizen, Belege, Scans und selbst eingetragene Spiele liegen
+  Telefonnummer, Wohnort und eigene Hallenhinweise.
+  Rechnungen, Notizen, Belege, Scans, Hallenhinweise (seit 2.01) und selbst eingetragene Spiele liegen
   danach 30 Tage im Papierkorb (Einstellungen → Daten, seit 1.60, Beta).
 * **Ganzes Konto löschen:** alles davon auf einmal, samt Papierkorb, seit 1.55 auch Scans am
   Spiel und Fotos zu Meldungen. Die Einteilungen bleiben, sie kommen von

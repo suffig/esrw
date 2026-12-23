@@ -36,7 +36,7 @@ const ZIELE = ["#start", "#plan", "#mitglieder/kollegen", "#statistik", "#archiv
   "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#portal/ligen", "#mitglieder/admin", "#start"];
 const BEREICHE = ["freischaltung", "funktionen", "nutzung", "korrekturen", "einsaetze", "saison", "hallen", "zeiten", "push", "laeufe", "datenbank", "abzeichen"];
 // Was der Layout-Waechter zusaetzlich ansieht
-const AUCH = ["#karte/pucks", "#mitglieder/tausch", "#mitglieder/frei", "#mitglieder/profil", "#halle/sporthalle-nord", "#kollege-zwei",
+const AUCH = ["#mitglieder/notizen/s0", "#karte/pucks", "#mitglieder/tausch", "#mitglieder/frei", "#mitglieder/profil", "#halle/sporthalle-nord", "#kollege-zwei",
   "#mitteilungen", "#status", "#versionen", "#suche", "#liga", "#strafen", "#rekorde", "#spiele", "#liga/Senioren%20RLW", "#bericht/b4", "#bericht/b3", "#bericht/gibt-es-nicht"].concat(BEREICHE.map((b) => "#mitglieder/admin/" + b));
 const WAECHTER = fs.readFileSync(new URL("./layout.js", import.meta.url), "utf8");
 const NUR_LAYOUT = process.argv[3] === "layout", NUR_FREIGABE = process.argv[3] === "freigeben", NUR_SEITE = process.argv[4] || "";
@@ -69,7 +69,7 @@ const LAEUFE = [
   [BETREIBER, ["#einstellungen", "#mitglieder/kollegen"]],
   [BETREIBER, ["", "#spiel/s10", "#spiel/s0", "#karte/stempel"]],
   [BETREIBER, ["#plan", "#archiv", "#aenderungen", "#mitfahren"]],
-  [BETREIBER, ["#mitglieder/tausch", "#mitglieder/info", "#mitglieder/notizen", "#mitglieder/profil"]],
+  [BETREIBER, ["#mitglieder/tausch", "#mitglieder/info", "#mitglieder/notizen", "#mitglieder/notizen/s0", "#mitglieder/profil"]],
   [BETREIBER, ["#mitglieder/frei", "#rechnung/s4", "#halle/sporthalle-nord", "#karte/pucks"]],
   [BETREIBER, ["#portal", "#portal/deb", "#portal/ligen"]],
   [BETREIBER, ["#regeln", "#rechner", "#mehr", "#mitteilungen", "#kollege-zwei", "#liga", "#rekorde"]],
@@ -78,7 +78,7 @@ const LAEUFE = [
   [MITGLIED, ["#einstellungen", "#statistik", "#spiel/s10"]],
   [FREIGEGEBEN, ["#mehr", "#statistik", "#spiel/s10", "#spiel/s11", "#spiel/s0", "#liga/Senioren%20RLW", "#versionen"]],
   [FREIGEGEBEN, ["#strafen", "#rekorde", "#liga", "#bericht/b4", "#regeln"]],
-  [FREIGEGEBEN, ["#einstellungen", "#mitglieder/notizen", "#halle/sporthalle-nord", "#mitglieder/kollegen", "#archiv"]],
+  [FREIGEGEBEN, ["#einstellungen", "#mitglieder/notizen", "#mitglieder/notizen/s0", "#halle/sporthalle-nord", "#mitglieder/kollegen", "#archiv"]],
   // Ohne Konto zeigt jede Adresse dieselbe Anmeldeseite
   [GAST, [""]]
 ];
@@ -160,6 +160,16 @@ async function oeffnen(rolle, opt) {
     if (!localStorage.getItem("mock_spiele_archiv")) localStorage.setItem("mock_spiele_archiv", JSON.stringify(["U15 RLB", "U15 LL", "U11 LL Rot"].map((liga, i) => ({ kennung: "alt" + i, saison: "2026/27", beginn: heute(-400 - i),
       liga, paarung: "EC Alt - EV Neu", halle: "Halle Ost", system: 2, slugs: ["dritte-person", "vierte-kraft"], besetzung: [{ name: "Person, Dritte", slug: "dritte-person", rolle: "SR" }, { name: "Kraft, Vierte", slug: "vierte-kraft", rolle: "SR" }] }))));
     localStorage.setItem("mock_portal_tage", JSON.stringify([{ user_id: "u3", slug: "dritte-person", datum: spiele[1].beginn.slice(0, 10), status: "kann", notiz: "" }]));
+    // Hallenhinweise, Belege und ein Dokument (2.01): vorher sah der Test davon nur leere Listen
+    localStorage.setItem("mock_hallen_notizen", JSON.stringify([
+      { id: "h1", user_id: "u1", slug: "probe-person", name: "Person, Probe", halle: "Sporthalle Nord", text: "Parken hinter der Halle", angelegt: heute(-900), offiziell: false },
+      { id: "h2", user_id: "u2", slug: "kollege-zwei", name: "Kollege, Zwei", halle: "Sporthalle Nord", text: "Eingang links", angelegt: heute(-700), offiziell: true },
+      { id: "h3", user_id: "u1", slug: "probe-person", name: "Person, Probe", halle: "Halle Ost", text: "Baustelle an der Zufahrt", angelegt: heute(-2000), gilt_bis: vor(30), offiziell: false }]));
+    const bild = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const belege = ["u1/s0/1_Parken_4-50_EUR.png", "u1/s0/2_Maut.pdf"];
+    localStorage.setItem("mock_datei_belege/" + belege[0], bild); localStorage.setItem("mock_datei_dokumente/u1/s0/3_Bericht.png", bild);
+    localStorage.setItem("mock_einsaetze", JSON.stringify([{ id: "e1", user_id: "u1", kennung: "s0", beginn: heute(-24), liga: "Landesliga Herren", paarung: "TuS Probe - SV Muster", halle: "Sporthalle Nord", rolle: "SR", km: 40, km_satz: 0.3, auslagen: 4.5, belege }]));
+    localStorage.setItem("mock_spiel_dokumente", JSON.stringify([{ id: "d1", user_id: "u1", name: "Person, Probe", kennung: "s0", beginn: heute(-24), paarung: "TuS Probe - SV Muster", slugs: ["probe-person"], art: "Spielbericht", titel: "Bericht.png", pfad: "u1/s0/3_Bericht.png", groesse: 70, angelegt: heute(-20) }]));
     localStorage.setItem("mock_spiel_korrekturen", JSON.stringify([{ kennung: "s2", abgesagt: true }]));
   }, { ...rolle, berichte: berichte() });
   return { ctx, seite };
@@ -194,7 +204,7 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten
 // ------------------------------------------------------------ 1b. Freigeben
 // Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
 // Mitglied mit genau diesem Stand die Seite, um die es geht.
-const BETA_SEITE = { beleg_stapel: "#mitglieder/abrechnung", zeitleiste_gross: "#bericht/b4", absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", plan_standard: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
+const BETA_SEITE = { hallen_eigene: "#halle/sporthalle-nord", kurz_lage: "#regeln", seite_nachreichen: "#mitglieder/notizen", beleg_bilder: "#mitglieder/abrechnung", beleg_stapel: "#mitglieder/abrechnung", zeitleiste_gross: "#bericht/b4", absprachen_zeilen: "#spiel/s10", kopf_spiel: "#spiel/s10", start_anpassen: "#start", plan_ansichten: "#plan", plan_standard: "#plan", spielseite: "#spiel/s11", spielbericht: "#bericht/b4", ligaseite: "#liga", strafstatistik: "#strafen", rekorde: "#rekorde", zeitleiste: "#bericht/b4",
   strafprofil: "#statistik", meine_zahlen: "#statistik", vorgeschichte: "#spiel/s11", regelbuch: "#regeln", strafcodes: "#regeln", kurzregeln: "#regeln", papierkorb: "#einstellungen",
   meinedaten: "#einstellungen", kollegen_az: "#mitglieder/kollegen", hallen_bis: "#halle/sporthalle-nord", ersatz_mehrere: "#spiel/s0", gesamtplan: "#spiele",
   paarung_umbruch: "#plan", abrechnung_ruhig: "#mitglieder/abrechnung", jahresmappe: "#mitglieder/abrechnung",

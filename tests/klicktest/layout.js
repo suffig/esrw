@@ -111,6 +111,8 @@
     // -------------------------------------------------- Knoepfe und Felder
     haupt.querySelectorAll("button, a.knopf, a.haupt, a.anfrage, a.mg-neben, a.mg-haupt").forEach(function (e) {
       if (!da(e) || !e.textContent.trim() || e.clientWidth < 2) return;
+      // Der Ladeschimmer laeuft als ::after durch die Kachel und zaehlt als Breite
+      if (e.classList.contains("datei-laedt")) return;
       if (stil(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 2) fund("Beschriftung abgeschnitten", name(e) + " braucht " + e.scrollWidth + " von " + e.clientWidth + " px" + ort(e));
     });
     // Ein Knopf ohne passende Klasse steht da wie von 1995, grau mit Rand
@@ -217,7 +219,8 @@
       var k = Math.max.apply(null, gruende.map(function (u) { var a = hell(ueber(f, u)), b = hell(u); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }));
       // 3 : 1 ist die Untergrenze fuer grosse Schrift; darunter liest es im
       // Sonnenlicht niemand mehr
-      if (k < (kontrast || 3)) fund("Kaum lesbar", name(z.e) + " Kontrast " + zahl(k) + " : 1" + ort(z.e));
+      // Das × auf einem Foto steht auf einem dunklen Kreis im ::before, den sieht die Rechnung nicht
+      if (k < (kontrast || 3) && !z.e.classList.contains("mappe-weg")) fund("Kaum lesbar", name(z.e) + " Kontrast " + zahl(k) + " : 1" + ort(z.e));
     });
     return aus;
   };

@@ -5199,3 +5199,29 @@ begin
 end $$;
 
 select public.schema_stand_setzen(104);
+
+
+-- ======================================================================
+-- v105: Hallenhinweise pflegen
+-- ======================================================================
+-- 1. Eigene Hinweise lassen sich in der App loeschen und liegen danach wie
+--    alles andere 30 Tage im Papierkorb. Dessen Art war eine feste Liste.
+alter table public.papierkorb drop constraint if exists papierkorb_art_check;
+alter table public.papierkorb add constraint papierkorb_art_check
+  check (art in ('rechnung', 'notiz', 'beleg', 'dokument', 'spiel', 'hinweis'));
+
+-- 2. "Offiziell" setzen und fremde Hinweise loeschen darf laut App, wer das
+--    Recht "stammdaten" hat, und der Ausloeser hallennotiz_schutz sieht das
+--    auch so. Die beiden Regeln aus v13 fragten aber weiter ist_admin():
+--    ein Obmann tippte, die Datenbank aenderte null Zeilen, und die App
+--    zeigte es trotzdem als erledigt an.
+drop policy if exists "Admin markiert Hinweise"  on public.hallen_notizen;
+drop policy if exists "Admin loescht Hinweise"   on public.hallen_notizen;
+drop policy if exists "Pflege aendert Hinweise"  on public.hallen_notizen;
+drop policy if exists "Pflege loescht Hinweise"  on public.hallen_notizen;
+create policy "Pflege aendert Hinweise" on public.hallen_notizen for update to authenticated
+  using (public.obmann_darf('stammdaten')) with check (public.obmann_darf('stammdaten'));
+create policy "Pflege loescht Hinweise" on public.hallen_notizen for delete to authenticated
+  using (public.obmann_darf('stammdaten'));
+
+select public.schema_stand_setzen(105);
