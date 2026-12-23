@@ -15,9 +15,13 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.00", datum: "23.12.2026", punkte: [
+      "Scannen neu gebaut: findet das Blatt auch auf hellem Tisch und im Schatten, löst von selbst aus, und die Kamera bleibt für die nächste Seite offen",
+      "Gescannte Seiten groß ansehen, mit Lupe zuschneiden, umsortieren oder neu aufnehmen. Mehrere Fotos auf einmal wählen geht auch",
+      ["Belege: Art und Betrag gleich nach dem Scannen eintragen, mehrere Quittungen in einem Rutsch", "beleg_stapel"],
+      ["Spielbericht: die Zeitleiste groß im Querformat, mit Torschützen und Spielstand", "zeitleiste_gross"]
+    ] },
     { version: "1.99", datum: "23.12.2026", leise: true, punkte: [
-      ["Scannen neu gebaut: findet das Blatt auch auf hellem Tisch und im Schatten, der Rahmen läuft ruhig mit, und die Kamera bleibt für die nächste Seite offen", "scanner_neu"],
-      ["Gescannte Seiten groß ansehen, mit Lupe zuschneiden, umsortieren oder neu aufnehmen. Mehrere Fotos auf einmal wählen geht auch", "scanner_neu"],
       "Einteilungen: ein kurzer Aussetzer von esrw.de bricht den Abruf nicht mehr ab"
     ] },
     { version: "1.98", datum: "18.12.2026", leise: true, punkte: [
@@ -370,18 +374,19 @@
     ["abrechnung_werkzeuge", "Abrechnung: Werkzeuge oben", "Ein Knopf neben der Saison statt „Weitere Werkzeuge“ unter der Liste: Belege, Nachträge, Steuer und Ausfuhr auf einer Seite", false, "beta"],
     // Version 1.96
     ["kurzregeln", "Kurzregeln", "Unter Regeln: alle Regeln des IIHF-Regelbuchs in eigenen Worten, nach Abschnitten, mit Suche und Link zur Stelle im Regelbuch. Stellen, die im Regelbuch nicht eindeutig sind, sehen nur Admins und Obmänner", false, "beta"],
-    // Version 1.99
-    ["scanner_neu", "Neuer Scanner", "Belege und Dokumente scannen: findet das Blatt auf jedem Tisch, löst ruhig von selbst aus und bleibt für die nächste Seite offen. Seiten groß ansehen, mit Lupe zuschneiden, umsortieren", false, "beta"],
+    // Version 2.00
+    ["beleg_stapel", "Belege mit Betrag", "Nach dem Scannen fragt die App Art und Betrag, der Betrag geht zu den Auslagen des Spiels. Mehrere Quittungen lassen sich in einem Rutsch scannen und auf Spiele verteilen", false, "beta"],
+    ["zeitleiste_gross", "Zeitleiste im Querformat", "Die Zeitleiste eines Spielberichts über den ganzen Bildschirm, mit Torschützen und Spielstand an jedem Tor. Braucht „Zeitleiste im Spielbericht“", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
   // Version 1.82: die Betas nach Themen, freigeben geht auch als Paket. Eine
   // neue Beta gehoert in genau ein Paket (test_spielplan prueft es).
   var BETA_PAKETE = [
     ["Spielberichte", "Endstände, Tore und Strafen aus den Berichten des Verbands",
-      ["spielbericht", "zeitleiste", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
+      ["spielbericht", "zeitleiste", "zeitleiste_gross", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
-    ["Abrechnung", "Scanner, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "scanner_neu"]],
+    ["Abrechnung", "Belege mit Betrag, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "strafcodes", "papierkorb", "meinedaten"]],
@@ -436,7 +441,7 @@
     ["anrufen", "Anrufen von der Karte", "tat", "gespann"], ["abgeben", "Spiel abgeben", "tat"], ["chat", "Nachricht ans Gespann", "tat", "chat"],
     ["rechnung", "Rechnung schreiben", "tat", "abrechnung"], ["scan", "Scannen", "tat", "notizen"], ["jahresabschluss", "Jahresabschluss", "tat", "abrechnung"],
     ["fahrtenbuch", "Fahrtenbuch", "tat", "abrechnung"], ["jahresmappe", "Jahresmappe", "tat", "jahresmappe"],
-    ["werkzeuge", "Werkzeuge der Abrechnung", "tat", "abrechnung"], ["w_beleg", "Beleg zuordnen", "tat", "abrechnung"],
+    ["werkzeuge", "Werkzeuge der Abrechnung", "tat", "abrechnung"], ["w_beleg", "Beleg zuordnen", "tat", "abrechnung"], ["belege_stapel", "Beleg mit Betrag", "tat", "beleg_stapel"], ["zeitleiste_gross", "Zeitleiste im Querformat", "tat", "zeitleiste_gross"],
     ["w_eintragen", "Spiel nachtragen", "tat", "abrechnung"], ["w_ergaenzen", "Kilometer und Beträge ergänzen", "tat", "abrechnung"],
     ["w_abhaken", "Spiele abhaken", "tat", "abrechnung"], ["w_ueberblick", "Jahresüberblick", "tat", "abrechnung"],
     ["w_csv", "Tabelle der Saison", "tat", "abrechnung"]
@@ -4468,6 +4473,7 @@
   // Fassung 371: traegt eine Zeile _wert, schliesst auch sie, und das
   // Versprechen liefert diesen Wert. suche: Platzhalter eines Feldes, das
   // die Zeilen nach ihrem Text filtert - fuer lange Namenslisten.
+  // inhalt: ein eigenes Element mit Feldern (2.00, Belege sichern)
   function nachfrage(o) {
     if (typeof o === "string") o = { text: o };
     return new Promise(function (fertig) {
@@ -4519,6 +4525,7 @@
         }
         blatt.appendChild(wl);
       }
+      if (o.inhalt) blatt.appendChild(o.inhalt);
       var feld = null, e = o.eingabe;
       if (e) {
         feld = document.createElement(e.mehrzeilig ? "textarea" : "input");
@@ -4557,7 +4564,8 @@
         if (e.key === "Escape") { e.preventDefault(); schliessen(false); }
         else if (e.key === "Tab") {
           // Fokus bleibt im Blatt
-          var reih = [such].concat(wahl, [feld, o.nein === false ? null : nein, o.ja === false ? null : ja]).filter(Boolean);
+          var innen = o.inhalt ? [].slice.call(o.inhalt.querySelectorAll("input, select, button")) : [];
+          var reih = [such].concat(wahl, innen, [feld, o.nein === false ? null : nein, o.ja === false ? null : ja]).filter(Boolean);
           var erst = reih[0], letzt = reih[reih.length - 1];
           if (document.activeElement === letzt && !e.shiftKey) { e.preventDefault(); erst.focus(); }
           else if (document.activeElement === erst && e.shiftKey) { e.preventDefault(); letzt.focus(); }
@@ -10244,7 +10252,7 @@
       [wann].concat(torMarken(x), x.vorlagen && x.vorlagen.length ? ["Vorlage " + x.vorlagen.map(berichtName).join(", ")] : []).join(" · ")];
     return [[q.dauer + " Min.", team, berichtName(x.spieler)].filter(Boolean).join(" · "), [wann, x.grund ? strafName(x.grund) : ""].filter(Boolean).join(" · ")];
   }
-  function zeitleisteZeichnen(k, b, kurz, namen) {
+  function zeitleisteZeichnen(k, b, kurz, namen, stand) {
     var zl = zeitleiste(b); if (!zl) return;
     var TOR = 14, STRAFE = 9, RAND = 4, E = zl.ebenen;
     var achse = RAND + E.htor * TOR + E.hstrafe * STRAFE + 4;
@@ -10322,8 +10330,111 @@
       s.appendChild(document.createTextNode(x[1])); erk.appendChild(s);
     });
     leg.appendChild(erk);
+    if (funktion("zeitleiste_gross")) {
+      var gross = document.createElement("button"); gross.type = "button"; gross.className = "mg-neben zl-gross-knopf"; gross.textContent = "Groß im Querformat";
+      var gm = betaMarke("zeitleiste_gross"); if (gm) gross.appendChild(gm);
+      gross.addEventListener("click", function () { nutzen("zeitleiste_gross"); zeitleisteGross(b, kurz, namen, stand); });
+      w.appendChild(gross);
+    }
     w.appendChild(leg);
     k.appendChild(w);
+  }
+  // ---- Zeitleiste im Querformat (2.00, Beta "zeitleiste_gross") ----------
+  // Auf 330 px stehen 60 Minuten, da passt kein Name an ein Tor. Quer sind
+  // es gut 700. Die App ist im Hochformat festgestellt (manifest), deshalb
+  // dreht das Blatt sich selbst: man haelt das Handy quer, fertig.
+  //
+  // Rechnet ohne DOM - im Spielplantest. Welches Tor bekommt ein Schild und
+  // in welcher Ebene? Kein Platz: null, der Punkt bleibt antippbar.
+  function zeitleisteSchilder(punkte, laenge, breite, schild, ebenen) {
+    var bis = { h: [], g: [] };
+    return punkte.map(function (q) {
+      if (q.art !== "tor") return null;
+      var x = q.min / laenge * breite, links = Math.max(0, Math.min(breite - schild, x - schild / 2)), r = bis[q.seite];
+      for (var e = 0; e < ebenen; e++) if (r[e] === undefined || r[e] + 4 <= links) { r[e] = links + schild; return { links: links, ebene: e }; }
+      return null;
+    });
+  }
+  function zeitleisteGross(b, kurz, namen, stand) {
+    var zl = zeitleiste(b); if (!zl) return;
+    var vorher = document.activeElement, SCHILD = 108, HOCH = 34, STRAFE = 11, gewaehlt = -1, zeichen = [];
+    function neu(t, klasse, text) { var x = document.createElement(t); if (klasse) x.className = klasse; if (text != null) x.textContent = text; return x; }
+    var hg = neu("div", "zl-gross"), innen = neu("div", "zl-gross-innen"), kopf = neu("div", "zl-gross-kopf");
+    hg.setAttribute("role", "dialog"); hg.setAttribute("aria-modal", "true"); hg.setAttribute("aria-label", "Zeitleiste im Querformat");
+    function team(i) { var t = neu("b", "zl-gross-team"); t.appendChild(neu("i", "zl-punkt " + (i ? "gast" : "heim"))); t.appendChild(document.createTextNode(namen[i] || kurz[i])); return t; }
+    var weg = neu("button", "zl-gross-zu", "✕"); weg.type = "button"; weg.setAttribute("aria-label", "Schließen"); weg.addEventListener("click", schliessen);
+    [team(0), neu("span", "zl-gross-stand", stand), team(1), weg].forEach(function (x) { kopf.appendChild(x); });
+    var flaeche = neu("div", "zl-gross-flaeche"), leiste = neu("div", "zl-drittel"), info = neu("p", "zl-info");
+    info.setAttribute("aria-live", "polite"); info.textContent = "Tippe auf ein Tor oder eine Strafe.";
+    flaeche.tabIndex = 0; flaeche.setAttribute("role", "group"); flaeche.setAttribute("aria-label", "Zeitleiste, mit den Pfeiltasten durchgehen");
+    for (var n = 1; n <= 3 + (zl.ot ? 1 : 0); n++) {
+      var s = neu("span", "", n < 4 ? n + ". Drittel" : "V");
+      s.style.width = ((n < 4 ? zl.drittel : zl.laenge - 3 * zl.drittel) / zl.laenge * 100) + "%"; leiste.appendChild(s);
+    }
+    [kopf, flaeche, leiste, info].forEach(function (x) { innen.appendChild(x); });
+    hg.appendChild(innen); document.body.appendChild(hg);
+    function pz(min) { return (min / zl.laenge * 100) + "%"; }
+    function zeichnen() {
+      var B = flaeche.clientWidth, H = flaeche.clientHeight, achse = Math.round(H / 2);
+      flaeche.innerHTML = ""; zeichen = [];
+      var linie = neu("i", "zl-achse"); linie.style.top = achse + "px"; flaeche.appendChild(linie);
+      [1, 2, 3].forEach(function (d) { if (d === 3 && !zl.ot) return; var g = neu("i", "zl-grenze"); g.style.left = pz(d * zl.drittel); flaeche.appendChild(g); });
+      // Von der Mitte nach aussen: Strafen, Tore, Schilder
+      var tief = { h: 5 + zl.ebenen.hstrafe * STRAFE, g: 5 + zl.ebenen.gstrafe * STRAFE };
+      var ebenen = Math.max(0, Math.floor((achse - Math.max(tief.h, tief.g) - 18) / (HOCH + 4)));
+      var schilder = zeitleisteSchilder(zl.punkte, zl.laenge, B, SCHILD, ebenen);
+      zl.punkte.forEach(function (q, i) {
+        var oben = q.seite === "h", m = neu("i", "zl-" + q.art + " seite-" + q.seite + (q.art === "strafe" && q.dauer >= 10 ? " lang" : ""));
+        // ab: Abstand der inneren Kante von der Mitte
+        function setzen(x, ab, hoch) { x.style.top = (oben ? achse - ab - hoch : achse + ab) + "px"; }
+        m.style.left = pz(q.min); m.title = zeitleisteText(q, kurz).join(" · ");
+        if (q.art === "strafe") { m.style.width = pz(q.bis - q.min); setzen(m, 5 + q.ebene * STRAFE, 8); }
+        else {
+          setzen(m, tief[q.seite], 14);
+          var p = schilder[i];
+          if (p) {
+            var ab = tief[q.seite] + 18 + p.ebene * (HOCH + 4), stiel = neu("i", "zl-stiel"), sch = neu("span", "zl-schild seite-" + q.seite);
+            stiel.style.left = pz(q.min); stiel.style.height = (ab - tief[q.seite] - 14) + "px"; setzen(stiel, tief[q.seite] + 14, ab - tief[q.seite] - 14);
+            sch.style.left = p.links + "px"; sch.style.width = SCHILD + "px"; setzen(sch, ab, HOCH);
+            sch.appendChild(neu("b", "", [q.x.stand, q.x.zeit].filter(Boolean).join(" · "))); sch.appendChild(neu("small", "", berichtName(q.x.schuetze) || "Tor"));
+            flaeche.appendChild(stiel); flaeche.appendChild(sch); m._schild = sch;
+          }
+        }
+        flaeche.appendChild(m); zeichen.push(m);
+      });
+      if (gewaehlt >= 0) waehle(gewaehlt);
+    }
+    function waehle(i) {
+      if (i < 0 || i >= zeichen.length) return;
+      if (zeichen[gewaehlt]) zeichen[gewaehlt].classList.remove("gewaehlt");
+      gewaehlt = i; zeichen[i].classList.add("gewaehlt");
+      var t = zeitleisteText(zl.punkte[i], kurz);
+      info.className = "zl-info seite-" + zl.punkte[i].seite; info.innerHTML = "";
+      info.appendChild(neu("b", "", amStueck(t[0]))); info.appendChild(neu("small", "", amStueck(t[1])));
+    }
+    flaeche.addEventListener("click", function (ev) {
+      var naechstes = -1, weit = Infinity;
+      zeichen.forEach(function (m, i) {
+        [m, m._schild].forEach(function (x) {
+          if (!x) return;
+          var r = x.getBoundingClientRect();
+          var dx = Math.max(r.left - ev.clientX, 0, ev.clientX - r.right), dy = Math.max(r.top - ev.clientY, 0, ev.clientY - r.bottom), d = dx * dx + dy * dy;
+          if (d < weit) { weit = d; naechstes = i; }
+        });
+      });
+      waehle(naechstes);
+    });
+    function taste(ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); schliessen(); }
+      else if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") { ev.preventDefault(); waehle(gewaehlt < 0 ? 0 : gewaehlt + (ev.key === "ArrowRight" ? 1 : -1)); }
+      else if (ev.key === "Tab") { ev.preventDefault(); (document.activeElement === weg ? flaeche : weg).focus(); }
+    }
+    function schliessen() {
+      document.removeEventListener("keydown", taste, true); window.removeEventListener("resize", zeichnen); window.removeEventListener("hashchange", schliessen);
+      hg.remove(); try { if (vorher && vorher.focus) vorher.focus({ preventScroll: true }); } catch (e) {}
+    }
+    document.addEventListener("keydown", taste, true); window.addEventListener("resize", zeichnen); window.addEventListener("hashchange", schliessen);
+    zeichnen(); weg.focus({ preventScroll: true });
   }
   function spielberichtKarte(k, z) {
     var b = z.bericht || null, kurz = b && b.kurz ? b.kurz.map(berichtKurz) : ["", ""];
@@ -10354,7 +10465,7 @@
       });
       k.appendChild(tab);
     }
-    if (b && funktion("zeitleiste")) zeitleisteZeichnen(k, b, kurz, [z.heim, z.gast]);
+    if (b && funktion("zeitleiste")) zeitleisteZeichnen(k, b, kurz, [z.heim, z.gast], z.tore_heim + " : " + z.tore_gast);
     if (!b) {
       var ohne = document.createElement("p"); ohne.className = "meta";
       ohne.textContent = "Den ausführlichen Bericht holt die App beim nächsten Abruf vom EHV, meist innerhalb von sechs Stunden.";
@@ -16193,7 +16304,7 @@
       kennungVon: kennungVon, spielNr: spielNr, istSpielNr: istSpielNr, istAusgeblendet: istAusgeblendet, istGeloescht: istGeloescht,
       istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen,
       ligaHeute: ligaHeute, ligaAlle: ligaAlle, ligaAngleichen: ligaAngleichen, ligaPaare: ligaPaare, vereinPaare: vereinPaare, vereinAngleichen: vereinAngleichen, ligaFrage: ligaFrage, tabellenAngleichen: tabellenAngleichen,
-      ligaSeite: ligaSeite, ligaListe: ligaListe, strafProfil: strafProfil, tabelleVerband: tabelleVerband, strafStatistik: strafStatistik, rekorde: rekorde, gesamtplan: gesamtplan, gesamtplanFiltern: gesamtplanFiltern, restAusFeldern: restAusFeldern, drittelJeLiga: drittelJeLiga, saisonReihe: saisonReihe, saisonFilter: saisonFilter, saisonVergleich: saisonVergleich, zeitleisteText: zeitleisteText, strafArt: strafArt, altersKlasse: altersKlasse, altersSortiert: altersSortiert, siegerSeite: siegerSeite, zeitleiste: zeitleiste, spielMinute: spielMinute, profilLeerText: profilLeerText, berichtFehltText: berichtFehltText,
+      zeitleisteSchilder: zeitleisteSchilder, ligaSeite: ligaSeite, ligaListe: ligaListe, strafProfil: strafProfil, tabelleVerband: tabelleVerband, strafStatistik: strafStatistik, rekorde: rekorde, gesamtplan: gesamtplan, gesamtplanFiltern: gesamtplanFiltern, restAusFeldern: restAusFeldern, drittelJeLiga: drittelJeLiga, saisonReihe: saisonReihe, saisonFilter: saisonFilter, saisonVergleich: saisonVergleich, zeitleisteText: zeitleisteText, strafArt: strafArt, altersKlasse: altersKlasse, altersSortiert: altersSortiert, siegerSeite: siegerSeite, zeitleiste: zeitleiste, spielMinute: spielMinute, profilLeerText: profilLeerText, berichtFehltText: berichtFehltText,
       strafRegel: strafRegel, ligaTabelle: ligaTabelle, vorgeschichte: vorgeschichte, meineZahlen: meineZahlen, betriebBefund: betriebBefund, strafSumme: strafSumme,
       endstandText: endstandText, berichtName: berichtName, berichtKurz: berichtKurz, drittelName: drittelName, strafName: strafName, strafSuche: strafSuche, startSaison: startSaison, torMarken: torMarken,
       versionPunkte: versionPunkte, istBeta: istBeta, FUNKTIONEN: FUNKTIONEN, hinweisAbgelaufen: hinweisAbgelaufen,
@@ -16234,7 +16345,7 @@
   // offenem Blatt, Scanner oder ungespeichertem Formular.
   function geradeBeschaeftigt() {
     var a = document.activeElement;
-    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!document.querySelector("form.ungespeichert, .frage-blatt, .scanner-buehne") || mgBlatt !== null;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!document.querySelector("form.ungespeichert, .frage-blatt, .scanner-buehne, .zl-gross") || mgBlatt !== null;
   }
   function versionUmsteigen() {
     if (!neueVersion) return;

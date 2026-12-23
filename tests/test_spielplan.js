@@ -2154,6 +2154,10 @@ console.log("\nVersion 1.40: Strafen im Verband, leere Karten mit Grund");
   gleich(P.rekorde([{ id: 4, beginn: "2026-10-01T18:00:00Z", tore_heim: 0, tore_gast: 0 }]).length, 0, "torloses Spiel: kein Rekord");
   gleich(P.zeitleisteText({ art: "tor", p: "2", seite: "g", x: { zeit: "23:10", stand: "2:2", schuetze: "CONNOLLY A. (23)", art: "SH1", vorlagen: ["LANG P. (6)"] } }, ["DIN", "EGDL"]).join(" / "),
     "Tor 2:2 · EGDL · Connolly A. (23) / 2. Drittel, 23:10 · Unterzahl · Vorlage Lang P. (6)", "Zeitleiste angetippt: Tor");
+  // Schilder im Querformat: keine zwei uebereinander, keins ueber den Rand
+  var sch = P.zeitleisteSchilder([{ art: "tor", min: 0.5, seite: "h" }, { art: "strafe", min: 1, seite: "h" }, { art: "tor", min: 3, seite: "h" }, { art: "tor", min: 4, seite: "h" }, { art: "tor", min: 4, seite: "g" }, { art: "tor", min: 60, seite: "h" }], 60, 720, 108, 2);
+  gleich(JSON.stringify(sch), JSON.stringify([{ links: 0, ebene: 0 }, null, { links: 0, ebene: 1 }, null, { links: 0, ebene: 0 }, { links: 612, ebene: 0 }]), "Schilder: Rand, zweite Ebene, kein Platz, andere Seite");
+  gleich(P.zeitleisteSchilder([{ art: "tor", min: 5, seite: "h" }], 60, 720, 108, 0)[0], null, "Schilder: ohne Ebene keines");
   gleich(P.zeitleisteText({ art: "strafe", p: "OT", seite: "h", dauer: 2, x: { zeit: "61:29", spieler: "ORTH T. (98)", grund: "HOLD" } }, ["DIN", "EGDL"]).join(" / "),
     "2 Min. · DIN · Orth T. (98) / Verlängerung, 61:29 · Halten", "Zeitleiste angetippt: Strafe");
   pruefe(P.FUNKTIONEN.filter(function (f) { return f[0] === "rekorde" && f[4] === "beta" && f[3] === false; }).length === 1, "Rekorde sind Beta und aus");

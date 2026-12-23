@@ -1393,6 +1393,20 @@ console.log("\nScanner-Modus");
   gleich(P.scanRahmen(voll, B, H), null, "Papier fuellt das Bild: nicht schneiden");
 })();
 
+console.log("\nBelege mit Art und Betrag");
+(function () {
+  gleich(P.belegDateiname("Parken", 4.5, "Scan 2026-12-23 11-08.jpg"), "Parken_4-50_EUR.jpg", "Art und Betrag im Namen");
+  gleich(P.belegDateiname("", 12, "IMG.PDF"), "Beleg_12-00_EUR.pdf", "nur Betrag");
+  gleich(P.belegDateiname("Maut", null, "a.jpg"), "Maut.jpg", "nur Art");
+  gleich(P.belegDateiname("", null, "IMG_2041.jpg"), "IMG_2041.jpg", "nichts angegeben: Name bleibt");
+  gleich(P.belegName("u/spiel/1733412345_Parken_4-50_EUR.jpg"), "Parken 4,50 €", "zurueck gelesen");
+  gleich(P.belegName("u/spiel/1733412345_Parken_4-50_EUR-scan.jpg"), "Parken 4,50 €", "auch nach dem Scanner-Modus");
+  gleich(P.belegName("u/spiel/1733412345_Beleg_1250-00_EUR.pdf"), "Beleg 1250,00 €", "PDF ohne Art");
+  gleich(P.belegName("u/spiel/1733412345_Maut.jpg"), "Maut", "Art allein");
+  gleich(P.belegName("u/spiel/1733412345_IMG_2041.jpg"), "IMG_2041.jpg", "alte Namen bleiben");
+  gleich(P.belegName("u/spiel/1733412345_Quittung.jpg"), "Quittung.jpg", "ein Wort, das keine Art ist, bleibt");
+})();
+
 console.log("\nBelege als ZIP");
 (function () {
   var bytes = []; for (var i = 0; i < 9; i++) bytes.push(49 + i);
@@ -1443,37 +1457,9 @@ console.log("\nSpielmappe");
 })();
 
 console.log("\nDokumentenscanner");
-require(path.join(WURZEL, "docs", "scanner.js"));
+require(path.join(WURZEL, "docs", "scan.js"));
 (function () {
-  var S = window.Scanner.pruefstand;
-  function bild(b, hh, hg, rechteck, wert) {
-    var g = new Uint8Array(b * hh);
-    for (var i = 0; i < g.length; i++) g[i] = hg;
-    if (rechteck) for (var y = rechteck[1]; y < rechteck[3]; y++) for (var x = rechteck[0]; x < rechteck[2]; x++) g[y * b + x] = wert;
-    return g;
-  }
-  var q = S.ecken(bild(100, 80, 30, [20, 10, 80, 70], 220), 100, 80);
-  gleich(JSON.stringify(q), JSON.stringify([[20, 10], [80, 10], [80, 70], [20, 70]]), "Ecken eines hellen Blatts auf dunklem Grund");
-  gleich(S.ecken(bild(100, 80, 120, [20, 10, 80, 70], 135), 100, 80), null, "zu wenig Kontrast: kein Blatt");
-  gleich(S.ecken(bild(100, 80, 30, [10, 10, 16, 16], 220), 100, 80), null, "Fleck statt Blatt: zu klein");
-  // Schraeg liegendes Blatt (Raute): die Diagonalen finden trotzdem vier Ecken
-  var b = 120, hh = 120, g = new Uint8Array(b * hh);
-  for (var y = 0; y < hh; y++) for (var x = 0; x < b; x++) g[y * b + x] = Math.abs(x - 60) + Math.abs(y - 60) < 45 ? 230 : 25;
-  var r = S.ecken(g, b, hh);
-  // Im ersten Entwurf lagen hier zwei Ecken an derselben Spitze
-  var spitzen = [[60.5, 16], [105, 60.5], [60.5, 105], [16, 60.5]];
-  pruefe(r && spitzen.every(function (s) { return r.some(function (p) { return Math.abs(p[0] - s[0]) <= 3 && Math.abs(p[1] - s[1]) <= 3; }); }),
-    "Raute (45 Grad gedreht): alle vier Spitzen gefunden", JSON.stringify(r));
-  pruefe(r && S.flaeche(r) > 0.5 * 45 * 45 * 2 * 0.9, "Raute: Flaeche passt", r && S.flaeche(r));
-
-  var H = S.homographie([[0, 0], [100, 0], [100, 50], [0, 50]], [[10, 5], [90, 12], [95, 70], [5, 60]]);
-  var p = S.abbilden(H, 100, 50);
-  pruefe(Math.abs(p[0] - 95) < 1e-6 && Math.abs(p[1] - 70) < 1e-6, "Homographie: Ecke landet genau", JSON.stringify(p));
-  p = S.abbilden(H, 0, 0);
-  pruefe(Math.abs(p[0] - 10) < 1e-6 && Math.abs(p[1] - 5) < 1e-6, "Homographie: Ursprung", JSON.stringify(p));
-  gleich(JSON.stringify(S.zielMasse([[0, 0], [400, 0], [400, 300], [0, 300]], 200)), "[200,150]", "Zielmasse: auf 200 begrenzt");
-  gleich(JSON.stringify(S.zielMasse([[0, 0], [400, 10], [390, 300], [0, 290]], 2000)), JSON.stringify([400, 290]), "Zielmasse: laengere Kanten");
-
+  var S = window.Scan.pruefstand, x, y;
   // Entzerren mit dem ganzen Bild als Viereck veraendert nichts
   var src = new Uint8ClampedArray(4 * 4 * 4);
   for (var i = 0; i < 16; i++) { src[i * 4] = i * 15; src[i * 4 + 1] = 255 - i * 15; src[i * 4 + 2] = 100; src[i * 4 + 3] = 255; }
@@ -1494,17 +1480,6 @@ require(path.join(WURZEL, "docs", "scanner.js"));
   var o2 = new Uint8ClampedArray([10, 20, 30, 255]);
   S.filtern(o2, 1, 1, "original");
   gleich(Array.prototype.join.call(o2, ","), "10,20,30,255", "Original: unveraendert");
-  gleich(S.bewegung(q, q, 100), 0, "Bewegung: gleiche Ecken");
-  gleich(S.bewegung(q, null, 100), Infinity, "Bewegung: ohne vorige Ecken");
-  // Dasselbe Blatt an derselben Stelle loest nicht zweimal aus - auch mit
-  // Rauschen der Kamera -, ein beschriebenes Blatt an derselben Stelle schon
-  var blattA = bild(100, 80, 30, [20, 10, 80, 70], 220), rauschen = new Uint8Array(blattA), blattB = new Uint8Array(blattA);
-  for (var ri = 0; ri < rauschen.length; ri++) rauschen[ri] = Math.max(0, Math.min(255, rauschen[ri] + ((ri * 7919) % 9) - 4));
-  for (var zz = 15; zz < 65; zz += 3) for (var xx = 25; xx < 75; xx++) blattB[zz * 100 + xx] = 20;
-  var abA = S.abdruck(blattA, 100, 80);
-  pruefe(S.unterschied(abA, S.abdruck(rauschen, 100, 80)) < 2, "Abdruck: gleiches Blatt mit Rauschen bleibt gleich", S.unterschied(abA, S.abdruck(rauschen, 100, 80)));
-  pruefe(S.unterschied(abA, S.abdruck(blattB, 100, 80)) > 6, "Abdruck: beschriebenes Blatt ist ein anderes", S.unterschied(abA, S.abdruck(blattB, 100, 80)));
-  gleich(JSON.stringify(S.ordnen([[80, 70], [20, 10], [20, 70], [80, 10]])), JSON.stringify([[20, 10], [80, 10], [80, 70], [20, 70]]), "Ecken geordnet: oben links zuerst, im Uhrzeigersinn");
   // Ausrichtung: linksbuendige Zeilen, dann um 90/180/270 Grad gedreht
   function textseite(laengen, buendig) {
     var B = 300, H = 400, g = new Uint8Array(B * H).fill(245);
@@ -1530,15 +1505,6 @@ require(path.join(WURZEL, "docs", "scanner.js"));
   gleich(S.ausrichtung(new Uint8Array(300 * 400).fill(245), 300, 400), 0, "Ausrichtung: leere Seite bleibt");
   var wenig = textseite([200, 150]);
   gleich(S.ausrichtung(wenig.g, wenig.b, wenig.h), 0, "Ausrichtung: zwei Zeilen reichen nicht");
-  // Leicht gedrehtes Blatt (Trapez auf dunklem Grund)
-  var T = 160, tg = new Uint8Array(T * T);
-  for (y = 0; y < T; y++) for (x = 0; x < T; x++) {
-    var lx = 30 + (y - 20) * 0.15, rx = 130 + (y - 20) * 0.1;
-    tg[y * T + x] = y >= 20 && y < 140 && x >= lx && x < rx ? 235 : 40;
-  }
-  var tq = S.ecken(tg, T, T);
-  pruefe(tq && Math.abs(tq[0][0] - 30) <= 2 && Math.abs(tq[0][1] - 20) <= 2 && Math.abs(tq[2][0] - 142) <= 2 && Math.abs(tq[2][1] - 140) <= 2,
-    "schraeg: oben links und unten rechts", JSON.stringify(tq));
 })();
 
 // Fassung 339: ein Spiel rechnet nach den Saetzen seiner Saison (v74)

@@ -5,7 +5,7 @@
  * Parkhaus, Zug - kommt die zuletzt gespeicherte Fassung zum Zug.
  */
 
-const VERSION = "v1.99";
+const VERSION = "v2.00";
 const CACHE = "einteilungen-" + VERSION;
 
 // Wird beim ersten Besuch gespeichert, damit die App auch dann startet,
@@ -16,7 +16,6 @@ const GRUNDGERUEST = [
   // Die Einteilungen stehen nicht hier: sie liegen im geschuetzten Speicher,
   // app.js merkt sie sich selbst (holeDatei, Cache "esrw-daten").
   "./rechnung.js",
-  "./scanner.js",
   "./scan.js",
   "./abrechnung/vorlage.json",
   "./abrechnung/blanko.pdf",

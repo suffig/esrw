@@ -3173,27 +3173,26 @@ window.Mitglieder = (function () {
       speichern(sb.from("rechnungen").update({ gezahlt_am: tag }).eq("id", rg.id));
     });
   }
-  // Dokumentenscanner - erst beim ersten Scan geladen. Seit Version 1.99 der
-  // neue (scan.js) fuer alle, die seine Beta sehen, sonst weiter scanner.js.
-  var scannerGeladen = {};
+  // Dokumentenscanner - erst beim ersten Scan geladen
+  var scannerGeladen = null;
   function ladeScanner() {
     if (ctx && ctx.nutzen) ctx.nutzen("scan");
-    var neu = fn("scanner_neu"), datei = neu ? "scan.js?v=1" : "scanner.js?v=3", name = neu ? "Scan" : "Scanner";
-    if (!scannerGeladen[name]) {
-      scannerGeladen[name] = new Promise(function (ok, nein) {
-        if (window[name]) return ok(window[name]);
-        var s = document.createElement("script"); s.src = datei;
-        s.onload = function () { ok(window[name]); };
-        s.onerror = function () { scannerGeladen[name] = null; nein(new Error(datei.split("?")[0] + " nicht ladbar")); };
+    if (!scannerGeladen) {
+      scannerGeladen = new Promise(function (ok, nein) {
+        if (window.Scan) return ok(window.Scan);
+        var s = document.createElement("script"); s.src = "scan.js?v=2";
+        s.onload = function () { ok(window.Scan); };
+        s.onerror = function () { scannerGeladen = null; nein(new Error("scan.js nicht ladbar")); };
         document.head.appendChild(s);
       });
     }
-    return scannerGeladen[name];
+    return scannerGeladen;
   }
-  // Liefert eine Datei (JPEG, bei mehreren Seiten PDF) oder null
-  function scannen(titel) {
+  // Liefert eine Datei (JPEG, bei mehreren Seiten PDF) oder null. Mit
+  // belege darf jede Seite ein eigener Beleg sein: dann eine Liste.
+  function scannen(titel, belege) {
     return ladeScanner().then(function (S) {
-      return S.oeffnen({ titel: titel, pdf: function (bilder) { return ladeRechnung().then(function (R) { return R.blatt([], null, bilder); }); } });
+      return S.oeffnen({ titel: titel, belege: !!belege, datum: belege ? belegDatum : null, pdf: function (bilder) { return ladeRechnung().then(function (R) { return R.blatt([], null, bilder); }); } });
     }).catch(function (e) { meldung("Der Scanner ließ sich nicht öffnen: " + (e && e.message ? e.message : e), "warn"); return null; });
   }
   function ladeRechnung() {
@@ -7355,14 +7354,26 @@ window.Mitglieder = (function () {
   function belegZuordnen() {
     var box = h("div", { class: "mg-belegzuordnen" });
     box.appendChild(h("h4", {}, [ikone("i-kamera"), " Beleg zuordnen"]));
-    box.appendChild(h("p", { class: "meta", text: "Foto oder PDF wählen, etwa Tankquittung oder Parkticket. Die App schlägt das Spiel vom selben Tag vor." }));
+    var stapel = fn("beleg_stapel");
+    box.appendChild(h("p", { class: "meta" }, ["Foto oder PDF wählen, etwa Tankquittung oder Parkticket. Die App schlägt das Spiel vom selben Tag vor."
+      + (stapel ? " Mehrere Quittungen gehen in einem Rutsch." : ""), stapel ? ctx.betaMarke("beleg_stapel") : null]));
     box.appendChild(scanSchalter());
     var wahl = h("div", { class: "mg-belegwahl" });
     var feld = h("input", { type: "file", accept: "image/*,application/pdf", class: "mg-feld" });
     var scanK = h("button", { type: "button", class: "mg-haupt mappe-scan", onclick: function () {
-      scannen("Beleg scannen").then(function (f) { if (f) gewaehlt(f); });
-    } }, [ikone("i-kamera"), " Beleg scannen"]);
-    feld.addEventListener("change", function () { var f = feld.files && feld.files[0]; if (f) gewaehlt(f); });
+      scannen("Beleg scannen", stapel).then(function (f) { if (f) stapel ? ablegen(f) : gewaehlt(f); });
+    } }, [ikone("i-kamera"), stapel ? " Belege scannen" : " Beleg scannen"]);
+    if (stapel) feld.multiple = true;
+    feld.addEventListener("change", function () {
+      var alle = [].slice.call(feld.files || []); if (!alle.length) return;
+      if (stapel) ablegen(alle); else gewaehlt(alle[0]);
+    });
+    function ablegen(dateien) {
+      belegeAblegen(dateien, null, null).then(function (n) {
+        feld.value = ""; leeren(wahl);
+        if (n) wahl.appendChild(h("p", { class: "meta gut-text", text: n === 1 ? "Ein Beleg abgelegt ✓" : n + " Belege abgelegt ✓" }));
+      });
+    }
     function gewaehlt(f) {
       leeren(wahl); wahl.appendChild(skelett(1));
       belegDatum(f).then(function (wann) {
@@ -8448,6 +8459,127 @@ window.Mitglieder = (function () {
     });
   }
 
+  // ---- Belege mit Art und Betrag (2.00, Beta "beleg_stapel")
+  //
+  // Bis 1.99 lag der Beleg am Spiel, der Betrag stand nirgends: die
+  // Kontrolle meldete "Beleg hinterlegt, aber keine Auslagen". Jetzt fragt
+  // die App gleich nach dem Scannen. Art und Betrag stehen im Dateinamen -
+  // so sieht man sie auch im ZIP fuer die Steuer, und es braucht keine
+  // neue Spalte.
+  var BELEG_ARTEN = ["Parken", "Fahrkarte", "Maut", "Hotel", "Tanken", "Sonstiges"];
+  function belegDateiname(art, betrag, name) {
+    if (!art && betrag == null) return name;
+    var endung = (String(name).match(/\.[a-z0-9]+$/i) || [".jpg"])[0].toLowerCase();
+    return (art || "Beleg") + (betrag != null ? "_" + betrag.toFixed(2).replace(".", "-") + "_EUR" : "") + endung;
+  }
+  // "1733412345_Parken_4-50_EUR.jpg" -> "Parken 4,50 €", alles andere wie gehabt
+  function belegName(pfad) {
+    var n = String(pfad).split("/").pop().replace(/^\d+_/, "");
+    var m = n.match(/^([A-Za-z]+)(?:_(\d+)-(\d\d)_EUR)?(?:-scan)?\.\w+$/);
+    return m && (m[2] || BELEG_ARTEN.indexOf(m[1]) >= 0) ? m[1] + (m[2] ? " " + m[2] + "," + m[3] + " €" : "") : n;
+  }
+  // Tanken steckt in der Kilometerpauschale. Als Auslage zaehlte dieselbe
+  // Fahrt zweimal.
+  function belegZaehlt(art) { return art !== "Tanken"; }
+  function belegAufnehmen(sp, zeile) {
+    var stapel = fn("beleg_stapel");
+    return scannen("Beleg scannen", stapel).then(function (f) {
+      if (!f) return false;
+      return stapel ? belegeAblegen(f, sp, zeile) : belegHochladen(sp, f, zeile);
+    });
+  }
+  function belegWaehlen(sp, datei, zeile) {
+    return fn("beleg_stapel") ? belegeAblegen([datei], sp, zeile) : belegHochladen(sp, datei, zeile);
+  }
+  // Liefert, wie viele Belege abgelegt sind. sp leer: je Beleg waehlen.
+  function belegeAblegen(dateien, sp, zeile) {
+    var posten = [].concat(dateien).map(function (f) {
+      return { f: f, url: /^image\//.test(f.type || "") ? URL.createObjectURL(f) : null, sp: sp || null, art: "", betrag: "" };
+    });
+    var fertig = 0, dazu = 0, gemerkt = 0, liste = null;
+    if (ctx.nutzen) ctx.nutzen("belege_stapel");
+    function spielWahl(x) {
+      if (!liste) {
+        var grenze = Date.now() + 2 * 86400000;
+        liste = alleSpiele().filter(function (s) { return s.beginn && +new Date(s.beginn) < grenze; }).slice(0, 120);
+      }
+      var s = h("select", { class: "mg-feld", "aria-label": "Spiel" }, [h("option", { value: "", text: "Spiel wählen …" })]);
+      liste.forEach(function (y, i) {
+        var o = h("option", { value: String(i), text: new Date(y.beginn).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" }) + " · " + y.paarung });
+        if (x.sp && x.sp.kennung === y.kennung) o.selected = true;
+        s.appendChild(o);
+      });
+      s.addEventListener("change", function () { x.sp = s.value === "" ? null : liste[+s.value]; s.classList.remove("fehlt"); });
+      return s;
+    }
+    function karte(x, i) {
+      var tank = h("small", { class: "beleg-hinweis" + (belegZaehlt(x.art) ? " versteckt" : ""), text: "Zählt nicht zu den Auslagen: Sprit steckt schon in den Kilometern." });
+      var art = h("select", { class: "mg-feld", "aria-label": "Art" }, [h("option", { value: "", text: "Art" })].concat(BELEG_ARTEN.map(function (a) { return h("option", { value: a, text: a }); })));
+      art.value = x.art;
+      art.addEventListener("change", function () { x.art = art.value; tank.classList.toggle("versteckt", belegZaehlt(x.art)); });
+      var betrag = h("input", { type: "text", inputmode: "decimal", class: "mg-feld", placeholder: "Betrag €", "aria-label": "Betrag in Euro", value: x.betrag });
+      betrag.addEventListener("input", function () { x.betrag = betrag.value; betrag.classList.remove("fehlt"); });
+      var bild = x.url ? h("img", { src: x.url, alt: "Beleg " + (i + 1) }) : h("span", { class: "beleg-pdf", text: "PDF" });
+      x.felder = { betrag: betrag };
+      if (!sp) x.felder.spiel = spielWahl(x);
+      return h("div", { class: "beleg-posten" }, [bild, h("div", {}, [x.felder.spiel || null, h("div", { class: "beleg-paar" }, [art, betrag]), tank].filter(Boolean))]);
+    }
+    function pruefen() {
+      var falsch = null;
+      posten.forEach(function (x) {
+        var b = String(x.betrag).trim();
+        if (b && zahlAbNull(b) == null) { x.felder.betrag.classList.add("fehlt"); falsch = falsch || x.felder.betrag; }
+        if (!x.sp) { x.felder.spiel.classList.add("fehlt"); falsch = falsch || x.felder.spiel; }
+      });
+      if (falsch) { falsch.focus(); falsch.scrollIntoView({ block: "center" }); }
+      return !falsch;
+    }
+    function ende() { posten.concat(alle).forEach(function (x) { if (x.url) { URL.revokeObjectURL(x.url); x.url = null; } }); return fertig; }
+    function zeigen() {
+      var n = posten.length;
+      var box = h("div", { class: "beleg-liste" }, [h("p", { class: "meta" }, [(sp ? "" : "Zu jedem Beleg das Spiel wählen. ") + "Art und Betrag sind freiwillig, der Betrag geht zu den Auslagen des Spiels.", ctx.betaMarke("beleg_stapel")])].concat(posten.map(karte)));
+      return ctx.nachfrage({ titel: n === 1 ? "Beleg sichern" : n + " Belege sichern", inhalt: box, ja: "Sichern", vorJa: pruefen }).then(function (ok) {
+        if (ok) return sichern();
+        if (!posten.some(function (x) { return x.f.gescannt; })) return ende();
+        return ctx.nachfrage({ titel: n === 1 ? "Gescannten Beleg verwerfen?" : n + " gescannte Belege verwerfen?", nein: "Zurück" }).then(function (w) { return w ? ende() : zeigen(); });
+      });
+    }
+    function sichern() {
+      // Nacheinander: zwei Belege am selben Spiel schreiben in dieselbe Zeile
+      return posten.reduce(function (p, x) {
+        return p.then(function () {
+          var b = zahlAbNull(String(x.betrag).trim() || null); if (!b) b = null;
+          var f = new File([x.f], belegDateiname(x.art, b, x.f.name), { type: x.f.type, lastModified: x.f.lastModified });
+          f.gescannt = x.f.gescannt;
+          return belegHochladen(x.sp, f, zeile).then(function (r) {
+            if (r !== true && r !== "vorgemerkt") return;
+            x.fertig = true; fertig++; if (r === "vorgemerkt") gemerkt++;
+            if (b && belegZaehlt(x.art)) { dazu += b; auslagenDazu(x.sp, b); }
+          });
+        }).catch(function (e) { meldung("Beleg nicht gespeichert: " + fehlerText(e), "warn"); });
+      }, Promise.resolve()).then(function () {
+        posten = posten.filter(function (x) { return !x.fertig; });
+        // Was nicht ging, bleibt mit Art und Betrag stehen
+        if (posten.length) return zeigen();
+        kurzMeldung((fertig === 1 ? "Beleg " : fertig + " Belege ") + (gemerkt ? "vorgemerkt, geht raus, sobald du online bist" : "gespeichert ✓") + (dazu ? " · Auslagen +" + euro(dazu) : ""), "gut");
+        return ende();
+      });
+    }
+    var alle = posten.slice();
+    return Promise.all(sp ? [] : posten.map(function (x) {
+      return belegDatum(x.f).then(function (wann) { x.sp = belegKandidaten(wann, alleSpiele())[0] || null; });
+    })).then(zeigen);
+  }
+  function auslagenDazu(sp, betrag) {
+    var e = einsaetze[sp.kennung] || {}, neu = Math.round(((+e.auslagen || 0) + betrag) * 100) / 100;
+    stillSpeichern = true;
+    try { speichereEinsatz(sp, { auslagen: neu }); } finally { stillSpeichern = false; }
+    // Das Feld der offenen Karte zeigt sonst weiter den alten Betrag, und
+    // der naechste Tipp hinein schriebe ihn zurueck
+    var feld = wurzel && wurzel.querySelector('[data-kennung="' + sp.kennung.replace(/"/g, "") + '"] .mg-auslagen');
+    if (feld) feld.value = dezimal(neu);
+  }
+
   function belegOeffnen(pfad) {
     sb.storage.from("belege").createSignedUrl(pfad, 300).then(function (r) {
       if (r.error || !r.data || !r.data.signedUrl) { meldung("Beleg nicht abrufbar.", "warn"); return; }
@@ -8457,7 +8589,7 @@ window.Mitglieder = (function () {
 
   function belegLoeschen(sp, pfad, zeile, fertig) {
     if (!gefragt(belegLoeschen, this, arguments)("Beleg löschen?")) return;
-    wegwerfen("beleg", "Beleg " + pfad.split("/").pop().replace(/^\d+_/, "") + (sp.paarung ? ", " + sp.paarung : ""), { kennung: sp.kennung, pfad: pfad }, ["belege/" + pfad]).then(function (kw) {
+    wegwerfen("beleg", "Beleg " + belegName(pfad) + (sp.paarung ? ", " + sp.paarung : ""), { kennung: sp.kennung, pfad: pfad }, ["belege/" + pfad]).then(function (kw) {
       if (!kw) return false;
       if (kw.drin) { kurzMeldung("Liegt im Papierkorb ✓", "gut"); return true; }
       return sb.storage.from("belege").remove([pfad]).then(function () { return true; });
@@ -8465,6 +8597,9 @@ window.Mitglieder = (function () {
       if (!weg) return;
       var alt = (einsaetze[sp.kennung] && einsaetze[sp.kennung].belege) || [];
       speichereEinsatz(sp, { belege: alt.filter(function (p) { return p !== pfad; }) });
+      // Von selbst abziehen waere geraten: der Betrag kann von Hand stehen
+      var steht = (einsaetze[sp.kennung] || {}).auslagen;
+      if (steht && / €$/.test(belegName(pfad))) meldung("Beleg gelöscht. Als Auslagen stehen an dem Spiel weiter " + euro(steht) + ".", "");
       belegeRendern(sp, zeile);
       if (fertig) fertig();
     });
@@ -8476,7 +8611,7 @@ window.Mitglieder = (function () {
     leeren(box);
     var e = einsaetze[sp.kennung] || {};
     (e.belege || []).forEach(function (pfad) {
-      var name = pfad.split("/").pop().replace(/^\d+_/, "");
+      var name = belegName(pfad);
       box.appendChild(h("span", { class: "chip" }, [
         h("a", { href: "#", text: name, onclick: function (ev) { ev.preventDefault(); belegOeffnen(pfad); } }),
         h("button", { type: "button", class: "textknopf", text: "✕", title: "löschen", onclick: function () { belegLoeschen(sp, pfad, zeile); } })
@@ -8484,12 +8619,10 @@ window.Mitglieder = (function () {
     });
     var datei = h("input", { type: "file", accept: "image/*,application/pdf", onchange: function (ev) {
       var f = ev.target.files && ev.target.files[0];
-      if (f) belegHochladen(sp, f, zeile);
+      if (f) belegWaehlen(sp, f, zeile);
       ev.target.value = "";
     } });
-    box.appendChild(h("button", { type: "button", class: "mg-datei mg-scanknopf", onclick: function () {
-      scannen("Beleg scannen").then(function (f) { if (f) belegHochladen(sp, f, zeile); });
-    } }, [ikone("i-kamera"), " Scannen"]));
+    box.appendChild(h("button", { type: "button", class: "mg-datei mg-scanknopf", onclick: function () { belegAufnehmen(sp, zeile); } }, [ikone("i-kamera"), " Scannen"]));
     box.appendChild(h("label", { class: "mg-datei" }, ["+ Beleg (Foto/PDF)", datei]));
     box.appendChild(scanSchalter());
   }
@@ -8583,7 +8716,8 @@ window.Mitglieder = (function () {
       }
       if (e.auslagen != null && e.auslagen > 0 && !(e.belege || []).length)
         fund("beleg", sp, euro(e.auslagen) + " Auslagen ohne Beleg.");
-      if ((e.belege || []).length && !e.auslagen)
+      // Tanken zaehlt nicht als Auslage, da fehlt also nichts
+      if ((e.belege || []).some(function (p) { return !/^Tanken\b/.test(belegName(p)); }) && !e.auslagen)
         fund("beleg", sp, "Beleg hinterlegt, aber keine Auslagen eingetragen.");
       if (e.verpflegung != null && e.verpflegung > 0 && (profil.verpflegung_modus || "aus") === "aus")
         fund("schief", sp, "Verpflegung eingetragen, obwohl sie abgeschaltet ist.", { text: "Verpflegung leeren", aend: { verpflegung: null } });
@@ -8872,7 +9006,7 @@ window.Mitglieder = (function () {
     var verg = h("input", { type: "text", inputmode: "decimal",
       value: dezimal(e.verguetung), placeholder: gebuehr != null ? "~" + dezimal(gebuehr) : "€",
       onchange: function (ev) { speichereEinsatz(sp, { verguetung: zahlAbNull(ev.target.value) }); abweichungNachfuehren(zeile, sp); stufenZahlenNachfuehren(); } });
-    var ausl = h("input", { type: "text", inputmode: "decimal",
+    var ausl = h("input", { type: "text", inputmode: "decimal", class: "mg-auslagen",
       value: dezimal(e.auslagen), placeholder: "€",
       onchange: function (ev) { speichereEinsatz(sp, { auslagen: zahlAbNull(ev.target.value) }); } });
     var ausf = h("input", { type: "checkbox", onchange: function (ev) { speichereEinsatz(sp, { ausgefallen: ev.target.checked }, true); } });
@@ -8896,11 +9030,10 @@ window.Mitglieder = (function () {
       text: (e.bezahlt ? "✓ " : "") + "Nr. " + rgDa.nummer,
       onclick: function () { rechnungZeigen([rgDa.id], sp.kennung); } }) : null;
     // Beleg-Foto direkt aus der Zeile: Kamera oeffnet sich, Bild wird verkleinert hochgeladen
-    // Seit Fassung 335 der Scanner: Ecken erkannt, gerade gezogen, mehrere
+    // Der Scanner: Ecken erkannt, gerade gezogen, mehrere
     // Seiten in einem Rutsch. Ohne Kamera faellt er selbst auf die
     // Fotoauswahl zurueck.
-    var fotoKnopf = h("button", { type: "button", class: "mg-foto", title: "Beleg scannen", "aria-label": "Beleg scannen", onclick: function () {
-      scannen("Beleg scannen").then(function (f) { if (f) belegHochladen(sp, f, zeile); }); } }, [ikone("i-kamera"), h("span", { class: "mg-beleg-zahl" + ((e.belege || []).length ? "" : " versteckt"), text: String((e.belege || []).length || "") })]);
+    var fotoKnopf = h("button", { type: "button", class: "mg-foto", title: "Beleg scannen", "aria-label": "Beleg scannen", onclick: function () { belegAufnehmen(sp, zeile); } }, [ikone("i-kamera"), h("span", { class: "mg-beleg-zahl" + ((e.belege || []).length ? "" : " versteckt"), text: String((e.belege || []).length || "") })]);
     var details = h("div", { class: "mg-details versteckt" });
     var wahl = h("input", { type: "checkbox", class: "check mg-wahl" }); wahl.checked = !!auswahl[sp.kennung];
     wahl.addEventListener("change", function () { if (wahl.checked) auswahl[sp.kennung] = sp; else delete auswahl[sp.kennung]; zeile.classList.toggle("gewaehlt", wahl.checked); auswahlLeiste(); });
@@ -11392,7 +11525,7 @@ window.Mitglieder = (function () {
       Object.keys(einsaetze || {}).forEach(function (k) {
         var e = einsaetze[k] || {}, sp = nachKennung[k] || {};
         (e.belege || []).forEach(function (pfad) {
-          dateien.push({ quelle: "belege", pfad: pfad, titel: String(pfad).split("/").pop().replace(/^\d+_/, ""), art: "Beleg",
+          dateien.push({ quelle: "belege", pfad: pfad, titel: belegName(pfad), art: "Beleg",
                          von: null, kennung: k, beginn: sp.beginn || e.beginn, paarung: sp.paarung || e.paarung });
         });
       });
@@ -11663,7 +11796,7 @@ window.Mitglieder = (function () {
       var belege = (e.dateien || []).filter(function (x) { return x.quelle === "belege"; });
       var feld = h("input", { type: "file", accept: "image/*,application/pdf", onchange: function (ev) {
         var f = ev.target.files && ev.target.files[0]; ev.target.value = "";
-        if (f) belegHochladen(sp, f, null).then(neu);
+        if (f) belegWaehlen(sp, f, null).then(neu);
       } });
       belegBox.appendChild(h("h4", {}, [ikone("i-euro"), " Belege (nur für dich)"]));
       if (belege.length) belegBox.appendChild(h("div", { class: "datei-raster" }, belege.map(function (x) {
@@ -11672,7 +11805,7 @@ window.Mitglieder = (function () {
       else belegBox.appendChild(h("p", { class: "meta", text: "Tankquittung, Parkticket: Sie landen mit der Abrechnung im Steuerjahr." }));
       belegBox.appendChild(h("div", { class: "mappe-knoepfe" }, [
         h("button", { type: "button", class: "mg-haupt mappe-scan", onclick: function () {
-          scannen("Beleg scannen").then(function (f) { if (f) belegHochladen(sp, f, null).then(neu); });
+          belegAufnehmen(sp, null).then(function (ok) { if (ok) neu(); });
         } }, [ikone("i-kamera"), " Scannen"]),
         h("label", { class: "mg-datei mappe-datei" }, ["Foto oder PDF", feld])]));
       ziel.appendChild(belegBox);
@@ -14290,7 +14423,7 @@ window.Mitglieder = (function () {
     vereinAliaseSetzen: vereinAliaseSetzen, vereinNaechster: vereinNaechster,
     umwegFuer: umwegFuer, umwegText: umwegText, fahrZeiten: fahrZeiten,
     luckenSatz: luckenSatz,
-    absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
+    absenderAus: absenderAus, rechnungStamm: rechnungStamm, belegKandidaten: belegKandidaten, belegName: belegName, belegDateiname: belegDateiname, rechnungSichern: rechnungSichern, rechnungenNachreichen: rechnungenNachreichen, erinnerungText: erinnerungText, rechnungenOhneSpiele: rechnungenOhneSpiele,
     debSatz: debSatz, debGesamt: debGesamt, debTagesFaktor: debTagesFaktor, zeitzuschlagAn: zeitzuschlag,
     ordnungFuer: ordnungFuer,
     mailVorschlag: mailVorschlag, geraetSchluessel: geraetSchluessel, mappeJahr: mappeJahr, MAPPE_HINWEISE: MAPPE_HINWEISE

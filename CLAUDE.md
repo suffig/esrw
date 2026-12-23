@@ -14,8 +14,7 @@ GitHub Actions läuft.
 | Adminbereich | `docs/admin.js` | Alles unter „Pflege“ (seit 363) – lädt nur, wer Admin ist oder Rechte hat. Bekommt über `adminKern()` in `mitglieder.js`, was es von dort braucht |
 | Attrappe | `docs/attrappe.js` | Nachgestelltes Supabase, nur bei `"mock": true` geladen |
 | Rechnung | `docs/rechnung.js` | PDF der Gebührenabrechnung (eigener PDF-Schreiber) |
-| Scanner | `docs/scanner.js` | Dokumentenscanner (Kamera, Ecken, Entzerren, Filter), erst beim ersten Scan geladen |
-| Scanner, neu | `docs/scan.js` | Ersetzt `scanner.js`, sobald die Beta `scanner_neu` frei ist (seit 1.99). Dieselbe Datei läuft als Worker und rechnet dort |
+| Scanner | `docs/scan.js` | Dokumentenscanner (Kamera, Ecken, Entzerren, Filter), erst beim ersten Scan geladen. Dieselbe Datei läuft als Worker und rechnet dort |
 | Portal | `docs/portal.js` | Alle Spiele von EHV und DEB, Kollegen geben sich frei (seit 359, DEB seit 360, **startet abgeschaltet, nur Admins**) – erst beim Öffnen von `#portal` geladen |
 | Offline | `docs/sw.js` | Service Worker, netz-zuerst |
 | Anleitung | `docs/tutorial/index.html` | www.esrw.app/tutorial – eigene Seite, Kapitel als `<section>`, Pflegehinweise im Kopf. Knopfnamen wie in der App: wer einen umbenennt, ändert ihn hier mit |
@@ -340,15 +339,22 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Beta-Marke nur für Admins** (seit 1.96): `betaMarke()` liefert ohne
   `betaSicht()` nichts. Bis 1.95 sah ein Mitglied die Marke einer Beta neben
   einer freigegebenen Funktion (Klicktest, `plan_standard`).
-* **Neuer Scanner** (1.99, Beta `scanner_neu`, `docs/scan.js`): sucht vier
-  gerade Kanten statt der hellsten Fläche, `verfolgen()` glättet den Rahmen und
+* **Scanner** (`docs/scan.js`, 1.99, seit 2.00 für alle): sucht vier gerade
+  Kanten statt der hellsten Fläche, `verfolgen()` glättet den Rahmen und
   entscheidet, wann ausgelöst wird, `aehnlich()` erkennt das schon aufgenommene
   Blatt. Gerechnet und als JPEG geschrieben wird im Worker (`packen()`):
   `canvas.toBlob()` in der Seite wartet auf Leerlauf und brauchte Sekunden.
   Seiten liegen als JPEG im Speicher, nie als Canvas (Grenze am iPhone). Wer
   `scan.js` ändert, erhöht `scan.js?v=` in `ladeScanner()`. Ohne DOM Rechnendes
-  prüft `tests/test_scan.js`. Nach der Freigabe kann `scanner.js` weg und die
-  Anleitung braucht den neuen Ablauf.
+  prüft `tests/test_scan.js`.
+* **Belege mit Betrag** (2.00, Beta `beleg_stapel`): `belegeAblegen()` fragt Art
+  und Betrag (und das Spiel, wenn es nicht feststeht). Beides steht im
+  Dateinamen (`Parken_4-50_EUR.jpg`), gelesen wird es mit `belegName()` – nie
+  den Pfad selbst zerlegen. „Tanken“ zählt nicht zu den Auslagen, Sprit steckt
+  in den Kilometern. Beim Löschen bleibt der Betrag stehen und die App sagt es.
+* **Eigene Felder in der Nachfrage** (2.00): `nachfrage({ inhalt, vorJa })`.
+* **Zeitleiste im Querformat** (2.00, Beta `zeitleiste_gross`): das Manifest hält
+  die App im Hochformat, deshalb dreht `zeitleisteGross()` sein Blatt per CSS.
 * **Push in Admin → System** (seit 1.96): `push_lauf` bekommt nur eine Zeile,
   wenn etwas zu senden war. `mitLauf` in `LAEUFE` nimmt dann den Lauf der
   Einteilungen als Lebenszeichen.

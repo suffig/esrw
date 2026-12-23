@@ -1,4 +1,4 @@
-/* Dokumentenscanner, neu gebaut (Version 1.99, Beta "scanner_neu")
+/* Dokumentenscanner, neu gebaut (Version 1.99, fuer alle seit 2.00)
  *
  * Der erste Scanner (scanner.js, Fassung 335) suchte die hellste Flaeche:
  * auf einem hellen Tisch, mit Schatten oder einer Hand im Bild lag er
@@ -12,8 +12,7 @@
  * Worker, rechnet die Seite selbst.
  *
  * Was ohne DOM rechnet, steht unter Scan.pruefstand und wird in
- * tests/test_scan.js geprueft. Bis zur Freigabe bleibt scanner.js fuer
- * alle anderen, danach kann es weg.
+ * tests/test_scan.js geprueft.
  */
 (function (global) {
   "use strict";
@@ -871,7 +870,7 @@
           return p.then(function () { return zu ? null : bildLaden(f, MAX_QUELLE); }).then(function (c) {
             if (zu || !c) return;
             var s = seiteDazu(c, null); erste = erste || s;
-            return s.arbeit;
+            return Promise.all([s.arbeit, opt.datum ? opt.datum(f).then(function (d) { s.wann = d; }, function () {}) : null]);
           }).catch(function () { kaputt++; });
         }, Promise.resolve()).then(function () {
           if (zu) return;
@@ -993,6 +992,20 @@
           el("button", { type: "button", class: "scanner-knopf leise", text: "Zurück", onclick: fort })]));
         wurzel.appendChild(box);
         box.querySelector("button.leise").focus();
+      }
+      // Mehrere Quittungen in einem Rutsch: erst am Ende steht fest, ob es
+      // Seiten eines Belegs sind oder lauter einzelne. Einen Schalter vorher
+      // uebersieht man.
+      function stapelFrage() {
+        var text = seiten.length + " Seiten: wie sichern?";
+        var box = el("div", { class: "scanner-frage", role: "alertdialog", "aria-label": text }), vorher = schicht;
+        function fort() { weg(box); schicht = vorher; }
+        schicht = { zurueck: fort };
+        function knopf(t, art, klasse) { return el("button", { type: "button", class: "scanner-knopf" + (klasse || ""), text: t, onclick: function () { fort(); speichern(art); } }); }
+        var erster = knopf("Jede Seite ist ein eigener Beleg", "einzeln");
+        box.appendChild(el("div", {}, [el("p", { text: text }), erster, knopf("Alles in eine Datei", "eine"),
+          el("button", { type: "button", class: "scanner-knopf leise", text: "Zurück", onclick: fort })]));
+        wurzel.appendChild(box); erster.focus();
       }
       function abbruch() {
         if (!seiten.length) { schliessen(null); return; }
@@ -1160,8 +1173,9 @@
       window.addEventListener("resize", groesseNeu);
 
       // ---- Fertig
-      function speichern() {
+      function speichern(art) {
         if (!seiten.length || sichert) return;
+        if (opt.belege && !art && seiten.length > 1) { stapelFrage(); return; }
         sichert = true; leisteZeichnen(); melden("Seiten werden fertig gerechnet …");
         var name = zeitName();
         function warten() {
@@ -1171,12 +1185,16 @@
         Promise.resolve(warten()).then(function () {
           var kaputt = seiten.filter(function (s) { return !s.fertig || s.fehler; })[0];
           if (kaputt) { var e = new Error("Seite " + (seiten.indexOf(kaputt) + 1) + " ließ sich nicht rechnen. Lösch sie oder nimm sie neu auf."); e.seite = true; throw e; }
-          if (seiten.length === 1) return new File([seiten[0].fertig], name + ".jpg", { type: "image/jpeg" });
+          // Ein gewaehltes Foto behaelt seinen Aufnahmetag: danach richtet
+          // sich, zu welchem Spiel der Beleg vorgeschlagen wird
+          function bild(s, n) { return new File([s.fertig], n + ".jpg", { type: "image/jpeg", lastModified: +s.wann || Date.now() }); }
+          if (art === "einzeln") return seiten.map(function (s, i) { return bild(s, name + "-" + (i + 1)); });
+          if (seiten.length === 1) return bild(seiten[0], name);
           if (!opt.pdf) throw new Error("PDF-Schreiber fehlt");
           return Promise.all(seiten.map(function (s) { return s.fertig.arrayBuffer(); })).then(function (puffer) {
             return opt.pdf(puffer.map(function (p) { return { jpeg: new Uint8Array(p), ganz: true }; }));
           }).then(function (blob) { return new File([blob], name + ".pdf", { type: "application/pdf" }); });
-        }).then(function (f) { f.gescannt = true; schliessen(f); }).catch(function (e) {
+        }).then(function (f) { [].concat(f).forEach(function (x) { x.gescannt = true; }); schliessen(f); }).catch(function (e) {
           sichert = false; leisteZeichnen();
           melden(e && e.seite ? e.message : "Sichern ging nicht: " + (e && e.message ? e.message : e)); meldungBis += 3000;
         });

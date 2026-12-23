@@ -6837,6 +6837,45 @@
     .scanner.neu > .scanner-fuss .scanner-seiten { grid-column:1 / 3; }
     .scanner.neu > .scanner-fuss .scanner-sichern { grid-column:2; }
   }
+
+  /* ----- Version 2.00: Belege sichern, Zeitleiste im Querformat ----- */
+  .beleg-liste { display:grid; gap:10px; margin-top:8px; }
+  .beleg-liste > .meta { margin:0; }
+  .beleg-posten { display:grid; grid-template-columns:64px 1fr; gap:12px; align-items:start; padding:10px; border:1px solid var(--linie); border-radius:var(--radius-m); }
+  .beleg-posten > img, .beleg-posten > .beleg-pdf { width:64px; height:96px; object-fit:cover; object-position:top; border-radius:var(--radius-xs); background-color:#fff; border:1px solid var(--linie); box-sizing:border-box; }
+  .beleg-posten > .beleg-pdf { display:flex; align-items:center; justify-content:center; color:#333; font-size:var(--s-s); font-weight:700; }
+  .beleg-posten > div { display:grid; gap:8px; min-width:0; }
+  .beleg-paar { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .beleg-posten .mg-feld { width:100%; min-width:0; min-height:44px; margin:0; padding:8px 12px; box-sizing:border-box; border:1px solid var(--linie); border-radius:var(--radius-s);
+    background-color:var(--karte); color:var(--text); font-family:inherit; font-size:16px; }
+  .beleg-posten select.mg-feld { padding-right:28px; text-overflow:ellipsis; }
+  .beleg-posten .mg-feld.fehlt { border-color:var(--rot, #d1242f); box-shadow:0 0 0 1px var(--rot, #d1242f); }
+  .beleg-hinweis { color:var(--dim); font-size:var(--s-s); }
+  .zl-gross-knopf { width:100%; min-height:44px; margin-top:12px; }
+  .zl-gross { position:fixed; inset:0; z-index:97; overflow:hidden; background-color:var(--karte); color:var(--text); }
+  .zl-gross-innen { position:absolute; left:50%; top:50%; width:100vw; height:100vh; height:100dvh; transform:translate(-50%, -50%); box-sizing:border-box; display:flex; flex-direction:column;
+    padding:8px max(16px, env(safe-area-inset-right), env(safe-area-inset-bottom)) 8px max(16px, env(safe-area-inset-left), env(safe-area-inset-top)); }
+  @media (orientation:portrait) and (max-width:700px) {
+    .zl-gross-innen { width:100vh; width:100dvh; height:100vw; transform:translate(-50%, -50%) rotate(90deg); }
+  }
+  .zl-gross-kopf { flex:none; display:flex; align-items:center; gap:12px; min-height:44px; }
+  .zl-gross-team { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--s-m); }
+  .zl-gross-stand { flex:none; font-size:var(--s-xl); font-weight:800; font-variant-numeric:tabular-nums; }
+  .zl-gross-zu { flex:none; width:44px; height:44px; margin-left:auto; padding:0; border:0; border-radius:50%; background-color:color-mix(in srgb, var(--text) 10%, transparent); color:var(--text); font-size:var(--s-l); cursor:pointer; }
+  .zl-gross-flaeche { position:relative; flex:1 1 auto; min-height:0; margin:0 7px; cursor:pointer; }
+  .zl-gross-flaeche:focus-visible { outline:2px solid var(--akzent); outline-offset:3px; border-radius:var(--radius-xs); }
+  .zl-gross-flaeche > .zl-tor { width:14px; height:14px; margin-left:-7px; }
+  .zl-gross-flaeche > .zl-strafe { height:8px; }
+  .zl-gross-flaeche > .gewaehlt { outline:2px solid var(--text); outline-offset:2px; z-index:2; }
+  .zl-stiel { position:absolute; width:1px; background-color:color-mix(in srgb, var(--text) 30%, transparent); }
+  .zl-schild { position:absolute; z-index:1; box-sizing:border-box; height:34px; padding:2px 6px 2px 8px; overflow:hidden; border-radius:var(--radius-xs); line-height:1.2;
+    background-color:color-mix(in srgb, var(--text) 6%, var(--karte)); box-shadow:inset 3px 0 0 var(--viz-1); }
+  .zl-schild.seite-g { box-shadow:inset 3px 0 0 var(--viz-2); }
+  .zl-schild > b, .zl-schild > small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--s-xs); }
+  .zl-schild > small { color:var(--dim); }
+  :root.ohne-berichtfarben .zl-schild { box-shadow:inset 3px 0 0 var(--linie); }
+  .zl-gross .zl-drittel { flex:none; margin:4px 7px 0; }
+  .zl-gross .zl-info { flex:none; margin:6px 0 0; min-height:36px; }
 </style>
 </head>
 <body>
@@ -7393,6 +7432,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=1.99"></script>
+<script src="app.js?v=2.00"></script>
 </body>
 </html>
