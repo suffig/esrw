@@ -795,8 +795,7 @@ window.Mitglieder = (function () {
         return session ? nachLogin() : zeigeAnmeldung();
       })
       .catch(function (e) {
-        leeren(wurzel);
-        wurzel.appendChild(h("p", { class: "achtung", text: "Mitgliederbereich nicht erreichbar: " + (e.message || e) }));
+        nichtGeladen(wurzel, "Der Mitgliederbereich ist gerade nicht erreichbar.", e, function () { oeffnen(container, kontext, wunschReiter); });
       });
   }
 
@@ -1141,8 +1140,28 @@ window.Mitglieder = (function () {
     if (/weak|pwned|leaked|easy to guess/i.test(m)) return "Das Passwort ist zu unsicher oder aus einem bekannten Datenleck. Bitte ein anderes wählen.";
     if (/password/i.test(m) && /short|least/i.test(m)) return "Das Passwort ist zu kurz.";
     if (/rate limit/i.test(m)) return "Zu viele Versuche, kurz warten.";
-    if (/does not exist|schema cache/i.test(m)) return "Die Datenbank kennt eine Tabelle noch nicht. Bitte supabase/schema.sql erneut ausführen (Anleitung Schritt 10).";
+    // Version 2.07: wer kein Admin ist, kann mit schema.sql nichts anfangen,
+    // und englische Saetze vom Server helfen niemandem
+    var chef = !!(profil && profil.admin);
+    if (/does not exist|schema cache/i.test(m)) return chef ? "Die Datenbank kennt eine Tabelle oder Spalte noch nicht. Bitte supabase/schema.sql einmal ganz ausführen."
+      : "Dieser Teil ist auf dem Server noch nicht eingerichtet.";
+    if (/failed to fetch|load failed|networkerror|network request failed|network connection was lost/i.test(m)) return "Keine Verbindung zum Server. Bitte gleich noch einmal versuchen.";
+    if (/jwt/i.test(m)) return "Deine Anmeldung ist abgelaufen. Bitte die App einmal schließen und neu öffnen.";
+    if (/row-level security|permission denied/i.test(m)) return "Dafür fehlt dir das Recht." + (chef ? " (" + m + ")" : "");
+    if (/bad gateway|service unavailable|upstream|time-?out|timed out|internal server error|too many connections|<html/i.test(m)) return "Der Server antwortet gerade nicht. Bitte gleich noch einmal versuchen.";
     return m || "Unbekannter Fehler.";
+  }
+  // Hat es geklappt? Sonst sagen, woran es lag. Bis 2.06 zeichneten viele
+  // Loeschknoepfe einfach neu: lehnte der Server ab, stand die Zeile
+  // kommentarlos wieder da.
+  function ging(r) {
+    if (r && r.error) { meldung(fehlerText(r.error), "warn"); return false; }
+    return true;
+  }
+  // Eine Seite, die nicht laden konnte, bietet immer den zweiten Versuch an
+  function nichtGeladen(ziel, satz, e, nochmal) {
+    leeren(ziel);
+    ziel.appendChild(ctx.leerZustand(satz + (e ? " " + fehlerText(e) : ""), { label: "Noch einmal versuchen", fn: nochmal }));
   }
 
   // --------------------------------------------------------- Nach Login
@@ -1192,7 +1211,13 @@ window.Mitglieder = (function () {
         document.dispatchEvent(new CustomEvent("mg-profil", { detail: { slug: profil.slug, name: profil.name, einstellungen: profil.einstellungen || null } }));
         return ladeEinsaetze().then(function () { rahmen(); zeigeReiter(reiter); });
       })
-      .catch(function (e) { meldung("Profil konnte nicht geladen werden: " + fehlerText(e), "warn"); });
+      // Hier landet auch, wenn nur die Einsaetze nicht kamen. Bis 2.06 stand
+      // dann "Profil konnte nicht geladen werden", ohne einen Weg weiter.
+      .catch(function (e) {
+        nichtGeladen(wurzel, "Deine Daten ließen sich gerade nicht laden.", e, function () {
+          leeren(wurzel); wurzel.appendChild(skelett(3)); nachLogin();
+        });
+      });
   }
 
   function hoechstens(ms, p) {
@@ -1467,7 +1492,7 @@ window.Mitglieder = (function () {
   function adressFeld(werte) {
     werte = werte || {};
     var feld = h("input", { type: "text", value: werte.wert || "", autocomplete: "off", enterkeyhint: "search",
-      placeholder: werte.platzhalter || "etwa „Curtiusstr. 25 Essen“" });
+      placeholder: werte.platzhalter || "z. B. Musterstr. 1, 45127 Essen" });
     feld.setAttribute("autocorrect", "off"); feld.setAttribute("spellcheck", "false");
     var liste = h("div", { class: "adress-liste versteckt" });
     var hinweis = h("p", { class: "meta adress-hinweis", text: werte.wert ? "übernommen ✓" : "" });
@@ -1625,7 +1650,7 @@ window.Mitglieder = (function () {
     var bildZeigen = h("input", { type: "checkbox" });
     var telefonZeigen = h("input", { type: "checkbox" });
     var adresseZeigen = h("input", { type: "checkbox" });
-    var rufname = h("input", { type: "text", placeholder: "z. B. Phil", maxlength: "30", value: p.rufname || "" });
+    var rufname = h("input", { type: "text", placeholder: "z. B. Alex", maxlength: "30", value: p.rufname || "" });
 
     // Bild: liegt im eigenen Profil, die Kollegen sehen es nur mit Haken
     var bildStand = p.bild || null;
@@ -1793,7 +1818,10 @@ window.Mitglieder = (function () {
               if (r3 && r3.error) meldung(fehlerText(r3.error) + (/bild|rufname|null value/.test(r3.error.message || "") ? ", schema.sql (v29) ausführen." : ""), "warn");
             });
         } else if (kontaktStand) {
-          speichern(sb.from("kontakte").delete().eq("user_id", session.user.id));
+          // Wie beim Wohnort: sonst bliebe die Nummer sichtbar, und niemand merkt es
+          speichern(sb.from("kontakte").delete().eq("user_id", session.user.id)).then(function (r3) {
+            if (r3 && r3.error) meldung("Deine freigegebenen Angaben konnten nicht entfernt werden: " + fehlerText(r3.error), "warn");
+          });
         }
         cache.kontakte = {}; cache.geladen.telefon = 0;
         bilderCache = null; try { localStorage.removeItem("bilder"); } catch (e) {}
@@ -3203,7 +3231,7 @@ window.Mitglieder = (function () {
     if (!rg || !rg.gezahlt_am || !rg.id) return;
     var f = Object.assign({}, rg.felder || {}, { offen_gehalten: true });
     rg.gezahlt_am = null; rg.felder = f;
-    speichern(sb.from("rechnungen").update({ gezahlt_am: null, felder: f }).eq("id", rg.id));
+    speichern(sb.from("rechnungen").update({ gezahlt_am: null, felder: f }).eq("id", rg.id)).then(ging);
   }
   // Rechnungen aus Fassungen vor den gespeicherten Feldern lassen sich
   // nicht neu bauen. Seit 352 kann "felder" auch nur die Marke
@@ -3702,7 +3730,7 @@ window.Mitglieder = (function () {
       if (rg) zusatz += " · Rechnung " + rg.nummer + " ✓";
       else if (e.bezahlt) zusatz += " · abgehakt";
       var l = h("label", { class: "rechnung-zeile" + (e.bezahlt || rg ? " erledigt" : "") }, [
-        h("span", {}, [h("b", { text: datumLang(d) + " · " + (sp.liga ? sp.liga + ": " : "") + sp.paarung }),
+        h("span", {}, [h("b", { text: ctx.amStueck(datumLang(d) + " · " + (sp.liga ? sp.liga + ": " : "") + sp.paarung) }),
                        h("small", { text: (sp.halle || "") + " · " + zusatz })]),
         c]);
       l._kennung = sp.kennung;
@@ -4218,9 +4246,10 @@ window.Mitglieder = (function () {
   function rechnungNachtragenForm(box) {
     leeren(box);
     box.appendChild(skelett(1));
-    Promise.all([ladeArchiv(), rechnungenLaden(), vereinAdressenLaden()]).then(function () {
+    Promise.all([ladeArchiv(), rechnungenLaden(), vereinAdressenLaden()]).then(function (geladen) {
       if (!box.isConnected) return;
       leeren(box);
+      if (geladen[1].fehler) { rechnungenFehlenHinweis(box, function () { rechnungNachtragenForm(box); }); return; }
       var jetzt = new Date();
       var spiele = rechnungSpiele().filter(function (sp) { return new Date(sp.beginn) < jetzt && !rechnungZu(sp.kennung); });
       var wahl = h("select", { class: "mg-select", "aria-label": "Spiel" });
@@ -5242,7 +5271,13 @@ window.Mitglieder = (function () {
     }
     if (laufLaeuft) return;
     knopf.disabled = true; knopf.textContent = "schreibt …";
-    Promise.all([ladeArchiv(), rechnungenLaden(), vereinAdressenLaden()]).then(function () {
+    Promise.all([ladeArchiv(), rechnungenLaden(), vereinAdressenLaden()]).then(function (geladen) {
+      // Ohne die Liste kennt die App weder die letzte Nummer noch eine
+      // Rechnung, die es fuer dieses Spiel schon gibt
+      if (geladen[1].fehler) {
+        knopf.disabled = false; knopf.textContent = "Rechnung schreiben";
+        meldung("Rechnung nicht geschrieben: Deine bisherigen Rechnungen ließen sich gerade nicht laden.", "warn"); return;
+      }
       var b = buendelAus([sp]);
       var a = laufAdresse(b.verein);
       if (!a || !a.strasse) {
@@ -5335,8 +5370,9 @@ window.Mitglieder = (function () {
     // ---- die Liste erst bauen, wenn Archiv und Anschriften da sind -------
     if (laufListe === null) {
       box.appendChild(h("p", { class: "meta", text: "Sucht die offenen Spiele …" }));
-      Promise.all([ladeArchiv(), rechnungenLaden(), vereinAdressenLaden()]).then(function () {
+      Promise.all([ladeArchiv(), rechnungenLaden(), vereinAdressenLaden()]).then(function (geladen) {
         if (!box.isConnected) return;
+        if (geladen[1].fehler) { leeren(box); rechnungenFehlenHinweis(box, nochmal); return; }
         laufListe = laufBauen();
         // Ohne Anschrift ist die Rechnung nicht verschickbar, und im Lauf
         // kann man sie nicht nachtragen. Solche Buendel stehen da, aber
@@ -5776,6 +5812,7 @@ window.Mitglieder = (function () {
     if (!box) return;
     rechnungenLaden().then(function (geschrieben) {
       if (box !== rechnungOffenBox || !box.isConnected) return;
+      if (geschrieben.fehler) { rechnungenFehlenHinweis(box); return; }
       var alt = box.querySelector(".rechnung-offen");
       if (alt && alt.parentNode) alt.parentNode.removeChild(alt);
       // Wer mit einem Spiel hierher kommt, will dessen Rechnung - der rote
@@ -5798,7 +5835,7 @@ window.Mitglieder = (function () {
         h("span", {}, [
           h("b", { text: offen.length === 1 ? "Ein vergangenes Spiel hat noch keine Rechnung."
                                             : offen.length + " vergangene Spiele haben noch keine Rechnung." }),
-          h("small", { style: "display:block", text: "Am längsten offen: " + datumLang(new Date(aelt.beginn)) + ", " + aelt.paarung })]),
+          h("small", { style: "display:block", text: "Am längsten offen: " + datumLang(new Date(aelt.beginn)) + ", " + ctx.amStueck(aelt.paarung) })]),
         h("button", { type: "button", class: "anfrage", text: "Älteste wählen",
           title: "Das am längsten offene Spiel ins Formular übernehmen", onclick: function () {
           rechnungWahl = {}; rechnungWahl[aelt.kennung] = aelt;
@@ -7744,6 +7781,15 @@ window.Mitglieder = (function () {
     else ak.remove();
   }
 
+  function rechnungenFehlenHinweis(ziel, nochmal) {
+    if (ziel.querySelector(".rechnungen-fehlen")) return;
+    ziel.insertBefore(h("div", { class: "hinweis warn rechnungen-fehlen" }, [
+      h("span", {}, [h("b", { text: "Deine Rechnungen ließen sich gerade nicht laden." }),
+        h("small", { style: "display:block", text: "Welche Spiele schon abgerechnet sind, steht deshalb nicht da. Bitte erst neu laden, bevor du eine Rechnung schreibst." })]),
+      h("button", { type: "button", class: "anfrage", text: "Neu laden", onclick: function () {
+        rechnungenVergessen(); laufListe = null; (nochmal || rendereAbrechnung)();
+      } })]), ziel.firstChild);
+  }
   // Welche Spiele stehen schon auf einer geschriebenen Rechnung? Davon
   // haengen zwei Stufen der Ablaufleiste ab, der Geldweg und die
   // Anfangsstufe. Die Liste kommt vom Server, also steht sie beim
@@ -7752,6 +7798,9 @@ window.Mitglieder = (function () {
     if (aufRechnung) return;
     rechnungenLaden().then(function (geschrieben) {
       if (!inhalt || !inhalt.isConnected) return;
+      // Keine Antwort ist nicht "keine Rechnungen": bis 2.06 standen dann
+      // alle Spiele unter "Abrechnen", und zwar bis zum Neustart
+      if (geschrieben && geschrieben.fehler) { rechnungenFehlenHinweis(inhalt); return; }
       var drin = {};
       (geschrieben || []).forEach(function (rg) {
         if (rechnungEntfallen(rg)) return;
@@ -7763,6 +7812,10 @@ window.Mitglieder = (function () {
   }
 
   function rendereAbrechnung() {
+    // Strecken, Rechnungen und Speichern rufen das nach, oft Sekunden
+    // spaeter. Alle Reiter teilen sich den Kasten "inhalt": bis 2.06 schrieb
+    // die Abrechnung sich so ueber "Info", wenn man schnell weiterging.
+    if (reiter !== "abrechnung" || !inhalt) return;
     leeren(inhalt);
     if (!blattTitel(abrechnungPanel)) { blattAllein(null); ausWerkzeugen = false; }
     // Beide zeichnen sich ihre Seite selbst
@@ -9065,7 +9118,7 @@ window.Mitglieder = (function () {
         knoepfe.appendChild(h("button", { type: "button", class: "leise", title: "Nicht mehr anzeigen", text: "Passt so",
           onclick: function () { abhaken(f.id); rendereAbrechnung(); } }));
         box.appendChild(h("div", { class: "mg-fund" }, [
-          h("b", { text: datum(d) + " · " + f.sp.paarung }),
+          h("b", { text: ctx.amStueck(datum(d) + " · " + f.sp.paarung) }),
           h("small", { text: f.text }),
           knoepfe]));
       });
@@ -9148,7 +9201,7 @@ window.Mitglieder = (function () {
           schnellModus = false; abrechnungSprung(sp.kennung); rendereAbrechnung();
         } }, [
           h("b", { text: datum(d) }),
-          h("small", { text: (sp.liga ? sp.liga + " · " : "") + sp.paarung })]),
+          h("small", { text: ctx.amStueck((sp.liga ? sp.liga + " · " : "") + sp.paarung) })]),
         feld(e.km, vor ? "~" + vor.km : "km", "0.1", "km"),
         feld(e.verguetung, soll != null ? "~" + soll : "€", "0.5", "verguetung"),
         feld(e.auslagen, "€", "0.5", "auslagen"),
@@ -9531,6 +9584,7 @@ window.Mitglieder = (function () {
           // Start "1 Spiel abrechnen", in der Abrechnung "12 warten auf ihre
           // Rechnung". Jetzt: gespielt, nicht abgehakt, keine Rechnung.
           return rechnungenLaden().then(function (rgs) {
+            if (rgs && rgs.fehler) return [];
             var drauf = {};
             (rgs || []).forEach(function (rg) { (rg.kennungen || []).forEach(function (k) { drauf[k] = 1; }); });
             return person.spiele.filter(function (s) {
@@ -9614,6 +9668,7 @@ window.Mitglieder = (function () {
       }
       return d;
     }).then(function (d) {
+      if (reiter !== "tausch") return;
       leeren(inhalt);
       var offen = d.gesuche.filter(function (g) { return g.status !== "erledigt"; });
       var erledigt = d.gesuche.filter(function (g) { return g.status === "erledigt"; });
@@ -9640,7 +9695,7 @@ window.Mitglieder = (function () {
           knopf.disabled = true;
           gesuchAnlegen(s, person).then(function (ok) {
             if (!ok) { knopf.disabled = false; meldung("Konnte nicht eingestellt werden.", "warn"); return; }
-            if (text.value.trim()) return sb.from("gesuche").update({ text: text.value.trim() }).eq("user_id", session.user.id).eq("kennung", kennungVon(s)).then(function () {});
+            if (text.value.trim()) return sb.from("gesuche").update({ text: text.value.trim() }).eq("user_id", session.user.id).eq("kennung", kennungVon(s)).then(ging);
           }).then(function () { kurzMeldung("Eingestellt ✓", "gut"); zeigeTausch(); });
         } });
         inhalt.appendChild(h("div", { class: "melde karte" }, [h("div", { class: "mg-form" }, [wahl, text, knopf])]));
@@ -9701,7 +9756,7 @@ window.Mitglieder = (function () {
       }
       inhalt.appendChild(h("p", { class: "meta mg-fuss", text: "Die Tauschbörse ersetzt nicht die Absprache mit dem Obmann, " +
         "wer übernimmt, muss auf esrw.de eingeteilt werden. Sie zeigt nur, wer könnte." }));
-    }).catch(function (e) { leeren(inhalt); inhalt.appendChild(h("p", { class: "achtung", text: "Tauschbörse nicht ladbar: " + fehlerText(e) })); });
+    }).catch(function (e) { if (reiter === "tausch") nichtGeladen(inhalt, "Die Tauschbörse ließ sich gerade nicht laden.", e, zeigeTausch); });
   }
 
   function gesuchKarte(g, angebote) {
@@ -9712,7 +9767,7 @@ window.Mitglieder = (function () {
         h("span", { class: "datum", text: datum(d) + " · " + uhr(d) + " Uhr" }),
         rolleBadge(g.rolle)
       ]),
-      h("div", { class: "paarung" }, [h("a", { href: "#spiel/" + encodeURIComponent(g.kennung), style: "color:inherit;text-decoration:none", text: (g.liga ? g.liga + ": " : "") + (g.paarung || "") })]),
+      h("div", { class: "paarung" }, [h("a", { href: "#spiel/" + encodeURIComponent(g.kennung), style: "color:inherit;text-decoration:none", text: ctx.amStueck((g.liga ? g.liga + ": " : "") + (g.paarung || "")) })]),
       h("div", { class: "meta", text: (g.halle || "Halle unbekannt") + " · Tipp auf den Namen öffnet das Spiel" }),
       h("div", { class: "wer", text: (meins ? "Du suchst" : g.name + " sucht") + " Ersatz" + (g.text ? ": „" + g.text + "“" : "") })
     ]);
@@ -9743,16 +9798,16 @@ window.Mitglieder = (function () {
       if (g.status === "vereinbart") {
         if (fn("obmann")) knoepfe.appendChild(h("button", { type: "button", text: "Mail an Obmann erneut", onclick: function () { obmannMail(g, g.vereinbart_name); } }));
         knoepfe.appendChild(h("button", { type: "button", text: "Doch nicht (wieder offen)", onclick: function () {
-          sb.from("gesuche").update({ status: "offen", vereinbart_mit: null, vereinbart_name: null, vereinbart_gemeldet: false }).eq("id", g.id).then(function () { zeigeTausch(); });
+          sb.from("gesuche").update({ status: "offen", vereinbart_mit: null, vereinbart_name: null, vereinbart_gemeldet: false }).eq("id", g.id).then(function (r) { if (ging(r)) zeigeTausch(); });
         } }));
       } else knoepfe.appendChild(h("button", { type: "button", text: "Zurückziehen", onclick: function () {
-        sb.from("gesuche").delete().eq("id", g.id).then(function () { zeigeTausch(); });
+        sb.from("gesuche").delete().eq("id", g.id).then(function (r) { if (ging(r)) zeigeTausch(); });
       } }));
     } else if (g.status === "vereinbart") {
       // Fremdes, vereinbartes Gesuch: nichts mehr zu tun
     } else if (meinAngebot) {
       knoepfe.appendChild(h("button", { type: "button", text: "Angebot zurückziehen", onclick: function () {
-        sb.from("angebote").delete().eq("id", meinAngebot.id).then(function () { zeigeTausch(); });
+        sb.from("angebote").delete().eq("id", meinAngebot.id).then(function (r) { if (ging(r)) zeigeTausch(); });
       } }));
     } else {
       var hinweis = h("input", { type: "text", placeholder: "Kurz dazu (optional), z. B. Handynummer", maxlength: "120" });
@@ -9943,6 +9998,7 @@ window.Mitglieder = (function () {
     inhalt.appendChild(skelett(2));
     var heute = isoTag(new Date());
     sb.from("sperren").select("*").eq("user_id", session.user.id).gte("datum", heute).order("datum").then(function (r) {
+      if (reiter !== "frei") return;
       if (r.error) throw r.error;
       var meine = {};
       (r.data || []).forEach(function (z) { meine[z.datum] = z; });
@@ -9977,7 +10033,7 @@ window.Mitglieder = (function () {
         } })
       ])])]));
       inhalt.appendChild(h("p", { class: "meta frei-wer", text: "Kollegen sehen das in ihren Tauschoptionen, der Obmann nicht automatisch." }));
-    }).catch(function (e) { leeren(inhalt); inhalt.appendChild(h("p", { class: "achtung", text: "Nicht ladbar: " + fehlerText(e) })); });
+    }).catch(function (e) { if (reiter === "frei") nichtGeladen(inhalt, "Deine freien Tage ließen sich gerade nicht laden.", e, zeigeVerfuegbarkeit); });
   }
 
   function sperreSetzen(tag, status, leise) {
@@ -11005,7 +11061,7 @@ window.Mitglieder = (function () {
       if (d.fehler) {
         stand.textContent = "";
         suche.remove();
-        liste.appendChild(h("p", { class: "achtung", text: "Telefonliste nicht ladbar: " + fehlerText(d.fehler) }));
+        nichtGeladen(liste, "Die Telefonliste ließ sich gerade nicht laden.", d.fehler, zeigeTelefonbuch);
         return;
       }
       var gespann = gespannSlugs(), ich = profil && profil.slug;
@@ -11021,7 +11077,8 @@ window.Mitglieder = (function () {
       }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "de"); });
       var mitNr = alle.filter(function (z) { return z.telefon; }).length;
       var mitAdr = alle.filter(function (z) { return z.anschrift; }).length;
-      stand.textContent = (personen.length ? mitNr + " von " + personen.length + " Kollegen mit Nummer" : mitNr + (mitNr === 1 ? " Nummer" : " Nummern"))
+      // Ohne eine einzige Nummer sagt das schon der Leerzustand darunter
+      stand.textContent = !mitNr && !mitAdr ? "" : (personen.length ? mitNr + " von " + personen.length + " Kollegen mit Nummer" : mitNr + (mitNr === 1 ? " Nummer" : " Nummern"))
         + (mitAdr ? ", " + mitAdr + " mit Anschrift" : "") + ".";
       function abschnitt(titel, zeilen, suchend, az) {
         if (!zeilen.length) return;
@@ -11418,7 +11475,7 @@ window.Mitglieder = (function () {
             h("div", { text: k.text }),
             h("div", { class: "zeit" }, [zeit.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
               meins ? h("button", { type: "button", class: "textknopf", style: "margin-left:8px", text: "löschen", onclick: function () {
-                sb.from("spielkommentare").delete().eq("id", k.id).then(function () { delete cache.geladen["k|" + kennung]; extrasLaden([spiel]).then(nochmal); });
+                sb.from("spielkommentare").delete().eq("id", k.id).then(function (r) { if (!ging(r)) return; delete cache.geladen["k|" + kennung]; extrasLaden([spiel]).then(nochmal); });
               } }) : null])]);
           verlauf.appendChild(b);
         });
@@ -11892,7 +11949,7 @@ window.Mitglieder = (function () {
       if (reiter !== "notizen") return;
       leeren(inhalt);
       if (k) mappeDetail(k, daten); else mappeListe(daten);
-    }).catch(function (e) { leeren(inhalt); inhalt.appendChild(h("p", { class: "achtung", text: "Spielmappe nicht ladbar: " + fehlerText(e) })); });
+    }).catch(function (e) { if (reiter === "notizen") nichtGeladen(inhalt, "Die Spielmappe ließ sich gerade nicht laden.", e, zeigeNotizen); });
   }
   function mappeListe(daten) {
     var alle = daten.eintraege, vorschau = vorschauLader();
@@ -11989,7 +12046,7 @@ window.Mitglieder = (function () {
     }
     return h("a", { class: "karte mappe-karte", href: mappeAdresse(e.kennung), onclick: ausDerListe }, [
       h("span", { class: "mappe-zeile" }, [h("span", { class: "mappe-datum", text: d ? datum(d) + " · " + uhr(d) + " Uhr" : "Spiel" }), zahlen]),
-      h("b", { class: "mappe-paarung", text: e.paarung || "Spiel" }),
+      h("b", { class: "mappe-paarung", text: ctx.amStueck(e.paarung) || "Spiel" }),
       e.liga || e.halle ? h("small", { class: "mappe-ort", text: [e.liga, e.halle].filter(Boolean).join(" · ") }) : null,
       e.notiz ? h("span", { class: "mappe-notiz", text: e.notiz }) : null,
       streifen
@@ -12081,7 +12138,7 @@ window.Mitglieder = (function () {
       } }, [ikone("i-laden"), h("span", { text: "Als PDF" })]);
     ziel.appendChild(h("div", { class: "karte mappe-kopf" }, [
       h("span", { class: "mappe-datum", text: d ? d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " · " + uhr(d) + " Uhr" : "" }),
-      h("h3", { text: info.paarung || "Spiel" }),
+      h("h3", { text: ctx.amStueck(info.paarung) || "Spiel" }),
       info.liga || info.halle ? h("small", { class: "mappe-ort", text: [info.liga, info.halle].filter(Boolean).join(" · ") }) : null,
       besetzung.length ? h("small", { class: "mappe-gespann", text: besetzung.map(function (b) { return anzeigeName(b.name, b.slug) + (b.rolle ? " (" + b.rolle + ")" : ""); }).join(" · ") }) : null,
       h("div", { class: "mappe-aktionen" }, [
@@ -12370,7 +12427,7 @@ window.Mitglieder = (function () {
       RECHTE: RECHTE, alleSeiten: alleSeiten, fremdeStatistik: fremdeStatistik, SCHEMA_SOLL: SCHEMA_SOLL, WT: WT, adressFeld: adressFeld, anzeigeName: anzeigeName,
       betreiberNeu: betreiberNeu, cache: cache, darf: darf, datenbankBefund: datenbankBefund, datum: datum,
       datumLang: datumLang, echteKennung: echteKennung, eingabeBlatt: eingabeBlatt, euro: euro,
-      fehlerText: fehlerText, gebuehrenAbweichungLaden: gebuehrenAbweichungLaden,
+      fehlerText: fehlerText, ging: ging, gebuehrenAbweichungLaden: gebuehrenAbweichungLaden,
       gebuehrenName: gebuehrenName, gefragt: gefragt, h: h, hallenVorschlag: hallenVorschlag,
       holeJson: holeJson, ikone: ikone, istAdminAn: istAdminAn, kopieren: kopieren,
       kurzMeldung: kurzMeldung, leeren: leeren, luekenSchluessel: luekenSchluessel, HALLE_FALSCH: HALLE_FALSCH, meldung: meldung,
@@ -12629,9 +12686,8 @@ window.Mitglieder = (function () {
   // (Regel und Trigger in schema.sql v24). Die Meldung sagt das auch so.
   function vereinFehler(e) {
     var t = fehlerText(e);
-    if (/verifiziert|row-level|policy|permission/i.test(t))
+    if (/verifiziert|row-level|policy|permission/i.test((e && e.message) || ""))
       return "Diese Anschrift ist schon geprüft, ändern darf sie nur der Betreiber.";
-    if (/verifiziert|column/i.test(t)) return t + ", schema.sql (v24) ausführen.";
     return t;
   }
   function vereinSpeichern(verein, werte, alt) {
@@ -12651,7 +12707,7 @@ window.Mitglieder = (function () {
     return speichern(sb.from("vereine_adressen").upsert(zeile, { onConflict: "verein" })).then(function (r) {
       if (r && r.error) { meldung(vereinFehler(r.error), "warn"); return false; }
       if (!alt || alt === verein) return true;
-      return speichern(sb.from("vereine_adressen").delete().eq("verein", alt)).then(function () { return true; });
+      return speichern(sb.from("vereine_adressen").delete().eq("verein", alt)).then(ging);
     });
   }
 
@@ -13263,6 +13319,7 @@ window.Mitglieder = (function () {
     inhalt.appendChild(skelett(2));
     var heute = isoTag(new Date());
     sb.from("ankuendigungen").select("*").order("angelegt", { ascending: false }).then(function (r) {
+      if (reiter !== "info") return;
       if (r.error) throw r.error;
       var alle = (r.data || []).filter(function (a) { return (!a.bis || a.bis >= heute) && (!a.termin || a.termin >= heute || (a.bis && a.bis >= heute)); });
       var gelesen = gelesenLesen();
@@ -13306,7 +13363,7 @@ window.Mitglieder = (function () {
           darf("ankuendigungen") ? h("div", { class: "zweit" }, [
             h("button", { type: "button", text: "Löschen", onclick: function weiter() {
               if (!gefragt(weiter, this, arguments)("Ankündigung löschen?")) return;
-              sb.from("ankuendigungen").delete().eq("id", a.id).then(function () { zeigeInfo(); });
+              sb.from("ankuendigungen").delete().eq("id", a.id).then(function (r) { if (ging(r)) zeigeInfo(); });
             } }),
             a.push && !a.push_gesendet ? h("span", { class: "meta", style: "align-self:center", text: "Push geht beim nächsten Lauf raus (bis 30 Min.)" }) : null
           ]) : null
@@ -13316,7 +13373,7 @@ window.Mitglieder = (function () {
       });
       gelesenMerken(alle.map(function (a) { return a.id; }));
       zaehler().then(zaehlerAnzeigen);
-    }).catch(function (e) { leeren(inhalt); inhalt.appendChild(h("p", { class: "achtung", text: "Ankündigungen nicht ladbar: " + fehlerText(e) })); });
+    }).catch(function (e) { if (reiter === "info") nichtGeladen(inhalt, "Die Ankündigungen ließen sich gerade nicht laden.", e, zeigeInfo); });
   }
 
   function ankuendigungFormular() {
@@ -14928,6 +14985,7 @@ window.Mitglieder = (function () {
   // Modulzustand, an dem sie haengen. tests/test_abrechnung.js laedt die
   // Datei damit in Node. Nur rechnen und lesen - nichts davon schreibt.
   var pruefstand = {
+    fehlerText: fehlerText,
     setze: function (o) {
       if (o.profil !== undefined) profil = o.profil;
       if (o.gebuehren !== undefined) { gebuehren = o.gebuehren; gebuehrenOrdnung = null; gebuehrenSaison = null; ordnungCache = {}; }

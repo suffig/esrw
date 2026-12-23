@@ -2974,6 +2974,25 @@ def test_kalender_ablage():
     pruefe('feed_name("alle"' not in quelle and "Alle Spiele (ESRW)" not in quelle, "kein Kalender mit den Spielen aller")
 
 
+def test_nichts_still():
+    """Ein Knopf, der etwas loescht oder sperrt, fragt nach dem Fehler. Bis
+    2.06 zeichneten vierzehn Stellen einfach neu: lehnte der Server ab, stand
+    die Zeile kommentarlos wieder da ("sperren" war eine davon)."""
+    print("\nLoeschen und Aendern melden Fehler")
+    import io
+    ordner = os.path.join(os.path.dirname(HIER), "docs")
+    # Aufraeumen im Hintergrund: hier hat niemand etwas angetippt
+    leise = ("push_abos", "papierkorb", '"einsaetze").update({ bezahlt', "mitfahrt_zusagen")
+    still = []
+    for datei in ("mitglieder.js", "admin.js", "portal.js"):
+        with io.open(os.path.join(ordner, datei), encoding="utf-8") as f:
+            for nr, zeile in enumerate(f, 1):
+                if re.search(r"\.(delete|update)\((?:(?!\.then\().)*\)\.then\(function \(\) \{", zeile) and not any(x in zeile for x in leise) \
+                        and ".then(ok)" not in zeile:
+                    still.append("%s:%d" % (datei, nr))
+    pruefe(not still, "keine Stelle verschluckt den Fehler", ", ".join(still))
+
+
 def test_doppelte_namen():
     """Zwei Funktionen oder Variablen gleichen Namens auf der obersten Ebene
     einer Datei: die zweite gewinnt ueberall, node --check sagt nichts.
@@ -3409,7 +3428,7 @@ def main():
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
                  test_tresor, test_push_meldungen, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_schrift_lokal, test_nichts_von_fremden, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
-                 test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_saison_probe, test_dateien_sichern, test_papierkorb, test_meine_daten, test_portal, test_kalender_ablage, test_spielbericht, test_verband_abgleich):
+                 test_nichts_still, test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_saison_probe, test_dateien_sichern, test_papierkorb, test_meine_daten, test_portal, test_kalender_ablage, test_spielbericht, test_verband_abgleich):
         test()
     print("\n" + "-" * 58)
     if FEHLER:

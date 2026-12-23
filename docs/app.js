@@ -15,6 +15,14 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.07", datum: "24.12.2026", leise: true, punkte: [
+      "Lädt etwas nicht, steht da jetzt warum, mit einem Knopf für den zweiten Versuch",
+      "Abrechnung: Fehlen deine Rechnungen wegen einer Störung, sagt die App das und schreibt nichts doppelt",
+      "Löschen und Zurückziehen melden, wenn es nicht geklappt hat",
+      "Halle: offizielle Hinweise stehen nur noch bei ihrer eigenen Halle, und nur einmal",
+      "Schnell von der Abrechnung zu Info gewechselt: dort steht jetzt auch wirklich Info",
+      "Aufgeräumt: Mitfahren, Halle, Änderungen und Kollegen"
+    ] },
     { version: "2.06", datum: "24.12.2026", leise: true, punkte: [
       "Abrechnung, Schritt für Schritt: Knöpfe wieder in einer Reihe"
     ] },
@@ -1469,7 +1477,9 @@
   function suchtextVon(s) { return ohneZeichen(s) + " " + ausgeschrieben(s); }
   // Nur fuer die Anzeige: "17:00 Uhr" und "3er-System" brechen nicht mitten
   // durch, und keine Zeile beginnt mit dem Strich oder Punkt dazwischen
-  function amStueck(t) { return String(t || "").replace(/(\d) (Uhr|%|km)/g, "$1\u00a0$2").replace(/er-System/g, "er-\u2060System").replace(/ ([·–-]) /g, "\u00a0$1 "); }
+  // Seit 2.07 auch ein einheitlicher Strich: esrw.de schreibt den
+  // kurzen, der Verband den langen, und beides stand nebeneinander
+  function amStueck(t) { return String(t || "").replace(/ - /g, " – ").replace(/(\d) (Uhr|%|km)/g, "$1\u00a0$2").replace(/er-System/g, "er-\u2060System").replace(/ ([·–-]) /g, "\u00a0$1 "); }
   // Beta "paarung_umbruch": beide Vereine sind je ein Stueck. Passt alles in
   // eine Zeile, aendert sich nichts, sonst bricht es am Strich um und nicht
   // mitten im Vereinsnamen. Der Text bleibt derselbe, auch fuer die Suche.
@@ -8189,7 +8199,7 @@
     var l = document.createElement("span");
     var b = document.createElement("b"); b.textContent = datumKurz(d) + " · " + uhr(d) + " Uhr"; l.appendChild(b);
     var pa = document.createElement("span"); pa.className = "zeile-paarung";
-    pa.textContent = (s.liga ? s.liga + ": " : "") + s.paarung; l.appendChild(pa);
+    pa.textContent = amStueck((s.liga ? s.liga + ": " : "") + s.paarung); l.appendChild(pa);
     if (s.halle) { var sm = document.createElement("small"); sm.textContent = s.halle; l.appendChild(sm); }
     a.appendChild(l);
     var r = document.createElement("span"); r.className = "pfeil"; r.textContent = "›"; a.appendChild(r);
@@ -8498,7 +8508,8 @@
     if (adresse) {
       var r = document.createElement("a"); r.href = kartenLink(name + ", " + adresse); r.target = "_blank"; r.rel = "noopener";
       r.appendChild(ikone("i-route")); r.appendChild(document.createTextNode("Route")); kn.appendChild(r);
-      var k = document.createElement("button"); k.type = "button"; k.textContent = "Adresse kopieren";
+      var k = document.createElement("button"); k.type = "button"; k.title = "Adresse kopieren"; k.setAttribute("aria-label", "Adresse kopieren");
+      k.appendChild(ikone("i-kopieren")); k.appendChild(document.createTextNode("Adresse"));
       k.addEventListener("click", function () {
         var zeigen = function () { kopierBlatt("Adresse", name + ", " + adresse); };
         if (navigator.clipboard) navigator.clipboard.writeText(name + ", " + adresse).then(function () { toast("Adresse kopiert ✓", "gut"); }, zeigen); else zeigen();
@@ -8508,6 +8519,10 @@
     }
     var st = el("halle-strecke"); st.innerHTML = "";
     var hw = el("halle-hinweise"); hw.innerHTML = "";
+    // Die offiziellen Hinweise stehen neben diesem Kasten, nicht darin: bis
+    // 2.06 blieben sie beim Wechsel der Halle stehen und wurden immer mehr
+    [].slice.call(hw.parentNode.querySelectorAll(".halle-offiziell")).forEach(function (x) { x.remove(); });
+    var lauf = st._lauf = {};
     if (el("halle-bewertung")) el("halle-bewertung").innerHTML = "";
     if (sitzungVorhanden()) { var hsk = document.createElement("div"); hsk.className = "skelett-karte"; hsk.style.height = "90px"; hw.appendChild(hsk); }
     var liste = el("halle-spiele"); liste.innerHTML = "";
@@ -8532,8 +8547,9 @@
       if (!stt.eingerichtet || !stt.session) {
         var p = document.createElement("p"); p.className = "meta"; p.textContent = "Angemeldet siehst du hier deine Fahrzeit und die Hallen-Hinweise der Kollegen."; hw.appendChild(p); return;
       }
+      if (st._lauf !== lauf) return;
       window.Mitglieder.abfahrt(name).then(function (sk) {
-        if (!sk || !sk.minuten) return;
+        if (!sk || !sk.minuten || st._lauf !== lauf) return;   // inzwischen eine andere Halle
         var h = document.createElement("div"); h.className = "hinweis gut"; h.appendChild(ikone("i-route"));
         var sp2 = document.createElement("span"); sp2.textContent = "Von zu Hause: " + kmDeutsch(sk.km) + " km, ca. " + mitPuffer(sk).minuten + " Min. (" + verkehrText() + ")."; h.appendChild(sp2); st.appendChild(h);
       });
@@ -8546,7 +8562,7 @@
     }).catch(function () {});
     var offiziell = (daten.hallen_hinweise || {})[name] || [];
     if (offiziell.length) {
-      var ob = document.createElement("div"); ob.style.marginBottom = "10px";
+      var ob = document.createElement("div"); ob.className = "halle-offiziell"; ob.style.marginBottom = "10px";
       offiziell.forEach(function (t) { var oh = document.createElement("div"); oh.className = "hinweis offiziell"; oh.style.marginTop = "6px"; oh.appendChild(ikone("i-pin")); var os = document.createElement("span"); var bd = document.createElement("span"); bd.className = "offiziell-badge"; bd.textContent = "Offiziell"; os.appendChild(bd); os.appendChild(document.createTextNode(t)); oh.appendChild(os); ob.appendChild(oh); });
       hw.parentNode.insertBefore(ob, hw);
     }
@@ -8656,10 +8672,10 @@
         // Spielseite" am Ende jeder Karte ist weg
         var hh = document.createElement("h4"), hl = document.createElement("a"); hl.className = "falt-kopf fahrt-kopf";
         hl.href = "#spiel/" + encodeURIComponent(kennungVon(s)); hl.title = "Zum Spiel";
-        var hlt = document.createElement("b"); hlt.textContent = amStueck((s.halle || "Halle unbekannt") + " · " + datumKurz(d) + " " + uhr(d));
+        var hlt = document.createElement("b"); hlt.textContent = amStueck((s.halle || "Halle unbekannt") + " · " + datumKurz(d) + " " + uhr(d) + " Uhr");
         hl.appendChild(hlt); hh.appendChild(hl); box.appendChild(hh);
         var meta = document.createElement("p"); meta.className = "meta"; meta.style.margin = "0 0 4px";
-        meta.textContent = (s.liga ? s.liga + ": " : "") + s.paarung + (g.dort.length > 1 ? " · " + g.dort.length + " Spiele an dem Tag dort" : "");
+        meta.textContent = amStueck((s.liga ? s.liga + ": " : "") + s.paarung + (g.dort.length > 1 ? " · " + g.dort.length + " Spiele an dem Tag dort" : ""));
         box.appendChild(meta);
         // Alle Mitfahrten zu Spielen an diesem Tag in dieser Halle. Sie
         // stehen als Block aus mitglieder.js da - derselbe wie auf der
@@ -9508,7 +9524,7 @@
       ziel.appendChild(h);
     }).catch(function () {
       if (ziel._lauf !== lauf) return;
-      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Die Ergebnisse ließen sich gerade nicht laden."));
+      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Die Ergebnisse ließen sich gerade nicht laden.", { label: "Noch einmal versuchen", fn: ausHash }));
     });
   }
   function strafProfilKarte(p, platz, saison) {
@@ -9857,7 +9873,7 @@
       });
     }).catch(function () {
       if (ziel._lauf !== lauf) return;
-      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Die Spielberichte ließen sich gerade nicht laden."));
+      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Die Spielberichte ließen sich gerade nicht laden.", { label: "Noch einmal versuchen", fn: ausHash }));
     });
   }
   // ---- Hallen mit dem Verband vergleichen (2.04). Anlass: Herner EV 1b stand
@@ -10151,7 +10167,7 @@
       vergleich = r[1]; zeichne(inSaison(r[0], saison), alter || "");
     }).catch(function () {
       if (ziel._lauf !== lauf) return;
-      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Die Spielberichte ließen sich gerade nicht laden."));
+      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Die Spielberichte ließen sich gerade nicht laden.", { label: "Noch einmal versuchen", fn: ausHash }));
     });
     function zeichne(geladen, ak) {
       var zeilen = ak ? geladen.filter(function (z) { return altersKlasse(z.liga) === ak; }) : geladen;
@@ -10314,7 +10330,7 @@
       }).catch(function () {});
     }).catch(function () {
       if (ziel._lauf !== lauf) return;
-      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Der Spielbericht ließ sich gerade nicht laden."));
+      ziel.innerHTML = ""; ziel.appendChild(leerZustand("Der Spielbericht ließ sich gerade nicht laden.", { label: "Noch einmal versuchen", fn: ausHash }));
     });
   }
   // ---- Stoerungen fuer Admins (1.22)
@@ -11284,8 +11300,8 @@
       b.addEventListener("click", function () { f.art = a[0]; aendFilterMerken(); aendKopfBauen(); aendRendern(); });
       arten.appendChild(b);
     });
-    kopf.appendChild(arten);
-    rollhinweis(arten);
+    // Nur "Alles 0" oder eine einzige Art: da gibt es nichts zu waehlen
+    if (f.art !== "alle" || arten.childNodes.length > 2) { kopf.appendChild(arten); rollhinweis(arten); }
     // Zeitraum, Sortierung, Person und Suche standen alle offen da - mehr
     // Bedienung als Inhalt. Jetzt liegen sie hinter einem Aufklapper, der
     // sagt, was gerade eingestellt ist.

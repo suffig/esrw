@@ -318,6 +318,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   melden – bis 1.50 verschwanden so selbst angelegte Spiele. Jeder Aufruf
   braucht ein `catch`. In der Attrappe nachstellen: `mock_<tabelle>` auf
   `null` setzen.
+* **Störung zeigen, nicht verschlucken** (seit 2.07): eine Seite, die nicht
+  laden kann, nimmt `nichtGeladen(ziel, satz, e, nochmal)` in `mitglieder.js`
+  (in `app.js` `leerZustand()` mit „Noch einmal versuchen“). Nach Löschen und
+  Ändern `ging(r)` fragen, sonst steht die Zeile kommentarlos wieder da
+  (`test_nichts_still`). `rechnungenLaden()` liefert bei einer Störung eine
+  leere Liste mit `fehler`: wer daraus „noch keine Rechnung“ schließt, fragt
+  das vorher ab, sonst schreibt jemand eine Rechnung doppelt.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.
   Vorher sah der Klicktest Strafen, Ligen und Rekorde nur leer. Wer ein Feld
   im Bericht ergänzt, ergänzt es dort. `drittelJeLiga()` schätzt die

@@ -1671,6 +1671,17 @@ console.log("\nScan als PDF: ganze Seiten");
   pruefe(P.geraetSchluessel(da, false).join() === "tresor,mg_rechnung,mg_einsaetze_cache,bilder", "abmelden: Persoenliches weg, Ungespeichertes bleibt", P.geraetSchluessel(da, false).join());
   pruefe(P.geraetSchluessel(da, true).join() === "tresor,mg_rechnung,mg_einsaetze_cache,bilder,mg_queue,mg_entwuerfe,frueher,neuer-schluessel",
     "anderes Konto: alles weg bis auf Geraet und Anmeldung", P.geraetSchluessel(da, true).join());
+  // Version 2.07: Fehler vom Server auf Deutsch, schema.sql nur fuer Admins
+  P.setze({ profil: { id: "u1" } });
+  var schema = { message: "Could not find the table 'public.x' in the schema cache" };
+  gleich(P.fehlerText(schema), "Dieser Teil ist auf dem Server noch nicht eingerichtet.", "Fehlertext: Mitglied liest nichts von schema.sql");
+  P.setze({ profil: { id: "u1", admin: true } });
+  pruefe(/schema\.sql/.test(P.fehlerText(schema)), "Fehlertext: Admin schon");
+  P.setze({ profil: { id: "u1" } });
+  pruefe(/Keine Verbindung/.test(P.fehlerText({ message: "TypeError: Failed to fetch" })) && /Keine Verbindung/.test(P.fehlerText({ message: "Load failed" })), "Fehlertext: ohne Netz");
+  pruefe(/abgelaufen/.test(P.fehlerText({ message: "JWT expired" })), "Fehlertext: Anmeldung abgelaufen");
+  gleich(P.fehlerText({ message: 'new row violates row-level security policy for table "x"' }), "Dafür fehlt dir das Recht.", "Fehlertext: verboten");
+  pruefe(/E-Mail oder Passwort/.test(P.fehlerText({ message: "Invalid login credentials" })), "Fehlertext: Anmeldung wie bisher");
   // Version 1.82: im Januar und Februar geht es um das Jahr davor
   pruefe(P.mappeJahr(new Date(2027, 0, 1)) === 2026 && P.mappeJahr(new Date(2027, 1, 28)) === 2026, "Jahresmappe: Anfang des Jahres das Vorjahr");
   pruefe(P.mappeJahr(new Date(2027, 2, 1)) === null && P.mappeJahr(new Date(2026, 11, 31)) === null, "Jahresmappe: sonst keine Erinnerung");

@@ -204,6 +204,32 @@ for (const rolle of NUR_LAYOUT || NUR_FREIGABE ? [] : [MITGLIED, FREIGEGEBEN, BE
 }
 if (!NUR_LAYOUT && !NUR_FREIGABE) console.log(`Angesehen: ${ZIELE.length} Seiten x 3 Rollen.`);
 
+// ------------------------------------------------------------ 1a. Zweimal
+// Beim zweiten Besuch darf nichts doppelt dastehen (bis 2.06 die offiziellen
+// Hinweise auf der Hallenseite, sogar von der Halle davor), und wer schnell
+// weitergeht, darf nicht auf der alten Seite landen (Abrechnung ueber Info).
+if (!NUR_LAYOUT && !NUR_FREIGABE) {
+  const { ctx, seite } = await oeffnen(BETREIBER, { serviceWorkers: "block" });
+  await seite.goto(BASIS); await seite.waitForTimeout(3500);
+  const besuch = async (ziel, ms) => {
+    await seite.evaluate((h) => { location.hash = h; }, ziel); await seite.waitForTimeout(ms);
+    return seite.evaluate(() => { const n = {}; document.querySelectorAll("main .hinweis, main .karte > h3, main .karte > h4, main .falt-titel").forEach((e) => { if (e.offsetParent) { const t = e.innerText.trim(); n[t] = (n[t] || 0) + 1; } }); return n; });
+  };
+  const seiten = [...new Set(ZIELE.concat(AUCH))].filter((z) => !/admin|start/.test(z)), erst = {};
+  for (const z of seiten) erst[z] = await besuch(z, 900);
+  for (const z of seiten) {
+    const jetzt = await besuch(z, 900);
+    Object.keys(jetzt).filter((t) => t && erst[z][t] && jetzt[t] > erst[z][t]).forEach((t) => fehler.push(`${z}: beim zweiten Oeffnen steht „${t.slice(0, 60)}“ ${jetzt[t]}-mal da`));
+  }
+  await seite.reload(); await seite.waitForTimeout(3500);
+  for (const ms of [200, 500, 900]) {
+    await besuch("#mitglieder/abrechnung", ms); await besuch("#mitglieder/info", 2500);
+    if (await seite.evaluate(() => !!document.querySelector("main .mg-schritt"))) fehler.push(`#mitglieder/info: nach ${ms} ms steht noch die Abrechnung da`);
+  }
+  await ctx.close();
+  console.log(`Zweimal geoeffnet: ${seiten.length} Seiten.`);
+}
+
 // ------------------------------------------------------------ 1b. Freigeben
 // Der Admin gibt jede Beta einzeln frei, so wie er es taete; danach oeffnet ein
 // Mitglied mit genau diesem Stand die Seite, um die es geht.

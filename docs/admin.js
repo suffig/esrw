@@ -18,7 +18,7 @@ window.AdminTeil = function (kern) {
       anzeigeName = kern.anzeigeName, betreiberNeu = kern.betreiberNeu, cache = kern.cache,
       darf = kern.darf, datenbankBefund = kern.datenbankBefund, datum = kern.datum,
       datumLang = kern.datumLang, echteKennung = kern.echteKennung, eingabeBlatt = kern.eingabeBlatt,
-      euro = kern.euro, fehlerText = kern.fehlerText,
+      euro = kern.euro, fehlerText = kern.fehlerText, ging = kern.ging,
       gebuehrenAbweichungLaden = kern.gebuehrenAbweichungLaden, gebuehrenName = kern.gebuehrenName,
       gefragt = kern.gefragt, h = kern.h, hallenVorschlag = kern.hallenVorschlag, holeJson = kern.holeJson,
       ikone = kern.ikone, istAdminAn = kern.istAdminAn, kopieren = kern.kopieren,
@@ -2168,7 +2168,8 @@ window.AdminTeil = function (kern) {
                 von: kern.profil.name || kern.profil.slug, geaendert: new Date().toISOString() }, { onConflict: "kennung" }))
                 .then(function (r) {
                   if (r && r.error) { meldung(fehlerText(r.error) + ", schema.sql (v25) ausführen.", "warn"); return; }
-                  return speichern(kern.sb.from("spiel_meldungen").delete().eq("kennung", m.kennung)).then(function () {
+                  return speichern(kern.sb.from("spiel_meldungen").delete().eq("kennung", m.kennung)).then(function (r2) {
+                    if (!ging(r2)) return;
                     kurzMeldung("Ausgeblendet ✓ Beim nächsten Laden ist es bei allen weg.", "gut");
                     document.dispatchEvent(new CustomEvent("mg-betreiber"));
                     meldungenRendern(box);
@@ -2176,7 +2177,7 @@ window.AdminTeil = function (kern) {
                 });
             } }),
             h("button", { type: "button", class: "textknopf", text: "verwerfen", onclick: function () {
-              speichern(kern.sb.from("spiel_meldungen").delete().eq("kennung", m.kennung)).then(function () { meldungenRendern(box); });
+              speichern(kern.sb.from("spiel_meldungen").delete().eq("kennung", m.kennung)).then(function (r) { if (ging(r)) meldungenRendern(box); });
             } })])]));
       });
       if (raus.length) {
@@ -2408,8 +2409,8 @@ window.AdminTeil = function (kern) {
       var v = r[0].data || [], hl = r[1].data || [];
       if (!v.length && !hl.length) return;
       var det = h("details", { class: "tausch", style: "margin-top:8px" }, [h("summary", { text: "Eingetragen: " + hl.length + " Hallen, " + v.length + " Zuordnungen" })]);
-      hl.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.name }), h("small", { class: "meta", style: "display:block", text: x.adresse || "" })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { kern.sb.from("hallen_extra").delete().eq("name", x.name).then(function () { document.dispatchEvent(new CustomEvent("mg-betreiber")); neu(); }); } })])); });
-      v.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.verein }), h("small", { class: "meta", style: "display:block", text: "→ " + x.halle })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { kern.sb.from("vereine_extra").delete().eq("verein", x.verein).then(function () { return betreiberNeu(); }).then(function () { neu(); }); } })])); });
+      hl.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.name }), h("small", { class: "meta", style: "display:block", text: x.adresse || "" })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { kern.sb.from("hallen_extra").delete().eq("name", x.name).then(function (r) { if (!ging(r)) return; document.dispatchEvent(new CustomEvent("mg-betreiber")); neu(); }); } })])); });
+      v.forEach(function (x) { det.appendChild(h("div", { class: "sperre" }, [h("span", {}, [h("b", { text: x.verein }), h("small", { class: "meta", style: "display:block", text: "→ " + x.halle })]), h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () { kern.sb.from("vereine_extra").delete().eq("verein", x.verein).then(function (r) { if (ging(r)) return Promise.resolve(betreiberNeu()).then(function () { neu(); }); }); } })])); });
       box.appendChild(det);
     }).catch(function () {});
     zuordnungVerlauf(box, neu);
@@ -2698,7 +2699,7 @@ window.AdminTeil = function (kern) {
           } }));
           if (z.inListe) extra.push(h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function weiter() {
             if (!gefragt(weiter, this, arguments)("Nummer von " + z.name + " aus der Betreiberliste löschen?")) return;
-            speichern(kern.sb.from("telefonliste").delete().eq("slug", z.slug)).then(function () { neu(); });
+            speichern(kern.sb.from("telefonliste").delete().eq("slug", z.slug)).then(function (r) { if (ging(r)) neu(); });
           } }));
           innen.appendChild(telefonZeile(z, extra));
         });
@@ -3419,7 +3420,7 @@ window.AdminTeil = function (kern) {
           h("button", { type: "button", class: "textknopf", text: "Liga löschen", onclick: function weiter() {
             if (!gefragt(weiter, this, arguments)(z.liga + (z.saison ? " (" + z.saison + ")" : "") + " löschen?")) return;
             var weg = kern.sb.from("spielzeiten").delete().eq("liga", z.liga);
-            speichern(z.saison ? weg.eq("saison", z.saison) : weg).then(function () { kurzMeldung("Gelöscht.", ""); neu(); });
+            speichern(z.saison ? weg.eq("saison", z.saison) : weg).then(function (r) { if (!ging(r)) return; kurzMeldung("Gelöscht.", ""); neu(); });
           } })]));
         innen.appendChild(det);
       });
@@ -3523,7 +3524,7 @@ window.AdminTeil = function (kern) {
               });
             } }),
             a.bezahlt_bis ? h("button", { type: "button", class: "textknopf", text: "löschen", onclick: function () {
-              speichern(kern.sb.from("abo").delete().eq("user_id", p.id)).then(function () { neu(); });
+              speichern(kern.sb.from("abo").delete().eq("user_id", p.id)).then(function (r) { if (ging(r)) neu(); });
             } }) : null])]);
         innen.appendChild(zeileEl);
       });
@@ -3601,7 +3602,7 @@ window.AdminTeil = function (kern) {
         det.appendChild(h("p", { class: "meta", style: "margin:6px 0 0" }, [
           h("button", { type: "button", class: "textknopf", text: "Eintrag löschen", onclick: function weiter() {
             if (!gefragt(weiter, this, arguments)(z.saison + " · " + z.liga + " löschen?")) return;
-            speichern(kern.sb.from("antrittsstaerken").delete().eq("liga", z.liga).eq("saison", z.saison)).then(function () { kurzMeldung("Gelöscht.", ""); neu(); });
+            speichern(kern.sb.from("antrittsstaerken").delete().eq("liga", z.liga).eq("saison", z.saison)).then(function (r) { if (!ging(r)) return; kurzMeldung("Gelöscht.", ""); neu(); });
           } })]));
         innen.appendChild(det);
       });
@@ -4235,7 +4236,7 @@ window.AdminTeil = function (kern) {
               + (e.admin ? " · Admin" : e.freischalten ? " · sofort frei" : "")
               + (e.angelegt ? " · eingeladen " + seitText(e.angelegt) : "") })]),
           h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "löschen", onclick: function () {
-            speichern(kern.sb.from("einladungen").delete().eq("email", e.email)).then(function () { neu(); });
+            speichern(kern.sb.from("einladungen").delete().eq("email", e.email)).then(function (r) { if (ging(r)) neu(); });
           } })]));
       });
       box.appendChild(einlBox);
@@ -4253,7 +4254,7 @@ window.AdminTeil = function (kern) {
               speichern(kern.sb.from("profile").update({ admin: true }).eq("id", p.id)).then(function (r2) { if (r2 && r2.error) meldung(fehlerText(r2.error), "warn"); neu(); });
             } }),
             h("button", { type: "button", class: "textknopf", text: "sperren", onclick: function () {
-              speichern(kern.sb.from("profile").update({ freigeschaltet: false }).eq("id", p.id)).then(function () { neu(); });
+              speichern(kern.sb.from("profile").update({ freigeschaltet: false }).eq("id", p.id)).then(function (r) { if (ging(r)) neu(); });
             } }),
             h("button", { type: "button", class: "textknopf", text: "E-Mail", onclick: function () { mailAendern(p); } }),
             obmannKnopf(p),
@@ -4271,7 +4272,7 @@ window.AdminTeil = function (kern) {
         adet.appendChild(zeile({ id: p.id, name: (p.name || p.slug || "(ohne Namen)") + (p.id === kern.session.user.id ? " (du)" : ""), email: p.email },
           [p.id === kern.session.user.id ? null : h("button", { type: "button", class: "textknopf", text: "Admin entfernen", onclick: function weiter() {
             if (!gefragt(weiter, this, arguments)((p.name || p.email) + " das Admin-Recht nehmen?")) return;
-            speichern(kern.sb.from("profile").update({ admin: false, freigeschaltet: true }).eq("id", p.id)).then(function () { neu(); });
+            speichern(kern.sb.from("profile").update({ admin: false, freigeschaltet: true }).eq("id", p.id)).then(function (r) { if (ging(r)) neu(); });
           } })]));
       });
       box.appendChild(adet);
