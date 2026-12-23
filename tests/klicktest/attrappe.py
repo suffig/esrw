@@ -44,7 +44,7 @@ def main(ziel):
             "beginn": beginn.isoformat() + "+01:00",
             "treffpunkt": (beginn - datetime.timedelta(minutes=60)).isoformat() + "+01:00",
             "liga": ligen[i % 3], "paarung": paare[i], "halle": hallen[i % 4], "ort": "Probestadt",
-            "halle_erkannt": True, "system": 3 if i % 4 in (1, 2) else 2,
+            "halle_erkannt": True, "halle_quelle": "verein" if i % 2 else "ort", "system": 3 if i % 4 in (1, 2) else 2,
             "besetzung": [{"name": leute[0][0], "slug": leute[0][1], "rolle": meine},
                           {"name": b[0], "slug": b[1], "rolle": "SR"}],
             "vergangen": stunden < 0, "id": "s%d" % i, "korrektur": None, "manuell": False,
@@ -79,7 +79,7 @@ def main(ziel):
                             "rolle": [x["rolle"] for x in s["besetzung"] if x["slug"] == slug][0],
                             "system": s["system"], "liga": s["liga"], "paarung": s["paarung"], "ort": s["ort"],
                             "halle": s["halle"], "koordinaten": [51.0 + 0.05 * i, 7.0 + 0.05 * i],
-                            "gespann": s["besetzung"], "halle_erkannt": True, "vergangen": s["vergangen"],
+                            "gespann": s["besetzung"], "halle_erkannt": True, "halle_quelle": s["halle_quelle"], "vergangen": s["vergangen"],
                             "aenderung": None, "hinweis": None, "id": s["id"], "korrektur": None,
                             "manuell": False} for s in meine]}
 

@@ -5289,3 +5289,16 @@ create trigger bestaetigung_verfaellt after update on public.hallen_notizen
   for each row when (old.text is distinct from new.text) execute function public.bestaetigung_verfaellt();
 
 select public.schema_stand_setzen(106);
+
+
+-- ======================================================================
+-- v107: Abgleich der Hallen mit dem Verband
+-- ======================================================================
+-- Admin -> Hallen und Zuordnung vergleicht die Hallen der App mit dem
+-- Spielplan des Verbands. Meint der Verband dieselbe Halle unter anderem
+-- Namen, merkt "Stimmt so" sich das hier: name = Heimverein|Halle laut
+-- Verband. Lesen und schreiben wie bisher nur Admins (Regel aus v94).
+alter table public.namen_geprueft drop constraint if exists namen_geprueft_art_check;
+alter table public.namen_geprueft add constraint namen_geprueft_art_check check (art in ('liga', 'verein', 'halle'));
+
+select public.schema_stand_setzen(107);

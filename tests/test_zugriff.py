@@ -532,6 +532,11 @@ def main():
             pruefe(bool(f), "Mitglied schreibt nicht in " + t, (r, f))
             r, f = als("Betreiber", "insert into public.%s values %s" % (t, w))
             pruefe(r == 1, "Betreiber schreibt in " + t, (r, f))
+        for wer, darf in (("Betreiber", True), ("Leitung", False), ("Mitglied", False)):
+            r, f = als(wer, "insert into public.namen_geprueft (art, name) values ('halle', 'EC Probe|Musterstadt, Eishalle')")
+            pruefe((r == 1) if darf else bool(f), "Hallenabgleich merken: %s %s (v107)" % (wer, "ja" if darf else "nein"), (r, f))
+        r, f = als("Betreiber", "insert into public.namen_geprueft (art, name) values ('sonst', 'X')")
+        pruefe(bool(f), "andere Arten weist die Tabelle ab", (r, f))
         db.execute("delete from public.funktionen where schluessel = 'vereinnamen'")
 
         print("\nBeta, Spielbericht, alte Geraete (v90)")

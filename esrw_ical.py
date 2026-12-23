@@ -385,9 +385,13 @@ def ort_hinweis_von(begegnung):
     return m.group(1).strip() if m else ""
 
 
-def finde_halle(begegnung, venues):
+def finde_halle_quelle(begegnung, venues):
     """Ermittelt Halle und Adresse. Reihenfolge: ausdrueckliches 'in <Ort>',
-    dann Ortshinweis hinter dem Gastnamen, sonst der Heimverein."""
+    dann Ortshinweis hinter dem Gastnamen, sonst der Heimverein.
+
+    Der letzte Wert sagt, woher sie kommt (2.04): "ort" steht so auf esrw.de,
+    "verein" ist nur die Halle des Heimvereins - die kann im Einzelfall falsch
+    sein, und die Spielseite sagt es dazu."""
     hallen = venues["hallen"]
     vereine = {nkey(k): v for k, v in venues["vereine"].items()}
     orte = {nkey(k): v for k, v in venues["orte"].items()}
@@ -431,7 +435,7 @@ def finde_halle(begegnung, venues):
         if not schluessel and ausdruecklich:
             schluessel = _ort_ausdruecklich(ort_hinweis, orte, hallen)
         if schluessel and schluessel in hallen:
-            return hallen[schluessel], heim, gast, True
+            return hallen[schluessel], heim, gast, True, "ort"
         if ausdruecklich:
             # Steht "in X" da, spielt man in X. Die Halle des Heimvereins
             # gilt nur, wenn X dort auch vorkommt - sonst lieber keine
@@ -439,25 +443,30 @@ def finde_halle(begegnung, venues):
             heim_halle = _heim_halle(heim, vereine, hallen)
             if heim_halle and all(w in nkey(heim_halle.get("name", "") + " " + heim_halle.get("adresse", ""))
                                   for w in nkey(ort_hinweis).split()):
-                return heim_halle, heim, gast, True
-            return None, heim, gast, False
+                return heim_halle, heim, gast, True, "ort"
+            return None, heim, gast, False, ""
 
     # 2) Heimverein, notfalls ohne Mannschafts-Zusatz, zuletzt mit Tippfehler
     spg = _spg_halle(heim, vereine, orte, hallen)
     if spg:
-        return spg, heim, gast, True
+        return spg, heim, gast, True, "verein"
     nah = _heim_halle_nah(heim, vereine, hallen)
     if nah and not _heim_halle(heim, vereine, hallen):
-        return nah, heim, gast, True
+        return nah, heim, gast, True, "verein"
     worte = heim.split()
     while worte:
         schluessel = vereine.get(nkey(" ".join(worte)))
         if schluessel and schluessel in hallen:
-            return hallen[schluessel], heim, gast, True
+            return hallen[schluessel], heim, gast, True, "verein"
         neu = _ohne_suffixe(worte)
         worte = neu[:-1] if neu == worte else neu
 
-    return None, heim, gast, False
+    return None, heim, gast, False, ""
+
+
+def finde_halle(begegnung, venues):
+    """Wie finde_halle_quelle(), ohne die Herkunft."""
+    return finde_halle_quelle(begegnung, venues)[:4]
 
 
 def _kuerzel(text):
@@ -2607,7 +2616,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
     hallen_hinweise = hallen_hinweise or {}
 
     for spiel in spiele:
-        halle, heim, gast, sicher = finde_halle(spiel["begegnung"], venues)
+        halle, heim, gast, sicher, halle_quelle = finde_halle_quelle(spiel["begegnung"], venues)
         liga = spiel["begegnung"].split(":", 1)[0].strip() if ":" in spiel["begegnung"] else ""
         anstoss = spiel["start"]
         paarung = paarung_aus(heim, gast)
@@ -2628,7 +2637,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
         if manuell:
             app_id = "m:" + manuell["id"]
             if manuell.get("halle") in hallen_nach_name:
-                halle, sicher = hallen_nach_name[manuell["halle"]], True
+                halle, sicher, halle_quelle = hallen_nach_name[manuell["halle"]], True, "hand"
         korr = (korrekturen or {}).get(app_id)
         if manuell and manuell.get("hinweis") and not korr:
             korr = {"hinweis": manuell["hinweis"]}
@@ -2638,7 +2647,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
                          "treffpunkt": korr.get("treffpunkt") or None, "hinweis": korr.get("hinweis") or None,
                          "abgesagt": bool(korr.get("abgesagt"))}
             if korrektur["halle"] and korrektur["halle"] in hallen_nach_name:
-                halle, sicher = hallen_nach_name[korrektur["halle"]], True
+                halle, sicher, halle_quelle = hallen_nach_name[korrektur["halle"]], True, "hand"
             if korrektur["beginn"]:
                 try:
                     anstoss = datetime.fromisoformat(korrektur["beginn"].replace("Z", "+00:00")).astimezone(spiel["start"].tzinfo)
@@ -2670,6 +2679,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
             "halle_name": halle["name"] if halle else "",
             "ort": "%s, %s" % (halle["name"], halle["adresse"]) if halle else "",
             "halle_erkannt": sicher,
+            "halle_quelle": halle_quelle,
             "ort_hinweis": ort_hinweis,
             "system": len(besetzung),
             "besetzung": [{"name": n, "rolle": r, "schluessel": personen_schluessel(n)}
@@ -2757,6 +2767,7 @@ def sammle_personen(spiele, cfg, venues, jetzt, bevorzugt=frozenset(), gebuehren
                 "liga": liga,
                 "paarung": paarung,
                 "halle_erkannt": sicher,
+                "halle_quelle": halle_quelle,
                 "ort_hinweis": ort_hinweis,
                 "gespann_roh": kollegen,
                 "vergangen": anstoss < jetzt,
@@ -3507,6 +3518,7 @@ def main():
                 "koordinaten": t["koordinaten"],
                 "gespann": t["gespann"],
                 "halle_erkannt": t["halle_erkannt"],
+                "halle_quelle": t.get("halle_quelle", ""),
                 "ort_hinweis": t.get("ort_hinweis"),
                 "vergangen": t["vergangen"],
                 "aenderung": t.get("aenderung"),
@@ -3525,6 +3537,7 @@ def main():
             "halle": s["halle_name"],
             "ort": s["ort"],
             "halle_erkannt": s["halle_erkannt"],
+            "halle_quelle": s.get("halle_quelle", ""),
             "ort_hinweis": s.get("ort_hinweis"),
             "system": s["system"],
             "besetzung": s["besetzung"],

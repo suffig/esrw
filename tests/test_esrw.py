@@ -126,6 +126,10 @@ def test_hallen():
     pruefe(E.hallen_berichtigen(hi, venues) == 0, "beim zweiten Mal nichts mehr")
 
     # Tippfehler im Heimverein: der naechste bekannte Verein
+    for text, soll in (("Senioren BZL: Herner EV 1b - ESV Probe", "verein"), ("U17 FS: Ratingerr Ice Aliens - Herner EV", "verein"),
+                       ("U15 LL: Herner EV - ESV Probe in Moers !!!", "ort"), ("U17 FS: Herner EV - Krefelder EV in Timbuktu", "")):
+        ist = E.finde_halle_quelle(text, venues)[4]
+        pruefe(ist == soll, "Woher die Halle kommt: %s" % text, ist)
     halle, _, _, _ = E.finde_halle("U17 FS: Ratingerr Ice Aliens - Herner EV", venues)
     pruefe(halle and halle["name"] == "Eissporthalle Ratingen", "Heimverein mit Tippfehler",
            halle["name"] if halle else "(keine)")

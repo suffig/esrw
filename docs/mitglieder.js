@@ -10391,6 +10391,34 @@ window.Mitglieder = (function () {
     platz.appendChild(knopf);
   }
 
+  // 2.04 (Beta "halle_melden"): die Halle steht da, ist aber falsch. Die
+  // Meldung laeuft wie ein Hallenhinweis, der Heimverein steht vorn: ihm
+  // ordnet die Pflege die richtige Halle zu.
+  var halleGemeldet = {};
+  function halleFalschKnopf(s, platz, kennung) {
+    function danke() { leeren(platz); platz.appendChild(h("small", { class: "meta", text: "Gemeldet, danke! Die Pflege prüft die Halle." })); }
+    if (halleGemeldet[kennung]) { danke(); return; }
+    leeren(platz);
+    var marke = ctx.betaMarke("halle_melden");
+    var knopf = h("button", { type: "button", class: "textknopf", onclick: function () {
+      eingabeBlatt({ titel: "Halle stimmt nicht?", text: "In der App steht „" + s.halle + "“. Weißt du, wo gespielt wird? Das Feld darf auch leer bleiben.",
+        eingabe: { wert: "", max: 200, platzhalter: "Richtige Halle oder Ort" }, ja: "Melden", nein: "Abbrechen", art: "normal" }, "Wo wird gespielt?")
+        .then(function (text) {
+          if (text === null) return;
+          text = String(text || "").trim();
+          knopf.disabled = true;
+          return Promise.resolve(sb.from("rueckmeldungen").insert({ user_id: session.user.id, slug: (profil && profil.slug) || null,
+            fassung: String((window.ESRW && window.ESRW.fassung) || "").slice(0, 20), seite: ("#spiel/" + (kennung || "")).slice(0, 120), geraet: "Hallenhinweis",
+            text: ("Halle für „" + luekenSchluessel(s) + "“: " + HALLE_FALSCH + " (" + s.halle + ", Spiel am " + datum(new Date(s.beginn)) + "). " + (text ? "Richtig: " + text : "Richtige Halle nicht bekannt.")).slice(0, 2000) })).then(function (r) {
+            if (r && r.error) throw r.error;
+            ctx.nutzen("halle_melden"); halleGemeldet[kennung] = 1; danke();
+          });
+        }).catch(function (e) { knopf.disabled = false; meldung("Meldung nicht gesendet: " + fehlerText(e), "warn"); });
+    } }, ["Halle stimmt nicht", marke ? " " : null, marke]);
+    platz.appendChild(knopf);
+  }
+  var HALLE_FALSCH = "stimmt nicht";
+
   function pushRendern(box) {
     var status = box._status || box.querySelector(".status"), text = box.querySelector("p");
     function setze(lage, txt, knopfText, aktion) {
@@ -12300,7 +12328,7 @@ window.Mitglieder = (function () {
       fehlerText: fehlerText, gebuehrenAbweichungLaden: gebuehrenAbweichungLaden,
       gebuehrenName: gebuehrenName, gefragt: gefragt, h: h, hallenVorschlag: hallenVorschlag,
       holeJson: holeJson, ikone: ikone, istAdminAn: istAdminAn, kopieren: kopieren,
-      kurzMeldung: kurzMeldung, leeren: leeren, luekenSchluessel: luekenSchluessel, meldung: meldung,
+      kurzMeldung: kurzMeldung, leeren: leeren, luekenSchluessel: luekenSchluessel, HALLE_FALSCH: HALLE_FALSCH, meldung: meldung,
       nameWoerter: nameWoerter, namenAliasLaden: namenAliasLaden, personenNamen: personenNamen,
       portalAus: portalAus, rueckHolen: rueckHolen, saisonAus: saisonAus,
       schemaStandLaden: schemaStandLaden, skelett: skelett, spalteFehlt: spalteFehlt,
@@ -12339,7 +12367,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 106;
+  var SCHEMA_SOLL = 107;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.
@@ -14911,7 +14939,7 @@ window.Mitglieder = (function () {
            jahresmappeStand: jahresmappeStand, jahresmappeZeigen: jahresmappeZeigen,
            extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
-           kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, geraetLeeren: geraetLeeren, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
+           kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, halleFalschKnopf: halleFalschKnopf, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, geraetLeeren: geraetLeeren, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, ersatzDaten: ersatzDaten, rechnungZurueck: rechnungZurueck, antrittsstaerken: antrittsstaerken,
            darfAlleSpiele: darfAlleSpiele, darfFremdeStatistik: darfFremdeStatistik, weiterfahrt: weiterfahrt, portalZugang: portalZugang, funktionSetzen: funktionSetzen,
            // Die Spielseite zeigt sie jetzt selbst - fuer alte Spiele ist

@@ -371,6 +371,18 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   eine Zeile in `HALLE_BERICHTIGT`, in `esrw_ical.py` (Archiv) **und** in
   `mitglieder.js` (automatische Kilometer; bestätigte, bezahlte und
   abgerechnete Spiele bleiben).
+* **Hallen mit dem Verband vergleichen** (2.04, v107): `hallenAbgleich()` in
+  `app.js`, gezeichnet von `abgleichRendern()` in `admin.js`, gezählt in „Was
+  ansteht“ aus derselben Funktion. Liest `portal_spiele`, läuft deshalb nur bei
+  `istAdminAn()`, auch später: vom Portal darf sonst niemand etwas merken. Der
+  Verband schreibt „Stadt, Halle“; verglichen werden Stadt und Namenswörter
+  (`halleLautVerband()`), neue Schreibweisen gehören in den Spielplantest.
+  „Stimmt so“ steht in `namen_geprueft` mit der Art `halle`.
+* **Woher die Halle kommt** (2.04): `halle_quelle` in `daten.json` ist `ort`
+  (steht auf esrw.de), `verein` (nur die Halle des Heimvereins) oder `hand`.
+  Betas `halle_herkunft` und `halle_melden` auf der Spielseite; eine Meldung ist
+  eine `rueckmeldungen`-Zeile mit `geraet = "Hallenhinweis"`, deren Text nach
+  dem Heimverein mit `HALLE_FALSCH` beginnt.
 * **Seiten ordnen** (2.03, Beta `seiten_ordnen`): `seitenOrdnen()` für
   Dokumente und Belege, gespeichert über `dokumentErsetzen()` bzw.
   `belegErsetzen()`. Fällt eine Seite weg, liegt der alte Scan im Papierkorb.

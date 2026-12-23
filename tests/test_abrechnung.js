@@ -912,6 +912,13 @@ abschnitt("Vereine mit Tippfehler");
   gleich(P.hallAusHinweis("Das ist das Eissportzentrum am Möhnesee", nm), "Eissportzentrum Möhnesee", "Hinweis: Möhnesee");
   gleich(P.hallAusHinweis("der eisschuppen in lippstadt", nm), "Der Eisschuppen Lippstadt", "Hinweis: Lippstadt klein geschrieben");
   gleich(P.hallAusHinweis("Eishalle am Bahnhof", nm), null, "Hinweis ohne bekannte Halle");
+  function hg(id, heim, quelle) { return { id: id, paarung: heim + " - Gast", halle: "Alt", halle_quelle: quelle || "verein" }; }
+  function heimV(x) { return x.paarung.split(" - ")[0]; }
+  var stand = { gut: [hg("1", "EC Teils")], anders: [{ spiel: hg("2", "EC Falsch"), ort: "Ort A", hallen: ["A"] }, { spiel: hg("3", "EC Falsch"), ort: "Ort A", hallen: ["A"] },
+    { spiel: hg("4", "EC Teils"), ort: "Ort B", hallen: ["B"] }, { spiel: hg("5", "EC Ort", "ort"), ort: "Ort C", hallen: ["C"] }, { spiel: hg("6", "EC Warten"), ort: "Ort D", hallen: ["D"], wartet: true }] };
+  gleich(P.hallenGruppen(stand, {}, heimV).map(function (g) { return g.heim + ":" + g.spiele.length + ":" + g.verein + ":" + g.wartet; }).join(),
+    "EC Falsch:2:true:false,EC Ort:1:false:false,EC Teils:1:false:false,EC Warten:1:true:true", "Abgleich: Verein falsch oder nur ein Spiel");
+  gleich(P.hallenGruppen(stand, { "EC Falsch|Ort A": 1 }, heimV).length, 3, "Abgleich: Stimmt so gemerkt");
   gleich(P.hallAusHinweis("Möhnesee oder Lippstadt, weiß nicht", nm), null, "zwei gleich gute: keine Wahl");
 })();
 

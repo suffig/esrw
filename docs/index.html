@@ -6926,6 +6926,17 @@
   .mappe-griffe > label:focus-within { outline:2px solid var(--akzent); }
   /* "Nach oben" laege sonst auf der Leiste */
   body:has(.mappe-griffe) .hoch { bottom:calc(150px + env(safe-area-inset-bottom)); }
+
+  /* Version 2.04: Herkunft der Halle, Abgleich mit dem Verband */
+  .halle-herkunft { margin:0 0 8px; }
+  .halle-melden:not(:empty) { margin:4px 0 0; }
+  .halle-melden .textknopf { display:inline-flex; align-items:center; gap:6px; min-height:44px; }
+  .hallen-abgleich:not(:empty) { margin:0 0 14px; }
+  .abgleich { flex-wrap:wrap; }
+  .abgleich > span:first-child { flex:1 1 100%; }
+  .abgleich .ort-zuordnen-zeile { flex:1 1 100%; flex-wrap:wrap; }
+  .abgleich-spiele { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; }
+  .abgleich-spiele a { display:inline-flex; align-items:center; min-height:44px; }
 </style>
 </head>
 <body>
@@ -7482,6 +7493,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.03"></script>
+<script src="app.js?v=2.04"></script>
 </body>
 </html>

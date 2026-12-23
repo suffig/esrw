@@ -2208,6 +2208,33 @@ console.log("\nVersion 1.40: Strafen im Verband, leere Karten mit Grund");
   gleich(P.gesamtplan(esrw, [], [], null).length, 2, "ohne Verband bleibt esrw.de");
 })();
 
+// ---- Hallen mit dem Verband vergleichen (2.04). Schreibweisen des Verbands,
+// Hallen aus venues.json: jede muss zu genau ihrer Halle finden
+(function () {
+  var adr = {}, roh = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "venues.json"), "utf8")).hallen;
+  Object.keys(roh).forEach(function (k) { adr[roh[k].name] = roh[k].adresse; });
+  [["Herne, Hannibal-Arena", "Gysenberghalle Herne"], ["Gelsenkirchen, Emscher-Lippe-Halle", "Emscher-Lippe-Halle Gelsenkirchen"],
+    ["Düsseldorf, Eissporthalle Benrath", "Eissporthalle Düsseldorf-Benrath"], ["Düsseldorf, Eisstadion an der Brehmstrasse Trainingshalle", "Eishalle Brehmstraße"],
+    ["Krefeld, Rheinlandhalle", "Rheinlandhalle Krefeld"], ["Krefeld, YAYLA ARENA", "Yayla Arena Krefeld"], ["Köln, Kölnarena 2", "Kölnarena 2"],
+    ["Bergisch Gladbach, Eissporthalle", "Eissporthalle Bergisch Gladbach"], ["Essen-West, Eissporthalle", "Eissporthalle Essen-West"],
+    ["Aachen, 100'5 Arena", "100'5 Arena Aachen"], ["Dortmund, Eissportzentrum Westfalen", "Eissportzentrum Westfalen"], ["Lippstadt, Der Eisschuppen", "Der Eisschuppen Lippstadt"],
+    ["Iserlohn, Eissporthalle am Seilersee", "Eissporthalle am Seilersee"], ["Neuwied, IceHouse", "Ice House Neuwied"], ["Troisdorf, Icedome", "ICEDOME Troisdorf"],
+    ["Duisburg, PreZero Rheinlandhalle", "PreZero Rheinlandhalle Duisburg"], ["Rheine, Eissporthalle", "Rheiner Eissporthalle"], ["Unbekannt, Eishalle", ""]].forEach(function (x) {
+    gleich(P.halleLautVerband(x[0], adr).join(), x[1], "Halle laut Verband: " + x[0]);
+  });
+  var Q = window.Portal.pruefstand;
+  function e(id, paarung, halle, quelle) { return { id: id, kennung: id, beginn: "2026-12-23T19:00:00+01:00", liga: "Senioren BZL", paarung: paarung, halle: halle, halle_quelle: quelle || "verein" }; }
+  function v(id, heim, gast, ort, mehr) { return Object.assign({ id: id, beginn: "2026-12-23T18:00:00Z", liga: "Senioren BZL", heim: heim, gast: gast, ort: ort }, mehr); }
+  var falsch = e("a", "Herner EV 1b - ESV Bergisch Gladbach 1b", "Emscher-Lippe-Halle Gelsenkirchen");
+  var r = P.hallenAbgleich([falsch, e("b", "GSC Moers - Neusser EV", "Eissporthalle Moers")],
+    [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena"), v("2", "GSC Moers", "Neusser EV", "Moers, Eissporthalle")], adr, {}, Q);
+  gleich(r.anders.length + "|" + r.gut.length + "|" + r.anders[0].hallen.join() + "|" + r.anders[0].wartet, "1|1|Gysenberghalle Herne|false", "Herner EV 1b faellt auf, Moers stimmt");
+  var zuo = {}; zuo[P.vereinSchluessel("Herner EV 1b")] = "Gysenberghalle Herne";
+  gleich(P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena")], adr, zuo, Q).anders[0].wartet, true, "schon zugeordnet, wartet auf den Lauf");
+  gleich(P.hallenAbgleich([falsch], [v("1", "ESV Bergisch Gladbach 1b", "Herner EV 1b", "Bergisch Gladbach, Eissporthalle")], adr, zuo, Q).anders[0].getauscht, true, "Heimrecht getauscht erkannt");
+  gleich(P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena", { abgesagt: true })], adr, {}, Q).anders.length, 0, "abgesagte zaehlen nicht");
+})();
+
 // Version 1.81: Paarung in zwei Stuecken, "Mit ..."
 gleich(JSON.stringify(P.paarungTeile("EC Probe – EV Muster 1b")), '["EC Probe","EV Muster 1b"]', "Paarung am Strich geteilt");
 gleich(JSON.stringify(P.paarungTeile("EC Rhein-Probe - EV Muster")), '["EC Rhein-Probe","EV Muster"]', "Bindestrich im Vereinsnamen trennt nicht");
