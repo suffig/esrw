@@ -31,12 +31,12 @@ def main(ziel):
     hallen = ["Sporthalle Nord", "Halle am Wald", "Halle Ost", "Eisstadion West"]
     paare = ["TuS Probe - SV Muster", "HSG Beispiel - TV Vorlage", "VfL Eins - SC Zwei", "SG Alt - TSV Neu",
              "TSG Nord - SV Sued", "HC Ost - SC West", "EV Probestadt - ESC Musterdorf", "SC Nord - EC Sued",
-             "ESV Beispiel - EHC Vorlage", "REV Probe - ERC Muster", "EC Alt - EV Neu", "SV Ost - TuS West"]
+             "ESV Beispiel - EHC Vorlage", "REV Probe - ERC Muster", "EC Alt - EV Neu", "SV Ost - TuS West", "ERV Morgen - EHC Abend"]
 
     spiele = []
     # Zehn vergangene, eines heute in drei Stunden (Spieltag, "Bin
-    # unterwegs"), eines in neun Tagen
-    for i, stunden in enumerate([-24, -72, -192, -336, -504, -672, -840, -1080, -1344, -1680, 3, 216]):
+    # unterwegs"), eines in neun Tagen und eines heute danach (Tageskette, 2.09)
+    for i, stunden in enumerate([-24, -72, -192, -336, -504, -672, -840, -1080, -1344, -1680, 3, 216, 7]):
         beginn = jetzt + datetime.timedelta(hours=stunden)
         b = leute[1 + i % 3]
         meine = ["SR", "HSR", "LSR", "SR"][i % 4]
@@ -49,6 +49,9 @@ def main(ziel):
                           {"name": b[0], "slug": b[1], "rolle": "SR"}],
             "vergangen": stunden < 0, "id": "s%d" % i, "korrektur": None, "manuell": False,
         })
+
+    # Kommende der Reihe nach, wie aus esrw_ical.py
+    spiele.insert(11, spiele.pop())
 
     def person(name, slug, i):
         meine = [s for s in spiele if any(x["slug"] == slug for x in s["besetzung"])]

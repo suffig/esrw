@@ -5916,6 +5916,53 @@
   /* 2.08: die Fahrzeit steht im Countdown; mit Anzeigetafel gibt es den nicht */
   :root[data-design="neu"] .held:not(.mit-tafel) > .abfahrt.im-countdown { display:none; }
   a.hallen-besuche { color:inherit; text-decoration:none; }
+  /* ===== Version 2.09: Tageskette, gleiche Knoepfe, ruhigere Hallenseite ===== */
+  .tag-kette { margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,.2); }
+  .tk-titel { margin:0 0 6px; font-size:var(--s-xs); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:rgba(255,255,255,.8); }
+  /* Die Karte ist auch im hellen Design dunkel */
+  .held .beta-marke { color:#ffc58a; background-color:rgba(255,255,255,.14); }
+  .tk-spiel, .tk-weg { position:relative; padding-left:74px; }
+  .tk-spiel { display:block; min-height:44px; padding-top:4px; padding-bottom:4px; color:inherit; text-decoration:none; }
+  /* Die Linie laeuft hinter den Punkten durch, vom ersten bis zum letzten */
+  .tk-spiel::before, .tk-weg::before { content:""; position:absolute; left:58px; top:0; bottom:0; width:2px; background-color:rgba(255,255,255,.28); }
+  .tk-titel + .tk-spiel::before { top:14px; }
+  .tk-spiel:last-child::before { bottom:auto; height:14px; }
+  .tk-spiel::after { content:""; position:absolute; left:53px; top:9px; width:12px; height:12px; border-radius:50%; background-color:#23211f; border:2px solid rgba(255,255,255,.75); box-sizing:border-box; }
+  .tk-spiel.hier::after { background-color:#fff; border-color:#fff; }
+  .tk-zeit { position:absolute; left:0; top:4px; font-size:var(--s-m); font-variant-numeric:tabular-nums; }
+  .tk-text > b { display:block; font-size:var(--s-m); line-height:1.4; }
+  .tk-text > small { display:block; font-size:var(--s-xs); line-height:1.45; color:rgba(255,255,255,.8); }
+  .tk-spiel.vorbei { opacity:.65; }
+  .tk-weg { padding-top:8px; padding-bottom:8px; font-size:var(--s-xs); font-weight:600; color:rgba(255,255,255,.8); }
+  .tk-weg::before { background-color:transparent; background-image:repeating-linear-gradient(to bottom, rgba(255,255,255,.45) 0 4px, transparent 4px 8px); }
+  .tk-weg.knapp { color:#ffc58a; }
+
+  #halle .halle-zeilen { margin:10px 0 0; }
+  .halle-zeilen .falt-kopf > .falt-wert { flex:none; max-width:none; }
+  .halle-zeilen:empty { display:none; }
+  .halle-zeilen .falt-kopf.nur-wert { cursor:default; }
+  .halle-zeilen .falt-kopf.nur-wert::after { content:none; }
+  .halle-zeilen .falt-kopf > b.mit-unter { flex:1 1 auto; min-width:0; }
+  #halle-hinweise { margin-top:10px; }
+
+  /* Der Haken steht neben dem Text, auch wenn der umbricht */
+  .toast { font-size:var(--s-m); line-height:1.4; }
+  .toast.erfolg { display:flex; align-items:center; gap:10px; }
+  .toast.erfolg::before { flex:none; margin-right:0; background-color:rgba(255,255,255,.22); }
+  :root[data-theme="dark"] .toast.erfolg::before { color:#14110c; background-color:rgba(0,0,0,.14); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast.erfolg::before { color:#14110c; background-color:rgba(0,0,0,.14); } }
+
+  /* .zahl heissen auch die Kacheln der Statistik, deren Innenabstand hob die Stufen auf 88 px */
+  :root[data-design="neu"] .mg-schritt .zahl { padding:0; margin:0; }
+  :root[data-design="neu"] .km-halle-knoepfe > button, :root[data-design="neu"] .mg-abweich-knoepfe > button { flex:1 1 auto; width:auto; padding:8px 12px; font-size:var(--s-m); font-weight:700; border-radius:var(--radius-m); white-space:nowrap; }
+  :root[data-design="neu"] .km-halle-knoepfe > button { flex:1 1 0; }
+  .hinweis-tun { gap:0 14px; }
+  /* "bis zur / Abfahrt" brach mitten im Satz um */
+  .held .countdown > span:last-child > b { display:block; line-height:1.25; }
+  .hinweis-tun > .textknopf { font-size:var(--s-s); }
+  /* In einer Reihe Knoepfe wurde die Marke so hoch wie diese */
+  .beta-marke { flex:0 0 auto; align-self:center; }
+  .strafprofil > .wahl-reihe + .karte { margin-top:12px; }
   /* "Sa 26." klebte im Ticket an beiden Kanten */
   #archiv .als-tickets .zeile .datum { font-size:var(--s-s); }
   /* main schneidet seitlich ab, der Schatten endete als harte Kante */
@@ -7459,9 +7506,9 @@
       <div class="aktionen" id="halle-knoepfe"></div>
     </div>
     <div id="halle-bewertung"></div>
-    <div id="halle-strecke"></div>
+    <div id="halle-strecke" class="falt-gruppe halle-zeilen"></div>
     <div id="halle-hinweise"></div>
-    <h3 class="abschnitt">Spiele in dieser Halle</h3>
+    <h3 class="falt-titel">Spiele in dieser Halle</h3>
     <div id="halle-spiele"></div>
   </section>
 
@@ -7507,6 +7554,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.08"></script>
+<script src="app.js?v=2.09"></script>
 </body>
 </html>

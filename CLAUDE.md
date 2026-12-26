@@ -333,6 +333,12 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `fehler`: zum Ansehen reicht sie, geschrieben oder abgehakt wird daraus nichts.
 * **Das eigene Spiel nennt immer das ganze Gespann** mit Vor- und Nachnamen
   (Vorgabe des Betreibers): `gespannNamen(s)`, nie „Mit Alex“.
+* **Zwei Spiele an einem Tag** (2.09, Beta `spieltag_kette`): `tagesSpiele()` und
+  `ketteDazwischen()` in `app.js`, gezeichnet auf der großen Karte. Was dort steht,
+  fehlt unter „Diese Woche“ und „Danach“: beide fragen `obenGezeigt(s)`, nie
+  `_spiel` allein. Im Klicktest ist das `s12`.
+* **Vor `.zahl` in einem neuen Baustein** Innenabstand prüfen: die Kacheln der
+  Statistik heißen so, das hob die Stufen der Abrechnung bis 2.08 auf 88 px.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.
   Vorher sah der Klicktest Strafen, Ligen und Rekorde nur leer. Wer ein Feld
   im Bericht ergänzt, ergänzt es dort. `drittelJeLiga()` schätzt die

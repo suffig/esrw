@@ -1616,7 +1616,7 @@ window.Mitglieder = (function () {
           hinweis.textContent = err && err.code === 1 ? "Standort nicht freigegeben. Bitte die Adresse eintippen."
             : "Standort gerade nicht bestimmbar. Bitte die Adresse eintippen.";
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
-      } }, [ikone("i-pin"), " Ich bin zuhause: Standort verwenden"]) : null;
+      } }, [ikone("i-pin"), " Bin zuhause, Standort nehmen"]) : null;
     var box = h("div", { class: "adress-feld" }, [feld, standortKnopf, liste, hinweis]);
     return { box: box, feld: feld, stand: stand,
              // "gueltig" ist, was aus der Liste kam - oder unveraendert von frueher
@@ -12140,7 +12140,7 @@ window.Mitglieder = (function () {
       else location.replace("#mitglieder/notizen");
     }
     var leiste = h("div", { class: "mappe-leiste" }, [
-      h("button", { type: "button", class: "mappe-zurueck", onclick: zurueck }, [ikone("i-back"), "Spielmappe"])]);
+      h("button", { type: "button", class: "mappe-zurueck", onclick: zurueck }, [ikone("i-back"), "Alle Spiele"])]);
     ziel.appendChild(leiste);
     if (!e && !sp) {
       ziel.appendChild(leerBild("i-mappe", ["Dieses Spiel steht nicht in deiner Spielmappe.",
@@ -14215,8 +14215,14 @@ window.Mitglieder = (function () {
             h("b", { text: BEWERTUNG_WORT[Math.round(w[b[0]])] }), puckLeiste(w[b[0]])]));
         });
         box.appendChild(teile);
-      } else {
+      } else if (hinweise.length) {
         box.appendChild(h("p", { class: "meta", text: "Noch keine Bewertung. Die gibt man nach einem Spiel auf der Spielseite ab." }));
+      } else {
+        // 2.09: eine Zeile statt einer Karte mit Ueberschrift, in der nichts steht
+        ziel.appendChild(h("div", { class: "falt-gruppe halle-zeilen" }, [h("div", { class: "falt-kopf nur-wert" }, [
+          h("b", { class: "mit-unter" }, ["Bewertung", h("small", { text: "Gibt man nach einem Spiel auf der Spielseite ab" })]),
+          h("span", { class: "falt-wert", text: "noch keine" })])]));
+        return;
       }
       // Der Parktipp ist der neueste Hinweis, der vom Parken spricht -
       // danach der neueste ueberhaupt, wenn es ein anderer ist
@@ -14267,7 +14273,7 @@ window.Mitglieder = (function () {
     var kopf = h("h4", { style: "margin:0 0 6px; font-size:.95rem", text: "Hallen-Hinweise" }), innen = h("div");
     ziel.appendChild(h("div", { class: "karte", style: "padding:12px 14px; margin-bottom:12px" }, [kopf, innen]));
     hinweiseZeichnen(halle, innen, false, function (n, geaendert) {
-      kopf.textContent = "Hallen-Hinweise (" + n + ")";
+      kopf.textContent = "Hallen-Hinweise" + (n ? " (" + n + ")" : "");
       var marke = ctx.betaMarke("hallen_eigene"); if (marke) kopf.appendChild(marke);
       // Der Steckbrief darueber zeigt den neuesten Hinweis
       var oben = document.getElementById("halle-bewertung");

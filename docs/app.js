@@ -15,6 +15,13 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.09", datum: "27.12.2026", leise: true, punkte: [
+      ["Zwei Spiele an einem Tag: Die große Karte zeigt beide untereinander, mit Fahrt und Zeit dazwischen", "spieltag_kette"],
+      "Halle: Fahrzeit und Bewertung stehen als Zeilen in einer Liste statt in drei verschiedenen Kästen",
+      "Spielplan: Liga und Teilen stehen auf jeder Karte an derselben Stelle",
+      "Abrechnung: Prüfen, Abrechnen und Geld sind flacher, Knöpfe nebeneinander sehen gleich aus",
+      "Meldungen am unteren Rand sind kleiner, der Haken steht vor dem Text"
+    ] },
     { version: "2.08", datum: "27.12.2026", leise: true, punkte: [
       ["Abrechnung: Ohne Netz siehst du deine Rechnungen vom letzten Mal, mit Datum", "rechnungen_offline"],
       ["Karte am Spieltag: Countdown, Abfahrt und Fahrzeit stehen in einem Kasten", "spieltag_karte"],
@@ -439,6 +446,8 @@
     // Version 2.08
     ["rechnungen_offline", "Rechnungen ohne Netz", "Die App merkt sich deine Rechnungen auf dem Gerät. Ohne Verbindung zeigt die Abrechnung diesen Stand mit Datum", false, "beta"],
     ["spieltag_karte", "Spieltag in einem Kasten", "Auf der großen Karte am Spieltag stehen Countdown, Abfahrt und Fahrzeit zusammen, bisher in zwei Kästen", false, "beta"],
+    // Version 2.09
+    ["spieltag_kette", "Zwei Spiele an einem Tag", "Hast du am selben Tag mehrere Spiele, zeigt die große Karte sie untereinander, mit Fahrt und Zeit dazwischen. Unter „Diese Woche“ und „Danach“ stehen sie dann nicht noch einmal", false, "beta"],
     ["hallen_besuche", "Deine Besuche je Halle", "Auf der Hallenseite steht, wie oft du dort schon gepfiffen hast und wann zuletzt. Ein Tipp zeigt die Spiele im Archiv", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
@@ -451,7 +460,7 @@
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
     ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_herkunft", "hallen_besuche"]],
-    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
@@ -3819,9 +3828,9 @@
     // Mitfahrten aus "Zusammen fahren" - beides nachgereicht.
     // Das naechste Spiel steht schon auf der grossen Karte, mit allem, was
     // hier stuende.
-    var kommende = [], oben = el("held")._spiel;
+    var kommende = [];
     w.tage.forEach(function (t) { t.spiele.forEach(function (s) {
-      if (new Date(s.beginn) >= new Date() && !istAbgesagt(kennungVon(s)) && !(oben && kennungVon(oben) === kennungVon(s))) kommende.push(s);
+      if (new Date(s.beginn) >= new Date() && !istAbgesagt(kennungVon(s)) && !obenGezeigt(s)) kommende.push(s);
     }); });
     if (kommende.length) {
       var fahrten = document.createElement("div"); fahrten.className = "wk-fahrten";
@@ -4152,7 +4161,7 @@
   function zeigeHeld(p) {
     var ziel = el("held");
     // _spiel: steht oben und fehlt deshalb in "Diese Woche" und "Danach"
-    ziel.innerHTML = ""; ziel._spiel = null; ziel._heute = false;
+    ziel.innerHTML = ""; ziel._spiel = null; ziel._heute = false; ziel._tag = null;
     if (istEigen(p.slug)) saisonMotivZeigen(ziel);
     if (istEigen(p.slug)) aendBanner(ziel);
     var heute = new Date(); heute.setHours(0, 0, 0, 0);
@@ -4304,7 +4313,9 @@
       }
     }
     el("start-woche").classList.add("versteckt");
-    if (kommend[1] && startEinstellung("danach")) {
+    var kette = meinSpiel && funktion("spieltag_kette") ? tagesSpiele(p.spiele, s) : [];
+    if (kette.length > 1) { ziel._tag = kette; h.appendChild(ketteZeichnen(kette, s)); }
+    else if (kommend[1] && startEinstellung("danach")) {
       var n2 = kommend[1], d2 = new Date(n2.beginn);
       var dn = document.createElement("div"); dn.className = "danach"; dn.appendChild(ikone("i-cal"));
       dn.appendChild(document.createTextNode("Danach: " + datumKurz(d2) + " · " + uhr(d2) + " · " + (n2.liga ? n2.liga + " " : "") + n2.paarung));
@@ -4364,6 +4375,65 @@
     }
     if (meinSpiel && sitzungVorhanden() && funktion("mitfahren")) heldFahrt(h, ak, s);
     if (meinSpiel && sitzungVorhanden() && funktion("gespann")) heldStatus(h, ak, s);
+  }
+
+  // Version 2.09 (Beta "spieltag_kette"): alle Spiele des Tages auf der grossen
+  // Karte, dazwischen der Weg. Rechnen ohne DOM - im Spielplantest.
+  function tagesSpiele(spiele, s) {
+    var tag = new Date(s.beginn).toDateString();
+    return (spiele || []).filter(function (x) { return new Date(x.beginn).toDateString() === tag && !istAbgesagt(kennungVon(x)) && !istGeloescht(x); })
+      .sort(function (a, b) { return new Date(a.beginn) - new Date(b.beginn); });
+  }
+  function dauerText(min) {
+    var st = Math.floor(min / 60), m = min % 60;
+    return (st ? st + " Std." : "") + (st && m ? " " : "") + (m || !st ? m + " Min." : "");
+  }
+  // Was zwischen zwei Spielen liegt. fahrt: Minuten mit Reserve, null = nicht
+  // bekannt. knapp heisst: nach dem ersten Spiel gleich los.
+  function ketteDazwischen(a, b, fahrt, km, dauer) {
+    var ende = new Date(a.beginn).getTime() + dauer * 60000;
+    var frei = Math.round((new Date(b.treffpunkt).getTime() - ende) / 60000), gleich = !!a.halle && a.halle === b.halle;
+    var weg = gleich ? "gleiche Halle" : fahrt ? dauerText(fahrt) + " Fahrt" + (km != null ? ", " + kmDeutsch(km) + " km" : "") : "";
+    if (!gleich && fahrt) frei -= fahrt;
+    var knapp = frei < 15;
+    var rest = knapp ? "gleich nach dem Spiel weiter" : dauerText(frei) + (gleich || fahrt ? " Luft" : " bis zum Treffpunkt");
+    return { text: (weg ? weg + " · " : "") + rest, knapp: knapp };
+  }
+  function obenGezeigt(s) {
+    var h = el("held"), k = kennungVon(s);
+    return !!(h._spiel && kennungVon(h._spiel) === k) || (h._tag || []).some(function (x) { return kennungVon(x) === k; });
+  }
+  function ketteZeichnen(kette, s) {
+    var dauer = daten.spieldauer_minuten || 150, box = document.createElement("div"); box.className = "tag-kette";
+    var t = document.createElement("p"); t.className = "tk-titel"; t.textContent = "Dein Tag: " + kette.length + " Spiele";
+    var bm = betaMarke("spieltag_kette"); if (bm) t.appendChild(bm);
+    box.appendChild(t);
+    kette.forEach(function (x, i) {
+      if (i) box.appendChild(ketteWeg(kette[i - 1], x, dauer));
+      var hier = kennungVon(x) === kennungVon(s), vorbei = x.vergangen || new Date(x.beginn).getTime() + dauer * 60000 < Date.now();
+      var z = document.createElement(hier ? "div" : "a"); z.className = "tk-spiel" + (hier ? " hier" : "") + (vorbei ? " vorbei" : "");
+      if (!hier) z.href = "#spiel/" + encodeURIComponent(kennungVon(x));
+      var zt = document.createElement("b"); zt.className = "tk-zeit"; zt.textContent = uhr(new Date(x.beginn)); z.appendChild(zt);
+      var tx = document.createElement("span"); tx.className = "tk-text";
+      var pa = document.createElement("b"); paarungSetzen(pa, x.paarung); tx.appendChild(pa);
+      var kl = document.createElement("small");
+      kl.textContent = amStueck((x.halle || "Halle unbekannt") + " · " + (vorbei ? "gespielt" : hier ? "bis etwa " + uhr(new Date(new Date(x.beginn).getTime() + dauer * 60000)) + " Uhr"
+        : "Treffpunkt " + uhr(new Date(x.treffpunkt)) + " Uhr"));
+      tx.appendChild(kl);
+      // Das Gespann des ersten Spiels steht schon oben auf der Karte
+      if (!hier) { var ge = document.createElement("small"); ge.textContent = [x.rolle, gespannNamen(x)].filter(Boolean).join(" · "); tx.appendChild(ge); }
+      z.appendChild(tx); box.appendChild(z);
+    });
+    return box;
+  }
+  function ketteWeg(a, b, dauer) {
+    var z = document.createElement("div"); z.className = "tk-weg";
+    function setzen(min, km) { var d = ketteDazwischen(a, b, min, km, dauer); z.textContent = amStueck(d.text); z.classList.toggle("knapp", d.knapp); }
+    setzen(null, null);
+    if (a.halle && b.halle && a.halle !== b.halle && sitzungVorhanden())
+      ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) { return st.eingerichtet && st.session ? wegZumSpiel(b) : null; })
+        .then(function (roh) { if (roh && roh.von && roh.minuten) setzen(mitPuffer(roh).minuten, roh.km); }).catch(function () {});
+    return z;
   }
 
   // "Bin unterwegs" / "Bin da" (Fassung 323): am Spieltag, ab fuenf
@@ -6111,8 +6181,9 @@
       wt.textContent = datumKurz(beginn); kopf.appendChild(wt);
     }
     var zeit = document.createElement("span"); zeit.className = "zeit"; zeit.textContent = uhr(beginn) + " Uhr"; kopf.appendChild(zeit);
-    kopf.appendChild(teilenKnopf(s));
+    // 2.09: Teilen ganz rechts. Vor der Liga sprang es je nach deren Laenge
     if (s.liga) kopf.appendChild(ligaPille(s.liga));
+    kopf.appendChild(teilenKnopf(s));
     d.appendChild(kopf);
     var paarung = document.createElement("div"); paarung.className = "paarung"; paarungSetzen(paarung, s.paarung); d.appendChild(paarung);
     // In der Kopfzeile schob die Pille bei 375 px die Liga ueber den Rand;
@@ -7540,7 +7611,7 @@
   // Fassung 370: die weiteren eigenen Spiele in einer Karte. Das naechste
   // steht oben und hier nicht noch einmal.
   function zeigeDanach(ziel, p, kommend) {
-    var oben = el("held")._spiel, weitere = kommend.filter(function (s) { return s !== oben; });
+    var oben = el("held")._spiel, weitere = kommend.filter(function (s) { return !obenGezeigt(s); });
     if (!weitere.length) return;
     var t = document.createElement("p"); t.className = "falt-titel"; t.textContent = oben ? "Danach" : "Deine nächsten Spiele"; ziel.appendChild(t);
     var liste = document.createElement("div"); liste.className = "spiel-liste"; ziel.appendChild(liste);
@@ -8519,6 +8590,13 @@
 
   // Wie oft war ich schon in dieser Halle? Rechnet ohne DOM (Spielplantest),
   // gezaehlt wie im Stempelheft: alles aus dem Archiv, was vorbei ist.
+  function halleZeile(art, titel, klein, wert) {
+    var z = document.createElement(art); z.className = "falt-kopf" + (art === "a" ? "" : " nur-wert");
+    var b = document.createElement("b"); b.className = "mit-unter"; b.textContent = titel;
+    var s = document.createElement("small"); s.textContent = klein; b.appendChild(s); z.appendChild(b);
+    var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = wert; z.appendChild(w);
+    return z;
+  }
   function hallenBesuche(spiele, halle, jetzt) {
     var n = 0, letzte = null;
     (spiele || []).forEach(function (s) {
@@ -8585,15 +8663,14 @@
       if (st._lauf !== lauf) return;
       window.Mitglieder.abfahrt(name).then(function (sk) {
         if (!sk || !sk.minuten || st._lauf !== lauf) return;   // inzwischen eine andere Halle
-        var h = document.createElement("div"); h.className = "hinweis gut"; h.appendChild(ikone("i-route"));
-        var sp2 = document.createElement("span"); sp2.textContent = "Von zu Hause: " + kmDeutsch(sk.km) + " km, ca. " + mitPuffer(sk).minuten + " Min. (" + verkehrText() + ")."; h.appendChild(sp2); st.insertBefore(h, st.firstChild);
+        st.insertBefore(halleZeile("div", "Von zu Hause", verkehrText(), mitPuffer(sk).minuten + " Min. · " + kmDeutsch(sk.km) + " km"), st.firstChild);
       });
       if (funktion("hallen_besuche") && profil && profil.slug) archivSpiele(profil.slug, false).then(function (alle) {
         var b = hallenBesuche(alle, name, Date.now());
         if (!b.n || st._lauf !== lauf) return;
-        var z = document.createElement(funktion("archiv") ? "a" : "div"); z.className = "hinweis hallen-besuche"; z.appendChild(ikone("i-clock"));
-        var zt = document.createElement("span"); zt.textContent = besucheText(b); z.appendChild(zt);
-        var bm = betaMarke("hallen_besuche"); if (bm) zt.appendChild(bm);
+        var z = halleZeile(funktion("archiv") ? "a" : "div", "Du warst hier", "zuletzt am " + new Date(b.letzte).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" }), b.n === 1 ? "einmal" : b.n + "-mal");
+        z.classList.add("hallen-besuche"); z.setAttribute("aria-label", besucheText(b));
+        var bm = betaMarke("hallen_besuche"); if (bm) z.querySelector("b").insertBefore(bm, z.querySelector("small"));
         if (z.tagName === "A") {
           z.href = "#archiv"; z.title = "Diese Spiele im Archiv zeigen";
           z.addEventListener("click", function () { nutzen("hallen_besuche"); archivStand.vorHalle = name; });
@@ -10422,7 +10499,8 @@
       if (!b) { aufgabe("betrieb", null); return; }
       var z = aufgabeZeile("i-shield", b.titel, b.wert, b.ziel, true);
       if (/^https:/.test(b.ziel)) { z.target = "_blank"; z.rel = "noopener"; }
-      var m = betaMarke("admin_warnung"); if (m) z.querySelector("b").appendChild(m);
+      // Ohne Beta-Marke: sie nahm dem Datum den Platz ("Fehler 26.1…"), und
+      // die Zeile sieht ohnehin nur ein Admin
       aufgabe("betrieb", z);
     });
   }
@@ -16627,7 +16705,7 @@
       rechnerErgebnis: rechnerErgebnis, restSekunden: restSekunden,
       restText: restText, rArt: rArt, R_ARTEN: R_ARTEN,
       ohneZeichen: ohneZeichen, ausgeschrieben: ausgeschrieben, suchtextVon: suchtextVon,
-      datumKurz: datumKurz, uhr: uhr, farbeFuer: farbeFuer, spielAmTag: spielAmTag, abfahrtText: abfahrtText, mitPuffer: mitPuffer, pufferRechnen: pufferRechnen, pufferText: pufferText,
+      datumKurz: datumKurz, uhr: uhr, farbeFuer: farbeFuer, spielAmTag: spielAmTag, tagesSpiele: tagesSpiele, ketteDazwischen: ketteDazwischen, abfahrtText: abfahrtText, mitPuffer: mitPuffer, pufferRechnen: pufferRechnen, pufferText: pufferText,
       kalenderZeiten: kalenderZeiten, icsEvent: icsEvent, seitText: seitText, bildUrl: bildUrl,
       spieltagErlaubt: spieltagErlaubt, spieltagOffen: spieltagOffen, startEinstellung: startEinstellung,
       aendZerlegen: aendZerlegen, aendArt: aendArt, tourAngebote: tourAngebote,
