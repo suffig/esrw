@@ -535,7 +535,9 @@ window.Mitglieder = (function () {
     "mg_einsaetze_cache", "mg_rechnung", "suchverlauf", "suchziele", "zuletzt", "zuletzt-spiel", "zuletzt-ziele",
     "ersatz-anfragen", "jahresmappe-fertig", "plan-ansichten", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name",
     // Kurzregeln (1.96): kein Name darin, aber nur fuer Freigeschaltete
-    "kurzregeln"];
+    "kurzregeln",
+    // Rechnungen vom letzten Laden (2.08), mit Anschrift und Betrag
+    "mg_rechnungen_stand"];
   // Darf auch beim naechsten Konto bleiben: nichts davon sagt etwas ueber die Person
   var VOM_GERAET = ["thema", "funktionen", "install-weg", "sw-neu", "vollbild-an", "vollbild-zu", "geraet-konto"];
   // Beim Abmelden bleibt, was noch nicht gespeichert werden konnte (mg_queue,
@@ -648,7 +650,14 @@ window.Mitglieder = (function () {
       return n;
     });
   }
-  window.addEventListener("online", function () { setTimeout(function () { nachreichen(); scansNachreichen(); }, 1500); });
+  window.addEventListener("online", function () { setTimeout(function () {
+    nachreichen(); scansNachreichen();
+    // Wieder Netz: der Stand vom Geraet hat ausgedient. Neu gezeichnet wird
+    // nur, wenn niemand gerade tippt.
+    if (!rechnungListe || !rechnungListe.stand) return;
+    rechnungenVergessen();
+    if (reiter === "abrechnung" && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) rendereAbrechnung();
+  }, 1500); });
 
   // Fassung 336: Scans und Dateien ohne Netz. Ein Foto ist fuer den
   // localStorage zu gross (5 MB fuer alles), die Dateien liegen deshalb
@@ -2992,6 +3001,31 @@ window.Mitglieder = (function () {
     }, function () { return n; }).then(function (x) { rechnungenReichenNach = null; return x; });
     return rechnungenReichenNach;
   }
+  // Rechnungen ohne Netz (2.08, Beta "rechnungen_offline"): der letzte Stand
+  // liegt auf dem Geraet, mit dem Konto, dem er gehoert.
+  function rechnungenMerken(liste) {
+    var k = "mg_rechnungen_stand";
+    if (!ctx.funktion("rechnungen_offline")) { lokalSchreiben(k, null); return; }
+    // Passt es nicht in den Speicher, lieber gar kein Stand als ein alter
+    if (!lokalSchreiben(k, { konto: session.user.id, stand: Date.now(), liste: liste })) lokalSchreiben(k, null);
+  }
+  function rechnungenVomGeraet() {
+    var g = ctx.funktion("rechnungen_offline") && lokalLesen("mg_rechnungen_stand", null);
+    if (!g || !session || g.konto !== session.user.id || !Array.isArray(g.liste)) return null;
+    var l = g.liste.slice(); l.stand = g.stand;
+    return l;
+  }
+  function rechnungenStandHinweis() {
+    if (!rechnungListe || !rechnungListe.stand) return null;
+    var d = new Date(rechnungListe.stand);
+    return h("div", { class: "hinweis rechnungen-stand" }, [
+      h("span", {}, [h("b", {}, ["Stand vom " + d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) + ", "
+          + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr ", ctx.betaMarke("rechnungen_offline")].filter(Boolean)),
+        h("small", { style: "display:block", text: "Deine Rechnungen sind gerade nicht erreichbar, das ist der letzte Stand von diesem Gerät. Neue schreibst du am besten erst danach." })]),
+      h("button", { type: "button", class: "anfrage", text: "Neu laden", onclick: function () {
+        rechnungenVergessen(); laufListe = null; rendereAbrechnung();
+      } })]);
+  }
   function rechnungenLaden() {
     // Ein Fehlschlag merkt sich die leere Liste nur kurz. Bis Fassung 351
     // blieb sie bis zum Neustart leer - ein Funkloch beim Oeffnen, und
@@ -3029,7 +3063,11 @@ window.Mitglieder = (function () {
       })
       .then(function (l) {
         if (stand !== rechnungStand) return rechnungenLaden();
+        // Bis eben galt der Stand vom Geraet: die Karte "welches Spiel steht
+        // auf einer Rechnung" kommt noch daher
+        if (rechnungListe && rechnungListe.stand) aufRechnung = null;
         rechnungListe = l; rechnungLaedt = null;
+        rechnungenMerken(l);
         // Das Nachtragen darf die Liste nicht mitreissen: ein Fehler darin
         // landete sonst im catch darunter, und die Seite zeigte gar keine
         // Rechnung mehr.
@@ -3038,9 +3076,11 @@ window.Mitglieder = (function () {
       })
       .catch(function () {
         if (stand !== rechnungStand) return rechnungenLaden();
-        var leer = []; leer.fehler = Date.now();
+        // fehler bleibt auch mit einem Stand vom Geraet gesetzt: wer danach
+        // fragt, schreibt keine neue Rechnung
+        var leer = rechnungenVomGeraet() || []; leer.fehler = Date.now();
         rechnungListe = leer; rechnungLaedt = null;
-        if (!rechnungFehlerGemeldet) {
+        if (!rechnungFehlerGemeldet && !leer.stand) {
           rechnungFehlerGemeldet = true;
           meldung("Deine Rechnungen ließen sich gerade nicht laden – die Liste ist unvollständig. Gleich noch einmal versuchen.", "warn");
         }
@@ -5812,6 +5852,7 @@ window.Mitglieder = (function () {
     if (!box) return;
     rechnungenLaden().then(function (geschrieben) {
       if (box !== rechnungOffenBox || !box.isConnected) return;
+      if (geschrieben.stand) return;   // der Hinweis steht schon ganz oben
       if (geschrieben.fehler) { rechnungenFehlenHinweis(box); return; }
       var alt = box.querySelector(".rechnung-offen");
       if (alt && alt.parentNode) alt.parentNode.removeChild(alt);
@@ -6726,7 +6767,7 @@ window.Mitglieder = (function () {
     haken.addEventListener("change", function () {
       einstellungenSpeichern({ rechnung_auto: haken.checked }).then(function (ok) {
         if (!ok) { haken.checked = !haken.checked; meldung("Konnte nicht gespeichert werden.", "warn"); return; }
-        if (haken.checked && rechnungListe) nachSpielBezahlen(rechnungListe);
+        if (haken.checked && rechnungListe && !rechnungListe.stand) nachSpielBezahlen(rechnungListe);
         rendereAbrechnung();
       });
     });
@@ -7800,7 +7841,7 @@ window.Mitglieder = (function () {
       if (!inhalt || !inhalt.isConnected) return;
       // Keine Antwort ist nicht "keine Rechnungen": bis 2.06 standen dann
       // alle Spiele unter "Abrechnen", und zwar bis zum Neustart
-      if (geschrieben && geschrieben.fehler) { rechnungenFehlenHinweis(inhalt); return; }
+      if (geschrieben && geschrieben.fehler && !geschrieben.stand) { rechnungenFehlenHinweis(inhalt); return; }
       var drin = {};
       (geschrieben || []).forEach(function (rg) {
         if (rechnungEntfallen(rg)) return;
@@ -7829,7 +7870,9 @@ window.Mitglieder = (function () {
     rechnungsstandLaden();
     // Auch hier, nicht nur nach dem Laden der Liste: kam die Liste vor dem
     // Profil, hat nachSpielBezahlen() dort noch nichts getan.
-    if (rechnungListe) nachSpielBezahlen(rechnungListe);
+    if (rechnungListe && !rechnungListe.stand) nachSpielBezahlen(rechnungListe);
+    var standHinweis = rechnungenStandHinweis();
+    if (standHinweis) inhalt.appendChild(standHinweis);
     // In der Eintrage-Stufe liegen die Felder offen; sonst die Karten,
     // die mehr zeigen als drei Zahlen.
     // Frueher: in der Eintrage-Stufe die Zeilen, sonst die Karten. Seit
@@ -9552,7 +9595,7 @@ window.Mitglieder = (function () {
         var vorher = Object.keys(einsaetze || {}).length ? Promise.resolve() : ladeEinsaetze();
         return vorher.then(rechnungenLaden).then(function (liste) {
           var grenze = Date.now() - (tage || 30) * 86400000;
-          zahlungNachtragen(liste);
+          if (!liste.stand) zahlungNachtragen(liste);
           return (liste || []).filter(function (rg) {
             if (!rg.datum || !rechnungOffen(rg)) return false;
             return new Date(rg.datum).getTime() <= grenze;

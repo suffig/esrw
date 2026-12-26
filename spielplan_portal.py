@@ -73,20 +73,40 @@ def liga_kurz(pfad, name):
     return " ".join(t for t in (alter, kurz, zusatz) if t)
 
 
+def deb_pfad(titel, name, nr):
+    """Die Seite des DEB kennt seit dem 24.12.2026 keine Pfade mehr, nur noch
+    Nummern. Gespeicherte Spiele haengen aber an ihrer Liste, und deb_liga()
+    liest die Liga daraus - also bekommt jede Runde weiter ihren alten Pfad."""
+    if "Nationalteam" in titel:
+        seite = "liga/nat"
+    elif "Oberliga" in titel:
+        seite = "liga/herren/oberliga-" + ("nord" if "Nord" in name else "sued" if "Süd" in name else "playoffs" if re.search("play", name, re.I) else "runde")
+    elif "DFEL" in titel:
+        seite = "liga/damen/bundesliga"
+    elif "DNL" in titel:
+        seite = "liga/herren/u20-dnl"
+    elif re.match(r"DEB\s*-\s*U1[57]\b", titel):
+        seite = "liga/herren/u" + re.search(r"U(\d+)", titel).group(1)
+    else:
+        seite = "turniere"
+    return "/%s/?divisionId=%s" % (seite, nr)
+
+
 def deb_liga(pfad, name, titel):
     """Dasselbe fuer deb-online.live. esrw.de schreibt "DNL III" und "U17 I",
     also faengt der Name so an; dahinter die Runde. Darauf verlassen sich
     debStufe() in mitglieder.js und die Altersklasse in portal.js."""
     seite, name, titel = pfad.split("?")[0].strip("/").split("/")[-1], glatt(name), glatt(titel)
-    runde = re.sub(r"\s*-\s*", " ", name)
-    for alt, neu in ((r"Qualifikation(srunde)?", "Quali"), (r"Gruppe ", ""), (r"TOP Division", "Top"), (r"Hauptrunde", "")):
+    # "Meisterrunde 2627" traegt die Saison im Namen
+    runde = re.sub(r"\s+\d{4}$", "", re.sub(r"\s*-\s*", " ", name))
+    for alt, neu in ((r"Qualifikation(srunde)?", "Quali"), (r"Gruppe ", ""), (r"(?i)TOP Division", "Top"), (r"Hauptrunde", "")):
         runde = re.sub(alt, neu, runde)
     stufe = re.search(r"\bDIV(?:ISION)?\s*([123])\b", runde, re.I)
     runde = glatt(re.sub(r"\bDIV(?:ISION)?\s*[123]\b", "", runde, flags=re.I))
     if "testspiele" in seite or "Testspiele" in name:
         runde = "Testspiele"
     if "/nat/" in pfad or "nationalteam" in seite:
-        return glatt(name if "Nationalteam" in name else titel, 40)
+        return glatt(re.sub(r"^DEB\s+", "", name if "Nationalteam" in name else titel), 40)
     if seite.startswith("oberliga"):
         teil = {"nord": "Nord", "sued": "Süd"}.get(seite.split("-")[1] if "-" in seite else "", "")
         runde = re.sub(r"\b(Oberliga|OL%s)\b" % ("|Nord|Süd" if teil else ""), "", runde, flags=re.I)
@@ -95,15 +115,16 @@ def deb_liga(pfad, name, titel):
         # Top-Division, Findung und Qualifikation gehoeren zur Division I
         return glatt("DNL %s %s" % ("" if runde == "Testspiele" else ROEMISCH[stufe.group(1)] if stufe else "I", runde))
     if seite.startswith("u17"):
-        return glatt("U17 %s %s" % (ROEMISCH[stufe.group(1)] if stufe else "DEB", runde))
+        # Die Meisterrunde spielt nur die Division I aus
+        return glatt("U17 %s %s" % (ROEMISCH[stufe.group(1)] if stufe else "I" if runde.startswith("Meisterrunde") else "DEB", runde))
     if seite == "u15":
         return "U15 Endturnier"
     if seite == "bundesliga":
         return glatt("DFEL " + runde)
     if "pokal-frauen" in seite:
         return "DEB-Pokal Frauen"
-    if seite == "sichtungsturniere":
-        return "U15 Sichtung" if "U15" in name else "DEB Sichtung"
+    if seite == "sichtungsturniere" or "Sichtung" in titel:
+        return "U15 Sichtung" if "U15" in name + titel else "DEB Sichtung"
     return glatt(re.sub(r"^DEB\s*[–-]?\s*", "", titel) or name, 40) or "DEB"
 
 
@@ -285,6 +306,9 @@ def speichern(pfad):
     with io.open(pfad, encoding="utf-8") as f:
         roh = json.load(f)
     jetzt, quelle = datetime.datetime.now(BERLIN), roh.get("quelle") or "ehv"
+    for liste in roh["listen"]:
+        if quelle == "deb" and liste.get("nr"):
+            liste["pfad"] = deb_pfad(liste.get("titel") or "", liste.get("name") or "", liste["nr"])
     bestand, alt = alle_laden(quelle), {}
     for z in bestand:
         alt.setdefault(z["liste"], []).append(z)

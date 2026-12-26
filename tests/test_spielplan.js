@@ -2252,6 +2252,14 @@ console.log("\nVersion 1.40: Strafen im Verband, leere Karten mit Grund");
   var l = P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena", { quelle: "ehv", liste: "/leagues/league/sen/bzl/94/" })], adr, {}, Q);
   gleich(l.anders[0].link, "https://ehv-nrw.de/leagues/league/sen/bzl/94/", "Link zur Liga beim Verband");
   gleich(P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena", { quelle: "ehv", liste: "javascript:x" })], adr, {}, Q).anders[0].link, "", "kein Link aus etwas anderem als einem Pfad");
+  // Seit 24.12.2026 fuehren die alten Ligaseiten des DEB nur noch auf den Start
+  gleich(P.hallenAbgleich([falsch], [v("1", "Herner EV 1b", "ESV Bergisch Gladbach 1b", "Herne, Hannibal-Arena", { quelle: "deb", liste: "/liga/herren/u17/?divisionId=22655" })], adr, {}, Q).anders[0].link,
+    "https://deb-online.live/?hl_div=22655&hl_tab=games", "Link auf den Spielplan der Runde beim DEB");
+  var jz = Date.parse("2026-12-27T12:00:00+01:00"), bs = [{ halle: "A", beginn: "2026-12-12T18:00:00+01:00" }, { halle: "A", beginn: "2025-10-01T18:00:00+02:00" },
+    { halle: "B", beginn: "2026-12-20T18:00:00+01:00" }, { halle: "A", beginn: "2026-12-30T18:00:00+01:00" }, { halle: "A", beginn: "" }];
+  gleich(P.besucheText(P.hallenBesuche(bs, "A", jz)), "Du warst hier 2-mal, zuletzt am 12.12.2026.", "Besuche je Halle: kommende und andere Hallen zaehlen nicht");
+  gleich(P.besucheText(P.hallenBesuche(bs, "B", jz)), "Du warst hier einmal, am 20.12.2026.", "ein Besuch");
+  gleich(P.hallenBesuche(bs, "C", jz).n, 0, "noch nie dort");
 })();
 
 // Version 1.81: Paarung in zwei Stuecken, "Mit ..."

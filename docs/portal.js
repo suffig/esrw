@@ -20,7 +20,7 @@ window.Portal = (function () {
   // nr ist die Zeile in portal_lauf
   var QUELLEN = {
     ehv: { nr: 1, name: "EHV NRW", seite: "ehv-nrw.de", link: "https://ehv-nrw.de/leagues/content/", ohne: "ohne Einteilung" },
-    deb: { nr: 2, name: "DEB", seite: "deb-online.live", link: "https://deb-online.live/liga/", ohne: "nicht auf esrw.de" }
+    deb: { nr: 2, name: "DEB", seite: "deb-online.live", link: "https://deb-online.live/?hl_group=deutscher-eishockey-bund", ohne: "nicht auf esrw.de" }
   };
   var NEU_TAGE = 7, TAG = 86400000;
   var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];

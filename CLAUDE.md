@@ -325,6 +325,14 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   (`test_nichts_still`). `rechnungenLaden()` liefert bei einer Störung eine
   leere Liste mit `fehler`: wer daraus „noch keine Rechnung“ schließt, fragt
   das vorher ab, sonst schreibt jemand eine Rechnung doppelt.
+* **Alle Reiter teilen sich `inhalt`** (seit 2.07): wer im Mitgliederbereich
+  etwas nachlädt, fragt danach `reiter`, sonst schreibt die alte Seite sich
+  über die neue. Der Klicktest öffnet jede Seite zweimal („Zweimal“).
+* **Rechnungen ohne Netz** (2.08, Beta `rechnungen_offline`): der letzte Stand
+  liegt unter `mg_rechnungen_stand`. Die Liste trägt dann `stand` **und**
+  `fehler`: zum Ansehen reicht sie, geschrieben oder abgehakt wird daraus nichts.
+* **Das eigene Spiel nennt immer das ganze Gespann** mit Vor- und Nachnamen
+  (Vorgabe des Betreibers): `gespannNamen(s)`, nie „Mit Alex“.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.
   Vorher sah der Klicktest Strafen, Ligen und Rekorde nur leer. Wer ein Feld
   im Bericht ergänzt, ergänzt es dort. `drittelJeLiga()` schätzt die
@@ -905,6 +913,11 @@ Speicher.
   hockeydata. Der Schlüssel dafür steht im Seitentext und gehört dem
   Verband: **nicht selbst benutzen**, die Seiten werden geöffnet wie von
   einem Besucher.
+* Der **DEB** hat seine Seite am 24.12.2026 neu gebaut (alte Ligaseiten leiten
+  auf den Start um, der Abruf stand drei Tage). `debHolen()` liest die Runden
+  von `?hl_group=…` und fragt je Runde dieselbe Adresse wie die Seite selbst,
+  ohne Schlüssel. `deb_pfad()` gibt jeder Runde ihren alten Pfad, `verbandLink()`
+  macht daraus wieder die neue Adresse.
 * Leer ist nicht „keine Spiele“: eine leere oder halbe Liste streicht nie
   etwas (`verschwunden()`).
 * Läuft ein Spiel oder ist es vorbei, lässt der DEB Uhrzeit und Halle

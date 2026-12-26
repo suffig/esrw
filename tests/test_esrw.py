@@ -3318,6 +3318,23 @@ def test_portal():
         ist = sp.deb_liga(pfad, name, titel)
         pruefe(ist == soll, "DEB %s" % soll, ist)
         pruefe(E.deb_stufe(ist.upper()) == stufe, "  rechnet als %s" % stufe, str(E.deb_stufe(ist.upper())))
+    # Seit 24.12.2026 nennt der DEB nur noch Titel, Runde und Nummer
+    for titel, name, nr, pfad, soll in (
+            ("DEB - Oberliga", "Nord", "21610", "/liga/herren/oberliga-nord/?divisionId=21610", "Oberliga Nord"),
+            ("DEB - Oberliga", "Süd", "21614", "/liga/herren/oberliga-sued/?divisionId=21614", "Oberliga Süd"),
+            ("DEB - U20 (DNL)", "Top Division", "22653", "/liga/herren/u20-dnl/?divisionId=22653", "DNL I Top"),
+            ("DEB - U20 (DNL)", "Division 3 Nord", "21359", "/liga/herren/u20-dnl/?divisionId=21359", "DNL III Nord"),
+            ("DEB - U20 (DNL)", "Qualifikationsrunde 1", "22654", "/liga/herren/u20-dnl/?divisionId=22654", "DNL I Quali 1"),
+            ("DEB - U17", "Div1 - Süd - Gruppe A", "21351", "/liga/herren/u17/?divisionId=21351", "U17 I Süd A"),
+            ("DEB - U17", "Meisterrunde 2627", "22655", "/liga/herren/u17/?divisionId=22655", "U17 I Meisterrunde"),
+            ("DEB - U17", "DIV2 - Gruppe Nord", "22667", "/liga/herren/u17/?divisionId=22667", "U17 II Nord"),
+            ("blossom:ic DFEL", "", "21621", "/liga/damen/bundesliga/?divisionId=21621", "DFEL"),
+            ("DEB Nationalteam Frauen U18", "", "22593", "/liga/nat/?divisionId=22593", "Nationalteam Frauen U18"),
+            ("DEB/LEV Sichtung U15", "", "22077", "/turniere/?divisionId=22077", "U15 Sichtung"),
+            ("Robert Müller Turnier U17", "", "1900000003", "/turniere/?divisionId=1900000003", "Robert Müller Turnier U17")):
+        ist = sp.deb_pfad(titel, name, nr)
+        pruefe(ist == pfad, "DEB neu: %s %s behaelt seine Liste" % (titel, name), ist)
+        pruefe(sp.deb_liga(ist, name, titel) == soll, "  heisst %s" % soll, sp.deb_liga(ist, name, titel))
     pruefe(all(sp.in_region(o) for o in ("Duisburg, Alleato Arena", "Essen-West, Halle", "Bergisch-Gladbach", "Köln, Kölnarena 2", "Neuwied, IceHouse")), "Hallen bei uns")
     pruefe(not any(sp.in_region(o) for o in ("Hamburg, Eisland Farmsen", "Berlin, Wellblechpalast", "Halle, Sparkassen-Eisdom", "")), "Hamburg ist nicht Hamm")
 
