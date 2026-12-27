@@ -1651,13 +1651,22 @@ window.Mitglieder = (function () {
     var adresse = adressFeld({ wert: p.heimat || "", lat: p.heimat_lat, lon: p.heimat_lon, standort: true });
     var heimat = adresse.feld;
     var teilen = h("input", { type: "checkbox" });
-    sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) { teilen.checked = !!(r.data); werteNeu(); }).catch(function () {});
+    // Beim Speichern wird geloescht, was nicht angehakt ist. Bis 2.09 nahm
+    // ein Funkloch beim Oeffnen so den geteilten Wohnort mit: das Kaestchen
+    // war leer, weil niemand geantwortet hatte. Wer es selbst antippt, meint es.
+    var teilenBekannt = false, kontaktBekannt = false;
+    teilen.addEventListener("change", function () { teilenBekannt = true; });
+    sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) {
+      if (r.error || teilenBekannt) return;
+      teilenBekannt = true; teilen.checked = !!r.data; werteNeu();
+    }).catch(function () {});
     // Nummer und Anschrift fuer die Kollegen stehen in derselben Maske -
     // sonst pflegt man dieselbe Adresse an zwei Stellen.
     var telefon = h("input", { type: "tel", placeholder: "z. B. 0171 2345678", autocomplete: "tel" });
     var telHinweis = h("input", { type: "text", placeholder: "Hinweis, etwa „lieber WhatsApp“", maxlength: "80" });
     var bildZeigen = h("input", { type: "checkbox" });
     var telefonZeigen = h("input", { type: "checkbox" });
+    var telOhne = h("small", { class: "feld-hinweis achtung", style: "display:none", text: "Ohne den Haken wird die Nummer nicht gespeichert." });
     var adresseZeigen = h("input", { type: "checkbox" });
     var rufname = h("input", { type: "text", placeholder: "z. B. Alex", maxlength: "30", value: p.rufname || "" });
 
@@ -1690,12 +1699,13 @@ window.Mitglieder = (function () {
 
     // "So sehen dich die Kollegen" - damit die Schalter nicht geraten werden
     var vorschau = h("div", { class: "telefon-liste profil-vorschau" });
-    var sichtbarZeile = null, teilenZeile = null, kmZeile = null, obmannZeile = null;
+    var sichtbarZeile = null, teilenZeile = null, kmZeile = null, obmannZeile = null, rdZeile = null;
     function vorschauNeu() {
       leeren(vorschau);
       var zeigtBild = bildZeigen.checked && bildStand;
       var zeigtTel = telefonZeigen.checked && telefon.value.trim();
       var zeigtAdr = adresseZeigen.checked && heimat.value.trim();
+      telOhne.style.display = telefon.value.trim() && !telefonZeigen.checked ? "" : "none";
       if (sichtbarZeile) sichtbarZeile._wert.textContent = "Name" + (zeigtBild ? ", Bild" : "") + (zeigtTel ? ", Nummer" : "") + (zeigtAdr ? ", Anschrift" : "");
       if (!zeigtBild && !zeigtTel && !zeigtAdr) {
         vorschau.appendChild(h("p", { class: "meta", style: "margin:0",
@@ -1717,6 +1727,7 @@ window.Mitglieder = (function () {
 
     var kontaktStand = null;
     speichern(sb.from("kontakte").select("*").eq("user_id", session.user.id).maybeSingle()).then(function (r) {
+      kontaktBekannt = !!r && !r.error;
       kontaktStand = (r && r.data) || null;
       bildZeigen.disabled = !bildStand;
       if (!kontaktStand) { vorschauNeu(); return; }
@@ -1768,11 +1779,14 @@ window.Mitglieder = (function () {
         || (gewaehlt ? (namenListe || []).filter(function (x) { return x.slug === gewaehlt; })[0] : null)
         || { slug: gewaehlt,
              name: istObmann ? (p.name || null) : fest ? (p.name || gewaehlt) : auswahl.options[auswahl.selectedIndex].text };
+      // Bis 2.09 blieben die Koordinaten stehen, wenn jemand seine Adresse
+      // loeschte. Nur wer nie eine eingetragen hatte, behaelt einen Startpunkt.
+      var geloescht = adresse.leer() && !!p.heimat;
       var zeile = { id: session.user.id, slug: gewaehlt, name: person ? person.name : gewaehlt,
                     email: session.user.email || null,
                     heimat: heimat.value.trim() || null,
-                    heimat_lat: adresse.stand.lat != null ? adresse.stand.lat : p.heimat_lat || null,
-                    heimat_lon: adresse.stand.lon != null ? adresse.stand.lon : p.heimat_lon || null,
+                    heimat_lat: geloescht ? null : adresse.stand.lat != null ? adresse.stand.lat : p.heimat_lat || null,
+                    heimat_lon: geloescht ? null : adresse.stand.lon != null ? adresse.stand.lon : p.heimat_lon || null,
                     km_modell: modell.value,
                     satz_einfach: zahl(satzEinfach.value) != null ? zahl(satzEinfach.value) : 0.38,
                     satz_hinrueck: zahl(satzHinrueck.value) != null ? zahl(satzHinrueck.value) : 0.30,
@@ -1799,7 +1813,8 @@ window.Mitglieder = (function () {
         // Oeffnen neu holt; was von Hand drinsteht, bleibt unberuehrt.
         if (umgezogen) kilometerNeuRechnen();
         // Wohnort fuer Fahrgemeinschaften: nur Ort und Lage auf ~1 km gerundet
-        if (teilen.checked && zeile.heimat_lat != null && zeile.heimat_lon != null) {
+        if (!teilenBekannt) meldung("Ob du deinen Wohnort teilst, ließ sich nicht laden. Daran hat sich nichts geändert.", "warn");
+        else if (teilen.checked && zeile.heimat_lat != null && zeile.heimat_lon != null) {
           var ort = (heimat.value.split(",").pop() || "").replace(/\d{5}/, "").trim() || null;
           sb.from("wohnorte").upsert({ user_id: session.user.id, slug: zeile.slug, ort: ort,
                                        lat: Math.round(zeile.heimat_lat * 100) / 100, lon: Math.round(zeile.heimat_lon * 100) / 100,
@@ -1816,7 +1831,9 @@ window.Mitglieder = (function () {
         var zeigtBild = !istObmann && bildZeigen.checked && bildStand;
         var zeigtTel = !istObmann && telefonZeigen.checked && nr;
         var zeigtAdr = !istObmann && adresseZeigen.checked && zeile.heimat;
-        if (zeigtBild || zeigtTel || zeigtAdr) {
+        if (!kontaktBekannt) {
+          if (!istObmann) meldung("Nummer und Freigaben ließen sich nicht laden und bleiben, wie sie waren. Bitte das Profil noch einmal öffnen.", "warn");
+        } else if (zeigtBild || zeigtTel || zeigtAdr) {
           speichern(sb.from("kontakte").upsert({ user_id: session.user.id, slug: zeile.slug, name: zeile.name,
                                                  telefon: zeigtTel ? nr : null,
                                                  anschrift: zeigtAdr ? zeile.heimat : null,
@@ -1836,7 +1853,9 @@ window.Mitglieder = (function () {
         bilderCache = null; try { localStorage.removeItem("bilder"); } catch (e) {}
         document.dispatchEvent(new CustomEvent("mg-bild", { detail: { bild: bildStand } }));
         document.dispatchEvent(new CustomEvent("mg-profil", { detail: { slug: profil.slug, name: profil.name } }));
-        meldung("Gespeichert.", "gut");
+        var ohneNummer = !istObmann && nr && !telefonZeigen.checked;
+        if (teilenBekannt && (kontaktBekannt || istObmann)) meldung(ohneNummer
+          ? "Gespeichert, aber ohne Handynummer: Dafür fehlt der Haken „Handynummer zeigen“." : "Gespeichert.", ohneNummer ? "warn" : "gut");
         if (!zurueck) {
           document.dispatchEvent(new CustomEvent("mg-neu-konto", { detail: { slug: profil.slug } }));
           if (wartehinweis()) return;
@@ -1865,10 +1884,36 @@ window.Mitglieder = (function () {
       h("label", { text: "Rufname" }), rufname,
       h("label", { text: "Heimatadresse" }),
       adresse.box,
-      h("label", { text: "Handynummer (freiwillig)" }), telefon,
+      // Wer nicht in der Kollegenliste steht, kann dort keine Nummer zeigen
+      istObmann ? null : h("label", { text: "Handynummer (freiwillig)" }), istObmann ? null : telefon,
+      istObmann ? null : h("label", { class: "mg-check" }, [telefonZeigen, " Handynummer zeigen, nur für Kollegen"]),
+      istObmann ? null : telOhne,
       speichernKnopf
     ]);
+    // Was noch fehlt, steht oben und fuehrt hin. Bis 2.09 stand es als
+    // orange Wort in zugeklappten Zeilen ganz unten.
+    var offenPlatz = h("div", {});
+    ziel.appendChild(offenPlatz);
     ziel.appendChild(h("div", { class: "melde karte" }, [form]));
+    function hinZu(zeile, feld) {
+      if (zeile) zeile.open = true;
+      (zeile || feld).scrollIntoView({ block: "center" });
+      if (feld) feld.focus({ preventScroll: true });
+    }
+    function offenZeigen() {
+      if (!zurueck || istObmann) return;
+      var offen = [
+        !p.heimat || p.heimat_lat == null ? ["Heimatadresse", "für Strecke, Abfahrt und Kilometer", function () { hinZu(null, heimat); }] : null,
+        rdZeile && !rechnungDaten().sr_nummer ? ["Rechnungsdaten", "Schiedsrichternummer für deine Rechnungen", function () { hinZu(rdZeile); }] : null,
+        obmannZeile && !p.obmann_email ? ["E-Mail des Obmanns", "für Fragen und Absagen von der Spielseite", function () { hinZu(obmannZeile, obmann); }] : null
+      ].filter(Boolean);
+      if (!offen.length) return;
+      offenPlatz.appendChild(h("p", { class: "falt-titel", text: "Was noch fehlt" }));
+      offenPlatz.appendChild(h("div", { class: "falt-gruppe" }, offen.map(function (o) {
+        return h("button", { type: "button", class: "falt-kopf", onclick: o[2] }, [
+          h("b", { class: "mit-unter" }, [o[0], h("small", { text: o[1] })]), h("span", { class: "falt-wert" })]);
+      })));
+    }
 
     // Fassung 368: der Rest steht zugeklappt darunter. Die Felder gehoeren
     // zum selben Formular - "Speichern" sichert immer alles, egal welcher
@@ -1884,7 +1929,7 @@ window.Mitglieder = (function () {
       sichtbarZeile = faltZeile(null, "Was Kollegen sehen", "", mitSpeichern([
         h("p", { class: "meta", text: "Nur Freigeschaltete sehen das, und nur, was hier angehakt ist." }),
         fn("bild") ? h("label", { class: "mg-check" }, [bildZeigen, " Profilbild zeigen"]) : null,
-        h("label", { class: "mg-check" }, [telefonZeigen, " Handynummer zeigen"]),
+        h("p", { class: "meta", text: "Der Haken für die Handynummer steht oben unter der Nummer. Hier geht ein kurzer Hinweis dazu:" }),
         telHinweis,
         h("label", { class: "mg-check" }, [adresseZeigen, " Anschrift zeigen"]),
         h("p", { class: "meta", text: "So sieht es aus:" }),
@@ -1914,7 +1959,7 @@ window.Mitglieder = (function () {
     // Was nur die Rechnung braucht, steht darunter - aber auf derselben Seite.
     if (zurueck && fn("abrechnung")) {
       var rd = rechnungDaten();
-      var rdZeile = faltZeile(null, "Rechnungsdaten", rd.sr_nummer ? (rd.verein || "") + " (" + rd.sr_nummer + ")" : "unvollständig",
+      rdZeile = faltZeile(null, "Rechnungsdaten", rd.sr_nummer ? (rd.verein || "") + " (" + rd.sr_nummer + ")" : "unvollständig",
         [stammdatenFormular(function () { zeigeReiter("profil"); })]);
       rdZeile._wert.classList.toggle("achtung", !rd.sr_nummer);
       weiteres.appendChild(rdZeile);
@@ -1924,7 +1969,7 @@ window.Mitglieder = (function () {
     }
     // Das Konto und der Weg hinaus: hierher fuehrt das Zeichen im Kopf.
     if (session && session.user) weiteres.appendChild(faltKnopf("Abmelden", session.user.email, abmelden));
-    vorschauNeu(); werteNeu();
+    vorschauNeu(); werteNeu(); offenZeigen();
   }
 
   // ------------------------------------------------------------ Strecken
@@ -5626,6 +5671,8 @@ window.Mitglieder = (function () {
   function meldungenLaden() {
     if (meldungenEigen) return Promise.resolve(meldungenEigen);
     return speichern(alleSeiten(function () { return sb.from("spiel_meldungen").select("kennung,user_id").order("id"); })).then(function (r) {
+      // Nicht merken: sonst liesse sich dasselbe Spiel noch einmal melden
+      if (!r || r.error) return [];
       meldungenEigen = ((r && r.data) || []).filter(function (m) { return m.user_id === session.user.id; })
         .map(function (m) { return m.kennung; });
       return meldungenEigen;
@@ -9902,11 +9949,13 @@ window.Mitglieder = (function () {
     return bereit().then(function (st) {
       if (!st.eingerichtet || !session) return {};
       return ladeProfil().then(function () { if (!frei()) return {}; return sb.from("sperren").select("slug,status").eq("datum", isoTag(new Date(beginn))).then(function (r) {
+        if (r.error) throw r.error;
         var m = {};
         (r.data || []).forEach(function (z) { m[z.slug] = z.status; });
         return m;
       }); });
-    }).catch(function () { return {}; });
+      // Bis 2.09 galt dann jeder als verfuegbar, auch wer sich abgemeldet hat
+    }).catch(function () { return { _fehlt: true }; });
   }
 
   // Fassung 368: je Woche und Tag, mit den Uhrzeiten, zu denen das Bully
@@ -11110,6 +11159,7 @@ window.Mitglieder = (function () {
       var gespann = gespannSlugs(), ich = profil && profil.slug;
       // Die eigene Nummer steht im Profil; in der Liste zaehlte sie bis 374
       // bei "4 Nummern" mit, bei "von 10 Kollegen" aber nicht (seit 342).
+      var eigeneNr = !!ich && telefonbuchZeilen(d, gespann).some(function (z) { return z.slug === ich && z.telefon; });
       var alle = telefonbuchZeilen(d, gespann).filter(function (z) { return !ich || z.slug !== ich; });
       var drin = {};
       alle.forEach(function (z) { drin[z.slug] = 1; });
@@ -11141,8 +11191,8 @@ window.Mitglieder = (function () {
           return;
         }
         if (!alle.length) liste.appendChild(h("div", { class: "leer" }, [
-          h("p", { text: "Noch hat niemand eine Nummer freigegeben." }),
-          fn("mitfahren") ? h("button", { type: "button", class: "mg-neben", text: "Meine Nummer freigeben",
+          h("p", { text: eigeneNr ? "Außer dir hat noch niemand eine Nummer freigegeben." : "Noch hat niemand eine Nummer freigegeben." }),
+          fn("mitfahren") && !eigeneNr ? h("button", { type: "button", class: "mg-neben", text: "Meine Nummer freigeben",
             onclick: function () {
               zeigeReiter("profil");
               // Das Feld steht weit unten im Profil - gleich dorthin
@@ -14530,7 +14580,7 @@ window.Mitglieder = (function () {
     }).catch(function () { return null; });
   }
   function wohnortEigen() {
-    return bereit().then(function (st) { if (!st.eingerichtet || !session) return null; return sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) { return !!r.data; }); }).catch(function () { return null; });
+    return bereit().then(function (st) { if (!st.eingerichtet || !session) return null; return sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) { if (r.error) throw r.error; return !!r.data; }); }).catch(function () { return null; });
   }
   function spielzeiten() {
     if (!sb || !session) return Promise.resolve(null);

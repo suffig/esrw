@@ -5917,6 +5917,17 @@
   :root[data-design="neu"] .held:not(.mit-tafel) > .abfahrt.im-countdown { display:none; }
   a.hallen-besuche { color:inherit; text-decoration:none; }
   /* ===== Version 2.09: Tageskette, gleiche Knoepfe, ruhigere Hallenseite ===== */
+  /* Version 2.10: Die Sprungleiste fuehrt hin, die Saisonwahl darunter
+     filtert - als gleiche schwarze Knoepfe untereinander sah man den
+     Unterschied nicht */
+  #statistik .stat-sprung { gap:18px; margin:12px 0 0; padding:0; border-bottom:1px solid var(--linie); }
+  #statistik .stat-sprung button { min-height:44px; padding:0; border:0; border-radius:0; background-color:transparent; color:var(--dim); font-size:var(--s-m); font-weight:600; }
+  #statistik .stat-sprung button.aktiv { background-color:transparent; color:var(--text); font-weight:700; box-shadow:inset 0 -2px 0 var(--text); }
+  .stat-berichte { scroll-margin-top:calc(var(--mini-h) + 54px); }
+  #statistik .stat-berichte > .stat-abschnitt { margin-top:18px; }
+  /* Ergebnis und Rolle in einer Spalte, in jeder Zeile an derselben Stelle */
+  .archiv-rechts { display:flex; flex-direction:column; align-items:flex-end; justify-content:center; gap:3px; }
+  .archiv-rechts > .archiv-endstand { margin-left:0; padding:0 6px; }
   .tag-kette { margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,.2); }
   .tk-titel { margin:0 0 6px; font-size:var(--s-xs); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:rgba(255,255,255,.8); }
   /* Die Karte ist auch im hellen Design dunkel */
@@ -7554,6 +7565,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.09"></script>
+<script src="app.js?v=2.10"></script>
 </body>
 </html>

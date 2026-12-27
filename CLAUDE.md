@@ -337,6 +337,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `ketteDazwischen()` in `app.js`, gezeichnet auf der großen Karte. Was dort steht,
   fehlt unter „Diese Woche“ und „Danach“: beide fragen `obenGezeigt(s)`, nie
   `_spiel` allein. Im Klicktest ist das `s12`.
+* **Was beim Speichern gelöscht wird, muss vorher geladen sein** (2.10): das
+  Profil löscht Wohnort und Freigaben, wenn der Haken fehlt. Kam beim Öffnen
+  keine Antwort, war der Haken auch leer. `teilenBekannt` und `kontaktBekannt`
+  halten das auseinander; ein neues Feld dieser Art braucht dasselbe.
+  `sperrenAm()` meldet eine Störung als `_fehlt`, nie als „niemand gesperrt“.
+* **Spielberichte in der Statistik** (2.10): `berichteBlock()` hat die eine
+  Saisonwahl und reicht die Saison an beide Karten weiter.
 * **Vor `.zahl` in einem neuen Baustein** Innenabstand prüfen: die Kacheln der
   Statistik heißen so, das hob die Stufen der Abrechnung bis 2.08 auf 88 px.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.

@@ -15,6 +15,14 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.10", datum: "27.12.2026", leise: true, punkte: [
+      "Profil: „Was noch fehlt“ steht oben und führt mit einem Tipp hin",
+      "Profil: Der Haken „Handynummer zeigen“ steht direkt unter der Nummer. Fehlt er, sagt die App, dass sie die Nummer nicht speichert",
+      "Statistik: eine Saisonwahl für alle Zahlen aus den Spielberichten, die Sprungleiste steht darüber",
+      "Archiv: Das Ergebnis steht immer rechts über deiner Rolle",
+      "Leiste unten: Auch im Archiv, bei Änderungen und Mitfahren ist jetzt markiert, wo du bist",
+      "Bei schlechtem Empfang bleiben geteilter Wohnort und Freigaben beim Speichern erhalten"
+    ] },
     { version: "2.09", datum: "27.12.2026", leise: true, punkte: [
       ["Zwei Spiele an einem Tag: Die große Karte zeigt beide untereinander, mit Fahrt und Zeit dazwischen", "spieltag_kette"],
       "Halle: Fahrzeit und Bewertung stehen als Zeilen in einer Liste statt in drei verschiedenen Kästen",
@@ -5084,6 +5092,7 @@
   function tauschRendern(spiel, ich, inhalt, sperren) {
     var o = tauschOptionen(spiel, ich, sperren);
     var zeigen = 6;
+    if (sperren && sperren._fehlt) inhalt.appendChild(sperrenHinweis());
 
     var gruppe = document.createElement("button"); gruppe.type = "button"; gruppe.className = "anfrage zweit gruppe-anfrage";
     gruppe.appendChild(ikone("i-users")); gruppe.appendChild(document.createTextNode("In der Gruppe fragen (Text teilen)"));
@@ -5275,11 +5284,17 @@
     });
     k.appendChild(knopf); k.appendChild(liste);
   }
+  function sperrenHinweis() {
+    var h = document.createElement("p"); h.className = "hinweis";
+    h.textContent = "Die Sperrtage ließen sich nicht laden. Es kann jemand dabei sein, der sich abgemeldet hat.";
+    return h;
+  }
   function ersatzRendern(ziel, s, ich, o) {
     var alle = ersatzKandidaten(s, ich, o), gut = alle.filter(function (r) { return r.moeglich; });
     var mitOrt = Object.keys((o && o.wohnorte) || {}).filter(function (slug) { return slug !== ich.slug; }).length;
     ziel.innerHTML = "";
     if (!o) { var ohne = document.createElement("p"); ohne.className = "hinweis"; ohne.textContent = "Wohnorte und Nummern ließen sich nicht laden, die Liste ist ohne Entfernung."; ziel.appendChild(ohne); }
+    else if (o.sperren && o.sperren._fehlt) ziel.appendChild(sperrenHinweis());
     if (!gut.length) ziel.appendChild(leerZustand("Niemand in den Einteilungen, der an dem Tag frei wäre und es schafft."));
     else {
       var summe = document.createElement("p"); summe.className = "ersatz-summe";
@@ -7381,14 +7396,8 @@
     var werbung = eigene && s.gesamt && !funktion("abzeichen") && funktionGlobal("abzeichen") && bereicheLesen().abzeichen !== "nein";
     if (werbung) zeilen.appendChild(abzeichenEinladung(s, p));
     if (zeilen.children.length) ziel.appendChild(zeilen);
-    if (eigene && s.gesamt && funktion("meine_zahlen") && funktion("spielbericht") && sitzungVorhanden()) {
-      var mzPlatz = document.createElement("div"); mzPlatz.className = "stat-gruppe meine-zahlen";
-      ziel.appendChild(mzPlatz); meineZahlenKarte(p, mzPlatz);
-    }
-    if (eigene && s.gesamt && funktion("strafprofil") && funktion("spielbericht") && sitzungVorhanden()) {
-      var spPlatz = document.createElement("div"); spPlatz.className = "stat-gruppe meine-zahlen strafprofil";
-      ziel.appendChild(spPlatz); strafProfilKarte(p, spPlatz);
-    }
+    var berichte = eigene && s.gesamt && funktion("spielbericht") && sitzungVorhanden()
+      ? ["meine_zahlen", "strafprofil"].filter(function (k) { return funktion(k); }) : [];
     // [id, Ueberschrift, Name in der Sprungleiste, Karten]
     var abschnitte = [
       ["ueberblick", "Überblick", "Überblick", [sammelKarte(s, p), rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p)]],
@@ -7396,7 +7405,11 @@
       ["besten", "Ligen, Hallen, Kollegen", "Bestenliste", [bestenKarte(s)]],
       ["zeiten", "Zeiten", "Zeiten", [zeitenKarte(s)]]
     ].map(function (a) { return [a[0], a[1], a[2], a[3].filter(Boolean)]; }).filter(function (a) { return a[3].length; });
-    if (abschnitte.length > 2) ziel.appendChild(statSprung(abschnitte));
+    // Bis 2.09 kam die Leiste erst nach den Spielberichten: ein paar
+    // Bildschirme weit unten, wo sie niemandem mehr half
+    var leiste = berichte.length ? [["berichte", "", "Berichte"]].concat(abschnitte) : abschnitte;
+    if (leiste.length > 2) ziel.appendChild(statSprung(leiste));
+    if (berichte.length) { var bPlatz = document.createElement("div"); ziel.appendChild(bPlatz); berichteBlock(p, bPlatz, berichte); }
     abschnitte.forEach(function (a) {
       var gruppe = document.createElement("div"); gruppe.className = "stat-gruppe"; gruppe.id = "stat-" + a[0];
       var kopf = document.createElement("h4"); kopf.className = "stat-abschnitt"; kopf.textContent = a[1]; gruppe.appendChild(kopf);
@@ -8473,7 +8486,6 @@
     var leisteReiter = name === "spiel" && spielHerkunft ? spielHerkunftReiter : reiter;
     hilfeSetzen(name, reiter);
     if (name !== "auswahl" && name !== "detail") { el("onboarding").classList.add("versteckt"); el("onboarding-kurz").classList.add("versteckt"); }
-    el("tab-meine").classList.toggle("aktiv", fuerLeiste === "auswahl" || fuerLeiste === "detail" || fuerLeiste === "spiel" || fuerLeiste === "statseite");
     // Die drei mittleren Plaetze: aktiv ist, wessen Ziel gerade offen ist
     var einer = false;
     PLAETZE.forEach(function (p) {
@@ -8482,8 +8494,12 @@
       b.classList.toggle("aktiv", an);
       if (an) einer = true;
     });
-    el("tab-mitglieder").classList.toggle("aktiv", !einer && (fuerLeiste === "mehr" || fuerLeiste === "einstellungen"
-      || fuerLeiste === "karte" || fuerLeiste === "status" || fuerLeiste === "versionen" || fuerLeiste === "regeln" || fuerLeiste === "liga" || fuerLeiste === "rechner" || fuerLeiste === "portal" || fuerLeiste === "mitglieder"));
+    // Genau einer ist an. Bis 2.09 stand hier eine Liste der Seiten unter
+    // "Mehr", in der Archiv, Aenderungen und Mitfahren fehlten: dort
+    // war unten nichts markiert.
+    var start = !einer && ["auswahl", "detail", "spiel", "statseite"].indexOf(fuerLeiste) >= 0;
+    el("tab-meine").classList.toggle("aktiv", start);
+    el("tab-mitglieder").classList.toggle("aktiv", !einer && !start && fuerLeiste !== "gesperrt");
     Array.prototype.forEach.call(document.querySelectorAll(".leiste button"), function (b) {
       if (b.classList.contains("aktiv")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -9262,6 +9278,8 @@
     var s = saisons || [], m = jetzt.getMonth();
     return (s[1] && (m === 6 || m === 7) && s[0] === archivSaisonAus(jetzt) ? s[1] : s[0]) || "";
   }
+  // Bricht eine Kette ab, deren Antwort niemand mehr sehen will
+  var UEBERHOLT = {};
   // Erst ab zwei Saisons gibt es etwas zu waehlen
   function saisonWahl(saisons, gewaehlt, fn, mitAllen) {
     if (!saisons || saisons.length < 2) return null;
@@ -9651,18 +9669,41 @@
       ziel.innerHTML = ""; ziel.appendChild(leerZustand("Die Ergebnisse ließen sich gerade nicht laden.", { label: "Noch einmal versuchen", fn: ausHash }));
     });
   }
+  // Zahlen und Strafprofil der eigenen Spiele. Eine Saisonwahl fuer beide:
+  // bis 2.09 hatte jede Karte ihre eigene, zweimal dieselben Knoepfe
+  // untereinander, und man verglich leicht zwei verschiedene Saisons.
+  function berichteBlock(p, ziel, was) {
+    ziel.innerHTML = ""; ziel.className = "stat-berichte"; ziel.id = "stat-berichte";
+    var kopf = document.createElement("h4"); kopf.className = "stat-abschnitt"; kopf.textContent = "Aus den Spielberichten"; ziel.appendChild(kopf);
+    var wahl = document.createElement("div"); ziel.appendChild(wahl);
+    var teile = was.map(function (k) {
+      var d = document.createElement("div"); d.className = "stat-gruppe meine-zahlen" + (k === "strafprofil" ? " strafprofil" : "");
+      d.appendChild(skelettKarte(k === "strafprofil" ? 180 : 260)); ziel.appendChild(d);
+      return [k === "strafprofil" ? strafProfilKarte : meineZahlenKarte, d];
+    });
+    function zeichnen(saisons, saison) {
+      wahl.innerHTML = "";
+      var sw = saisonWahl(saisons, saison, function (x) { zeichnen(saisons, x); }, true); if (sw) wahl.appendChild(sw);
+      teile.forEach(function (t) { t[0](p, t[1], saison); });
+    }
+    saisonsLaden("&kennung=not.is.null&tore_heim=not.is.null").then(function (s) { zeichnen(s, startSaison(s, new Date())); })
+      .catch(function () {
+        teile.forEach(function (t) { t[1].innerHTML = ""; });
+        teile[0][1].appendChild(leerZustand("Die Spielberichte ließen sich gerade nicht laden.", { label: "Noch einmal versuchen", fn: function () { berichteBlock(p, ziel, was); } }));
+      });
+  }
   function strafProfilKarte(p, platz, saison) {
-    var zahl = { berichte: 0, meine: 0 }, saisons = [];
+    var zahl = { berichte: 0, meine: 0 }, lauf = platz._lauf = {};
     function kopfSetzen() {
       var kopf = document.createElement("h4"); kopf.className = "stat-abschnitt"; kopf.textContent = "Strafprofil deiner Spiele";
       var m = betaMarke("strafprofil"); if (m) kopf.appendChild(m);
       platz.appendChild(kopf);
-      var sw = saisonWahl(saisons, saison, function (x) { strafProfilKarte(p, platz, x); }, true); if (sw) platz.appendChild(sw);
     }
-    Promise.all([archivSpiele(p.slug, false), saisonsLaden("&bericht=not.is.null").then(function (s) {
-      saisons = s; if (saison === undefined) saison = startSaison(s, new Date());
-      return ligaZeilen("spiel_berichte?select=kennung,beginn,liga,strafen:bericht->strafen&bericht=not.is.null&order=id" + saisonFilter(saison));
-    })]).then(function (r) {
+    Promise.all([archivSpiele(p.slug, false),
+      ligaZeilen("spiel_berichte?select=kennung,beginn,liga,strafen:bericht->strafen&bericht=not.is.null&order=id" + saisonFilter(saison))
+    ]).then(function (r) {
+      // Wer schnell umschaltet, bekommt sonst die Saison, die zuletzt ankam
+      if (platz._lauf !== lauf) throw UEBERHOLT;
       platz.innerHTML = ""; r[1] = inSaison(r[1], saison);
       var meine = {}, ligen = {};
       (r[0] || []).forEach(function (s) { if (s.kennung) meine[s.kennung] = 1; });
@@ -9700,6 +9741,7 @@
       platz.appendChild(h);
       if (strafStatistikAn()) platz.appendChild(strafenLink());
     }).catch(function (e) {
+      if (e === UEBERHOLT || platz._lauf !== lauf) return;
       platz.innerHTML = ""; kopfSetzen();
       platz.appendChild(kurzHinweis("Die Spielberichte ließen sich gerade nicht laden" + (e && e.message ? " (" + e.message + ")" : "") + "."));
     });
@@ -10961,29 +11003,18 @@
   }
   // Statistik: was die Spielberichte ueber die eigenen Spiele sagen
   function meineZahlenKarte(p, platz, saison) {
-    var zahl = { alle: 0 }, saisons = [];
-    function kopfSetzen() {
-      var kopf = document.createElement("h4"); kopf.className = "stat-abschnitt"; kopf.textContent = "Aus den Spielberichten";
-      var m = betaMarke("meine_zahlen"); if (m) kopf.appendChild(m);
-      platz.appendChild(kopf);
-      var sw = saisonWahl(saisons, saison, function (x) { meineZahlenKarte(p, platz, x); }, true); if (sw) platz.appendChild(sw);
-    }
+    var zahl = { alle: 0 }, lauf = platz._lauf = {};
     archivSpiele(p.slug, false).then(function (spiele) {
       var meine = {};
       (spiele || []).forEach(function (s) { if (s.kennung) meine[s.kennung] = 1; });
-      return saisonsLaden("&kennung=not.is.null&tore_heim=not.is.null").then(function (s) {
-        saisons = s; if (saison === undefined) saison = startSaison(s, new Date());
-        return alleZeilen("spiel_berichte?select=kennung,beginn,heim,gast,tore_heim,tore_gast,zusatz,strafen:bericht->strafen&kennung=not.is.null&tore_heim=not.is.null&order=id" + saisonFilter(saison));
-      })
-        .then(function (r) { platz.innerHTML = ""; r = inSaison(r, saison); zahl.alle = (r || []).length; return meineZahlen((r || []).filter(function (z) { return meine[z.kennung]; })); });
+      return alleZeilen("spiel_berichte?select=kennung,beginn,heim,gast,tore_heim,tore_gast,zusatz,strafen:bericht->strafen&kennung=not.is.null&tore_heim=not.is.null&order=id" + saisonFilter(saison))
+        .then(function (r) { if (platz._lauf !== lauf) throw UEBERHOLT; platz.innerHTML = ""; r = inSaison(r, saison); zahl.alle = (r || []).length; return meineZahlen((r || []).filter(function (z) { return meine[z.kennung]; })); });
     }).then(function (mz) {
       if (!mz) {
-        kopfSetzen();
         platz.appendChild(kurzHinweis(zahl.alle ? "Zu deinen Spielen steht beim EHV noch kein Endstand (" + zahl.alle + " Ergebnisse insgesamt)."
           : "Noch hat die App keinen Endstand beim EHV gefunden."));
         return;
       }
-      kopfSetzen();
       var g = document.createElement("div"); g.className = "falt-gruppe stat-zeilen";
       function zeile(titel, wert, ziel) {
         var a = document.createElement(ziel ? "a" : "div"); a.className = "falt-kopf" + (ziel ? "" : " nur-wert"); if (ziel) a.href = ziel;
@@ -11001,7 +11032,8 @@
       if (mz.haertest && mz.haertest.wert) zeile("Meiste Strafminuten", mz.haertest.wert + " Min. · " + tag(mz.haertest), spielZiel(mz.haertest));
       platz.appendChild(g);
     }).catch(function (e) {
-      platz.innerHTML = ""; kopfSetzen();
+      if (e === UEBERHOLT || platz._lauf !== lauf) return;
+      platz.innerHTML = "";
       platz.appendChild(kurzHinweis("Die Spielberichte ließen sich gerade nicht laden" + (e && e.message ? " (" + e.message + ")" : "") + "."));
     });
   }
@@ -11243,11 +11275,13 @@
         var es = document.createElement("span"), sieg = siegerSeite(erg);
         es.className = "archiv-endstand" + (sieg ? " sieg-" + sieg : ""); es.textContent = endstandText(erg);
         if (sieg) es.title = sieg === "heim" ? "Heimsieg" : "Auswärtssieg";
-        b1.appendChild(document.createTextNode(" ")); b1.appendChild(es);
       }
       var mit = s.besetzung.filter(function (b) { return b.slug !== wer; }).map(function (b) { return b.name.split(",")[0]; }).join(", ");
       var sm = document.createElement("small"); sm.textContent = amStueck([s.liga, s.halle || "Halle unbekannt", alle ? mit : "", s.manuell ? "vom Betreiber" : ""].filter(Boolean).join(" · ")); tx.appendChild(sm); zl.appendChild(tx);
-      var ro = document.createElement("span"); ro.className = "archiv-rolle"; ro.textContent = ich ? ich.rolle : (s.system >= 3 ? s.system + "er" : "2er"); zl.appendChild(ro);
+      var ro = document.createElement("span"); ro.className = "archiv-rolle"; ro.textContent = ich ? ich.rolle : (s.system >= 3 ? s.system + "er" : "2er");
+      // Rechts, ueber der Rolle: hinter der Paarung stand das Ergebnis je
+      // nach Laenge mal daneben und mal in einer eigenen Zeile
+      var re = document.createElement("span"); re.className = "archiv-rechts"; if (erg) re.appendChild(es); re.appendChild(ro); zl.appendChild(re);
       if (alsTicket) {
         if (s.liga) zl.style.setProperty("--liga-ton", ligaTon(s.liga));
         var tn = document.createElement("small"); tn.className = "ticket-nr"; tn.textContent = "Nr. " + spielNr(s.kennung); tx.appendChild(tn);

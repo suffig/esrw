@@ -2243,6 +2243,7 @@ window.AdminTeil = function (kern) {
       leeren(box); box.appendChild(h("h4", {}, [ikone("i-cal"), " Spiel anlegen"]));
       box.appendChild(form);
       meldungenRendern(box);
+      if (r.error) box.appendChild(h("p", { class: "achtung", text: "Die angelegten Spiele ließen sich nicht laden. " + fehlerText(r.error) }));
       var liste = (r.data || []).filter(function (z) { return new Date(z.beginn) > new Date(Date.now() - 86400000); });
       if (liste.length) {
         var det = h("details", { class: "tausch", style: "margin-top:10px" }, [h("summary", { text: liste.length + (liste.length === 1 ? " angelegtes Spiel" : " angelegte Spiele") })]);
@@ -3744,6 +3745,8 @@ window.AdminTeil = function (kern) {
     kern.sb.from("funktionen").select("schluessel,aktiv").then(function (r) {
       if (!box.isConnected) return;
       leeren(innen);
+      // Ohne Antwort stuenden alle Schalter auf "an"
+      if (!r || r.error) { innen.appendChild(h("p", { class: "achtung", text: "Die Schalter ließen sich nicht laden. " + fehlerText(r && r.error) })); return; }
       var stand = {}; ((r && r.data) || []).forEach(function (z) { stand[z.schluessel] = !!z.aktiv; });
       liste.forEach(function (a) {
         var k = "abz:" + a[0];
