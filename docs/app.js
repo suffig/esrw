@@ -15,6 +15,14 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.12", datum: "30.12.2026", leise: true, punkte: [
+      "Zeilen klappen weich auf und zu, statt zu springen",
+      "Seiten kommen von rechts, wenn es weitergeht, und von links, wenn es zurückgeht",
+      "Spielplan: Beim Filtern rücken die Karten sichtbar an ihren Platz",
+      "Umschalter wie „Karten / Liste“: Die Markierung gleitet mit",
+      "Spielplan: „vergangene Spiele“ öffnet gleich an der Heute-Linie statt beim ältesten Spiel",
+      "Ungespeicherte Änderungen verworfen? „Rückgängig“ holt sie zurück"
+    ] },
     { version: "2.11", datum: "30.12.2026", leise: true, punkte: [
       "Spielplan: Eine Linie trennt, was gespielt ist, von dem, was kommt (mit „vergangene Spiele“). „Heute ↓“ springt dorthin",
       "Profil, Rechnungsdaten, selbst eingetragene Spiele und Hallenhinweise: Wer mit ungespeicherten Änderungen weggeht, wird vorher gefragt",
@@ -5694,11 +5702,11 @@
       chipAlsKnopf(c, aktiv);
       return c;
     }
-    ziel.appendChild(ligaChip("Alle", spiele.length, !Object.keys(ligenWahl).length, function () { ligenWahl = {}; zeigePlan(); }));
+    ziel.appendChild(ligaChip("Alle", spiele.length, !Object.keys(ligenWahl).length, function () { ligenWahl = {}; planBewegt(); }));
     gruppen.forEach(function (g) {
       var lf = ligaFarbe(g);
       ziel.appendChild(ligaChip(g, zaehler[g], !!ligenWahl[g], function () {
-        if (ligenWahl[g]) delete ligenWahl[g]; else ligenWahl[g] = 1; zeigePlan();
+        if (ligenWahl[g]) delete ligenWahl[g]; else ligenWahl[g] = 1; planBewegt();
       }, lf && lf.punkt));
     });
   }
@@ -5972,7 +5980,8 @@
   }
   function planAnsichtRufen(f) {
     meineVonHand = true; planTag = null; planStandSetzen(f);
-    nutzen("plan_ansicht"); zeigePlan(); filterHoehe();
+    nutzen("plan_ansicht"); planBewegt(); filterHoehe();
+    if (f.v) planZurLinie();
   }
   function planAnsichtenSetzen(liste) {
     schreiben("plan-ansichten", liste.length ? JSON.stringify(liste) : null); einstellungenSync(); planAnsichtenRendern();
@@ -6045,6 +6054,99 @@
     }).catch(function () {});
   }
 
+  // ---- Bewegung, die zeigt, was passiert (2.12) ----
+  // Gerechnet wird immer erst der Endstand, bewegt nur das Bild dorthin: im
+  // Hintergrund, bei "weniger Bewegung" und in alten Browsern steht einfach
+  // gleich alles richtig da.
+  var SANFT = "cubic-bezier(.2,.8,.2,1)";
+  function darfBewegen() {
+    if (document.hidden || !Element.prototype.animate) return false;
+    try { return !window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return true; }
+  }
+  // Aufklappen: der Browser klappt wie immer, danach gleitet die Hoehe nach.
+  // Beim Zuklappen ist der Inhalt also sofort weg und der Kasten schliesst sich.
+  document.addEventListener("click", function (e) {
+    var s = e.target && e.target.closest ? e.target.closest("summary") : null;
+    if (!s || e.defaultPrevented || !darfBewegen()) return;
+    var innen = e.target.closest("a, button, input, select, textarea, label"); if (innen && s.contains(innen)) return;
+    var d = s.parentNode; if (!d || d.tagName !== "DETAILS") return;
+    var von = d.offsetHeight, offen = d.open, ziel = null;
+    function gleiten(start) {
+      if (!d.isConnected || d.open === offen) return;
+      if (d._falt) d._falt.cancel();
+      var bis = d.offsetHeight, cs = getComputedStyle(d), rand = cs.boxSizing === "border-box" ? 0
+        : ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce(function (n, k) { return n + (parseFloat(cs[k]) || 0); }, 0);
+      ziel = bis;
+      // Lange Listen: nur bis zum Bildrand gleiten, sonst rast der Rest vorbei
+      var hoch = window.innerHeight, a = Math.min(start, bis + hoch), b = Math.min(bis, start + hoch);
+      if (Math.abs(a - b) < 2) return;
+      d._falt = d.animate([{ height: Math.max(0, a - rand) + "px", overflow: "hidden" }, { height: Math.max(0, b - rand) + "px", overflow: "hidden" }], { duration: 220, easing: SANFT });
+    }
+    requestAnimationFrame(function () {
+      gleiten(von);
+      if (d.open && !offen) Array.prototype.slice.call(d.children).forEach(function (k) { if (k !== s) k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" }); });
+    });
+    // Manche Zeilen fuellen sich erst beim Aufklappen: dann von der Hoehe aus
+    // weiter, die gerade zu sehen ist, statt am Ende zu springen.
+    if (!offen) d.addEventListener("toggle", function () {
+      if (ziel === null) return;
+      var jetzt = d.offsetHeight; if (d._falt) d._falt.cancel();
+      if (Math.abs(d.offsetHeight - ziel) > 2) gleiten(jetzt); else if (d._falt) gleiten(jetzt);
+    }, { once: true });
+  });
+  // Umschalter: die Flaeche des aktiven Knopfs gleitet vom alten zum neuen.
+  // Manche Seiten bauen den Umschalter dabei neu, deshalb wird er danach gesucht.
+  document.addEventListener("click", function (e) {
+    var knopf = e.target && e.target.closest ? e.target.closest("button") : null;
+    var kasten = knopf ? knopf.closest(".modus, [role=tablist]") : null;
+    var alt = kasten && kasten.querySelector("button.aktiv");
+    if (!alt || alt === knopf || !darfBewegen()) return;
+    var klasse = kasten.className, k0 = kasten.getBoundingClientRect(), r0 = alt.getBoundingClientRect(), farbe = getComputedStyle(knopf).color;
+    var weg = r0.left - k0.left + kasten.scrollLeft;
+    requestAnimationFrame(function () {
+      if (!kasten.isConnected) kasten = Array.prototype.filter.call(document.querySelectorAll(".modus, [role=tablist]"), function (x) { return x.className === klasse && x.offsetParent; })[0];
+      var neu = kasten && kasten.querySelector("button.aktiv"); if (!neu || neu === alt || !neu.offsetWidth) return;
+      // Der Knopf faerbt sich selbst weich um: ohne das laese man hier die Farbe von unterwegs
+      neu.style.transition = "none";
+      var cs = getComputedStyle(neu), k1 = kasten.getBoundingClientRect(), r1 = neu.getBoundingClientRect(), hin = r1.left - k1.left + kasten.scrollLeft;
+      Array.prototype.forEach.call(kasten.querySelectorAll(".gleiter"), function (g) { g.remove(); });
+      var g = document.createElement("span"); g.className = "gleiter"; g.setAttribute("aria-hidden", "true");
+      g.style.cssText = "left:" + (hin - kasten.clientLeft) + "px;top:" + (r1.top - k1.top - kasten.clientTop) + "px;width:" + r1.width + "px;height:" + r1.height + "px;background-color:" + cs.backgroundColor + ";box-shadow:" + cs.boxShadow + ";border-radius:" + cs.borderRadius;
+      var ruhig = { backgroundColor: "transparent", boxShadow: "none" };
+      neu.animate([Object.assign({ color: farbe }, ruhig), Object.assign({ color: cs.color }, ruhig)], { duration: 220, easing: SANFT });
+      kasten.classList.add("gleitet"); kasten.appendChild(g);
+      g.animate([{ transform: "translateX(" + (weg - hin) + "px)", width: r0.width + "px" }, { transform: "none", width: r1.width + "px" }], { duration: 220, easing: SANFT });
+      setTimeout(function () { g.remove(); neu.style.transition = ""; if (!kasten.querySelector(".gleiter")) kasten.classList.remove("gleitet"); }, 220);
+    });
+  }, true);
+  // Filtern: was bleibt, rueckt an seinen neuen Platz, was dazukommt, blendet ein.
+  // Nicht beim Tippen in der Suche - dort kaeme die naechste Bewegung zu schnell.
+  function planBewegt() {
+    var ziel = el("plan-liste"), hoch = window.innerHeight, alt = {}, da = false;
+    function sichtbare() {
+      return Array.prototype.map.call(ziel.querySelectorAll("[data-spiel]"), function (k) { return { k: k, r: k.getBoundingClientRect() }; })
+        .filter(function (x) { return x.r.bottom > 0 && x.r.top < hoch; });
+    }
+    if (darfBewegen()) sichtbare().forEach(function (x) { alt[x.k.getAttribute("data-spiel")] = x.r; da = true; });
+    zeigePlan();
+    if (!da) return;
+    ziel.classList.add("bewegt");
+    sichtbare().forEach(function (x) {
+      var v = alt[x.k.getAttribute("data-spiel")];
+      if (!v) { x.k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" }); return; }
+      var dx = v.left - x.r.left, dy = v.top - x.r.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) x.k.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 260, easing: SANFT });
+    });
+  }
+  // ---- Vergangenes oeffnet an der Heute-Linie (2.12) ----
+  // Vorher stand man beim aeltesten Spiel und wischte durch Monate. Ein Stueck
+  // ueber der Linie bleibt stehen, damit das letzte Spiel zu sehen ist.
+  function planZurLinie(sanft) {
+    planFertig();
+    var h = el("plan-linie") || el("plan-ab-heute") || el("plan-liste").lastElementChild; if (!h) return;
+    window.scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + window.scrollY - (h.id ? 260 : 120)), behavior: sanft ? "smooth" : "auto" });
+  }
+
   // Laufnummer der Etappen in zeigePlan(): ein neuer Aufruf beendet den
   // alten, sonst haengen sich Karten zweier Filterstaende aneinander.
   var planLauf = 0, planRest = null;
@@ -6074,7 +6176,7 @@
     zeigeLigen(planGefiltert(planModus() === "monat", true));
     filterHoehe();
     var ziel = el("plan-liste");
-    ziel.innerHTML = "";
+    ziel.innerHTML = ""; ziel.classList.remove("bewegt");
     schnellAnzeigen();
     el("plan-monat").classList.toggle("versteckt", modus !== "monat");
     el("plan-wochenansicht").classList.toggle("versteckt", modus !== "woche");
@@ -6124,6 +6226,7 @@
         frag.appendChild(h);
       }
       var karte = kompakt ? planZeile(s, beginn) : planKarte(s, beginn, true);
+      karte.setAttribute("data-spiel", kennungVon(s));
       // Der Wochenstreifen springt ueber [data-tag] an den Tag. Die Koepfe
       // sind nach Zeitraum gruppiert, nicht nach Tag - also traegt die
       // erste Karte des Tages die Marke. Gemerkt statt gesucht: die
@@ -6173,7 +6276,7 @@
     if (gefiltert && el("plan-meine").checked && filterAktiv() === 1 && !el("plan-filter").value.trim()) return leerZustand(
       "Du hast gerade kein Spiel im Plan. Angezeigt werden nur deine (Filter „nur meine Spiele“).",
       { label: gesamt === 1 ? "Das eine Spiel zeigen" : "Alle " + gesamt + " Spiele zeigen",
-        fn: function () { meineVonHand = true; el("plan-meine").checked = false; zeigePlan(); } }, "i-suche");
+        fn: function () { meineVonHand = true; el("plan-meine").checked = false; planBewegt(); } }, "i-suche");
     if (gefiltert) return leerZustand(
       (gesamt === 1
         ? "Kein Treffer. Im Plan steht ein Spiel, die Auswahl oben lässt es nicht durch."
@@ -14407,7 +14510,7 @@
   // Worker abmelden, Zwischenspeicher leeren, Seite frisch holen. Anmeldung
   // und Einstellungen liegen im localStorage und bleiben.
   function appNeuLaden() {
-    try { history.replaceState(null, "", "#mehr"); } catch (e) {}
+    try { history.replaceState(history.state, "", "#mehr"); } catch (e) {}
     if (!navigator.onLine) { toast("Ohne Netz geht das nicht - sonst stünde die App offline leer da.", "warn"); ausHash(); return; }
     toast("Lade die neueste Version …", "");
     var sw = navigator.serviceWorker && navigator.serviceWorker.getRegistrations
@@ -14561,7 +14664,7 @@
     }
     if (slug.indexOf("spiel/") === 0) { zeigeSpiel(decodeURIComponent(slug.slice(6))); return; }
     if (slug.indexOf("halle/") === 0) { zeigeHalle(slug.slice(6)); return; }
-    if (slug === "plan") { aktuell = null; ansicht("plan"); zeigePlan(); if (sprungZiel === null) window.scrollTo(0, 0); return; }
+    if (slug === "plan") { aktuell = null; ansicht("plan"); zeigePlan(); if (sprungZiel === null) { window.scrollTo(0, 0); if (el("plan-vergangene").checked && /^(karten|liste)$/.test(planModus())) planZurLinie(); } return; }
     if (slug === "mitglieder" || slug.indexOf("mitglieder/") === 0) { zeigeMitglieder(slug.split("/")[1] || null); return; }
     // Links aus Supabase-Mails (Bestaetigung, Passwort vergessen) landen mit
     // Token in der Adresse - die verarbeitet der Mitgliederbereich
@@ -15459,7 +15562,7 @@
   function seiteZurueck(ersatz) {
     var n = window.navigation;
     var geht = n && typeof n.canGoBack === "boolean" ? n.canGoBack : history.length > verlaufAnfang;
-    if (geht) history.back(); else location.hash = ersatz;
+    if (geht) history.back(); else { wegZurueck = true; location.hash = ersatz; }
   }
   el("gesperrt-zurueck").addEventListener("click", function () { seiteZurueck(""); });
   el("aenderungen-zurueck").addEventListener("click", function () { seiteZurueck("mehr"); });
@@ -15503,12 +15606,12 @@
   el("halle-zurueck").addEventListener("click", function () { seiteZurueck(""); });
   el("tab-meine").addEventListener("click", function () { if (location.hash === "" || location.hash === "#") ausHash(); else location.hash = ""; });
   el("plan-filter").addEventListener("input", zeigePlan);
-  el("plan-vergangene").addEventListener("change", zeigePlan);
-  el("plan-hallen").addEventListener("change", zeigePlan);
-  el("plan-offen").addEventListener("change", zeigePlan);
+  el("plan-vergangene").addEventListener("change", function () { zeigePlan(); if (el("plan-vergangene").checked) planZurLinie(); else window.scrollTo(0, 0); });
+  el("plan-hallen").addEventListener("change", planBewegt);
+  el("plan-offen").addEventListener("change", planBewegt);
   Array.prototype.forEach.call(el("plan-schnell").querySelectorAll(".chip"), function (c) {
     chipAlsKnopf(c, false);
-    c.addEventListener("click", function () { var w = c.getAttribute("data-schnell"); schnellWahl = schnellWahl === w ? null : w; zeigePlan(); });
+    c.addEventListener("click", function () { var w = c.getAttribute("data-schnell"); schnellWahl = schnellWahl === w ? null : w; planBewegt(); });
   });
   // Fassung 327: Ist der grosse Kopf weggescrollt, gleitet oben eine
   // schmale Leiste mit dem Seitentitel herein; antippen fuehrt nach oben.
@@ -15633,15 +15736,14 @@
   // Bewacht wird, was data-wache="Name" traegt: Felder, die weder von selbst
   // speichern noch einen Entwurf behalten. Gefragt wird nur, wenn am Ende
   // wirklich etwas anders dasteht - hin und zurueck getippt ist nichts.
-  function wacheWerte(k) {
-    return Array.prototype.map.call(k.querySelectorAll("input:not([type=search]):not([type=file]), select, textarea"), function (f) {
-      return f.type === "checkbox" || f.type === "radio" ? String(f.checked) : f.value;
-    }).join("|");
-  }
+  function wacheFelder(k) { return Array.prototype.slice.call(k.querySelectorAll("input:not([type=search]):not([type=file]), select, textarea")); }
+  function wacheHaken(f) { return f.type === "checkbox" || f.type === "radio"; }
+  function wacheListe(k) { return wacheFelder(k).map(function (f) { return wacheHaken(f) ? String(f.checked) : f.value; }); }
+  function wacheAnders(k) { return !k._stand || k._stand.join("|") !== wacheListe(k).join("|"); }
   function wacheKasten(e) { return e.target && e.target.closest ? e.target.closest("[data-wache]") : null; }
   // Der Ausgangsstand gilt bis zur ersten Eingabe: manche Felder fuellen sich
   // erst, wenn die Datenbank geantwortet hat.
-  function wacheVorher(e) { var k = wacheKasten(e); if (k && !k._beruehrt) k._stand = wacheWerte(k); }
+  function wacheVorher(e) { var k = wacheKasten(e); if (k && !k._beruehrt) k._stand = wacheListe(k); }
   function wacheBeruehrt(e) { var k = wacheKasten(e); if (k) k._beruehrt = true; }
   document.addEventListener("focusin", wacheVorher, true);
   document.addEventListener("pointerdown", wacheVorher, true);
@@ -15650,12 +15752,62 @@
   // Name des Formulars, das gerade ungespeicherte Aenderungen traegt, sonst null
   function wacheOffen() {
     var k = Array.prototype.filter.call(document.querySelectorAll("[data-wache]"), function (x) {
-      return x._beruehrt && !x.closest(".versteckt") && (x._anders || x._stand === undefined || x._stand !== wacheWerte(x));
+      return x._beruehrt && !x.closest(".versteckt") && (x._anders || wacheAnders(x));
     })[0];
     return k ? k.getAttribute("data-wache") : null;
   }
   function wacheFrei() {
     Array.prototype.forEach.call(document.querySelectorAll("[data-wache]"), function (k) { k._beruehrt = k._anders = false; k._stand = undefined; });
+  }
+  // Verworfen ist nicht verloren (2.12): was dastand, bleibt acht Sekunden im
+  // Speicher der Seite, nirgends sonst. Ein neues Profilbild ist kein Feld und
+  // kommt nicht mit.
+  function wacheKaesten(name) {
+    return Array.prototype.filter.call(document.querySelectorAll("[data-wache]"), function (x) { return x.getAttribute("data-wache") === name && !x.closest(".versteckt"); });
+  }
+  function wacheSichern() {
+    return Array.prototype.filter.call(document.querySelectorAll("[data-wache]"), function (x) { return x._beruehrt && x._wacheAuf !== false && !x.closest(".versteckt") && wacheAnders(x); })
+      .map(function (x) {
+        var name = x.getAttribute("data-wache");
+        return { name: name, platz: wacheKaesten(name).indexOf(x), stand: x._stand, werte: wacheListe(x), knopf: x.getAttribute("data-wache-knopf"), auf: x._wacheAuf };
+      });
+  }
+  function wacheEinsetzen(r, k) {
+    if (!k._beruehrt) k._stand = wacheListe(k);
+    wacheFelder(k).forEach(function (f, i) {
+      if (r.stand && r.stand[i] === r.werte[i]) return;
+      if (wacheHaken(f)) { if (String(f.checked) === r.werte[i]) return; f.checked = r.werte[i] === "true"; }
+      else { if (f.value === r.werte[i]) return; f.value = r.werte[i]; }
+      ["input", "change"].forEach(function (art) { f.dispatchEvent(new Event(art, { bubbles: true })); });
+      for (var d = f.closest("details"); d; d = d.parentNode.closest("details")) d.open = true;
+    });
+  }
+  function wacheZurueckholen(rest, hash) {
+    if (location.hash !== hash) location.hash = hash;
+    var bis = Date.now() + 6000, offen = rest.slice(), erster = null;
+    (function suchen() {
+      if (location.hash !== hash) return;
+      offen = offen.filter(function (r) {
+        var k = wacheKaesten(r.name)[r.platz];
+        if (!k || wacheFelder(k).length !== r.werte.length) {
+          // Erst wenn die Seite steht, sonst zeichnet sie das Blatt gleich wieder weg
+          if (r.auf && !r.gedrueckt && Date.now() > bis - 5000) { r.gedrueckt = true; r.auf(); }
+          var auf = r.knopf && !r.gedrueckt && document.querySelector(r.knopf);
+          if (auf && !auf.closest(".versteckt")) { r.gedrueckt = true; auf.click(); }
+          return true;
+        }
+        wacheEinsetzen(r, k); if (!erster) erster = k;
+        // Manche Felder fuellt die Antwort der Datenbank erst danach
+        setTimeout(function () { if (k.isConnected && !k.contains(document.activeElement)) wacheEinsetzen(r, k); }, 1500);
+        return false;
+      });
+      if (offen.length && Date.now() < bis) { setTimeout(suchen, 200); return; }
+      if (offen.length) toast("„" + offen[0].name + "“ ließ sich nicht wieder öffnen.", "warn");
+      else if (erster) erster.scrollIntoView({ block: "nearest" });
+    })();
+  }
+  function wacheVerworfen(rest, hash) {
+    if (rest.length) toast("Änderungen verworfen", "", { label: "Rückgängig", dauer: 8000, fn: function () { wacheZurueckholen(rest, hash); } });
   }
   // Was kein Feld ist (das zugeschnittene Profilbild)
   function wacheMerken(k) { if (k) k._beruehrt = k._anders = true; }
@@ -15666,7 +15818,11 @@
   // Fuer Wege, die nicht ueber die Adresse gehen (Pfeil aus einem Blatt)
   function wacheVor(weg) {
     var name = wacheOffen(); if (!name) { weg(); return; }
-    wacheFrage(name).then(function (ja) { if (ja) { wacheFrei(); weg(); } });
+    wacheFrage(name).then(function (ja) {
+      if (!ja) return;
+      var rest = wacheSichern(), hash = location.hash;
+      wacheFrei(); weg(); wacheVerworfen(rest, hash);
+    });
   }
   // Steht vor den anderen hashchange-Hoerern: bis zur Antwort bleibt die
   // Seite, wie sie ist, auch bei der Zurueck-Geste. "Hier bleiben" stellt nur
@@ -15674,7 +15830,13 @@
   // Der Stempel je Eintrag im Verlauf sagt, ob es zurueck ging: dann geht es
   // wieder vor. Ueberschrieben fehlte die Seite davor, und der Pfeil fuehrte
   // danach auf dieselbe Seite.
-  var wacheFragt = false, wacheHin = null, seitenNr = 0;
+  var wacheFragt = false, wacheHin = null, seitenNr = 0, seitenWeg = "vor", wegZurueck = false;
+  // Vor oder zurueck? Aus demselben Stempel, dazu der Pfeil, wenn es im Verlauf
+  // nichts mehr gibt und er deshalb eine feste Seite ansteuert.
+  function wegMerken() {
+    var nr = history.state && history.state.nr;
+    seitenWeg = wegZurueck || (nr && nr < seitenNr) ? "zurueck" : "vor"; wegZurueck = false;
+  }
   function seiteStempeln() {
     try {
       var st = history.state;
@@ -15690,7 +15852,7 @@
       wacheHin = null; return;
     }
     if (wacheFragt) { e.stopImmediatePropagation(); return; }
-    var name = wacheOffen(); if (!name) { seiteStempeln(); return; }
+    var name = wacheOffen(); if (!name) { wegMerken(); seiteStempeln(); return; }
     e.stopImmediatePropagation();
     wacheFragt = true;
     wacheFrage(name).then(function (ja) {
@@ -15698,9 +15860,10 @@
       if (!ja) {
         var nr = history.state && history.state.nr;
         if (nr && nr < seitenNr) { wacheHin = e.oldURL; history.forward(); }
-        else history.replaceState(null, "", e.oldURL);
+        else { history.replaceState(null, "", e.oldURL); seiteStempeln(); }
         return;
       }
+      wacheVerworfen(wacheSichern(), new URL(e.oldURL).hash);
       wacheFrei();
       window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: e.oldURL, newURL: location.href }));
     });
@@ -15729,10 +15892,20 @@
   // angetippte Spielkarte waechst dabei in den Kopf der Spielseite.
   // Browser ohne die Schnittstelle und "weniger Bewegung" wechseln wie
   // bisher.
-  var letzterTipp = null, uebergangLaeuft = false;
+  var letzterTipp = null, uebergangLaeuft = false, leistenTipp = 0, kantenWisch = 0, vomSystem = false;
+  // Wischt man am Rand zurueck, schiebt schon das Handy die Seite. Ein zweites
+  // Mal schieben saehe aus wie ein Ruckler. Wer es meldet, sagt es im popstate;
+  // sonst verraet es die Beruehrung am Rand, auf die kein Tipp folgte.
+  window.addEventListener("popstate", function (e) { vomSystem = !!e.hasUAVisualTransition; });
+  document.addEventListener("touchstart", function (e) {
+    var x = e.touches && e.touches[0] ? e.touches[0].clientX : 99;
+    kantenWisch = x < 24 || x > window.innerWidth - 24 ? Date.now() : 0;
+  }, { passive: true, capture: true });
   document.addEventListener("click", function (e) {
     var k = e.target && e.target.closest ? e.target.closest(".spiel, .held") : null;
     letzterTipp = k ? { el: k, zeit: Date.now() } : null;
+    kantenWisch = 0;
+    leistenTipp = e.target && e.target.closest && e.target.closest(".leiste") ? Date.now() : 0;
   }, true);
   function uebergangMoeglich() {
     if (!document.startViewTransition || document.hidden) return false;
@@ -15744,12 +15917,20 @@
     // (bis 900 ms) - faellt das in den Uebergang, kam kein Scroll-Ereignis
     // an, und die schmale Kopfleiste fehlte, bis man selbst scrollte.
     [120, 450, 1000].forEach(function (ms) { setTimeout(miniKopfStand, ms); });
+    var system = vomSystem || Date.now() - kantenWisch < 1500; vomSystem = false; kantenWisch = 0;
     if (!uebergangMoeglich() || uebergangLaeuft) { ausHash(); miniKopfStand(); return; }
+    // Bleibt stehen bis zum naechsten Wechsel: ginge das Attribut weg, liefe
+    // das Einblenden der Seite noch einmal an.
+    var wurzelEl = document.documentElement;
+    if (system) { wurzelEl.setAttribute("data-weg", "ohne"); ausHash(); miniKopfStand(); return; }
     var quelle = null, ziel = null, vt;
     if (location.hash.indexOf("#spiel/") === 0 && letzterTipp && Date.now() - letzterTipp.zeit < 1500 && letzterTipp.el.isConnected) {
       quelle = letzterTipp.el; quelle.style.viewTransitionName = "spiel-flaeche";
     }
     letzterTipp = null;
+    // Die Leiste unten liegt nebeneinander, nicht hintereinander; und eine
+    // Karte, die in die Spielseite waechst, ist selbst schon die Bewegung.
+    wurzelEl.setAttribute("data-weg", quelle || Date.now() - leistenTipp < 1500 ? "mitte" : seitenWeg);
     uebergangLaeuft = true;
     try {
       vt = document.startViewTransition(function () {
@@ -15826,10 +16007,10 @@
     meineVonHand = true;
     ["plan-vergangene", "plan-offen", "plan-hallen", "plan-meine"].forEach(function (id) { el(id).checked = false; });
     ligenWahl = {}; schnellWahl = null; planTag = null; el("plan-filter").value = "";
-    zeigePlan();
+    planBewegt();
   }
   el("plan-filter-leeren").addEventListener("click", planFilterLeeren);
-  el("plan-meine").addEventListener("change", function () { meineVonHand = true; schreiben("plan-meine-aus", el("plan-meine").checked ? null : "1"); zeigePlan(); });
+  el("plan-meine").addEventListener("change", function () { meineVonHand = true; schreiben("plan-meine-aus", el("plan-meine").checked ? null : "1"); planBewegt(); });
   // Wischen zwischen den Wochen (Wochenansicht) und Monaten (Monatsansicht)
   (function () {
     var x0 = null, y0 = null;

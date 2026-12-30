@@ -236,6 +236,8 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) {
     if (await knopf("frage-nein") !== "#mitglieder/profil" || await seite.getByPlaceholder("z. B. Alex").inputValue() !== "Probe") fehler.push("#mitglieder/profil: „Hier bleiben“ behaelt Seite oder Eingabe nicht");
     await besuch("#plan", 700);
     if (await knopf("frage-ja") !== "#plan" || !await seite.evaluate(() => !!document.querySelector("#plan:not(.versteckt)"))) fehler.push("#mitglieder/profil: „Verwerfen“ fuehrt nicht weiter");
+    await seite.evaluate(() => { const b = document.querySelector("#toast button"); if (b) b.click(); }); await seite.waitForTimeout(3500);
+    if (await seite.evaluate(() => { const f = document.querySelector('input[placeholder="z. B. Alex"]'); return location.hash + "|" + (f && f.value); }) !== "#mitglieder/profil|Probe") fehler.push("#mitglieder/profil: „Rückgängig“ holt die verworfene Eingabe nicht zurueck");
   }
   await ctx.close();
   console.log(`Zweimal geoeffnet: ${seiten.length} Seiten.`);

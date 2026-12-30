@@ -349,6 +349,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Speichern kommt `ctx.wacheFrei()`. Nicht für Felder, die von selbst speichern
   oder einen Entwurf haben (`entwurfFeld()`). `ruhigNeu()` zeichnet nicht, solange
   `wacheOffen()` etwas nennt. Seitenwechsel ohne Adresse gehen über `wacheVor()`.
+  „Rückgängig“ (2.12) sucht den Kasten danach wieder: steht er erst nach einem
+  Tipp da, nennt `data-wache-knopf` den Knopf als Selektor oder `_wacheAuf` am Kasten
+  eine Funktion; `_wacheAuf = false` heißt: „Rückgängig“ wird nicht angeboten.
+* **Bewegung** (2.12): erst steht der Endstand, dann gleitet das Bild dorthin
+  (`element.animate`), nie umgekehrt. Vorher `darfBewegen()` fragen. `history.state.nr`
+  sagt, ob es vor oder zurück ging: `replaceState(history.state, …)`, nicht `null`.
+  Filter im Spielplan rufen `planBewegt()`, nicht `zeigePlan()`.
 * **Vor `.zahl` in einem neuen Baustein** Innenabstand prüfen: die Kacheln der
   Statistik heißen so, das hob die Stufen der Abrechnung bis 2.08 auf 88 px.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.

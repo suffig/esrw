@@ -7014,6 +7014,23 @@
     color:var(--akzent); font-size:var(--s-s); font-weight:700; }
   .heute-linie::before, .heute-linie::after { content:""; flex:1; height:2px; border-radius:1px; background-color:currentColor; opacity:.45; }
   .heute-linie::before { flex:0 0 14px; }
+  /* ----- 2.12: Bewegung mit Richtung ----- */
+  html[data-weg]::view-transition-old(root) { animation-duration:.2s; }
+  html[data-weg="vor"]::view-transition-old(root) { animation-name:weg-links; }
+  html[data-weg="vor"]::view-transition-new(root) { animation-name:her-rechts; }
+  html[data-weg="zurueck"]::view-transition-old(root) { animation-name:weg-rechts; }
+  html[data-weg="zurueck"]::view-transition-new(root) { animation-name:her-links; }
+  @keyframes weg-links { to { opacity:0; transform:translateX(-32px); } }
+  @keyframes weg-rechts { to { opacity:0; transform:translateX(56px); } }
+  @keyframes her-rechts { from { opacity:0; transform:translateX(56px); } }
+  @keyframes her-links { from { opacity:0; transform:translateX(-32px); } }
+  /* Die Seite blendet nicht noch einmal selbst ein */
+  html[data-weg] :is(section, #spiel, .ansicht-rein) { animation:none; }
+  /* Umschalter: Flaeche unterwegs, die Beschriftung bleibt darueber */
+  .gleitet { position:relative; }
+  .gleitet > button { position:relative; z-index:1; }
+  .gleiter { position:absolute; z-index:0; pointer-events:none; }
+  #plan-liste.bewegt .spiel.karte { animation:none; }
 </style>
 </head>
 <body>
@@ -7570,6 +7587,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.11"></script>
+<script src="app.js?v=2.12"></script>
 </body>
 </html>
