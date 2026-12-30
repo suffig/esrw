@@ -7009,6 +7009,11 @@
   .abgleich .ort-zuordnen-zeile { flex:1 1 100%; flex-wrap:wrap; }
   .abgleich-spiele { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; }
   .abgleich-spiele a { display:inline-flex; align-items:center; min-height:44px; }
+  /* 2.11: Linie zwischen gespielten und kommenden Spielen */
+  .heute-linie { grid-column:1 / -1; display:flex; align-items:center; gap:10px; margin:var(--abstand-m) 0;
+    color:var(--akzent); font-size:var(--s-s); font-weight:700; }
+  .heute-linie::before, .heute-linie::after { content:""; flex:1; height:2px; border-radius:1px; background-color:currentColor; opacity:.45; }
+  .heute-linie::before { flex:0 0 14px; }
 </style>
 </head>
 <body>
@@ -7565,6 +7570,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.10"></script>
+<script src="app.js?v=2.11"></script>
 </body>
 </html>

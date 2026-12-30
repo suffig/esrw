@@ -344,6 +344,11 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `sperrenAm()` meldet eine Störung als `_fehlt`, nie als „niemand gesperrt“.
 * **Spielberichte in der Statistik** (2.10): `berichteBlock()` hat die eine
   Saisonwahl und reicht die Saison an beide Karten weiter.
+* **Geänderte Formulare fragen beim Verlassen** (2.11): ein Kasten mit Feldern,
+  die erst ein Knopf speichert, trägt `data-wache="Name"`, und nach dem
+  Speichern kommt `ctx.wacheFrei()`. Nicht für Felder, die von selbst speichern
+  oder einen Entwurf haben (`entwurfFeld()`). `ruhigNeu()` zeichnet nicht, solange
+  `wacheOffen()` etwas nennt. Seitenwechsel ohne Adresse gehen über `wacheVor()`.
 * **Vor `.zahl` in einem neuen Baustein** Innenabstand prüfen: die Kacheln der
   Statistik heißen so, das hob die Stufen der Abrechnung bis 2.08 auf 88 px.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.

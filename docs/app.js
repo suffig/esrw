@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.11", datum: "30.12.2026", leise: true, punkte: [
+      "Spielplan: Eine Linie trennt, was gespielt ist, von dem, was kommt (mit „vergangene Spiele“). „Heute ↓“ springt dorthin",
+      "Profil, Rechnungsdaten, selbst eingetragene Spiele und Hallenhinweise: Wer mit ungespeicherten Änderungen weggeht, wird vorher gefragt",
+      "Lädt die App im Hintergrund neue Daten, bleibt ein halb ausgefülltes Formular stehen"
+    ] },
     { version: "2.10", datum: "27.12.2026", leise: true, punkte: [
       "Profil: „Was noch fehlt“ steht oben und führt mit einem Tipp hin",
       "Profil: Der Haken „Handynummer zeigen“ steht direkt unter der Nummer. Fehlt er, sagt die App, dass sie die Nummer nicht speichert",
@@ -1267,7 +1272,7 @@
     k._weg = weg; k.classList.toggle("versteckt", !weg);
     document.documentElement.classList.toggle("mit-zurueck", !!weg);
   }
-  el("kopf-zurueck").addEventListener("click", function () { if (this._weg) this._weg(); });
+  el("kopf-zurueck").addEventListener("click", function () { if (this._weg) wacheVor(this._weg); });
   window.addEventListener("resize", titelAnpassen);
   // Die Schrift kommt nach - vorher misst der Browser die falsche Breite
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(titelAnpassen);
@@ -6043,6 +6048,14 @@
   // Laufnummer der Etappen in zeigePlan(): ein neuer Aufruf beendet den
   // alten, sonst haengen sich Karten zweier Filterstaende aneinander.
   var planLauf = 0, planRest = null;
+  // Linie zwischen gespielt und kommend. Liegt eines der beiden Spiele daneben
+  // heute, trennt sie mitten im Tag: dann "Jetzt" statt des Datums.
+  function linieText(davor, danach, jetzt) {
+    if (!davor || !danach || new Date(davor.beginn) > jetzt || new Date(danach.beginn) <= jetzt) return null;
+    var tag = jetzt.toDateString();
+    if (new Date(davor.beginn).toDateString() === tag || new Date(danach.beginn).toDateString() === tag) return "Jetzt";
+    return "Heute, " + datumKurz(jetzt);
+  }
   function planFertig() { if (planRest) planRest(); }
   var PLAN_SOFORT = 24, PLAN_STUECK = 60;
   function zeigePlan() {
@@ -6088,12 +6101,17 @@
     // auf dem Desktop - am Handy rund eine Sekunde, in der kein Tipp
     // ankam. Wer zurueckkommt und an seine alte Stelle springen soll
     // (sprungZiel), bekommt alles auf einmal.
-    var lauf = planLauf, idx = 0;
+    var lauf = planLauf, idx = 0, jetzt = new Date();
     treffer = spiele.length;
     function eins(s) {
       var beginn = new Date(s.beginn), tagKey = beginn.toDateString();
       var abHeute = beginn >= heuteNull;
       var zr = zeitraum(beginn), frag = document.createDocumentFragment();
+      var lt = linieText(spiele[idx - 1], s, jetzt);
+      if (lt) {
+        var linie = document.createElement("div"); linie.className = "heute-linie"; linie.id = "plan-linie";
+        var ls = document.createElement("span"); ls.textContent = lt; linie.appendChild(ls); frag.appendChild(linie);
+      }
       if (zr[0] !== letzteGruppe) {
         letzteGruppe = zr[0];
         var h = document.createElement("div");
@@ -8588,7 +8606,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, wacheFrei: wacheFrei, wacheMerken: wacheMerken, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -14407,6 +14425,8 @@
   // Karten erst nach und nach nachladen. Wer inzwischen selbst scrollt oder
   // die Seite wechselt, gewinnt.
   function ruhigNeu(fn) {
+    // Mitten im Ausfuellen nahm das Neuzeichnen die Eingaben mit (bis 2.10)
+    if (wacheOffen()) return;
     var y = window.scrollY, h = location.hash, selbst = false, arten = ["touchstart", "wheel", "keydown", "mousedown"];
     function weg() { selbst = true; }
     if (y > 0) arten.forEach(function (a) { window.addEventListener(a, weg, { passive: true }); });
@@ -15505,7 +15525,7 @@
   // "Zurueck"-Knopf der Seite an, damit beide dasselbe tun.
   var miniZurueck = document.createElement("button"); miniZurueck.type = "button"; miniZurueck.className = "mini-zurueck";
   miniZurueck.setAttribute("aria-label", "Zurück"); miniZurueck.hidden = true; miniZurueck.appendChild(ikone("i-back"));
-  miniZurueck.addEventListener("click", function (e) { e.stopPropagation(); if (miniZurueck._weg) miniZurueck._weg(); });
+  miniZurueck.addEventListener("click", function (e) { e.stopPropagation(); if (miniZurueck._weg) wacheVor(miniZurueck._weg); });
   miniKopf.appendChild(miniZurueck); miniKopf.appendChild(miniLogo); miniKopf.appendChild(miniText);
   miniKopf.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   document.body.appendChild(miniKopf);
@@ -15609,6 +15629,83 @@
   // Nach oben
   el("hoch").addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
   window.addEventListener("scroll", function () { el("hoch").classList.toggle("versteckt", window.scrollY < 700); }, { passive: true });
+  // ---- Geaenderte Formulare nicht still verlieren (2.11) ----
+  // Bewacht wird, was data-wache="Name" traegt: Felder, die weder von selbst
+  // speichern noch einen Entwurf behalten. Gefragt wird nur, wenn am Ende
+  // wirklich etwas anders dasteht - hin und zurueck getippt ist nichts.
+  function wacheWerte(k) {
+    return Array.prototype.map.call(k.querySelectorAll("input:not([type=search]):not([type=file]), select, textarea"), function (f) {
+      return f.type === "checkbox" || f.type === "radio" ? String(f.checked) : f.value;
+    }).join("|");
+  }
+  function wacheKasten(e) { return e.target && e.target.closest ? e.target.closest("[data-wache]") : null; }
+  // Der Ausgangsstand gilt bis zur ersten Eingabe: manche Felder fuellen sich
+  // erst, wenn die Datenbank geantwortet hat.
+  function wacheVorher(e) { var k = wacheKasten(e); if (k && !k._beruehrt) k._stand = wacheWerte(k); }
+  function wacheBeruehrt(e) { var k = wacheKasten(e); if (k) k._beruehrt = true; }
+  document.addEventListener("focusin", wacheVorher, true);
+  document.addEventListener("pointerdown", wacheVorher, true);
+  document.addEventListener("input", wacheBeruehrt, true);
+  document.addEventListener("change", wacheBeruehrt, true);
+  // Name des Formulars, das gerade ungespeicherte Aenderungen traegt, sonst null
+  function wacheOffen() {
+    var k = Array.prototype.filter.call(document.querySelectorAll("[data-wache]"), function (x) {
+      return x._beruehrt && !x.closest(".versteckt") && (x._anders || x._stand === undefined || x._stand !== wacheWerte(x));
+    })[0];
+    return k ? k.getAttribute("data-wache") : null;
+  }
+  function wacheFrei() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-wache]"), function (k) { k._beruehrt = k._anders = false; k._stand = undefined; });
+  }
+  // Was kein Feld ist (das zugeschnittene Profilbild)
+  function wacheMerken(k) { if (k) k._beruehrt = k._anders = true; }
+  function wacheFrage(name) {
+    return nachfrage({ titel: "Änderungen verwerfen?", text: "„" + name + "“ ist geändert, aber noch nicht gespeichert.",
+      ja: "Verwerfen", nein: "Hier bleiben", art: "gefahr" });
+  }
+  // Fuer Wege, die nicht ueber die Adresse gehen (Pfeil aus einem Blatt)
+  function wacheVor(weg) {
+    var name = wacheOffen(); if (!name) { weg(); return; }
+    wacheFrage(name).then(function (ja) { if (ja) { wacheFrei(); weg(); } });
+  }
+  // Steht vor den anderen hashchange-Hoerern: bis zur Antwort bleibt die
+  // Seite, wie sie ist, auch bei der Zurueck-Geste. "Hier bleiben" stellt nur
+  // die Adresse zurueck.
+  // Der Stempel je Eintrag im Verlauf sagt, ob es zurueck ging: dann geht es
+  // wieder vor. Ueberschrieben fehlte die Seite davor, und der Pfeil fuehrte
+  // danach auf dieselbe Seite.
+  var wacheFragt = false, wacheHin = null, seitenNr = 0;
+  function seiteStempeln() {
+    try {
+      var st = history.state;
+      if (!st || !st.nr) history.replaceState(Object.assign({}, st, { nr: Date.now() }), "");
+      seitenNr = history.state.nr;
+    } catch (e) {}
+  }
+  seiteStempeln();
+  window.addEventListener("hashchange", function (e) {
+    if (wacheHin) {
+      e.stopImmediatePropagation();
+      if (location.href !== wacheHin) history.replaceState(null, "", wacheHin);
+      wacheHin = null; return;
+    }
+    if (wacheFragt) { e.stopImmediatePropagation(); return; }
+    var name = wacheOffen(); if (!name) { seiteStempeln(); return; }
+    e.stopImmediatePropagation();
+    wacheFragt = true;
+    wacheFrage(name).then(function (ja) {
+      wacheFragt = false;
+      if (!ja) {
+        var nr = history.state && history.state.nr;
+        if (nr && nr < seitenNr) { wacheHin = e.oldURL; history.forward(); }
+        else history.replaceState(null, "", e.oldURL);
+        return;
+      }
+      wacheFrei();
+      window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: e.oldURL, newURL: location.href }));
+    });
+  });
+
   // Sprung-Merker: zurueck von der Spielseite landet wieder an der alten Stelle
   var scrollMerker = {}, sprungZiel = null;
   window.addEventListener("hashchange", function (e) {
@@ -15764,7 +15861,7 @@
   })();
   el("plan-heute").addEventListener("click", function () {
     planFertig();
-    var h = el("plan-ab-heute"); if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" });
+    var h = el("plan-linie") || el("plan-ab-heute"); if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" });
   });
   if (navigator.share) {
     el("teilen").classList.remove("versteckt");
@@ -16705,7 +16802,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;
@@ -16761,7 +16858,7 @@
   // offenem Blatt, Scanner oder ungespeichertem Formular.
   function geradeBeschaeftigt() {
     var a = document.activeElement;
-    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!document.querySelector("form.ungespeichert, .frage-blatt, .scanner-buehne, .zl-gross") || mgBlatt !== null;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!wacheOffen() || !!document.querySelector("form.ungespeichert, .frage-blatt, .scanner-buehne, .zl-gross") || mgBlatt !== null;
   }
   function versionUmsteigen() {
     if (!neueVersion) return;

@@ -356,6 +356,16 @@ P.setze({ korrekturen: {} });
 console.log("\nZeitraeume im Spielplan");
 
 gleich(P.zeitraum(tagePlus(0))[0], "heute", "heute");
+(function () {
+  // Heute-Linie (2.11): genau einmal, zwischen dem letzten gespielten und dem ersten kommenden Spiel
+  var t = function (x) { return { beginn: x }; }, j = new Date("2026-12-30T16:00:00");
+  gleich(P.linieText(t("2026-12-30T14:00:00"), t("2026-12-30T19:00:00"), j), "Jetzt", "Linie mitten im Spieltag");
+  gleich(P.linieText(t("2026-12-28T14:00:00"), t("2026-12-30T19:00:00"), j), "Jetzt", "Linie vor dem Spiel heute Abend");
+  gleich(P.linieText(t("2026-12-28T14:00:00"), t("2027-01-02T19:00:00"), j), "Heute, " + P.datumKurz(j), "Linie zwischen zwei Tagen");
+  gleich(P.linieText(t("2026-12-27T14:00:00"), t("2026-12-28T19:00:00"), j), null, "keine Linie zwischen zwei gespielten");
+  gleich(P.linieText(t("2027-01-02T14:00:00"), t("2027-01-03T19:00:00"), j), null, "keine Linie zwischen zwei kommenden");
+  gleich(P.linieText(undefined, t("2027-01-03T19:00:00"), j), null, "keine Linie vor dem ersten Spiel der Liste");
+})();
 gleich(P.zeitraum(tagePlus(0))[1], "Heute", "und heisst so");
 gleich(P.zeitraum(tagePlus(1))[0], "morgen", "morgen");
 gleich(P.zeitraum(tagePlus(-1))[0], "war", "gestern ist vergangen");

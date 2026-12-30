@@ -1678,6 +1678,7 @@ window.Mitglieder = (function () {
       style: bildStand ? "" : "display:none" });
     function bildSetzen(url) {
       bildStand = url || null;
+      if (ctx.wacheMerken) ctx.wacheMerken(form);
       bildVorschau.style.backgroundImage = url ? "url(" + url + ")" : "";
       bildVorschau.classList.toggle("mit-bild", !!url);
       bildVorschau.textContent = url ? "" : initialenVon(p.name || (auswahl.options[auswahl.selectedIndex] || {}).text || "");
@@ -1762,7 +1763,7 @@ window.Mitglieder = (function () {
     [teilen, modell, satzEinfach, satzHinrueck, obmann].forEach(function (f) { f.addEventListener("input", werteNeu); f.addEventListener("change", werteNeu); });
 
     var speichernKnopf = h("button", { type: "submit", class: "mg-haupt", text: "Speichern" });
-    var form = h("form", { class: "mg-form", id: "profil-form", onsubmit: function (e) {
+    var form = h("form", { class: "mg-form", id: "profil-form", "data-wache": "Dein Profil", onsubmit: function (e) {
       e.preventDefault();
       if (!istObmann && !fest && !auswahl.value) { meldung("Bitte deinen Namen wählen.", "warn"); return; }
       if (!adresse.leer() && !adresse.gueltig()) {
@@ -1808,6 +1809,7 @@ window.Mitglieder = (function () {
           return;
         }
         profil = Object.assign({}, profil || {}, zeile);
+        if (ctx.wacheFrei) ctx.wacheFrei();
         // Nach einem Umzug stimmen die gerechneten Kilometer nicht mehr.
         // Sie werden geleert, damit die Abrechnung sie beim naechsten
         // Oeffnen neu holt; was von Hand drinsteht, bleibt unberuehrt.
@@ -1919,7 +1921,7 @@ window.Mitglieder = (function () {
     // zum selben Formular - "Speichern" sichert immer alles, egal welcher
     // der Knoepfe angetippt wird (form="profil-form").
     function mitSpeichern(rumpf) {
-      return [h("div", { class: "mg-form" }, rumpf.concat([
+      return [h("div", { class: "mg-form", "data-wache": "Dein Profil" }, rumpf.concat([
         h("button", { type: "submit", form: "profil-form", class: "mg-haupt", text: "Speichern" })]))];
     }
     var weiteres = h("div", { class: "falt-gruppe" });
@@ -4986,7 +4988,7 @@ window.Mitglieder = (function () {
     var fName = h("input", { type: "text", value: nameVor, placeholder: "Vorname Nachname", autocomplete: "name" });
     var fStr = h("input", { type: "text", value: d.strasse || "", placeholder: "Straße und Nr.", autocomplete: "street-address" });
     var fOrt = h("input", { type: "text", value: d.plz_ort || "", placeholder: "PLZ und Ort", autocomplete: "postal-code" });
-    return h("div", { class: "mg-form" }, [
+    return h("div", { class: "mg-form", "data-wache": "Rechnungsdaten" }, [
       h("label", { text: "Dein Name (Absender)" }), fName,
       h("label", { text: "Straße und Nr." }), fStr,
       h("label", { text: "PLZ und Ort" }), fOrt,
@@ -5009,6 +5011,7 @@ window.Mitglieder = (function () {
                                    : (fPraefix.value.trim() || new Date().getFullYear() + "-").replace(/\d{4}/, String(new Date().getFullYear())) })
           .then(function (ok) {
             kurzMeldung(ok ? "Gemerkt ✓ Gilt auf allen Geräten." : "Konnte nicht gespeichert werden.", ok ? "gut" : "warn");
+            if (ok && ctx.wacheFrei) ctx.wacheFrei();
             if (ok && fertig) fertig();
           });
       } })
@@ -6944,11 +6947,12 @@ window.Mitglieder = (function () {
       einsaetze[kennung] = { privat: true };
       speichereEinsatz(sp, { privat: true, km: v && v.art === "route" ? v.km : null, verguetung: g, verpflegung: verpflegungVorschlag(sp) });
       kurzMeldung("Eingetragen ✓ Nur für dich und deine Abrechnung.", "gut");
+      if (ctx.wacheFrei) ctx.wacheFrei();
       abrechnungPanel = null; setTimeout(rendereAbrechnung, 700);
     } });
     return h("div", { class: "melde karte", style: "margin:8px 0" }, [h("h4", { text: "Spiel selbst eintragen" }),
       h("p", { class: "meta", text: "Für Spiele, die nicht auf esrw.de stehen (andere Verbände, Turniere, Freundschaftsspiele). Nur du siehst es, in deiner Abrechnung, mit km, Vergütung und Verpflegung." }),
-      h("div", { class: "mg-form" }, [h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Datum und Bully", beginn]), h("label", {}, ["Liga", liga])]), paarung, halle, rolle, h("div", { class: "zweit" }, [speichern, h("button", { type: "button", class: "mg-neben", text: "Abbrechen", onclick: zurueck })])])]);
+      h("div", { class: "mg-form", "data-wache": "Spiel selbst eintragen" }, [h("div", { class: "mg-felder mg-zwei" }, [h("label", {}, ["Datum und Bully", beginn]), h("label", {}, ["Liga", liga])]), paarung, halle, rolle, h("div", { class: "zweit" }, [speichern, h("button", { type: "button", class: "mg-neben", text: "Abbrechen", onclick: zurueck })])])]);
   }
 
   // Merkt sich, ob das zuletzt geoeffnete Blatt von unten kam (aus dem
@@ -14472,7 +14476,7 @@ window.Mitglieder = (function () {
           Object.assign(n, z); hinweisVergessen(n); neuZeichnen();
         }).catch(function (e) { freigeben(sichern); meldung("Nicht gespeichert: " + fehlerText(e), "warn"); });
       } });
-      box.appendChild(h("div", { class: "mg-form" }, [ta, bisF, h("div", { class: "hinweis-tun" }, [sichern, knopf("Abbrechen", lesen)])]));
+      box.appendChild(h("div", { class: "mg-form", "data-wache": "Hallenhinweis" }, [ta, bisF, h("div", { class: "hinweis-tun" }, [sichern, knopf("Abbrechen", lesen)])]));
       ta.focus();
     }
     lesen();

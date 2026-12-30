@@ -226,6 +226,17 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) {
     await besuch("#mitglieder/abrechnung", ms); await besuch("#mitglieder/info", 2500);
     if (await seite.evaluate(() => !!document.querySelector("main .mg-schritt"))) fehler.push(`#mitglieder/info: nach ${ms} ms steht noch die Abrechnung da`);
   }
+  // Geaendertes Formular (2.11): erst fragen, "Hier bleiben" behaelt die Eingabe
+  await besuch("#mitglieder/profil", 1500);
+  await seite.getByPlaceholder("z. B. Alex").fill("Probe");
+  const knopf = async (art) => { await seite.evaluate((a) => { const k = document.querySelector(`.frage-blatt.offen .${a}`); if (k) k.click(); }, art); await seite.waitForTimeout(900); return seite.evaluate(() => location.hash); };
+  await besuch("#plan", 700);
+  if (!await seite.evaluate(() => !!document.querySelector(".frage-blatt.offen"))) fehler.push("#mitglieder/profil: geaendertes Formular verlassen, keine Nachfrage");
+  else {
+    if (await knopf("frage-nein") !== "#mitglieder/profil" || await seite.getByPlaceholder("z. B. Alex").inputValue() !== "Probe") fehler.push("#mitglieder/profil: „Hier bleiben“ behaelt Seite oder Eingabe nicht");
+    await besuch("#plan", 700);
+    if (await knopf("frage-ja") !== "#plan" || !await seite.evaluate(() => !!document.querySelector("#plan:not(.versteckt)"))) fehler.push("#mitglieder/profil: „Verwerfen“ fuehrt nicht weiter");
+  }
   await ctx.close();
   console.log(`Zweimal geoeffnet: ${seiten.length} Seiten.`);
 }
