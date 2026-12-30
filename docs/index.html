@@ -7031,6 +7031,14 @@
   .gleitet > button { position:relative; z-index:1; }
   .gleiter { position:absolute; z-index:0; pointer-events:none; }
   #plan-liste.bewegt .spiel.karte { animation:none; }
+  /* ----- 2.13: Suche und Kurzmenue ----- */
+  /* Feste Farben: in ::highlight kennen aeltere Browser keine Variablen */
+  ::highlight(suchwort) { background-color:#ffd95e; color:#14181f; }
+  #plan-liste > .plan-verdeckt { display:flex; align-items:center; min-height:44px; padding:0; font-size:var(--s-m); white-space:normal; text-align:left; grid-column:1 / -1; }
+  .kurz-zeile { justify-content:flex-start; gap:12px; }
+  .frage-wahl > .kurz-zeile > svg.i { flex:none; color:var(--akzent); }
+  /* Langes Druecken oeffnet das Menue, nicht die Lupe des Handys */
+  @media (hover:none) { .druckbar { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; } }
 </style>
 </head>
 <body>
@@ -7587,6 +7595,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.12"></script>
+<script src="app.js?v=2.13"></script>
 </body>
 </html>

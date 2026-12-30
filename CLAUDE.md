@@ -356,6 +356,12 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   (`element.animate`), nie umgekehrt. Vorher `darfBewegen()` fragen. `history.state.nr`
   sagt, ob es vor oder zurück ging: `replaceState(history.state, …)`, nicht `null`.
   Filter im Spielplan rufen `planBewegt()`, nicht `zeigePlan()`.
+* **Jede Karte eines Spiels ruft `spielMarke(el, s)`** (2.13): daran findet
+  `karteZumSpiel()` sie nach dem Zurück (Schrumpfen, Aufleuchten), und daran hängt
+  das Kurzmenü (Beta `kurzmenue`, `kurzmenue(s)`). Ob ein Spiel das eigene ist,
+  sagt `eigenesSpiel(s)`, nie `s.rolle`: auf fremden Karten ist das deren Rolle.
+* **Suchwort markieren** (2.13): `markenNeu()`, dann `markenSetzen(el, frage)`, ohne
+  das Markup zu ändern (`::highlight(suchwort)`).
 * **Vor `.zahl` in einem neuen Baustein** Innenabstand prüfen: die Kacheln der
   Statistik heißen so, das hob die Stufen der Abrechnung bis 2.08 auf 88 px.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.

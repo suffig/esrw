@@ -590,6 +590,23 @@ P.setze({ profil: { slug: "ich" } });
 // Leere Eingaben duerfen nicht umfallen
 gleich(P.planFilter([], {}).length, 0, "leere Liste");
 gleich(P.planFilter(null, {}).length, 0, "gar keine Liste");
+// 2.13: was die Suche faende, der Filter aber verdeckt
+(function () {
+  function sp(id, paarung, war, liga) { return { id: id, paarung: paarung, liga: liga, halle: "Halle", vergangen: war, beginn: "2026-12-0" + id + "T19:00:00+01:00", besetzung: [] }; }
+  var l = [sp(1, "Bären - Wölfe", true, "U15"), sp(2, "Bären - Füchse", true, "U17"), sp(3, "Bären - Luchse", false, "U15"), sp(4, "Dachse - Luchse", false, "U17")];
+  function v(w) { var x = P.planVerdeckt(l, w); return x ? x.mehr + " " + x.art : "nichts"; }
+  gleich(v({ suche: "baren" }), "2 vergangen", "verdeckt: nur Vergangenes");
+  gleich(v({ suche: "baren", mitVergangenen: true }), "nichts", "verdeckt: alles zu sehen");
+  gleich(v({ suche: "luchse", ligen: { U15: 1 } }), "1 filter", "verdeckt: vom Ligafilter");
+  gleich(v({ suche: "baren", ligen: { U17: 1 } }), "3 beides", "verdeckt: Filter und Vergangenes");
+  gleich(v({ suche: "" }), "nichts", "verdeckt: ohne Suche");
+  function s(t, q) { return P.suchStellen(t, q).map(function (x) { return t.slice(x[0], x[1]); }).join("|"); }
+  gleich(s("EC Bären – Wölfe", "baren"), "Bären", "markiert: Umlaut");
+  gleich(s("EC Bären – Wölfe", "baeren"), "Bären", "markiert: ausgeschrieben");
+  gleich(s("Straße 1, Straße 2", "strasse"), "Straße|Straße", "markiert: zweimal");
+  gleich(s("EC Bären – Wölfe", "baren wolfe"), "Bären – Wölfe", "markiert: ueber den Strich");
+  gleich(s("EC Bären", "b"), "", "markiert: ein Buchstabe reicht nicht");
+})();
 
 
 // ------------------------------------------------------ Anleitung

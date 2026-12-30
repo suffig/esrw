@@ -15,6 +15,13 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.13", datum: "30.12.2026", leise: true, punkte: [
+      "Zurück von der Spielseite: Sie schrumpft wieder in die Karte, von der du kommst, und die Karte leuchtet kurz auf",
+      "Suche im Spielplan sagt, wenn weitere Treffer verdeckt sind, etwa in vergangenen Spielen, und zeigt sie auf Tipp",
+      "Das Suchwort ist in den Treffern markiert, im Spielplan und unter Regeln",
+      ["Lange auf eine Spielkarte drücken: Route, Kalender, Notiz und Teilen, ohne die Spielseite zu öffnen", "kurzmenue"],
+      "Wischen auf der Karte eines Kollegen bietet keine Rechnung mehr an"
+    ] },
     { version: "2.12", datum: "30.12.2026", leise: true, punkte: [
       "Zeilen klappen weich auf und zu, statt zu springen",
       "Seiten kommen von rechts, wenn es weitergeht, und von links, wenn es zurückgeht",
@@ -469,6 +476,8 @@
     ["spieltag_karte", "Spieltag in einem Kasten", "Auf der großen Karte am Spieltag stehen Countdown, Abfahrt und Fahrzeit zusammen, bisher in zwei Kästen", false, "beta"],
     // Version 2.09
     ["spieltag_kette", "Zwei Spiele an einem Tag", "Hast du am selben Tag mehrere Spiele, zeigt die große Karte sie untereinander, mit Fahrt und Zeit dazwischen. Unter „Diese Woche“ und „Danach“ stehen sie dann nicht noch einmal", false, "beta"],
+    // Version 2.13
+    ["kurzmenue", "Kurzmenü an der Spielkarte", "Lange auf eine Spielkarte drücken (am Rechner Rechtsklick) öffnet Route, Kalender, Notiz, Abrechnung und Teilen, ohne die Spielseite", false, "beta"],
     ["hallen_besuche", "Deine Besuche je Halle", "Auf der Hallenseite steht, wie oft du dort schon gepfiffen hast und wann zuletzt. Ein Tipp zeigt die Spiele im Archiv", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
@@ -478,7 +487,7 @@
     ["Spielberichte", "Endstände, Tore und Strafen aus den Berichten des Verbands",
       ["spielbericht", "zeitleiste", "zeitleiste_gross", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
-      ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard"]],
+      ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard", "kurzmenue"]],
     ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_herkunft", "hallen_besuche"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette"]],
@@ -530,7 +539,7 @@
     ["k_notizen", "Notizen und Dokumente am Spiel", "tat", "notizen"], ["k_bericht", "Spielseite: Spielbericht", "tat", "spielbericht"],
     ["k_vorgeschichte", "Vorgeschichte", "tat", "vorgeschichte"], ["k_bewerten", "Halle bewerten", "tat", "hallen"], ["k_verlauf", "Änderungsverlauf", "tat", "aenderungen"],
     ["spielseite", "Spielseite angepasst", "tat", "spielseite"], ["start_anpassen", "Start angepasst", "tat", "start_anpassen"],
-    ["plan_ansicht", "Eigene Ansicht im Spielplan", "tat", "plan_ansichten"],
+    ["plan_ansicht", "Eigene Ansicht im Spielplan", "tat", "plan_ansichten"], ["kurzmenue", "Kurzmenü an der Spielkarte", "tat", "kurzmenue"],
     ["anrufen", "Anrufen von der Karte", "tat", "gespann"], ["abgeben", "Spiel abgeben", "tat"], ["chat", "Nachricht ans Gespann", "tat", "chat"],
     ["rechnung", "Rechnung schreiben", "tat", "abrechnung"], ["scan", "Scannen", "tat", "notizen"], ["jahresabschluss", "Jahresabschluss", "tat", "abrechnung"],
     ["fahrtenbuch", "Fahrtenbuch", "tat", "abrechnung"], ["jahresmappe", "Jahresmappe", "tat", "jahresmappe"],
@@ -1516,6 +1525,39 @@
       .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   }
   function suchtextVon(s) { return ohneZeichen(s) + " " + ausgeschrieben(s); }
+  // Wo steht das Suchwort im angezeigten Text? Gesucht wird ohne Akzente und
+  // Satzzeichen, angezeigt mit: je Zeichen merken, woher es kam (2.13).
+  // suche ist schon durch ohneZeichen() gegangen.
+  function suchStellen(text, suche) {
+    if (!suche || suche.length < 2) return [];
+    function finden(worte) {
+      var glatt = "", her = [], aus = [];
+      for (var i = 0; i < text.length; i++) {
+        var c = text.charAt(i).toLowerCase(); c = (worte && worte[c]) || c;
+        c.replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").split("").forEach(function (z) {
+          if (!/[a-z0-9]/.test(z)) { if (glatt.slice(-1) === " ") return; z = " "; }
+          glatt += z; her.push(i);
+        });
+      }
+      for (var p = glatt.indexOf(suche); p >= 0; p = glatt.indexOf(suche, p + suche.length)) aus.push([her[p], her[p + suche.length - 1] + 1]);
+      return aus;
+    }
+    var l = finden(null); return l.length ? l : finden({ "ä": "ae", "ö": "oe", "ü": "ue" });
+  }
+  // Markiert wird, ohne die Seite umzubauen (CSS Custom Highlight). Aeltere
+  // Browser zeigen die Treffer wie bisher.
+  var suchMarken = null;
+  function markenNeu() {
+    if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+    suchMarken = new window.Highlight(); CSS.highlights.set("suchwort", suchMarken);
+  }
+  function markenSetzen(wo, frage) {
+    var q = ohneZeichen(frage); if (!suchMarken || q.length < 2) return;
+    var lauf = document.createTreeWalker(wo, NodeFilter.SHOW_TEXT), n;
+    while ((n = lauf.nextNode())) suchStellen(n.nodeValue, q).forEach(function (x) {
+      var r = document.createRange(); r.setStart(n, x[0]); r.setEnd(n, x[1]); suchMarken.add(r);
+    });
+  }
   // Nur fuer die Anzeige: "17:00 Uhr" und "3er-System" brechen nicht mitten
   // durch, und keine Zeile beginnt mit dem Strich oder Punkt dazwischen
   // Seit 2.07 auch ein einheitlicher Strich: esrw.de schreibt den
@@ -1979,11 +2021,78 @@
 
   function heuteSchluessel(s) { return new Date(s.beginn).toDateString(); }
 
+  // Auch auf der Karte eines Kollegen steht eine Rolle, aber seine: bis 2.12
+  // bot das Wischen dort eine Rechnung an.
+  function eigenesSpiel(s) {
+    if (istMeins(s)) return true;
+    var ich = profil && profil.slug ? personMit(profil.slug) : null, k = kennungVon(s);
+    return !!ich && (ich.spiele || []).some(function (x) { return kennungVon(x) === k; });
+  }
+  // Jede Darstellung eines Spiels traegt seine Kennung: daran findet man die
+  // Karte nach dem Zurueck wieder, und daran haengt das Kurzmenue.
+  function spielMarke(k, s) {
+    k.setAttribute("data-spiel", kennungVon(s)); k._spielDaten = s;
+    k.classList.toggle("druckbar", funktion("kurzmenue"));
+  }
+  // ---- Kurzmenue (2.13, Beta "kurzmenue"): lange druecken ----
+  function kurzmenue(s) {
+    var k = encodeURIComponent(kennungVon(s)), meins = eigenesSpiel(s), d = new Date(s.beginn), wahl = [];
+    function zeile(icon, text, tun, href) {
+      var z = document.createElement(href ? "a" : "button"); z.className = "falt-kopf kurz-zeile";
+      if (href) { z.href = href; if (/^https?:/.test(href)) { z.target = "_blank"; z.rel = "noopener"; } } else { z.type = "button"; z._wert = true; }
+      if (tun) z.addEventListener("click", tun);
+      z.appendChild(ikone(icon)); var b = document.createElement("b"); b.textContent = text; z.appendChild(b); wahl.push(z);
+    }
+    zeile("i-list", "Zum Spiel", null, "#spiel/" + k);
+    if (s.ort) zeile("i-route", "Route", null, kartenLink(s.ort));
+    if (!s.vergangen) zeile("i-cal", "In den Kalender", function () { einzelIcs(s); });
+    if (meins && funktion("notizen") && sitzungVorhanden()) zeile("i-note", "Notiz und Dokumente", null, "#mitglieder/notizen/" + k);
+    if (meins && funktion("abrechnung") && sitzungVorhanden()) zeile("i-euro", s.vergangen ? "Abrechnen" : "Rechnung schreiben", null, (s.vergangen ? "#abrechnen/" : "#rechnung/") + k);
+    zeile("i-teilen", navigator.share ? "Teilen" : "Als Text kopieren", function () { teilenKnopf(s).click(); });
+    nutzen("kurzmenue");
+    nachfrage({ titel: amStueck(s.paarung), text: datumKurz(d) + " · " + amStueck(uhr(d) + " Uhr") + (s.halle ? " · " + s.halle : ""), wahl: wahl, ja: false, nein: "Schließen" });
+  }
+  (function () {
+    var uhrwerk = null, x0 = 0, y0 = 0, stumm = 0;
+    function karteBei(ziel) {
+      var k = ziel && ziel.closest ? ziel.closest(".druckbar[data-spiel]") : null; if (!k || !k._spielDaten || !funktion("kurzmenue")) return null;
+      var innen = ziel.closest("a, button, input"); return innen && innen !== k && k.contains(innen) ? null : k;
+    }
+    function halt() { clearTimeout(uhrwerk); uhrwerk = null; }
+    function auf(k) {
+      halt(); if (document.querySelector(".frage-blatt")) return;
+      // Der Finger liegt noch: was er beim Loslassen antippt, zaehlt nicht
+      stumm = Infinity;
+      k.dispatchEvent(new Event("touchcancel"));
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+      kurzmenue(k._spielDaten);
+    }
+    document.addEventListener("touchstart", function (e) {
+      halt(); stumm = 0; if (e.touches.length !== 1) return;
+      var k = karteBei(e.target); if (!k) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      uhrwerk = setTimeout(function () { auf(k); }, 480);
+    }, { passive: true });
+    document.addEventListener("touchmove", function (e) {
+      if (uhrwerk && (Math.abs(e.touches[0].clientX - x0) > 9 || Math.abs(e.touches[0].clientY - y0) > 9)) halt();
+    }, { passive: true });
+    ["touchend", "touchcancel"].forEach(function (a) {
+      document.addEventListener(a, function () { halt(); if (stumm === Infinity) stumm = Date.now() + 400; }, { passive: true });
+    });
+    document.addEventListener("click", function (e) { if (Date.now() < stumm) { e.preventDefault(); e.stopPropagation(); } }, true);
+    // Rechtsklick am Rechner; Android meldet hier auch das lange Druecken
+    document.addEventListener("contextmenu", function (e) {
+      var k = karteBei(e.target); if (!k) return;
+      e.preventDefault(); if (stumm === Infinity) return;
+      var finger = !!uhrwerk; auf(k); if (!finger) stumm = 0;
+    });
+  })();
+
   // Wischen auf einer Spielkarte: nach rechts Route, nach links Abrechnen (eigenes,
   // vergangenes Spiel) bzw. Spielseite. Kurze Vibration, wenn ausgeloest.
   function wischAktionen(karteEl, s) {
     if (!("ontouchstart" in window)) return;
-    var meins = !!(profil && profil.slug && ((s.besetzung || []).some(function (b) { return b.slug === profil.slug; }) || s.rolle));
+    var meins = eigenesSpiel(s);
     var linksAktion = s.ort ? { text: "Route", icon: "i-route", tu: function () { window.open(kartenLink(s.ort), "_blank", "noopener"); } } : null;
     var rechtsAktion = meins && funktion("abrechnung") ? { text: s.vergangen ? "Abrechnen" : "Rechnung", icon: "i-euro", tu: function () { location.hash = (s.vergangen ? "abrechnen/" : "rechnung/") + encodeURIComponent(kennungVon(s)); } }
                      : meins && funktion("notizen") ? { text: "Notiz", icon: "i-note", tu: function () { location.hash = "spiel/" + encodeURIComponent(kennungVon(s)); } }
@@ -2608,7 +2717,7 @@
     // nicht begrenzt - "2. SR" reicht, und die Liste bleibt leer.
     if (meineRolle) karteEl.classList.add("rolle-" + String(meineRolle).replace(/[^A-Za-z0-9]/g, ""));
     wischAktionen(karteEl, s);
-    karteEl._spiel = s;
+    karteEl._spiel = s; spielMarke(karteEl, s);
     return karteEl;
   }
 
@@ -3865,7 +3974,7 @@
         links.appendChild(oben); links.appendChild(unten); a.appendChild(links);
         var pf = document.createElement("span"); pf.className = "pfeil"; pf.textContent = "›"; a.appendChild(pf);
         fahrten.appendChild(a);
-        a._unten = unten; a._spiel = s;
+        a._unten = unten; a._spiel = s; spielMarke(a, s);
       });
       box.appendChild(fahrten);
       if (sitzungVorhanden()) {
@@ -4199,7 +4308,7 @@
     // doppelt da und blieb auf dem Stand beim Oeffnen stehen (bis Fassung 372).
     var wann = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : "In " + diff + " Tagen";
 
-    var h = document.createElement("div"); h.className = "held";
+    var h = document.createElement("div"); h.className = "held"; spielMarke(h, s);
     var heuteModus = diff === 0 && new Date(s.beginn).getTime() + 3 * 3600000 > Date.now();
     ziel._heute = heuteModus;
     if (heuteModus) h.classList.add("heute");
@@ -5748,9 +5857,29 @@
       return true;
     });
   }
-  function planGefiltert(fuerMonat, ohneLigen) {
+  // Was die Suche faende, der Filter aber verdeckt (2.13). art: "vergangen",
+  // "filter" oder "beides" - danach richtet sich, was der Tipp aufmacht.
+  function planVerdeckt(spiele, wahl) {
+    if (!wahl.suche || wahl.suche.length < 2) return null;
+    function zahl(w) { return planFilter(spiele, w).length; }
+    var da = zahl(wahl), mehr = zahl({ suche: wahl.suche, mitVergangenen: true }) - da;
+    if (!mehr) return null;
+    var art = !wahl.mitVergangenen && zahl(Object.assign({}, wahl, { mitVergangenen: true })) - da === mehr ? "vergangen"
+      : zahl({ suche: wahl.suche, mitVergangenen: wahl.mitVergangenen }) - da === mehr ? "filter" : "beides";
+    return { mehr: mehr, art: art };
+  }
+  function planVerdecktZeigen(art) {
+    if (art !== "vergangen") {
+      meineVonHand = true; ligenWahl = {}; schnellWahl = null;
+      ["plan-offen", "plan-hallen", "plan-meine"].forEach(function (id) { el(id).checked = false; });
+    }
+    if (art !== "filter") el("plan-vergangene").checked = true;
+    planBewegt();
+  }
+  function planGefiltert(fuerMonat, ohneLigen) { return planFilter(daten.spiele, planWahl(fuerMonat, ohneLigen)); }
+  function planWahl(fuerMonat, ohneLigen) {
     var hallen = meineHallen();
-    return planFilter(daten.spiele, {
+    return {
       suche: ohneZeichen(el("plan-filter").value),
       mitVergangenen: el("plan-vergangene").checked || fuerMonat,
       nurOffen: el("plan-offen").checked,
@@ -5758,7 +5887,7 @@
       nurIch: !!(profil && profil.slug && el("plan-meine").checked),
       ligen: !ohneLigen && Object.keys(ligenWahl).length ? ligenWahl : null,
       schnell: schnellWahl
-    });
+    };
   }
   // Naechste 14 Tage als Leiste zum Springen
   function zeigeWoche() {
@@ -6205,6 +6334,15 @@
     // (sprungZiel), bekommt alles auf einmal.
     var lauf = planLauf, idx = 0, jetzt = new Date();
     treffer = spiele.length;
+    markenNeu();
+    var verdeckt = planVerdeckt(daten.spiele, planWahl(false));
+    if (verdeckt && treffer) {
+      var vk = document.createElement("button"); vk.type = "button"; vk.className = "textknopf plan-verdeckt";
+      vk.textContent = verdeckt.mehr + (verdeckt.mehr === 1 ? " weiterer " : " weitere ")
+        + (verdeckt.art === "vergangen" ? "in vergangenen Spielen" : verdeckt.art === "filter" ? "vom Filter verdeckt" : "in vergangenen oder verdeckten Spielen") + " ›";
+      vk.addEventListener("click", function () { planVerdecktZeigen(verdeckt.art); });
+      ziel.appendChild(vk);
+    }
     function eins(s) {
       var beginn = new Date(s.beginn), tagKey = beginn.toDateString();
       var abHeute = beginn >= heuteNull;
@@ -6226,7 +6364,6 @@
         frag.appendChild(h);
       }
       var karte = kompakt ? planZeile(s, beginn) : planKarte(s, beginn, true);
-      karte.setAttribute("data-spiel", kennungVon(s));
       // Der Wochenstreifen springt ueber [data-tag] an den Tag. Die Koepfe
       // sind nach Zeitraum gruppiert, nicht nach Tag - also traegt die
       // erste Karte des Tages die Marke. Gemerkt statt gesucht: die
@@ -6237,9 +6374,11 @@
     }
     function stueck(bis) {
       if (lauf !== planLauf) return;
-      var frag = document.createDocumentFragment();
+      var frag = document.createDocumentFragment(), ab = ziel.childNodes.length;
       for (; idx < bis && idx < spiele.length; idx++) frag.appendChild(eins(spiele[idx]));
       ziel.appendChild(frag);
+      // Erst jetzt: beim Einhaengen verloeren die Markierungen ihre Stelle
+      if (f) Array.prototype.slice.call(ziel.childNodes, ab).forEach(function (k) { if (k.hasAttribute("data-spiel")) markenSetzen(k, f); });
       if (idx >= spiele.length) planRest = null;
     }
     planRest = function () { stueck(spiele.length); };
@@ -6253,7 +6392,7 @@
     el("plan-zaehler").textContent = treffer !== gesamt ? treffer + " von " + gesamt : gesamt + (gesamt === 1 ? " Spiel" : " Spiele");
     var fk = el("plan-filter-fertig");
     if (fk) fk.textContent = "Fertig \u00b7 " + treffer + (treffer === 1 ? " Spiel" : " Spiele") + " zeigen";
-    if (!treffer) ziel.appendChild(planLeer(!!f || treffer !== gesamt, gesamt));
+    if (!treffer) ziel.appendChild(planLeer(!!f || treffer !== gesamt, gesamt, verdeckt));
   }
   // "Nichts gefunden." sagt nur, dass man weitersuchen muss. Im neuen
   // Design steht hier, warum die Liste leer ist und wo es weitergeht.
@@ -6263,7 +6402,11 @@
   // ansteht. Andersherum las sich der Spielplan an einem spielfreien Tag
   // so: oben "0 von 43", unten "Dein naechstes Spiel ist am Montag" und
   // kein Wort darueber, dass die Tagesauswahl die Liste leerraeumt.
-  function planLeer(gefiltert, gesamt) {
+  function planLeer(gefiltert, gesamt, verdeckt) {
+    if (verdeckt) return leerZustand(
+      (verdeckt.mehr === 1 ? "Ein Treffer" : verdeckt.mehr + " Treffer")
+        + (verdeckt.art === "vergangen" ? ", aber nur in vergangenen Spielen." : verdeckt.art === "filter" ? ", aber der Filter verdeckt " + (verdeckt.mehr === 1 ? "ihn." : "sie.") : ", aber in vergangenen oder vom Filter verdeckten Spielen."),
+      { label: "Zeigen", fn: function () { planVerdecktZeigen(verdeckt.art); } }, "i-suche");
     var n = naechstesEigenes();
     var hin = n ? { label: "Zu dem Spiel", href: "#spiel/" + encodeURIComponent(kennungVon(n)) } : null;
     // datumKurz() endet selbst auf einen Punkt ("Mo. 12.10.") - kein zweiter.
@@ -6310,7 +6453,7 @@
   // oder ein Profil kommt, hat den Tageskopf darueber - da waere es
   // doppelt.
   function planKarte(s, beginn, mitDatum) {
-    var d = document.createElement("div"); d.className = "spiel karte" + (s.vergangen ? " war" : "") + (istMeins(s) ? " meins" : "");
+    var d = document.createElement("div"); d.className = "spiel karte" + (s.vergangen ? " war" : "") + (istMeins(s) ? " meins" : ""); spielMarke(d, s);
     var kopf = document.createElement("div"); kopf.className = "kopfzeile";
     if (mitDatum) {
       var wt = document.createElement("span"); wt.className = "wanntag";
@@ -6349,7 +6492,7 @@
     });
   }
   function planZeile(s, beginn) {
-    var z = document.createElement("div"); z.className = "zeile" + (s.vergangen ? " war" : "") + (istMeins(s) ? " meins" : "");
+    var z = document.createElement("div"); z.className = "zeile" + (s.vergangen ? " war" : "") + (istMeins(s) ? " meins" : ""); spielMarke(z, s);
     var zeit = document.createElement("span"); zeit.className = "zeit"; zeit.textContent = uhr(beginn);
     var mitte = document.createElement("span");
     var titel = document.createElement("span"); if (funktion("paarung_umbruch")) { if (s.liga) titel.appendChild(document.createTextNode(s.liga + ": ")); paarungSetzen(titel, s.paarung); }
@@ -10397,7 +10540,7 @@
     kopf.appendChild(such); kopf.appendChild(reihe); ziel.appendChild(kopf);
     var platz = document.createElement("div"); ziel.appendChild(platz);
     function rendern() {
-      platz.innerHTML = "";
+      platz.innerHTML = ""; markenNeu();
       var zahl = {}; ["kommt", "war"].forEach(function (t) { zahl[t] = gesamtplanFiltern(liste, { teil: t, liga: f.liga, wer: f.wer, such: f.such }, jetzt); });
       platz.appendChild(wahlReihe("Zeitraum", [["kommt", "Kommende (" + zahl.kommt.length + ")"], ["war", "Gespielt (" + zahl.war.length + ")"]], f.teil, function (x) { f.teil = x; zeigen = GESAMT_SCHRITT; rendern(); }));
       var treffer = zahl[f.teil], monat = null, box = null;
@@ -10408,7 +10551,7 @@
           monat = mo; var k = document.createElement("div"); k.className = "archiv-monat"; k.textContent = d.toLocaleDateString("de-DE", { month: "long", year: "numeric" }); platz.appendChild(k);
           box = document.createElement("div"); box.className = "karte archiv-liste gesamt-liste"; platz.appendChild(box);
         }
-        box.appendChild(gesamtplanZeile(z, d));
+        var gz = gesamtplanZeile(z, d); box.appendChild(gz); markenSetzen(gz, f.such);
       });
       if (treffer.length > zeigen) {
         var mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "textknopf gesamt-mehr";
@@ -13627,6 +13770,7 @@
     // Die Regelnummer allein findet die Kurzregel, "2" ist sonst eine Strafe
     if (ohneZeichen(frage).length >= 2 || /^\d+$/.test(frage)) regelnKurz(ziel, frage);
     if (!ziel.childNodes.length) ziel.appendChild(hinweisKarte("Nichts gefunden. Versuch es mit einem kürzeren Wort."));
+    markenNeu(); markenSetzen(ziel, frage);
   }
   function hinweisKarte(text) {
     var p = document.createElement("p"); p.className = "meta"; p.style.margin = "12px 0"; p.textContent = text;
@@ -15902,7 +16046,7 @@
     kantenWisch = x < 24 || x > window.innerWidth - 24 ? Date.now() : 0;
   }, { passive: true, capture: true });
   document.addEventListener("click", function (e) {
-    var k = e.target && e.target.closest ? e.target.closest(".spiel, .held") : null;
+    var k = e.target && e.target.closest ? e.target.closest(".spiel, .held, [data-spiel]") : null;
     letzterTipp = k ? { el: k, zeit: Date.now() } : null;
     kantenWisch = 0;
     leistenTipp = e.target && e.target.closest && e.target.closest(".leiste") ? Date.now() : 0;
@@ -15912,20 +16056,50 @@
     try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false; } catch (e) {}
     return true;
   }
-  function ausHashMitUebergang() {
+  // Zurueck von der Spielseite (2.13): die Karte, von der man kam, noch im Bild
+  var kartenHerkunft = null;
+  function karteZumSpiel(kennung) {
+    return Array.prototype.filter.call(document.querySelectorAll("[data-spiel]"), function (k) {
+      if (k.getAttribute("data-spiel") !== kennung || !k.offsetParent) return false;
+      var r = k.getBoundingClientRect(); return r.bottom > 60 && r.top < window.innerHeight - 60;
+    })[0] || null;
+  }
+  // Kurz aufleuchten lassen. Die alte Stelle stellt sich in Etappen ein,
+  // deshalb ein zweiter und dritter Blick.
+  function woWarIch(kennung) {
+    var hier = location.hash;
+    [60, 420, 1050].reduce(function (vorher, ms) {
+      setTimeout(function () {
+        if (vorher.da || location.hash !== hier) return;
+        var k = karteZumSpiel(kennung); if (!k || !k.animate) return;
+        vorher.da = true;
+        var farbe = getComputedStyle(document.documentElement).getPropertyValue("--akzent").trim() || "#888";
+        k.animate([{ outline: "2px solid " + farbe, outlineOffset: "2px" }, { outline: "2px solid " + farbe, outlineOffset: "2px", offset: .45 }, { outline: "2px solid transparent", outlineOffset: "2px" }], { duration: 1300, easing: "ease-out" });
+      }, ms); return vorher;
+    }, { da: false });
+  }
+  function ausHashMitUebergang(e) {
+    var altHash = ""; try { altHash = new URL(e.oldURL).hash; } catch (x) {}
+    var vomSpiel = null;
+    if (altHash.indexOf("#spiel/") === 0 && location.hash.indexOf("#spiel/") !== 0 && seitenWeg === "zurueck") { try { vomSpiel = decodeURIComponent(altHash.slice(7)); } catch (x) {} }
     // Die alte Scrollstelle setzt der Sprung-Merker in drei Anlaeufen nach
     // (bis 900 ms) - faellt das in den Uebergang, kam kein Scroll-Ereignis
     // an, und die schmale Kopfleiste fehlte, bis man selbst scrollte.
     [120, 450, 1000].forEach(function (ms) { setTimeout(miniKopfStand, ms); });
     var system = vomSystem || Date.now() - kantenWisch < 1500; vomSystem = false; kantenWisch = 0;
-    if (!uebergangMoeglich() || uebergangLaeuft) { ausHash(); miniKopfStand(); return; }
+    if (!uebergangMoeglich() || uebergangLaeuft) { ausHash(); miniKopfStand(); if (vomSpiel) woWarIch(vomSpiel); return; }
     // Bleibt stehen bis zum naechsten Wechsel: ginge das Attribut weg, liefe
     // das Einblenden der Seite noch einmal an.
     var wurzelEl = document.documentElement;
-    if (system) { wurzelEl.setAttribute("data-weg", "ohne"); ausHash(); miniKopfStand(); return; }
-    var quelle = null, ziel = null, vt;
+    if (system) { wurzelEl.setAttribute("data-weg", "ohne"); ausHash(); miniKopfStand(); if (vomSpiel) woWarIch(vomSpiel); return; }
+    var quelle = null, ziel = null, zurKarte = false, vt;
     if (location.hash.indexOf("#spiel/") === 0 && letzterTipp && Date.now() - letzterTipp.zeit < 1500 && letzterTipp.el.isConnected) {
       quelle = letzterTipp.el; quelle.style.viewTransitionName = "spiel-flaeche";
+      kartenHerkunft = { spiel: location.hash, von: altHash };
+    } else if (vomSpiel && kartenHerkunft && kartenHerkunft.spiel === altHash && kartenHerkunft.von === location.hash) {
+      // Nur wo sie auch gewachsen ist, und nur, solange der Kopf zu sehen ist
+      var sk = document.querySelector("#spiel-kopf .spiel-kopf");
+      if (sk && sk.offsetParent && sk.getBoundingClientRect().bottom > 40) { quelle = sk; zurKarte = true; sk.style.viewTransitionName = "spiel-flaeche"; }
     }
     letzterTipp = null;
     // Die Leiste unten liegt nebeneinander, nicht hintereinander; und eine
@@ -15935,7 +16109,15 @@
     try {
       vt = document.startViewTransition(function () {
         if (quelle) quelle.style.viewTransitionName = "";
-        ausHash(); miniKopfStand();
+        ausHash();
+        if (zurKarte) {
+          // Die alte Stelle gleich, nicht erst in 30 ms: sonst schrumpft die Seite an die falsche
+          if (sprungZiel !== null) window.scrollTo(0, sprungZiel);
+          miniKopfStand(); ziel = karteZumSpiel(vomSpiel);
+          if (ziel) ziel.style.viewTransitionName = "spiel-flaeche"; else wurzelEl.setAttribute("data-weg", "zurueck");
+          return;
+        }
+        miniKopfStand();
         if (quelle) { ziel = document.querySelector("#spiel-kopf .spiel-kopf"); if (ziel) ziel.style.viewTransitionName = "spiel-flaeche"; }
       });
     } catch (e) {
@@ -15949,6 +16131,7 @@
     vt.finished.catch(function () {}).then(function () {
       uebergangLaeuft = false;
       if (ziel) ziel.style.viewTransitionName = "";
+      if (vomSpiel) woWarIch(vomSpiel);
     });
   }
   window.addEventListener("hashchange", ausHashMitUebergang);
@@ -17010,7 +17193,7 @@
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,
       zeitraum: zeitraum, tagTitel: tagTitel, ligaGruppe: ligaGruppe, saisonMotiv: saisonMotiv,
-      planFilter: planFilter, aboAdresse: aboAdresse, tourBauen: tourBauen,
+      planFilter: planFilter, planVerdeckt: planVerdeckt, suchStellen: suchStellen, aboAdresse: aboAdresse, tourBauen: tourBauen,
       istAndroid: istAndroid, appAblegen: appAblegen, kalenderName: kalenderName,
       suchHallen: suchHallen, suchVereine: suchVereine,
       suchSpiele: suchSpiele, suchSeiten: suchSeiten,
