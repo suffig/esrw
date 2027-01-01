@@ -100,12 +100,10 @@ window.AdminTeil = function (kern) {
       "Der Betreiber hat dir " + (meine.length === 1 ? "eine Sache" : meine.length + " Sachen")
       + " freigegeben. Was du damit änderst, sehen alle, mit deinem Namen." }));
     meine.forEach(function (r) {
-      box.appendChild(h("a", { class: "reihe-knopf", href: r[3], onclick: function () {
-        // Fuehrt der Weg in diesen Bereich, gleich den richtigen oeffnen
-        var ziel = { korrekturen: "korrekturen", spiele: "spiel", stammdaten: "hallen",
-                     freischalten: "freischaltung", funktionen: "funktionen" }[r[0]];
-        if (ziel) { kern.adminBereich = ziel; setTimeout(function () { zeigeReiter("admin"); }, 0); }
-      } }, [
+      // Fuehrt der Weg in diesen Bereich, gleich den richtigen oeffnen
+      var ziel = { korrekturen: "korrekturen", spiele: "spiel", stammdaten: "hallen",
+                   freischalten: "freischaltung", funktionen: "funktionen" }[r[0]];
+      box.appendChild(h("a", { class: "reihe-knopf", href: ziel ? "#mitglieder/admin/" + ziel : r[3] }, [
         ikone("i-check"),
         h("span", {}, [h("b", { text: r[1] }), h("small", { text: r[2] }),
           h("small", { class: "obmann-weg", text: r[4] })]),
@@ -625,12 +623,11 @@ window.AdminTeil = function (kern) {
     function neu() { leeren(box); betriebRendern(box); }
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-clock"), " Betrieb"]));
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Wie der stündliche Lauf arbeitet. Vorgabe ist config.json im Repository; was du hier "
-      + "änderst, überschreibt sie." }));
-    box.appendChild(h("p", { class: "meta achtung", style: "margin:0 0 8px", text:
-      "Wirkt erst mit dem nächsten Lauf, und dann für alle Kollegen: Vorlauf und Dauer stehen "
-      + "in jedem Kalendertermin, den die App ausliefert." }));
+    box.appendChild(hilfe(["Wie der stündliche Lauf arbeitet. Vorgabe ist config.json im Repository; was du hier "
+      + "änderst, überschreibt sie. Vorlauf und Dauer stehen in jedem Kalendertermin, den die App ausliefert.",
+      "Quell-Adressen von esrw.de, Namenslisten und das Ausgabeverzeichnis bleiben in config.json: eine vertippte "
+      + "Adresse legt den ganzen Lauf lahm."]));
+    box.appendChild(h("p", { class: "meta achtung", style: "margin:0 0 8px", text: "Wirkt ab dem nächsten Lauf, dann für alle Kollegen." }));
 
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
@@ -695,10 +692,6 @@ window.AdminTeil = function (kern) {
           h("span", {}, [h("b", { text: b[1] }), h("small", { class: "meta", text: b[3] }), hinweis]),
           h("span", { class: "zweit" }, knoepfe)]));
       });
-      innen.appendChild(h("p", { class: "meta mg-fuss", style: "margin-top:10px", text:
-        "Quell-Adressen von esrw.de, Namenslisten und das Ausgabeverzeichnis bleiben in "
-        + "config.json. Eine vertippte Adresse legt den ganzen Lauf lahm, das gehört nicht "
-        + "auf ein Handy. Die Pipeline nimmt deshalb nur diese drei Werte an." }));
     });
   }
 
@@ -764,21 +757,22 @@ window.AdminTeil = function (kern) {
       box.appendChild(h("label", { class: "meta", text: "Sätze für Spiele der Saison" }));
       box.appendChild(wahl);
     }
-    box.appendChild(h("p", { class: "meta", style: "margin:8px 0", text:
-      "Vorgabe ist die Gebührenordnung in gebuehren.json ("
+    box.appendChild(hilfe(["Vorgabe ist die Gebührenordnung in gebuehren.json ("
       + ((kern.gebuehrenOrdnung && kern.gebuehrenOrdnung.stand) || kern.gebuehren.stand || "ohne Stand")
       + "). Hier änderst du einzelne Sätze, ohne die Datei anzufassen. Was du änderst, gilt für "
       + "alle Kollegen und steht auf jeder Rechnung, auf der Spielseite erst nach dem nächsten "
-      + "stündlichen Lauf." }));
+      + "stündlichen Lauf.",
     // Nachgestellt: Satz geaendert, Abrechnung geoeffnet, Satz
     // zurueckgenommen - der alte Betrag stand weiter da. Die Abrechnung
     // hatte ihn beim Oeffnen gespeichert. Das ist richtig (es ist die
     // Aufzeichnung des Kollegen), aber ohne diesen Satz haelt man die
     // Aenderung fuer wirkungslos.
-    box.appendChild(h("p", { class: "meta achtung", style: "margin:0 0 8px", text:
       "Was die App einem Kollegen selbst eingetragen hat, zieht beim nächsten Öffnen seiner Abrechnung "
       + "nach (nur laufende Saison, nicht bezahlt, nicht auf einer Rechnung). Was er selbst bestätigt "
-      + "oder eingetippt hat, bleibt stehen. Die App zeigt es ihm unter „Prüfen“ als abweichend." }));
+      + "oder eingetippt hat, bleibt stehen. Die App zeigt es ihm unter „Prüfen“ als abweichend.",
+      "Hier stehen nur Zahlen. Uhrzeiten (ab wann der Zeitzuschlag gilt) und Listen (für welche "
+      + "Ligen der übergreifende Zuschlag gilt) ändert man weiter in gebuehren.json. Dort steht "
+      + "auch die Begründung je Satz."]));
 
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
@@ -879,10 +873,6 @@ window.AdminTeil = function (kern) {
         innen.appendChild(det);
       });
 
-      innen.appendChild(h("p", { class: "meta mg-fuss", style: "margin-top:10px", text:
-        "Nur Zahlen stehen hier. Uhrzeiten (ab wann der Zeitzuschlag gilt) und Listen (für welche "
-        + "Ligen der übergreifende Zuschlag gilt) ändert man weiter in gebuehren.json. Dort steht "
-        + "auch die Begründung je Satz." }));
     });
   }
 
@@ -959,10 +949,11 @@ window.AdminTeil = function (kern) {
     // Mai und Juni: die naechste vorbereiten, sonst die laufende
     var nach = saisonWahl || (mon >= 4 && mon <= 5 ? saisonVerschieben(heute, 1) : heute);
     var von = saisonVerschieben(nach, -1);
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Was aus der alten Saison weiter gilt, übernimmst du hier mit einem Knopf. Was für die neue schon "
+    box.appendChild(hilfe(["Was aus der alten Saison weiter gilt, übernimmst du hier mit einem Knopf. Was für die neue schon "
       + "eingetragen oder in den Bestimmungen angekündigt ist, bleibt, wie es ist. Danach steht die Saison als vorbereitet "
-      + "da, und der Hinweis in „Was ansteht“ und im Pflege-Push verschwindet." }));
+      + "da, und der Hinweis in „Was ansteht“ und im Pflege-Push verschwindet.",
+      "Die Gebührenordnung selbst (gebuehren.json), die Bestimmungen und neue Ligen trägst du weiter von Hand ein. "
+      + "Eine neue Ordnung erst nach dem Übernehmen in die Datei: dann ist " + von + " schon eingefroren und rechnet weiter richtig."]));
     var wahl = h("select", { "aria-label": "Welcher Wechsel", onchange: function () { saisonWahl = wahl.value; neu(); } },
       [0, 1].map(function (d) {
         var n = saisonVerschieben(heute, d);
@@ -1053,9 +1044,6 @@ window.AdminTeil = function (kern) {
         });
       });
       innen.appendChild(h("div", { class: "zweit saison-knoepfe" }, [los]));
-      innen.appendChild(h("p", { class: "meta mg-fuss", style: "margin-top:10px", text:
-        "Die Gebührenordnung selbst (gebuehren.json), die Bestimmungen und neue Ligen trägst du weiter von Hand ein. "
-        + "Eine neue Ordnung erst nach dem Übernehmen in die Datei: dann ist " + von + " schon eingefroren und rechnet weiter richtig." }));
     });
     Object.keys(NAMEN_ART).forEach(function (art) { if (namenAn(art)) namenRendern(box, art); });
   }
@@ -1105,7 +1093,7 @@ window.AdminTeil = function (kern) {
     function zeichne() {
       leeren(teil);
       teil.appendChild(h("h4", { style: "margin:18px 0 4px" }, [A.titel, kern.ctx.betaMarke(A.funktion)]));
-      teil.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text: A.text }));
+      teil.appendChild(hilfe(A.text));
       var innen = h("div", {}, [skelett(1)]); teil.appendChild(innen);
       namenStand(art).then(function (st) {
         if (!innen.isConnected) return;
@@ -1715,12 +1703,27 @@ window.AdminTeil = function (kern) {
     });
   }
   // Reihenfolge nach Haeufigkeit des Gebrauchs, nicht alphabetisch.
+  // Seit 2.23 fuenf Gruppen: unter "System" standen neun Bereiche, von den
+  // Meldungen der Mitglieder bis zum Abo.
   var ADMIN_GRUPPEN = [
-    ["Konten und Rechte", "i-users", ["freischaltung", "fehlt", "funktionen", "nutzung", "ansehen"]],
-    ["Spiele", "i-cal", ["spiel", "korrekturen", "verband", "doppelt", "spiele", "einsaetze"]],
-    ["Stammdaten", "i-pin", ["saison", "hallen", "adressen", "telefon", "namen", "zeiten", "staerken", "gebuehren"]],
-    ["System", "i-shield", ["laeufe", "betrieb", "push", "speicher", "datenbank", "abo", "probleme", "fehler", "abzeichen"]]
+    ["Mitglieder", "blau", ["freischaltung", "fehlt", "probleme", "ansehen"]],
+    ["Spiele", "orange", ["korrekturen", "spiel", "verband", "doppelt", "spiele", "einsaetze"]],
+    ["Stammdaten", "gruen", ["hallen", "adressen", "telefon", "namen", "gebuehren", "zeiten", "staerken", "saison"]],
+    ["App", "lila", ["funktionen", "nutzung", "abzeichen", "betrieb"]],
+    ["System", "tuerkis", ["laeufe", "push", "fehler", "datenbank", "speicher", "abo"]]
   ];
+  // Im Kopf ist neben Pfeil und Knoepfen nur Platz fuer ein kurzes Wort
+  var ADMIN_KOPF = { einsaetze: "Einsätze", hallen: "Hallen", verband: "Abgleich", adressen: "Anschriften",
+    laeufe: "Läufe", probleme: "Probleme", fehlt: "Wer fehlt?", gebuehren: "Gebühren", staerken: "Stärken", saison: "Saison" };
+  // Womit man sucht, wenn man den Namen des Bereichs nicht weiss
+  var ADMIN_WORTE = { freischaltung: "Konto Konten E-Mail Rechte Obmann sperren löschen", korrekturen: "Uhrzeit Absage verlegt", spiel: "Turnier Lehrgang Ausfall",
+    hallen: "Adresse Ort Hallenhinweis", adressen: "Adresse Rechnung Verein", telefon: "Handy Nummer", gebuehren: "Geld Vergütung Kilometer Satz", saison: "umbenannt Liga Verein",
+    funktionen: "Beta freigeben Schalter", betrieb: "Treffpunkt Vorlauf Dauer", laeufe: "Workflow GitHub Spielbericht Sicherung", speicher: "Backup Sicherung Supabase", datenbank: "Schema SQL Supabase", fehler: "Absturz", push: "Mitteilung Benachrichtigung" };
+  // Erklaerungen standen als Absatz ueber allem, was man tun will, und wer
+  // den Bereich kennt, liest sie nie wieder (bis 2.22).
+  function hilfe(absaetze) {
+    return h("details", { class: "admin-hilfe" }, [h("summary", { text: "So funktioniert es" })].concat([].concat(absaetze).map(function (t) { return h("p", { class: "meta", text: t }); })));
+  }
   var ADMIN_FUSS = "Freigeschaltete sehen Tauschbörse, Verfügbarkeiten, Hallen-Hinweise, Kontakte und Mitfahrten. "
     + "Admins können außerdem freischalten und weitere Admins ernennen. Das eigene Admin-Recht lässt sich hier "
     + "nicht entfernen, das geht nur per SQL im Supabase-Dashboard.";
@@ -1996,79 +1999,95 @@ window.AdminTeil = function (kern) {
     else adminStartseite(abschnitte);
   }
 
-  function adminHinein(kennung) {
-    kern.adminBereich = kennung;
-    if (kern.ctx && kern.ctx.schreiben) kern.ctx.schreiben("adminbereich", kennung);
-    zeigeReiter("admin");
+  // Seit 2.23 hat jeder Bereich seine Adresse. Vorher fuehrte die
+  // Zurueck-Geste aus der Pflege hinaus statt zur Uebersicht, und wer danach
+  // wieder "Admin" antippte, stand im alten Bereich.
+  function adminHinein(kennung, nurOffene) {
+    var ziel = "#mitglieder/admin/" + kennung;
+    kern.adminTipp = { bereich: kennung, offen: !!nurOffene };
+    if (location.hash === ziel) { kern.adminBereich = kennung; zeigeReiter("admin"); }
+    else location.hash = ziel;
   }
 
+  function adminZuletzt() { return String((kern.ctx.lesen && kern.ctx.lesen("adminbereich")) || "").split(",").filter(Boolean); }
   function adminEinBereich(abschnitte) {
-    var b = abschnitte.filter(function (x) { return x[0] === kern.adminBereich; })[0];
-    var zurueck = h("button", { type: "button", class: "textknopf admin-zurueck",
-      onclick: function () { kern.adminBereich = null; zeigeReiter("admin"); } },
-      [h("span", { class: "pfeil", text: "‹" }), " Pflege"]);
-    kern.inhalt.appendChild(zurueck);
+    var k = kern.adminBereich, b = abschnitte.filter(function (x) { return x[0] === k; })[0];
+    if (kern.ctx.schreiben) kern.ctx.schreiben("adminbereich", [k].concat(adminZuletzt().filter(function (x) { return x !== k; })).slice(0, 3).join(","));
+    kern.blattAllein("admin:" + k, ADMIN_KOPF[k] || b[1], function () { kern.ctx.seiteZurueck("mitglieder/admin"); });
     // admin-bereich: daran haengen die Tippflaechen (index.html, Fassung 282).
     var box = h("div", { class: "melde karte admin-bereich" }, [skelett(1)]);
     kern.inhalt.appendChild(box);
     b[3](box);
-    // Der Satz erklaert Rechte - unter Hallen oder Gebuehren stand er nur im Weg
-    if (kern.adminBereich === "freischaltung") kern.inhalt.appendChild(h("p", { class: "meta mg-fuss", text: ADMIN_FUSS }));
   }
 
   function adminStartseite(abschnitte) {
-    kern.inhalt.appendChild(h("p", { class: "meta admin-kopf", text: istAdminAn()
-      ? "Betreiber-Werkzeuge. Was du hier änderst, sehen alle."
-      : "Für dich freigegeben. Was du hier änderst, sehen alle, mit deinem Namen." }));
+    // Recht entzogen oder Bereich unbekannt: die Adresse soll stimmen
+    if (location.hash.indexOf("#mitglieder/admin/") === 0) try { history.replaceState(history.state, "", "#mitglieder/admin"); } catch (e) {}
+    function hin(b) { if (typeof b[3] === "string") location.hash = b[3]; else adminHinein(b[0]); }
+    var seite = h("div", { class: "admin-start" });
+    kern.inhalt.appendChild(seite);
+    var suche = h("input", { type: "search", class: "mg-suche", placeholder: "Suchen: Halle, Push, Gebühren", "aria-label": "Adminbereich durchsuchen", autocomplete: "off" });
+    seite.appendChild(suche);
+
+    var zuletzt = adminZuletzt().map(function (k) { return abschnitte.filter(function (x) { return x[0] === k; })[0]; }).filter(Boolean);
+    if (zuletzt.length) seite.appendChild(h("div", { class: "datei-filter admin-zuletzt", role: "group", "aria-label": "Zuletzt geöffnet" }, zuletzt.map(function (b) {
+      return h("button", { type: "button", class: "datei-chip", onclick: function () { hin(b); } }, [ikone(b[2]), " " + (ADMIN_KOPF[b[0]] || b[1])]);
+    })));
 
     var lage = h("div", { class: "karte admin-lage" }, [
       h("h4", {}, [ikone("i-shield"), " Was ansteht"]),
       h("div", { class: "lade-flaeche" }, [skelett(1)])]);
-    kern.inhalt.appendChild(lage);
+    seite.appendChild(lage);
     adminLage(lage, abschnitte);
 
-    // Wer staendig denselben Bereich braucht, soll nicht jedes Mal durch
-    // die Startseite - aber auch nicht in ihm landen, ohne die Lage
-    // gesehen zu haben. Deshalb ein Kurzweg, keine Wiederherstellung.
-    var zuletzt = kern.ctx && kern.ctx.lesen && kern.ctx.lesen("adminbereich");
-    var zb = zuletzt && abschnitte.filter(function (x) { return x[0] === zuletzt; })[0];
-    if (zb) kern.inhalt.appendChild(h("p", { class: "meta admin-zuletzt" }, [
-      h("button", { type: "button", class: "textknopf",
-        text: "Weiter bei „" + zb[1] + "“",
-        onclick: function () { adminHinein(zb[0]); } })]));
-
-    ADMIN_GRUPPEN.forEach(function (g) {
+    var gruppen = ADMIN_GRUPPEN.map(function (g) {
       var drin = g[2].map(function (k) {
         return abschnitte.filter(function (x) { return x[0] === k; })[0];
       }).filter(Boolean);
-      if (!drin.length) return;
-      var karte = h("div", { class: "karte admin-gruppe", "data-farbe": ({ "Konten und Rechte": "blau", "Spiele": "orange",
-        "Stammdaten": "gruen", "System": "grau" })[g[0]] || "grau" }, [h("h4", {}, [ikone(g[1]), " " + g[0]])]);
-      drin.forEach(function (b) {
-        karte.appendChild(h("button", { type: "button", class: "reihe-knopf",
-          onclick: function () { if (typeof b[3] === "string") location.hash = b[3]; else adminHinein(b[0]); } }, [
-          ikone(b[2]),
-          h("span", {}, [h("b", {}, [b[1], b[0] === "spiele" ? kern.ctx.betaMarke("gesamtplan") : null]), h("small", { text: b[5] })]),
-          h("span", { class: "pfeil", text: "›" })]));
+      if (!drin.length) return null;
+      var titel = h("p", { class: "falt-titel", text: g[0] });
+      // Der Satz zum Bereich steht nur beim Suchen: 28 Saetze untereinander
+      // machten die Seite viereinhalb Bildschirme lang
+      var zeilen = drin.map(function (b) {
+        var z = h("button", { type: "button", class: "falt-kopf", onclick: function () { hin(b); } }, [ikone(b[2]),
+          h("b", { class: "mit-unter" }, [b[1], b[0] === "spiele" ? kern.ctx.betaMarke("gesamtplan") : null, h("small", { text: b[5] })])]);
+        z._text = kern.ctx.ohneZeichen(b[1] + " " + b[5] + " " + g[0] + " " + (ADMIN_WORTE[b[0]] || ""));
+        return z;
       });
-      kern.inhalt.appendChild(karte);
-    });
+      var karte = h("div", { class: "falt-gruppe admin-liste", "data-farbe": g[1] }, zeilen);
+      seite.appendChild(titel); seite.appendChild(karte);
+      return { titel: titel, karte: karte, zeilen: zeilen };
+    }).filter(Boolean);
+    var leer = h("p", { class: "leer versteckt", text: "Nichts gefunden." });
+    seite.appendChild(leer);
 
-    // Helfer sehen hier weiter, was sie duerfen - fuer sie war die alte
-    // "Uebersicht" gedacht.
+    // Helfer: die Bereiche stehen schon oben, hier nur noch, was hinter
+    // ihren Rechten steckt und was nicht
     if (!istAdminAn()) {
-      var rechte = h("div", { class: "karte" });
-      kern.inhalt.appendChild(rechte);
+      var rechte = h("div", { class: "falt-inhalt" });
+      seite.appendChild(h("div", { class: "falt-gruppe admin-rechte" }, [h("details", { class: "falt" }, [
+        h("summary", { class: "falt-kopf" }, [h("b", { text: "Deine Freigaben" }),
+          h("span", { class: "falt-wert", text: String(RECHTE.filter(function (r) { return darf(r[0]); }).length) })]), rechte])]));
       uebersichtRendern(rechte);
     }
-    kern.inhalt.appendChild(h("p", { class: "meta mg-fuss", text: ADMIN_FUSS }));
+    suche.addEventListener("input", function () {
+      var q = kern.ctx.ohneZeichen(suche.value).trim(), treffer = 0;
+      seite.classList.toggle("sucht", !!q);
+      gruppen.forEach(function (g) {
+        var n = 0;
+        g.zeilen.forEach(function (z) { var ja = !q || z._text.indexOf(q) >= 0; z.classList.toggle("versteckt", !ja); if (ja) n++; });
+        g.titel.classList.toggle("versteckt", !n); g.karte.classList.toggle("versteckt", !n); treffer += n;
+      });
+      leer.classList.toggle("versteckt", treffer > 0);
+    });
   }
 
   // Was ansteht: eine Zeile je Posten, mit Zahl und Weg dorthin.
   //
-  // Zeilen mit Null bleiben stehen. "Nichts zu tun" ist die Auskunft, auf
-  // die es ankommt, und eine verschwundene Zeile gibt sie nicht - man
-  // wuesste nicht, ob nichts ansteht oder nichts geladen wurde.
+  // Oben steht, was etwas braucht. Alles andere bleibt zum Aufklappen da:
+  // eine verschwundene Zeile sagte nicht, ob nichts ansteht oder nichts
+  // geladen wurde. Bis 2.22 stand beides gemischt, und die drei Aufgaben
+  // gingen zwischen zwoelf Haken unter.
   //
   // Jede Zeile haengt am Recht ihres Bereichs: ein Helfer sieht nur, was
   // er auch abarbeiten darf.
@@ -2116,7 +2135,7 @@ window.AdminTeil = function (kern) {
       var stand = r[4];
       var verdacht = r[5];
 
-      var liste = h("div", { class: "lage-liste" });
+      var liste = h("div", { class: "lage-liste" }), ruhig = h("div", { class: "lage-liste falt-inhalt" });
       var offeneZeilen = 0, alleZeilen = 0;
 
       // Eine Zeile ist entweder eine Aufgabe oder eine Auskunft.
@@ -2140,12 +2159,12 @@ window.AdminTeil = function (kern) {
         var aufgabe = art !== "auskunft" && zahl > 0;
         if (art !== "auskunft") { alleZeilen++; if (aufgabe) offeneZeilen++; }
         var z = h("button", { type: "button", class: "reihe-knopf lage-zeile" + (aufgabe ? " offen" : ""),
-          onclick: ziel ? function () { adminHinein(ziel); } : null }, [
+          onclick: ziel ? function () { adminHinein(ziel, aufgabe); } : null }, [
           h("span", { class: "lage-zahl", text: zahl > 0 ? String(zahl) : "✓" }),
           h("span", {}, [h("b", { text: titel }), h("small", { text: stand })]),
           ziel ? h("span", { class: "pfeil", text: "›" }) : null]);
         if (!ziel) z.disabled = true;
-        liste.appendChild(z);
+        (aufgabe ? liste : ruhig).appendChild(z);
       }
 
       if (profile) {
@@ -2252,10 +2271,11 @@ window.AdminTeil = function (kern) {
       leeren(karte);
       karte.appendChild(h("h4", {}, [ikone("i-shield"), " Was ansteht"]));
       karte.appendChild(h("p", { class: offeneZeilen ? "meta" : "meta gut-text", style: "margin:0 0 8px",
-        text: !alleZeilen ? ""
-          : offeneZeilen ? offeneZeilen + " von " + alleZeilen + " Punkten brauchen etwas."
-          : "Nichts zu tun. Alle " + alleZeilen + " Punkte sind sauber." }));
-      karte.appendChild(liste);
+        text: !alleZeilen || offeneZeilen ? "" : "Nichts zu tun ✓" }));
+      if (offeneZeilen) karte.appendChild(liste);
+      if (ruhig.children.length) karte.appendChild(h("details", { class: "falt lage-ruhig" }, [
+        h("summary", { class: "falt-kopf" }, [h("b", { text: offeneZeilen ? "Alles andere" : "Was geprüft wurde" }),
+          h("span", { class: "falt-wert", text: (alleZeilen - offeneZeilen) + " in Ordnung" })]), ruhig]));
       if (stand && stand.stand) {
         var d = new Date(stand.stand), min = Math.round((Date.now() - d.getTime()) / 60000);
         karte.appendChild(h("p", { class: "meta", style: "margin:8px 0 0", text:
@@ -2392,7 +2412,7 @@ window.AdminTeil = function (kern) {
     function hallenWahl() { return h("select", { class: "mg-select" }, [h("option", { value: "", text: "Halle wählen" })].concat(hallenNamen.map(function (n) { return h("option", { value: n, text: n }); }))); }
     function neu() { leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Hallen und Zuordnung"])); hallenPflegeRendern(box); }
     leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Hallen und Zuordnung"]));
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 6px", text: "Wenn eine Halle nicht erkannt wird: Verein einer Halle zuordnen oder eine neue Halle anlegen. Wirkt in der App sofort, in Kalendern und der Hallen-Erkennung beim nächsten Lauf." }));
+    box.appendChild(hilfe("Wenn eine Halle nicht erkannt wird: Verein einer Halle zuordnen oder eine neue Halle anlegen. Wirkt in der App sofort, in Kalendern und der Hallen-Erkennung beim nächsten Lauf."));
     // Unerkannte Spiele: Heimverein -> Halle
     // Frueher stand hier "if (s.halle_erkannt || s.vergangen) return" -
     // vergangene Spiele fielen also aus der Liste. Genau bei denen fehlen
@@ -2911,9 +2931,8 @@ window.AdminTeil = function (kern) {
   function vereinsAdressenRendern(box) {
     function neu() { kern.vereinAdressen = null; leeren(box); vereinsAdressenRendern(box); }
     leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Vereinsanschriften"]));
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Name und Anschrift stehen auf der Gebührenabrechnung. Kollegen können Anschriften vorschlagen; "
-      + "bestätigte lassen sich nur noch hier ändern. Welche Halle zu einem Verein gehört, steht unter „Hallen und Zuordnung“." }));
+    box.appendChild(hilfe("Name und Anschrift stehen auf der Gebührenabrechnung. Kollegen können Anschriften vorschlagen; "
+      + "bestätigte lassen sich nur noch hier ändern. Welche Halle zu einem Verein gehört, steht unter „Hallen und Zuordnung“."));
 
     // Verein von Hand anlegen - fuer alles, was nicht im Spielplan steht
     var nVerein = h("input", { type: "text", placeholder: "Verein, wie er im Spielplan steht" });
@@ -2934,8 +2953,8 @@ window.AdminTeil = function (kern) {
         } })])]));
 
     var ta = h("textarea", { rows: "4", placeholder: "Je Zeile: Verein; Straße und Nr.; PLZ Ort" });
-    box.appendChild(h("details", { class: "tausch" }, [
-      h("summary", { text: "Liste einfügen (mehrere auf einmal)" }),
+    var mehrere = h("details", { class: "tausch" }, [
+      h("summary", { text: "Mehrere auf einmal" }),
       h("div", { class: "mg-form" }, [ta, h("button", { type: "button", class: "anfrage", text: "Einlesen", onclick: function () {
         var zeilen = ta.value.split(/\n/).map(function (z) { return z.trim(); }).filter(Boolean);
         var sammlung = [], unklar = [];
@@ -2952,10 +2971,11 @@ window.AdminTeil = function (kern) {
           ta.value = ""; neu();
         });
       } })])
-    ]));
+    ]);
+    box.appendChild(mehrere);
     // Vorschlagsliste aus dem Verzeichnis des EHV NRW - schreibt nur dorthin,
     // wo noch keine Adresse steht, und ruehrt Geaendertes nicht an.
-    box.appendChild(h("p", { class: "meta", style: "margin:6px 0 8px" }, [
+    mehrere.appendChild(h("p", { class: "meta", style: "margin:6px 0 8px" }, [
       h("button", { type: "button", class: "textknopf", text: "Vorschläge aus dem EHV-Verzeichnis einlesen", onclick: function () {
         holeJson("vereine-vorschlag.json", null).then(function (v) {
           if (!v || !v.vereine) { meldung("Vorschlagsliste nicht gefunden.", "warn"); return; }
@@ -3117,9 +3137,8 @@ window.AdminTeil = function (kern) {
   function speicherRendern(box) {
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-note"), " Speicher und Sicherung"]));
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Der Free Plan von Supabase gibt 500 MB Datenbank und 1 GB für Dateien. "
-      + "Supabase sichert davon nichts automatisch. Das macht der Workflow einmal am Tag." }));
+    box.appendChild(hilfe("Der Free Plan von Supabase gibt 500 MB Datenbank und 1 GB für Dateien. "
+      + "Supabase sichert davon nichts automatisch. Das macht der Workflow einmal am Tag."));
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
 
@@ -3949,13 +3968,15 @@ window.AdminTeil = function (kern) {
   // Admin -> Abzeichen: einzeln an- und ausschalten. Gespeichert wie die
   // Funktionen (Tabelle funktionen, Schluessel "abz:<id>") - so braucht es
   // keine eigene Tabelle, und die App liest sie mit demselben Abruf.
+  // Das letzte Muster nimmt alles, was uebrig ist: ein neues Abzeichen faellt nie heraus
+  var ABZ_GRUPPEN = [["Spiele", /^spiele/], ["Hallen", /^(hallen|stammgast)/], ["Rolle und Gespann", /^(hsr|lsr|allround|dreier|vierer|partner|duo)/],
+    ["Ligen", /^(dnl|ligen)/], ["Saisons", /^saison/], ["Tage und Uhrzeiten", /^/]];
   function abzeichenRendern(box) {
     var liste = (kern.ctx && kern.ctx.abzeichen) || [];
     leeren(box);
     box.appendChild(h("h4", {}, [ikone("i-check"), " Abzeichen"]));
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 8px", text:
-      "Die Abzeichen rechnet die App aus der Statistik jedes Mitglieds. Abgeschaltete verschwinden für alle; "
-      + "jedes Mitglied kann außerdem selbst einzelne oder alle ausblenden. Den ganzen Bereich schaltest du unter „Funktionen“." }));
+    box.appendChild(hilfe("Die Abzeichen rechnet die App aus der Statistik jedes Mitglieds. Abgeschaltete verschwinden für alle; "
+      + "jedes Mitglied kann außerdem selbst einzelne oder alle ausblenden. Den ganzen Bereich schaltest du unter „Funktionen“."));
     var innen = h("div", {}, [skelett(1)]);
     box.appendChild(innen);
     kern.sb.from("funktionen").select("schluessel,aktiv").then(function (r) {
@@ -3964,7 +3985,22 @@ window.AdminTeil = function (kern) {
       // Ohne Antwort stuenden alle Schalter auf "an"
       if (!r || r.error) { innen.appendChild(h("p", { class: "achtung", text: "Die Schalter ließen sich nicht laden. " + fehlerText(r && r.error) })); return; }
       var stand = {}; ((r && r.data) || []).forEach(function (z) { stand[z.schluessel] = !!z.aktiv; });
-      liste.forEach(function (a) {
+      // Ueber vierzig Schalter untereinander waren sieben Bildschirme (bis 2.22)
+      var rest = liste.slice(), kasten = h("div", { class: "falt-gruppe funktion-gruppen" });
+      innen.appendChild(kasten);
+      ABZ_GRUPPEN.forEach(function (g) {
+        var drin = rest.filter(function (a) { return g[1].test(a[0]); });
+        rest = rest.filter(function (a) { return drin.indexOf(a) < 0; });
+        if (drin.length) gruppe(g[0], drin);
+      });
+      function gruppe(name, drin) {
+        var wert = h("span", { class: "falt-wert" }), rumpf = h("div", { class: "falt-inhalt" });
+        function zaehle() { var an = drin.filter(function (a) { return stand["abz:" + a[0]] !== false; }).length; wert.textContent = an === drin.length ? an + " an" : an + " von " + drin.length; }
+        drin.forEach(function (a) { schalter(a, rumpf, zaehle); });
+        zaehle();
+        kasten.appendChild(h("details", { class: "falt" }, [h("summary", { class: "falt-kopf" }, [h("b", { text: name }), wert]), rumpf]));
+      }
+      function schalter(a, wohin, danach) {
         var k = "abz:" + a[0];
         var c = h("input", { type: "checkbox" }); c.checked = stand[k] !== false;
         c.addEventListener("change", function () {
@@ -3972,14 +4008,14 @@ window.AdminTeil = function (kern) {
           kern.sb.from("funktionen").upsert({ schluessel: k, aktiv: c.checked, geaendert: new Date().toISOString() }, { onConflict: "schluessel" }).then(function (r2) {
             c.disabled = false;
             if (r2 && r2.error) { c.checked = !c.checked; meldung(fehlerText(r2.error), "warn"); return; }
-            stand[k] = c.checked;
+            stand[k] = c.checked; danach();
             var alle = {}; Object.keys(stand).forEach(function (x) { alle[x] = stand[x]; });
             document.dispatchEvent(new CustomEvent("mg-funktionen", { detail: alle }));
             kurzMeldung(a[1] + (c.checked ? " an ✓" : " aus"), "gut");
           });
         });
-        innen.appendChild(h("label", { class: "mg-funktion" }, [h("span", {}, [h("b", { text: a[3] + " " + a[1] }), h("small", { text: a[2] })]), c]));
-      });
+        wohin.appendChild(h("label", { class: "mg-funktion" }, [h("span", {}, [h("b", { text: a[3] + " " + a[1] }), h("small", { text: a[2] })]), c]));
+      }
     });
   }
   // ---- Admin -> Nutzung (1.90, Beta, v101): was gebraucht wird und was weg
@@ -4017,7 +4053,7 @@ window.AdminTeil = function (kern) {
         box.appendChild(h("p", { class: "achtung", text: "Die Zahlen lassen sich gerade nicht laden. Fehlt die Tabelle „nutzung“, einmal supabase/schema.sql (v101) ausführen." }));
         return;
       }
-      box.appendChild(h("p", { class: "meta", text: "In wie vielen Besuchen eine Seite oder Funktion vorkam. Ohne Namen, Admins zählen nicht mit. Ein Besuch ist ein Start der App oder die Rückkehr nach einer halben Stunde." }));
+      box.appendChild(hilfe("In wie vielen Besuchen eine Seite oder Funktion vorkam. Ohne Namen, Admins zählen nicht mit. Ein Besuch ist ein Start der App oder die Rückkehr nach einer halben Stunde."));
       if (!zaehlt) box.appendChild(h("div", { class: "nutz-aus" }, [
         h("p", { text: "Gezählt wird noch nicht. Es beginnt, wenn du „Nutzung zählen“ freigibst. Dann steht es auch bei jedem Mitglied unter Einstellungen → Daten, mit einem Schalter zum Abwählen." }),
         h("button", { type: "button", class: "anfrage zweit", text: "Zu den Funktionen ›", onclick: function () { adminHinein("funktionen"); } })]));
@@ -4033,10 +4069,15 @@ window.AdminTeil = function (kern) {
       var jetzt = new Date(), gesamt = kern.ctx.nutzungVerlauf(zeilen, "besuch", jetzt);
       if (gesamt.wochen.length > 1) box.appendChild(nutzVerlaufBild(gesamt, true));
       var namen = {}; (kern.ctx.funktionen || []).forEach(function (f) { namen[f[0]] = f[1]; });
-      box.appendChild(h("h4", { class: "nutz-titel", text: "Kaum gebraucht" }));
-      box.appendChild(h("p", { class: "meta", text: !n.reicht ? "Steht hier, sobald vier Wochen und 50 Besuche zusammen sind."
-        : kaum.length ? "In weniger als 2 % der Besuche: " + kaum.map(function (k) { return namen[k] || k; }).join(", ") + ". Manches braucht man nur selten oder nur zu einer Zeit im Jahr, die Jahresmappe etwa."
-        : "Nichts. Jede Funktion kommt in mindestens 2 % der Besuche vor." }));
+      // Lange Aufzaehlungen klappen zu: dazwischen gingen die Balken unter
+      function aufzaehlung(titel, was, satz) {
+        return h("details", { class: "admin-hilfe" }, [h("summary", { text: titel + " (" + was.length + ")" }), satz ? h("p", { class: "meta", text: satz }) : null,
+          h("ul", { class: "nutz-namen" }, was.map(function (x) { return h("li", { text: x }); }))]);
+      }
+      if (n.reicht && kaum.length) box.appendChild(aufzaehlung("Kaum gebraucht", kaum.map(function (k) { return namen[k] || k; }),
+        "In weniger als 2 % der Besuche. Manches braucht man nur selten oder nur zu einer Zeit im Jahr, die Jahresmappe etwa."));
+      else box.appendChild(h("p", { class: "meta", text: n.reicht ? "Jede Funktion kommt in mindestens 2 % der Besuche vor."
+        : "Was kaum gebraucht wird, steht hier, sobald vier Wochen und 50 Besuche zusammen sind." }));
       [["seite", "Seiten"], ["tat", "Funktionen"]].forEach(function (a) {
         box.appendChild(h("h4", { class: "nutz-titel", text: a[1] }));
         box.appendChild(h("div", { class: "nutz-liste" }, n.punkte.filter(function (p) { return p.art === a[0] && p.besuche; }).map(function (p) {
@@ -4050,7 +4091,7 @@ window.AdminTeil = function (kern) {
           return d;
         })));
         var nie = n.punkte.filter(function (p) { return p.art === a[0] && !p.besuche; }).map(function (p) { return p.name; });
-        if (nie.length) box.appendChild(h("p", { class: "meta", text: "In diesem Zeitraum nie: " + nie.join(", ") + "." }));
+        if (nie.length) box.appendChild(aufzaehlung("In diesem Zeitraum nie", nie));
       });
     });
   }
@@ -4065,7 +4106,8 @@ window.AdminTeil = function (kern) {
       function aktiv(k) { if (stand[k] === undefined && (k === "chat" || k === "mitfahren") && stand.gespann !== undefined) return stand.gespann; var d = liste.filter(function (f) { return f[0] === k; })[0]; return stand[k] !== undefined ? stand[k] : (d ? d[3] : true); }
       leeren(box);
       box.appendChild(h("h4", {}, [ikone("i-check"), " Funktionen"]));
-      box.appendChild(h("p", { class: "meta", text: "Gilt für alle Mitglieder, sofort nach dem Umschalten. Abgeschaltete Bereiche verschwinden aus Leiste, „Mehr“ und den Spielseiten; eingetragene Daten bleiben erhalten." }));
+      box.appendChild(hilfe(["Gilt für alle Mitglieder, sofort nach dem Umschalten. Abgeschaltete Bereiche verschwinden aus Leiste, „Mehr“ und den Spielseiten; eingetragene Daten bleiben erhalten."].concat(istAdminAn()
+        ? "„In Beta“ sehen bisher nur Admins, mit der Marke „Beta“. Der Schalter nimmt eine Funktion ganz weg, auch für Admins. Nach dem Freigeben sehen es alle Freigeschalteten, und es steht oben bei seinem Thema wie jede andere Funktion." : [])));
       // Version 1.20: Beta. Was "beta" traegt und nicht freigegeben ist, sehen
       // nur Admins - es steht unten unter "In Beta", nicht in der Liste.
       var inBeta = liste.filter(function (f) { return f[4] === "beta" && stand[f[0]] !== true; });
@@ -4083,7 +4125,7 @@ window.AdminTeil = function (kern) {
         var innen = h("div", { class: "falt-inhalt" }), wert = h("span", { class: "falt-wert" });
         function zaehle() {
           var an = g[1].filter(aktiv).length;
-          wert.textContent = an === g[1].length ? (an === 1 ? "an" : "alle " + an + " an") : an + " von " + g[1].length + " an";
+          wert.textContent = an === g[1].length ? an + " an" : an + " von " + g[1].length;
         }
         g[1].forEach(function (k) { schalter(frei.filter(function (f) { return f[0] === k; })[0], innen, zaehle); });
         zaehle();
@@ -4130,7 +4172,6 @@ window.AdminTeil = function (kern) {
       });
       if (!istAdminAn() || !inBeta.length) return;
       box.appendChild(h("h4", { style: "margin-top:18px" }, [ikone("i-shield"), " In Beta"]));
-      box.appendChild(h("p", { class: "meta", text: "Das sehen bisher nur Admins, mit der Marke „Beta“. Der Schalter nimmt eine Funktion ganz weg, auch für Admins. Nach dem Freigeben sehen es alle Freigeschalteten, und es steht oben bei seinem Thema wie jede andere Funktion." }));
       // Version 1.44: der Schalter je Zeile schaltet die Beta ganz ab, auch
       // fuer Admins ("aus:<k>" = true); freigeben geht je Zeile oder alle
       var los = { disabled: false }, zaehlen = function () {};
@@ -4495,8 +4536,8 @@ window.AdminTeil = function (kern) {
           } })]));
       });
       box.appendChild(adet);
-      box.appendChild(h("p", { class: "meta mg-fuss", text: "„Entfernen“ löscht die Profilzeile, nicht den Zugang selbst, "
-        + "den löscht nur das Supabase-Dashboard (Authentication → Users). Dasselbe gilt für die Adresse zum Anmelden." }));
+      box.appendChild(hilfe([ADMIN_FUSS, "„Entfernen“ löscht die Profilzeile, nicht den Zugang selbst, "
+        + "den löscht nur das Supabase-Dashboard (Authentication → Users). Dasselbe gilt für die Adresse zum Anmelden."]));
       zaehler().then(zaehlerAnzeigen);
     }).catch(function (e) { leeren(box); box.appendChild(h("p", { class: "achtung", text: fehlerText(e) })); });
   }

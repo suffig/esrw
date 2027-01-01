@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.23", datum: "01.01.2027", leise: true, punkte: [
+      "Spielmappe: Spiele ohne Eintrag stehen ruhiger in einer Zeile zum Aufklappen",
+      "Kollegen: dein Gespann steht ganz oben, der Hinweis auf fehlende Nummern darunter",
+      "Aufgeräumt und Fehler behoben"
+    ] },
     { version: "2.22", datum: "01.01.2027", leise: true, punkte: [
       "Spielbericht: Was die Zeichen der Zeitleiste bedeuten, steht jetzt hinter dem „?“",
       "Meldungen unten verschwinden beim Seitenwechsel und lassen sich wegwischen. Fehler bleiben stehen",
@@ -1527,8 +1532,8 @@
     aendern.type = "button"; aendern.textContent = "Ändern";
     aendern.title = "Zurück zur Auswahl, dort eine andere Rolle oder andere Freigaben";
     aendern.addEventListener("click", function () {
-      schreiben("testrolle", null); schreiben("testrechte", null); schreiben("adminbereich", "ansehen");
-      location.hash = "mitglieder/admin"; location.reload();
+      schreiben("testrolle", null); schreiben("testrechte", null);
+      location.hash = "mitglieder/admin/ansehen"; location.reload();
     });
     box.appendChild(aendern);
     var zurueck = document.createElement("button");
@@ -9365,7 +9370,7 @@
   function mitgliederKontext() { return { fassung: APP_VERSION, wacheFrei: wacheFrei, wacheMerken: wacheMerken, markenNeu: markenNeu, markenSetzen: markenSetzen, ohneZeichen: ohneZeichen, suchtextVon: suchtextVon, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: betreiberNeu, heimspieleBetroffen: function (ort, halle) {
     var zuo = {}; (betreiber.vereine || []).forEach(function (z) { if (z && z.verein && z.halle) zuo[vereinSchluessel(z.verein)] = z.halle; });
     return heimspieleBetroffen(daten && daten.spiele, zuo, ort, halle, Date.now());
-  }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, seiteZurueck: seiteZurueck, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -15357,9 +15362,12 @@
         schreiben("adminaus", null); adminKnopfStand(); zaehlerHolen();
         toast("Admin-Modus eingeschaltet.", "gut");
       }
+    }
+    // Seit 2.23 bleibt die Adresse stehen: Zurueck fuehrt zur Uebersicht
+    if (slug === "mitglieder/admin" || slug.indexOf("mitglieder/admin/") === 0) {
       var ab = slug.slice(17);
       ladeMitglieder().then(function (M) { if (M.adminSprung) M.adminSprung(ab); }).catch(function () {});
-      location.replace("#mitglieder/admin");
+      zeigeMitglieder("admin");
       return;
     }
     if (slug.indexOf("abrechnen/") === 0) { var kz = decodeURIComponent(slug.slice(10)); ladeMitglieder().then(function (M) { M.abrechnungSprung(kz); }).catch(function () {}); location.hash = "mitglieder/abrechnung"; return; }

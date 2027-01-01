@@ -239,6 +239,13 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) {
     await seite.evaluate(() => { const b = document.querySelector("#toast button"); if (b) b.click(); }); await seite.waitForTimeout(3500);
     if (await seite.evaluate(() => { const f = document.querySelector('input[placeholder="z. B. Alex"]'); return location.hash + "|" + (f && f.value); }) !== "#mitglieder/profil|Probe") fehler.push("#mitglieder/profil: „Rückgängig“ holt die verworfene Eingabe nicht zurueck");
   }
+  // Zurueck aus einem Bereich der Pflege fuehrt zur Uebersicht (bis 2.22
+  // fuehrte es ganz hinaus, und "Admin" oeffnete danach den alten Bereich)
+  await besuch("#mehr", 900); await besuch("#mitglieder/admin", 2500); await besuch("#mitglieder/admin/hallen", 1500);
+  const pflege = () => seite.evaluate(() => `${location.hash} ${document.querySelector(".admin-start") ? "Uebersicht" : document.querySelector(".admin-bereich") ? "Bereich" : "nichts"}`);
+  if (await pflege() !== "#mitglieder/admin/hallen Bereich") fehler.push(`#mitglieder/admin/hallen: zeigt ${await pflege()}`);
+  await seite.goBack(); await seite.waitForTimeout(1500);
+  if (await pflege() !== "#mitglieder/admin Uebersicht") fehler.push(`#mitglieder/admin/hallen: Zurueck zeigt ${await pflege()}`);
   await ctx.close();
   console.log(`Zweimal geoeffnet: ${seiten.length} Seiten.`);
 }

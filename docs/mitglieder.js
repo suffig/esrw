@@ -1419,7 +1419,7 @@ window.Mitglieder = (function () {
       });
     }
     reiterListe.forEach(function (t) {
-      leiste.appendChild(h("button", { type: "button", "data-reiter": t[0], onclick: function () { zeigeReiter(t[0]); } }, [ikone(t[2]), t[1], h("span", { class: "zaehler versteckt" })]));
+      leiste.appendChild(h("button", { type: "button", "data-reiter": t[0], onclick: function () { adminBereich = null; zeigeReiter(t[0]); } }, [ikone(t[2]), t[1], h("span", { class: "zaehler versteckt" })]));
     });
     // Eine Zeile mit einem einzigen Reiter sagt nichts - sie zeigt nur,
     // wo man ohnehin ist.
@@ -7000,15 +7000,16 @@ window.Mitglieder = (function () {
     if (ctx.nutzen) ctx.nutzen(name === "alle" ? "werkzeuge" : "w_" + name);
     rendereAbrechnung();
   }
-  function blattAllein(name) {
+  // titel und zu gibt die Pflege mit, ihre Bereiche stehen in admin.js
+  function blattAllein(name, titel, zu) {
     var neu = name !== blattJetzt;
     blattJetzt = name;
     reiterZeigen(!name && reiter !== "profil" && reiter !== "melden");
     if (!neu) return;
-    document.dispatchEvent(new CustomEvent("mg-blatt", { detail: name ? { titel: blattTitel(name), zu: function () {
+    document.dispatchEvent(new CustomEvent("mg-blatt", { detail: name ? { titel: titel || blattTitel(name), zu: zu || function () {
       abrechnungPanel = ausWerkzeugen && name !== "alle" ? "alle" : null; ausWerkzeugen = false; rendereAbrechnung(); window.scrollTo(0, 0);
     } } : null }));
-    if (name) window.scrollTo(0, 0);
+    if (name && !zu) window.scrollTo(0, 0);
   }
   function panelOeffnen(name, vonUnten) {
     abrechnungPanel = abrechnungPanel === name ? null : name;
@@ -11353,7 +11354,7 @@ window.Mitglieder = (function () {
     if (istAdminAn()) inhalt.appendChild(h("p", { class: "meta mg-fuss mit-verweis" }, [
       "Ändern kann die Liste nur der Betreiber. ",
       h("button", { type: "button", class: "textknopf", text: "Liste pflegen",
-        onclick: function () { adminBereich = "telefon"; zeigeReiter("admin"); } })]));
+        onclick: function () { location.hash = "#mitglieder/admin/telefon"; } })]));
     else inhalt.appendChild(h("p", { class: "meta mg-fuss",
       text: "Die Liste pflegt der Betreiber. Deine eigenen Angaben gibst du selbst frei, sie gehen dann vor." }));
 
@@ -11402,7 +11403,7 @@ window.Mitglieder = (function () {
           treffer.forEach(function (z) { ctx.markenSetzen(z._el, q); });
           return;
         }
-        if (!alle.length) liste.appendChild(h("div", { class: "leer" }, [
+        var keineNr = alle.length ? null : h("div", { class: "leer" }, [
           h("p", { text: eigeneNr ? "Außer dir hat noch niemand eine Nummer freigegeben." : "Noch hat niemand eine Nummer freigegeben." }),
           fn("mitfahren") && !eigeneNr ? h("button", { type: "button", class: "mg-neben", text: "Meine Nummer freigeben",
             onclick: function () {
@@ -11412,7 +11413,7 @@ window.Mitglieder = (function () {
                 var tel = inhalt.querySelector("input[type=tel]");
                 if (tel) { tel.scrollIntoView({ block: "center" }); tel.focus({ preventScroll: true }); }
               }, 300);
-            } }) : null]));
+            } }) : null]);
         // Wer demnaechst mit einem auf dem Eis steht, steht oben - auch ohne
         // Nummer: das Gespann will man vollstaendig sehen, nicht nur die
         // Haelfte mit Telefon. Reihenfolge wie in telefonbuchZeilen().
@@ -11429,6 +11430,7 @@ window.Mitglieder = (function () {
         var ohneRest = ohne.filter(function (z) { return !z.kommt && !z.war; });
         abschnitt("Demnächst mit dir im Gespann", kommt, true);
         abschnitt("Zuletzt zusammen", war, true);
+        if (keineNr) liste.appendChild(keineNr);
         var mitAz = fn("kollegen_az") && rest.length > 12;
         if (mitAz) rest.sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "de"); });
         liste.classList.remove("mit-az");
@@ -12331,11 +12333,10 @@ window.Mitglieder = (function () {
     inhalt.appendChild(scanHinweis());
     // Die eigenen Hinweise zu allen Hallen, auch abgelaufene: die sieht man
     // sonst nirgends mehr und koennte sie nie verlaengern (2.01)
-    var hallenZeile = null;
+    var gruppe = h("div", { class: "falt-gruppe mappe-hallen" });
     if ((daten.hinweise || []).length) {
-      hallenZeile = h("div", { class: "falt-gruppe mappe-hallen" }, [faltZeile(null, "Meine Hallenhinweise", "", [])]);
-      meineHinweise(hallenZeile.firstChild, daten.hinweise);
-      inhalt.appendChild(hallenZeile);
+      gruppe.appendChild(faltZeile(null, "Meine Hallenhinweise", "", []));
+      meineHinweise(gruppe.firstChild, daten.hinweise);
     }
     // Die letzten Spiele ohne Eintrag: von hier aus eine Notiz oder einen
     // Beleg anlegen, ohne erst die Spielseite zu suchen
@@ -12343,12 +12344,16 @@ window.Mitglieder = (function () {
     var jetzt = Date.now();
     var offen = daten.spiele.filter(function (sp) { return sp.beginn && new Date(sp.beginn).getTime() < jetzt && !schon[sp.kennung]; })
       .sort(function (a, b) { return a.beginn > b.beginn ? -1 : 1; }).slice(0, 3);
-    var zuletzt = offen.length ? h("div", { class: "mappe-zuletzt" }, [h("span", { text: "Zuletzt gepfiffen, noch leer:" })].concat(offen.map(function (sp) {
-      var d = new Date(sp.beginn);
-      return h("a", { class: "datei-chip", href: mappeAdresse(sp.kennung), onclick: ausDerListe }, [
-        h("b", { text: datum(d) }), " " + String(sp.paarung || "").split(/\s+[-–]\s+/)[0]]);
-    }))) : null;
-    if (zuletzt) inhalt.appendChild(zuletzt);
+    if (offen.length) {
+      var leere = faltZeile(null, "Noch ohne Eintrag", offen.length === 1 ? "1 Spiel" : offen.length + " Spiele", offen.map(function (sp) {
+        return h("a", { class: "mappe-leer", href: mappeAdresse(sp.kennung), onclick: ausDerListe }, [
+          h("b", { text: ctx.amStueck(sp.paarung) || "Spiel" }), h("small", { text: datum(new Date(sp.beginn)) + (sp.halle ? " · " + sp.halle : "") })]);
+      }));
+      // Ist die Mappe noch leer, sind sie der einzige Anfang
+      leere.open = !alle.length;
+      gruppe.appendChild(leere);
+    }
+    if (gruppe.children.length) inhalt.appendChild(gruppe);
     inhalt.appendChild(liste);
     function monatVon(b) { var d = new Date(b); return MONATE[d.getMonth()] + " " + d.getFullYear(); }
     function rendern() {
@@ -12365,8 +12370,7 @@ window.Mitglieder = (function () {
         b.setAttribute("aria-pressed", mappeFilter === f[0] ? "true" : "false");
         chips.appendChild(b);
       });
-      if (zuletzt) zuletzt.classList.toggle("versteckt", !!mappeSuche || mappeFilter !== "alle");
-      if (hallenZeile) hallenZeile.classList.toggle("versteckt", !!mappeSuche || mappeFilter !== "alle");
+      gruppe.classList.toggle("versteckt", !!mappeSuche || mappeFilter !== "alle");
       // Leere Mappe: ein einzelner Chip "Alle · 0" filtert nichts
       chips.classList.toggle("versteckt", !alle.length);
       if (!alle.length) {
@@ -12750,9 +12754,12 @@ window.Mitglieder = (function () {
   // Fassung 343: Sprung aus dem Pflege-Push (#mitglieder/admin/<bereich>);
   // bei den Anschriften gleich nur die, die fehlen
   var adressenNurOhneVorwahl = false;
+  // Wer aus der Liste der Bereiche kommt, will alle Vereine sehen (adminTipp)
+  var adminTipp = null;
   function adminSprung(kennung) {
     adminBereich = String(kennung || "") || null;
-    adressenNurOhneVorwahl = kennung === "adressen";
+    adressenNurOhneVorwahl = kennung === "adressen" && !(adminTipp && adminTipp.bereich === kennung && !adminTipp.offen);
+    adminTipp = null;
   }
 
   // Fassung 363: der Adminbereich selbst steht in admin.js. Er war ein
@@ -12793,7 +12800,7 @@ window.Mitglieder = (function () {
   function adminKern() {
     return {
       RECHTE: RECHTE, alleSeiten: alleSeiten, fremdeStatistik: fremdeStatistik, SCHEMA_SOLL: SCHEMA_SOLL, WT: WT, adressFeld: adressFeld, anzeigeName: anzeigeName,
-      betreiberNeu: betreiberNeu, cache: cache, darf: darf, datenbankBefund: datenbankBefund, datum: datum,
+      blattAllein: blattAllein, betreiberNeu: betreiberNeu, cache: cache, darf: darf, datenbankBefund: datenbankBefund, datum: datum,
       datumLang: datumLang, echteKennung: echteKennung, eingabeBlatt: eingabeBlatt, euro: euro,
       fehlerText: fehlerText, ging: ging, gebuehrenAbweichungLaden: gebuehrenAbweichungLaden,
       gebuehrenName: gebuehrenName, gefragt: gefragt, h: h, hallenVorschlag: hallenVorschlag,
@@ -12812,6 +12819,7 @@ window.Mitglieder = (function () {
       zeilenDerSaison: zeilenDerSaison,
       get aboStand() { return aboStand; }, set aboStand(x) { aboStand = x; },
       get adminBereich() { return adminBereich; }, set adminBereich(x) { adminBereich = x; },
+      get adminTipp() { return adminTipp; }, set adminTipp(x) { adminTipp = x; },
       get adressenNurOhneVorwahl() { return adressenNurOhneVorwahl; }, set adressenNurOhneVorwahl(x) { adressenNurOhneVorwahl = x; },
       get archivDaten() { return archivDaten; },
       get cfg() { return cfg; },

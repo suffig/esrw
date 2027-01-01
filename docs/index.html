@@ -4580,10 +4580,6 @@
 
   /* ----- Fassung 335: Spielmappe und Dokumentenscanner ----- */
   .mappe-suche { margin:0 0 10px; }
-  .mappe-zuletzt { display:flex; gap:6px; margin:-2px 0 14px; align-items:center; flex-wrap:wrap; }
-  .mappe-zuletzt > span { flex:1 1 100%; font-size:var(--s-xs); font-weight:700; color:var(--dim); }
-  .mappe-zuletzt .datei-chip { display:inline-flex; align-items:center; gap:4px; text-decoration:none; font-weight:600; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
-  .mappe-zuletzt .datei-chip b { font-weight:800; }
   .mappe-monat { margin:18px 4px 8px; font-size:var(--s-xs); text-transform:uppercase; letter-spacing:.06em; color:var(--dim); font-weight:800; }
   .mappe-liste > .mappe-monat:first-child { margin-top:4px; }
   .mappe-karte { position:relative; display:flex; flex-direction:column; gap:3px; padding:12px 34px 12px 14px; margin-bottom:8px;
@@ -7175,6 +7171,38 @@
   .tp-spur .tp-balken { position:absolute; top:2px; bottom:2px; border-radius:var(--radius-xs); }
   .tp-spur .tp-jetzt { width:2px; background-color:var(--rot, #e30613); }
   .tp-spiel small { display:block; color:var(--dim); font-size:var(--s-s); }
+
+  /* Version 2.23: Adminbereich. Kurze Zeilen nach Themen, der Satz dazu nur
+     beim Suchen; ein Bereich traegt seinen Namen im Kopf, nicht noch einmal
+     in der Karte. */
+  /* Das Feld steckt in .such-feld; ein Abstand am Feld selbst schoebe die Lupe aus der Mitte */
+  .admin-start .mg-suche { margin:0; }
+  .admin-start > .such-feld { margin:0 0 10px; }
+  .admin-start > .datei-filter.admin-zuletzt { margin:0 0 12px; }
+  .admin-start.sucht > :is(.admin-lage, .admin-zuletzt, .admin-rechte) { display:none; }
+  .admin-liste .falt-kopf > svg.i { width:20px; height:20px; padding:6px; box-sizing:content-box; border-radius:var(--radius-s); color:var(--f); background-color:var(--fh); }
+  .admin-liste .falt-kopf > b.mit-unter { flex:1 1 auto; min-width:0; overflow-wrap:break-word; }
+  .admin-liste .falt-kopf > b > small { display:none; margin-top:2px; font-size:var(--s-s); font-weight:400; line-height:1.35; color:var(--dim); }
+  .admin-start.sucht .admin-liste .falt-kopf > b > small { display:block; }
+  .admin-rechte { margin-top:22px; }
+  .admin-rechte h4:first-child { display:none; }
+  .lage-ruhig { margin:0 -14px; border-top:1px solid var(--linie); }
+  .lage-ruhig > .lage-liste { padding:0 14px; }
+  .admin-lage > p.meta:empty { display:none; }
+  .admin-bereich > h4:first-child:not(:has(.beta-marke)) { display:none; }
+  .admin-hilfe { margin:0 0 6px; }
+  .admin-hilfe > summary { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; list-style:none; font-size:var(--s-m); font-weight:600; color:var(--dim); }
+  .admin-hilfe > summary::-webkit-details-marker { display:none; }
+  .admin-hilfe > summary::after { content:""; width:6px; height:6px; margin-top:-3px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); }
+  .admin-hilfe[open] > summary::after { margin-top:3px; transform:rotate(-135deg); }
+  .admin-hilfe > p.meta { margin:0 0 10px; }
+  .admin-bereich .mg-neben { white-space:normal; }
+  .nutz-namen { margin:0 0 10px; padding:0 0 0 18px; font-size:var(--s-m); line-height:1.6; }
+  .mappe-leer { display:block; padding:10px 0; color:var(--text); text-decoration:none; }
+  .mappe-leer + .mappe-leer { border-top:1px solid var(--linie); }
+  .mappe-leer > :is(b, small) { display:block; }
+  .mappe-leer > b { font-size:var(--s-m); font-weight:600; }
+  .mappe-leer > small { margin-top:2px; font-size:var(--s-s); color:var(--dim); }
 </style>
 </head>
 <body>
@@ -7737,6 +7765,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.22"></script>
+<script src="app.js?v=2.23"></script>
 </body>
 </html>

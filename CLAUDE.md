@@ -419,6 +419,11 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Dokument am Spiel per Push** (2.22, Beta `dokument_push`): `dokument_nachrichten()` in `push_senden.py`, gemerkt in
   `push_gesendet` mit Spiel und `angelegt`, nie mit der `id`: nachgereichte Seiten bekommen eine neue Zeile.
 * **Name eines Scans** (2.22): `scanName()`, nur für Dokumente. Bei Belegen stehen Art und Betrag im Namen.
+* **Adminbereich** (2.23): jeder Bereich hat die Adresse `#mitglieder/admin/<bereich>`, hinein geht es nur über
+  `adminHinein()` oder diese Adresse, nie über `kern.adminBereich` mit `zeigeReiter()`: sonst führt die Zurück-Geste hinaus.
+  Ein neuer Bereich braucht eine Zeile in `adminAbschnitte()`, einen Platz in `ADMIN_GRUPPEN` und bei langem Namen
+  einen kurzen in `ADMIN_KOPF`. Erklärungen gehören in `hilfe()`, nicht als Absatz über die Knöpfe. „Was ansteht“
+  zeigt nur, was etwas braucht, der Rest steht unter „Alles andere“.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und
