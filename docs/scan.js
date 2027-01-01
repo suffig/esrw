@@ -507,6 +507,51 @@
     return ab / (Math.sqrt(aa * bb) || 1);
   }
 
+  // Version 2.20: wie scharf ist die Schrift? An jeder Kante: wie viel vom
+  // Unterschied zwischen hell und dunkel liegt auf zwei Pixeln. 1 ist ein
+  // harter Rand, verwischt verteilt er sich. Waagerecht und senkrecht
+  // getrennt, denn verwackelt ist oft nur eine Richtung. null: keine Kanten.
+  function schaerfe(g, b, h) {
+    var w = steilheit(g, b, h, 45);
+    if (w !== null) return w;
+    // Ganz verwischt ist Schrift so blass, dass sie wie ein leeres Blatt
+    // aussieht. Auf halber Groesse rauscht es weniger, da reicht weniger
+    // Unterschied; blasser, aber scharfer Druck bleibt dort steil.
+    var nb = b >> 1, nh = h >> 1, k = new Uint8Array(nb * nh);
+    for (var y = 0; y < nh; y++) for (var x = 0; x < nb; x++) { var o = 2 * y * b + 2 * x; k[y * nb + x] = (g[o] + g[o + 1] + g[o + b] + g[o + b + 1]) >> 2; }
+    return steilheit(weich(k, nb, nh), nb, nh, 9);
+  }
+  function steilheit(g, b, h, mindest) {
+    var best = null;
+    [1, b].forEach(function (s) {
+      var w = [];
+      for (var y = 8; y < h - 8; y += 3) for (var x = 8; x < b - 8; x += 3) {
+        var i = y * b + x, lo = 255, hi = 0, steil = 0;
+        for (var k = -7; k <= 7; k++) {
+          var v = g[i + k * s], d = Math.abs(g[i + (k + 1) * s] - g[i + (k - 1) * s]);
+          if (v < lo) lo = v; if (v > hi) hi = v; if (d > steil) steil = d;
+        }
+        if (hi - lo > mindest) w.push(Math.min(1, steil / (hi - lo)));
+      }
+      if (w.length < 60) return;
+      w.sort(function (a, z) { return a - z; });
+      var m = w[w.length >> 1];
+      if (best === null || m < best) best = m;
+    });
+    return best;
+  }
+
+  // Darunter liest man normale Schrift nur noch mit Muehe (gemessen an
+  // drei Pixel breiten Strichen, drei Pixel weit verwischt)
+  var UNSCHARF = 0.45;
+  function schaerfeMitte(d, b, h, q) {
+    var n = Math.min(560, b, h), x0 = (b - n) >> 1, y0 = (h - n) >> 1, g = new Uint8Array(n * n);
+    if (q) { x0 = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4 - n / 2; y0 = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4 - n / 2; }
+    x0 = Math.max(0, Math.min(b - n, Math.round(x0))); y0 = Math.max(0, Math.min(h - n, Math.round(y0)));
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) g[y * n + x] = lum(d, ((y + y0) * b + x + x0) * 4);
+    return schaerfe(g, n, n);
+  }
+
   // Seite richtig herum (aus Fassung 336): quer zu den Textzeilen schwankt
   // das Profil stark. Welches Ende vorn ist, sagt der Flatterrand. Liefert
   // Vierteldrehungen, und 0, wenn es nicht eindeutig ist.
@@ -572,13 +617,14 @@
     var q = a.ecken, gefunden = true, dreh = a.dreh || 0;
     if (a.suchen) { q = eckenGenau(d, a.b, a.h, a.nahe); gefunden = !!q; }
     if (!q) q = [[0, 0], [a.b, 0], [a.b, a.h], [0, a.h]];
+    var scharf = a.suchen ? schaerfeMitte(d, a.b, a.h, q) : null;
     if (a.drehen) {
       var m = zielMasse(q, a.b, a.h, 700), probe = filtern(entzerren(d, a.b, a.h, q, m[0], m[1]), m[0], m[1], "dokument");
       dreh = ausrichtung(grauVon(probe, m[0] * m[1]), m[0], m[1]);
     }
     var z = gedreht(q, dreh), mass = zielMasse(z, a.b, a.h, a.max || 2200);
     var bild = filtern(entzerren(d, a.b, a.h, z, mass[0], mass[1]), mass[0], mass[1], a.filter);
-    return { bild: bild, b: mass[0], h: mass[1], ecken: q, dreh: dreh, gefunden: gefunden };
+    return { bild: bild, b: mass[0], h: mass[1], ecken: q, dreh: dreh, gefunden: gefunden, scharf: scharf };
   }
   function rechne(was, d, a) { return was === "suche" ? sucheImBild(d, a.b, a.h) : was === "ecken" ? { ecken: eckenGenau(d, a.b, a.h) } : seiteRechnen(d, a); }
 
@@ -801,10 +847,11 @@
         }
         if (tipp.textContent !== t) tipp.textContent = t;
       }
+      function unscharf(s) { return typeof s.scharf === "number" && s.scharf < UNSCHARF; }
       function leisteZeichnen() {
         leer(leiste);
         seiten.forEach(function (s, i) {
-          var b = el("button", { type: "button", class: "scanner-seite" + (s.laedt ? " laedt" : "") + (s.fehler || s.gefunden === false ? " pruefen" : ""), "aria-label": "Seite " + (i + 1) + " ansehen", onclick: function () { ansehen(i); } });
+          var b = el("button", { type: "button", class: "scanner-seite" + (s.laedt ? " laedt" : "") + (s.fehler || s.gefunden === false || unscharf(s) ? " pruefen" : ""), "aria-label": "Seite " + (i + 1) + " ansehen", onclick: function () { ansehen(i); } });
           if (s.url) b.appendChild(el("img", { src: s.url, alt: "" }));
           b.appendChild(el("span", { text: String(i + 1) }));
           leiste.appendChild(b);
@@ -829,7 +876,7 @@
           return presse.frage("seite", function () { return pixel(c); }, a).then(function (e) { if (!quelle) freigeben(c); e.guete = a.guete; return e; });
         }).then(function (e) {
           if (zu || marke !== s.marke) return;
-          s.ecken = e.ecken; s.dreh = e.dreh; if (mehr && mehr.suchen) s.gefunden = e.gefunden;
+          s.ecken = e.ecken; s.dreh = e.dreh; if (mehr && mehr.suchen) { s.gefunden = e.gefunden; s.scharf = e.scharf; }
           if (e.roh) s.roh = e.roh;
           var c = e.blob ? null : leinwand(e.b, e.h);
           if (c) c.getContext("2d").putImageData(new ImageData(e.bild, e.b, e.h), 0, 0);
@@ -858,6 +905,7 @@
           freigeben(c);
           if (zu) return;
           if (s.gefunden === false) melden("Ränder nicht erkannt. Seite antippen und zuschneiden.");
+          else if (unscharf(s)) melden("Seite " + (seiten.indexOf(s) + 1) + " ist unscharf. Antippen und prüfen.");
           if (schicht && schicht.neu) schicht.neu();
         });
         return s;
@@ -940,7 +988,7 @@
           stand.b = b; stand.h = h;
           ausloeser.style.setProperty("--ruhig", String(stand.ruhig));
           hinweis();
-          if (stand.ausloesen) aufnehmen();
+          if (stand.ausloesen) aufnehmen(true);
         }).catch(function () {}).then(function () { weiter(Math.max(15, 80 - (Date.now() - t0))); });
       }
       // Der Rahmen gleitet jedes Bild ein Stueck auf die zuletzt gefundene
@@ -969,15 +1017,51 @@
         g.strokeStyle = "rgba(" + farbe + "," + ((lage === "klein" || lage === "rand" ? 0.55 : 1) * sicht) + ")"; g.lineWidth = 3; g.lineJoin = "round"; g.stroke();
       }
 
-      function aufnehmen() {
-        if (!strom || sichert || !video.videoWidth) return;
-        var f = Math.min(1, MAX_QUELLE / Math.max(video.videoWidth, video.videoHeight)), c = leinwand(video.videoWidth * f, video.videoHeight * f);
-        c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+      // Version 2.20: drei Bilder kurz hintereinander, das schaerfste zaehlt.
+      // Ein einzelnes traf oft den Moment, in dem die Hand wackelt oder die
+      // Kamera noch scharf stellt. Nie mehr als zwei grosse Flaechen zugleich,
+      // sonst wird es am iPhone eng. Loest die App selbst aus und ist auch das
+      // beste unscharf, wartet sie noch zweimal, danach nimmt sie es trotzdem.
+      var nimmt = false, probe = leinwand(480, 480), pc = probe.getContext("2d", { willReadFrequently: true });
+      function aufnehmen(selbst) {
+        if (!strom || sichert || nimmt || !video.videoWidth) return;
+        nimmt = true;
+        var meiner = lauf, best = null, wert = -1, runde = 0;
+        if (!selbst) blitzen();
+        function messen(c) {
+          var n = Math.min(480, c.width, c.height), mx = c.width / 2, my = c.height / 2;
+          if (z.q && stand && stand.b) { mx = 0; my = 0; z.q.forEach(function (p) { mx += p[0] / 4 * c.width / stand.b; my += p[1] / 4 * c.height / stand.h; }); }
+          pc.drawImage(c, Math.max(0, Math.min(c.width - n, mx - n / 2)), Math.max(0, Math.min(c.height - n, my - n / 2)), n, n, 0, 0, n, n);
+          return schaerfe(grauVon(pc.getImageData(0, 0, n, n).data, n * n), n, n);
+        }
+        function bild() {
+          if (zu || meiner !== lauf || schicht || sichert || !video.videoWidth) { nimmt = false; if (best) freigeben(best); return; }
+          var f = Math.min(1, MAX_QUELLE / Math.max(video.videoWidth, video.videoHeight)), c = leinwand(video.videoWidth * f, video.videoHeight * f), w = null;
+          c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+          try { w = messen(c); } catch (e) {}
+          if (!best || (w !== null && w > wert)) { if (best) freigeben(best); best = c; wert = w === null ? -1 : w; } else freigeben(c);
+          // Ohne Schrift (leeres Blatt) gibt es nichts zu vergleichen
+          if (++runde < 3 && w !== null) { setTimeout(bild, 70); return; }
+          nimmt = false;
+          if (selbst && wert >= 0 && wert < UNSCHARF && (z.nochmal || 0) < 2) {
+            z.nochmal = (z.nochmal || 0) + 1; z.seit = Date.now(); freigeben(best);
+            melden("Noch unscharf. Ruhig halten …");
+            return;
+          }
+          z.nochmal = 0;
+          if (selbst) blitzen();
+          uebernommen(best);
+        }
+        bild();
+      }
+      function blitzen() {
+        buehne.classList.remove("blitz"); void buehne.offsetWidth; buehne.classList.add("blitz");
+        if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
+      }
+      function uebernommen(c) {
         var nahe = z.q && stand && Date.now() - z.gesehen < 700 ? z.q.map(function (p) { return [p[0] * c.width / stand.b, p[1] * c.height / stand.h]; }) : null;
         z.sperre = nahe ? z.inhalt : null; z.seit = Date.now();
         ausloeser.style.setProperty("--ruhig", "0");
-        buehne.classList.remove("blitz"); void buehne.offsetWidth; buehne.classList.add("blitz");
-        if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
         var s = seiteDazu(c, nahe);
         melden("Seite " + (seiten.indexOf(s) + 1) + " aufgenommen");
       }
@@ -1019,7 +1103,19 @@
         var filterReihe = el("div", { class: "scanner-filter", role: "radiogroup", "aria-label": "Filter" });
         var links = el("button", { type: "button", class: "scanner-knopf leise", text: "Nach vorn", onclick: function () { tauschen(-1); } });
         var rechts = el("button", { type: "button", class: "scanner-knopf leise", text: "Nach hinten", onclick: function () { tauschen(1); } });
-        var ordnung = el("div", { class: "scanner-werkzeug" }, [links, rechts]);
+        // Alle Seiten auf einmal, aber nacheinander gerechnet: jede braucht ihr
+        // Foto in voller Groesse. Wartend gelten sie schon als "laedt", damit
+        // "Sichern" auf sie wartet.
+        var fuerAlle = el("button", { type: "button", class: "scanner-knopf leise", text: "Filter für alle", onclick: function () {
+          var f = s.filter, kette = Promise.resolve();
+          seiten.forEach(function (x) {
+            if (x.filter === f || !x.roh || !x.ecken) return;
+            x.filter = f; x.laedt = true;
+            kette = x.arbeit = kette.then(function () { return zu || seiten.indexOf(x) < 0 ? null : seiteRechnenLassen(x); });
+          });
+          leisteZeichnen();
+        } });
+        var ordnung = el("div", { class: "scanner-werkzeug" }, [links, rechts, fuerAlle]);
         var vor = el("button", { type: "button", class: "scanner-pfeil links", "aria-label": "Vorige Seite", text: "‹", onclick: function () { blaettern(-1); } });
         var nach = el("button", { type: "button", class: "scanner-pfeil rechts", "aria-label": "Nächste Seite", text: "›", onclick: function () { blaettern(1); } });
         var alle = el("button", { type: "button", class: "scanner-knopf", onclick: function () { zurueck(); speichern(); } });
@@ -1038,10 +1134,49 @@
             s.filter = filter = f[0]; merken("scanner_filter", filter); seiteRechnenLassen(s);
           } }));
         });
-        // Wischen blaettert
-        var x0 = null;
-        bild.addEventListener("pointerdown", function (ev) { x0 = ev.target.tagName === "BUTTON" ? null : ev.clientX; });
-        bild.addEventListener("pointerup", function (ev) { if (x0 !== null && Math.abs(ev.clientX - x0) > 50) blaettern(ev.clientX < x0 ? 1 : -1); x0 = null; });
+        // Wischen blaettert, Antippen vergroessert, zwei Finger ziehen auf
+        // (2.20): nur so sieht man, ob man das Kleingedruckte lesen kann.
+        // zoom und vx/vy gelten von der Mitte der Flaeche aus.
+        var zoom = 1, vx = 0, vy = 0, finger = {}, griff = null, gezeigt = null;
+        function orte() { return Object.keys(finger).map(function (k) { return finger[k]; }); }
+        function ort(ev) { var r = bild.getBoundingClientRect(); return [ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2]; }
+        function lage(n, x, y) {
+          var b = bild.querySelector("img"); if (!b) return;
+          zoom = Math.max(1, Math.min(5, n));
+          var rx = Math.max(0, (b.offsetWidth * zoom - bild.clientWidth) / 2), ry = Math.max(0, (b.offsetHeight * zoom - bild.clientHeight) / 2);
+          vx = Math.max(-rx, Math.min(rx, x)); vy = Math.max(-ry, Math.min(ry, y));
+          b.style.transform = zoom > 1 ? "translate(" + vx + "px," + vy + "px) scale(" + zoom + ")" : "";
+          bild.classList.toggle("nah", zoom > 1);
+        }
+        function anfassen() {
+          var o = orte(), m = o.length > 1 ? [(o[0][0] + o[1][0]) / 2, (o[0][1] + o[1][1]) / 2] : o[0];
+          griff = o.length ? { m: m, d: o.length > 1 ? abstand(o[0], o[1]) || 1 : 0, zoom: zoom, vx: vx, vy: vy, zwei: o.length > 1 || !!(griff && griff.zwei) } : null;
+        }
+        bild.addEventListener("pointerdown", function (ev) {
+          if (ev.target.tagName === "BUTTON" || orte().length > 1) return;
+          finger[ev.pointerId] = ort(ev); try { bild.setPointerCapture(ev.pointerId); } catch (e) {}
+          anfassen();
+        });
+        bild.addEventListener("pointermove", function (ev) {
+          if (!finger[ev.pointerId] || !griff) return;
+          finger[ev.pointerId] = ort(ev);
+          var o = orte(), g = griff;
+          if (o.length > 1) {
+            var m = [(o[0][0] + o[1][0]) / 2, (o[0][1] + o[1][1]) / 2], n = Math.max(1, Math.min(5, g.zoom * abstand(o[0], o[1]) / g.d));
+            lage(n, m[0] - (g.m[0] - g.vx) * n / g.zoom, m[1] - (g.m[1] - g.vy) * n / g.zoom);
+          } else if (zoom > 1) lage(zoom, g.vx + o[0][0] - g.m[0], g.vy + o[0][1] - g.m[1]);
+        });
+        bild.addEventListener("pointerup", function (ev) {
+          if (!finger[ev.pointerId]) return;
+          var p = ort(ev), g = griff, dx = p[0] - g.m[0], dy = p[1] - g.m[1];
+          delete finger[ev.pointerId];
+          if (!g.zwei) {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { var n = zoom > 1 ? 1 : 2.5; lage(n, p[0] * (1 - n), p[1] * (1 - n)); }
+            else if (zoom === 1 && Math.abs(dx) > 50) blaettern(dx < 0 ? 1 : -1);
+          }
+          if (orte().length) anfassen(); else griff = null;
+        });
+        bild.addEventListener("pointercancel", function (ev) { delete finger[ev.pointerId]; if (orte().length) anfassen(); else griff = null; });
         function blaettern(n) { var j = seiten.indexOf(s) + n; if (seiten[j]) { s = seiten[j]; neu(); } }
         function tauschen(n) {
           var j = seiten.indexOf(s); if (!seiten[j + n]) return;
@@ -1056,12 +1191,18 @@
         function neu() {
           var j = seiten.indexOf(s), n = seiten.length, bereit = !!s.roh && !!s.ecken;
           titel.textContent = n > 1 ? "Seite " + (j + 1) + " von " + n : "Seite 1";
-          leer(bild);
-          if (s.url) bild.appendChild(el("img", { src: s.url, alt: "Seite " + (j + 1), draggable: "false" }));
+          // Dieselbe Seite bleibt vergroessert, auch wenn eine andere fertig wird
+          if (gezeigt !== s.url || !bild.querySelector("img")) {
+            leer(bild); zoom = 1; vx = vy = 0; bild.classList.remove("nah");
+            if (s.url) bild.appendChild(el("img", { src: s.url, alt: "Seite " + (j + 1), draggable: "false" }));
+            gezeigt = s.url;
+          } else if (zoom > 1) lage(zoom, vx, vy);
           bild.classList.toggle("laedt", !!s.laedt);
           vor.disabled = j <= 0; nach.disabled = j >= n - 1;
-          if (n > 1) { bild.appendChild(vor); bild.appendChild(nach); }
-          warnung.textContent = s.fehler ? "Diese Seite ließ sich nicht rechnen. Lösch sie oder nimm sie neu auf." : s.gefunden === false ? "Ränder nicht erkannt. Tippe auf „Zuschneiden“." : "";
+          if (n > 1) { bild.appendChild(vor); bild.appendChild(nach); } else { weg(vor); weg(nach); }
+          warnung.textContent = s.fehler ? "Diese Seite ließ sich nicht rechnen. Lösch sie oder nimm sie neu auf." : s.gefunden === false ? "Ränder nicht erkannt. Tippe auf „Zuschneiden“."
+            : unscharf(s) ? "Die Seite ist unscharf. " + (strom ? "Nimm sie am besten neu auf." : "Prüfe, ob du alles lesen kannst.") : s.url ? "Antippen vergrößert" : "";
+          fuerAlle.disabled = !bereit || !seiten.some(function (x) { return x.filter !== s.filter; });
           links.disabled = j <= 0; rechts.disabled = j >= n - 1; ordnung.classList.toggle("weg", n < 2);
           schere.disabled = !bereit; dreh.disabled = !bereit;
           alle.textContent = n > 1 ? "Alle sichern (" + n + ")" : "Sichern";
@@ -1219,6 +1360,6 @@
     oeffnen: oeffnen,
     pruefstand: { verfolgen: verfolgen, drehPunkt: drehPunkt, sucheImBild: sucheImBild, blattFinden: blattFinden, eckenGenau: eckenGenau, verfeinern: verfeinern, konvex: konvex, ordnen: ordnen, flaeche: flaeche, bewegung: bewegung,
                   seitenverhaeltnis: seitenverhaeltnis, zielMasse: zielMasse, gedreht: gedreht, homographie: homographie, entzerren: entzerren, filtern: filtern,
-                  aehnlich: aehnlich, ausrichtung: ausrichtung, kleiner: kleiner, grauVon: grauVon, seiteRechnen: seiteRechnen }
+                  aehnlich: aehnlich, schaerfe: schaerfe, UNSCHARF: UNSCHARF, ausrichtung: ausrichtung, kleiner: kleiner, grauVon: grauVon, seiteRechnen: seiteRechnen }
   };
 })(typeof window !== "undefined" ? window : self);

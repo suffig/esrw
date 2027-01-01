@@ -3345,7 +3345,7 @@ window.Mitglieder = (function () {
     if (!scannerGeladen) {
       scannerGeladen = new Promise(function (ok, nein) {
         if (window.Scan) return ok(window.Scan);
-        var s = document.createElement("script"); s.src = "scan.js?v=2";
+        var s = document.createElement("script"); s.src = "scan.js?v=3";
         s.onload = function () { ok(window.Scan); };
         s.onerror = function () { scannerGeladen = null; nein(new Error("scan.js nicht ladbar")); };
         document.head.appendChild(s);
@@ -11831,7 +11831,7 @@ window.Mitglieder = (function () {
             });
           }, 800);
         });
-        rN.appendChild(h("div", { class: "mg-form" }, [inZeilen ? h("p", { class: "meta", text: "Siehst nur du." }) : null, ta, fuss]));
+        rN.appendChild(h("div", { class: "mg-form" }, [inZeilen ? h("p", { class: "meta", text: "Siehst nur du." }) : null, notizKnoepfe(ta, spiel.beginn), ta, fuss]));
       }
     });
     ziel.appendChild(box);
@@ -11867,6 +11867,32 @@ window.Mitglieder = (function () {
         return ((r && r.data) || []).filter(function (n) { return n.kennung !== kennungVon(s) && String(n.text || "").trim(); })[0] || null;
       });
     });
+  }
+
+  // Version 2.20 (Beta "notiz_knoepfe"): Stichwort mit Uhrzeit in die Notiz.
+  // Die Uhrzeit nur rund ums Spiel: am Tag danach sagte sie nichts. Gefragt
+  // wird nach der Nummer, nicht nach dem Namen - mehr braucht es nicht.
+  var NOTIZ_WORTE = [["Verletzung", "Verletzung Nr. "], ["Spieldauer", "Spieldauer Nr. "], ["Matchstrafe", "Matchstrafe Nr. "], ["Protest", "Protest: "], ["Eis, Technik", "Eis, Technik: "], ["Lernpunkt", "Lernpunkt: "]];
+  function notizMit(text, wort, beginn, jetzt) {
+    var b = beginn ? new Date(beginn).getTime() : NaN, t = jetzt.getTime();
+    var zeit = t > b - 36e5 && t < b + 4 * 36e5 ? uhr(jetzt) + " " : "";
+    text = String(text || "").replace(/\s+$/, "");
+    return (text ? text + "\n" : "") + zeit + wort;
+  }
+  function notizKnoepfe(ta, beginn) {
+    if (!fn("notiz_knoepfe")) return null;
+    return h("div", { class: "notiz-worte", role: "group", "aria-label": "Stichwort einsetzen" }, NOTIZ_WORTE.map(function (w) {
+      return h("button", { type: "button", class: "mg-neben", text: w[0], onclick: function () {
+        var neu = notizMit(ta.value, w[1], beginn, new Date());
+        if (neu.length > 4000) { kurzMeldung("Die Notiz ist voll.", "warn"); return; }
+        ta.value = neu;
+        // Ohne Fokus: sonst schoebe sich nach jedem Tipp die Tastatur davor
+        try { ta.setSelectionRange(neu.length, neu.length); } catch (e) {}
+        ta.scrollTop = ta.scrollHeight;
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        if (ctx.nutzen) ctx.nutzen("notiz_knoepfe");
+      } });
+    }).concat([ctx.betaMarke("notiz_knoepfe")]));
   }
 
   function notizSpeichern(spiel, text) {
@@ -12478,7 +12504,7 @@ window.Mitglieder = (function () {
         });
       }, 800);
     });
-    ziel.appendChild(h("div", { class: "karte mappe-teil" }, [h("h4", {}, [ikone("i-note"), " Meine Notiz"]), ta, stand]));
+    ziel.appendChild(h("div", { class: "karte mappe-teil" }, [h("h4", {}, [ikone("i-note"), " Meine Notiz"]), notizKnoepfe(ta, info.beginn), ta, stand]));
 
     ziel.appendChild(scanHinweis());
     // Fotos und Dokumente am Spiel - sieht das ganze Gespann
@@ -15316,7 +15342,7 @@ window.Mitglieder = (function () {
   // Verweise auf die echten Funktionen plus ein Setzer fuer den
   // Modulzustand, an dem sie haengen. tests/test_abrechnung.js laedt die
   // Datei damit in Node. Nur rechnen und lesen - nichts davon schreibt.
-  var pruefstand = { vorschlagStand: vorschlagStand,
+  var pruefstand = { vorschlagStand: vorschlagStand, notizMit: notizMit,
     fehlerText: fehlerText,
     setze: function (o) {
       if (o.profil !== undefined) profil = o.profil;

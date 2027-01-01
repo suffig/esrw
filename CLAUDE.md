@@ -401,6 +401,12 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Stand an zugeklappten Karten** (2.19): `karteStand(karte, text)` auf der Spielseite, kurz („2 Dokumente“).
   Der Titel der Karte steht nicht allein im `h4`: wer ihn liest, lässt `.abschnitt-stand` weg.
 * **Notiz zur Halle** (2.19, Beta `notiz_halle`): `notizZurHalle(s)`, nur eigene Notizen früherer Spiele.
+* **Schärfe im Scanner** (2.20): `schaerfe()` in `scan.js` misst 0 bis 1, `null` heißt leeres Blatt, unter
+  `UNSCHARF` liest man normale Schrift kaum noch. `aufnehmen()` nimmt das schärfste von drei Bildern; löst die
+  App selbst aus, wartet sie bei Unschärfe höchstens zweimal. Nie mehr als zwei große Flächen zugleich halten.
+  Wer die Grenze ändert, prüft auch ganz verwischte Schrift: die sah bei der ersten Fassung wie ein leeres Blatt aus.
+* **Stichwörter über der Notiz** (2.20, Beta `notiz_knoepfe`): `notizKnoepfe(ta, beginn)` an beiden Notizfeldern
+  (Spielseite, Spielmappe). Uhrzeit nur rund ums Spiel, gefragt wird nach der Nummer, nie nach dem Namen.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

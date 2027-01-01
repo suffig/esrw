@@ -7074,6 +7074,13 @@
   .vorschlag-zeile small.meta { display:block; margin-top:2px; }
   .vorschlag-zeile > .mg-neben { flex:1 1 100%; }
   .vorschlag-zahl { margin-right:6px; padding:0 6px; border-radius:var(--radius-pille); background-color:var(--akzent); color:var(--akzent-text); font-size:var(--s-xs); font-weight:800; }
+  /* Version 2.20: Seite im Scanner vergroessern, Stichwoerter ueber der Notiz */
+  .scanner-gross { overflow:hidden; }
+  .scanner-gross img { cursor:zoom-in; }
+  .scanner-gross.nah img { cursor:grab; }
+  .scanner-gross.nah > .scanner-pfeil { display:none; }
+  .notiz-worte { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; }
+  :root .notiz-worte > button.mg-neben { flex:1 1 auto; width:auto; min-height:44px; margin:0; padding:0 12px; border-radius:var(--radius-pille); font-size:var(--s-m); }
   /* Version 2.19: Stand an zugeklappten Karten, Notiz zur Halle, Vorschlaege */
   .abschnitt-stand { display:none; margin-left:auto; font-size:var(--s-s); font-weight:500; color:var(--dim); white-space:nowrap; }
   .abschnitt-karte.zu > h4.abschnitt-kopf > .abschnitt-stand { display:inline; }
@@ -7713,6 +7720,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.19"></script>
+<script src="app.js?v=2.20"></script>
 </body>
 </html>

@@ -135,5 +135,39 @@ console.log("\nGleiches oder anderes Blatt");
   pruefe(S.aehnlich(a, c) < 0.81, "ein anderes an derselben Stelle", S.aehnlich(a, c));
 })();
 
+console.log("\nScharf oder verwackelt (Version 2.20)");
+(function () {
+  // Striche von drei Pixeln, wahlweise nur in einer Richtung verwischt
+  var n = 240, z = zufall(3);
+  function weichgezeichnet(g, r, s) {
+    var aus = new Float32Array(g);
+    for (var lauf = 0; lauf < 3 && r; lauf++) {
+      var q = aus; aus = new Float32Array(n * n);
+      for (var i = 0; i < n * n; i++) { var v = 0, m = 0; for (var k = -r; k <= r; k++) { var j = i + k * s; if (j >= 0 && j < n * n) { v += q[j]; m++; } } aus[i] = v / m; }
+    }
+    return aus;
+  }
+  function schrift(quer, hoch, kontrast) {
+    var g = new Float32Array(n * n);
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      var an = y % 36 < 24 && (x % 18 < 3 || (x % 18 < 14 && (y % 36 < 3 || y % 36 > 20)));
+      g[y * n + x] = an ? 225 * (1 - kontrast) : 225;
+    }
+    g = weichgezeichnet(weichgezeichnet(g, quer, 1), hoch, n);
+    return Uint8Array.from(g, function (v) { return Math.max(0, Math.min(255, v + (z() + z() - 1) * 10)); });
+  }
+  var S0 = S.schaerfe(schrift(0, 0, 0.8), n, n), S1 = S.schaerfe(schrift(1, 1, 0.8), n, n), S3 = S.schaerfe(schrift(3, 3, 0.8), n, n), W3 = S.schaerfe(schrift(4, 0, 0.8), n, n), H3 = S.schaerfe(schrift(0, 4, 0.8), n, n), B = S.schaerfe(schrift(0, 0, 0.35), n, n);
+  pruefe(S0 > 0.8 && S1 > 0.5 && B > 0.7, "scharf, leicht weich und blasser Druck gelten als scharf", [S0, S1, B].join());
+  pruefe(S3 < S.UNSCHARF && W3 < S.UNSCHARF && H3 < S.UNSCHARF, "verwischt, auch nur in einer Richtung, faellt auf", [S3, W3, H3].join());
+  pruefe(S0 > S1 && S1 > S3, "das schaerfere von zweien hat den hoeheren Wert", [S0, S1, S3].join());
+  // Lag falsch: so verwischt, dass kaum Unterschied bleibt, galt als leer
+  var X = S.schaerfe(schrift(8, 8, 0.8), n, n), P = S.schaerfe(schrift(0, 0, 0.13), n, n);
+  pruefe(X !== null && X < S.UNSCHARF, "ganz verwischt ist nicht leer", X);
+  pruefe(P === null || P > S.UNSCHARF, "sehr blass, aber scharf: keine Warnung", P);
+  gleich(S.schaerfe(Uint8Array.from({ length: n * n }, function () { return 220 + (z() - 0.5) * 16; }), n, n), null, "leeres Blatt: keine Aussage");
+  var r = S.seiteRechnen(foto({ tisch: [58, 50, 46], q: [[88, 80], [392, 116], [428, 540], [52, 576]], b: 480, h: 640 }), { b: 480, h: 640, suchen: true, filter: "dokument", max: 800 });
+  pruefe(r.scharf > S.UNSCHARF, "eine fertige Seite traegt ihren Wert", r.scharf);
+})();
+
 console.log("\nErgebnis: " + gut + " richtig, " + fehler.length + " falsch");
 if (fehler.length) { console.log(fehler.map(function (f) { return "  - " + f; }).join("\n")); process.exit(1); }

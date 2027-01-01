@@ -1732,6 +1732,11 @@ console.log("\nScan als PDF: ganze Seiten");
   var jetzt218 = new Date(2027, 0, 1, 22, 0).getTime();
   gleich([new Date(2027, 0, 1, 23, 0), new Date(2027, 0, 2, 9, 0), new Date(2027, 0, 9, 14, 0)].map(function (d) { var r = P.zusammenText(d.getTime(), jetzt218); return r.text + "/" + r.bald; }).join(" | "),
     "heute/true | morgen/true | Sa. 09.01./false", "Kollegen: wann das naechste Spiel zusammen ist");
+  // Version 2.20: Stichwort in die Notiz, Uhrzeit nur rund ums Spiel
+  var b220 = new Date(2027, 0, 9, 19, 30).toISOString();
+  gleich(P.notizMit("", "Protest: ", b220, new Date(2027, 0, 9, 20, 5)), "20:05 Protest: ", "Notiz: Stichwort mit Uhrzeit");
+  gleich(P.notizMit("Gutes Spiel \n", "Matchstrafe Nr. ", b220, new Date(2027, 0, 9, 21, 7)), "Gutes Spiel\n21:07 Matchstrafe Nr. ", "Notiz: neue Zeile, was da steht, bleibt");
+  gleich([new Date(2027, 0, 10, 9, 0), new Date(2027, 0, 9, 18, 0)].map(function (j) { return P.notizMit("", "Lernpunkt: ", b220, j); }).join("|"), "Lernpunkt: |Lernpunkt: ", "Notiz: am Tag danach und lange vorher ohne Uhrzeit");
   // Version 1.82: im Januar und Februar geht es um das Jahr davor
   pruefe(P.mappeJahr(new Date(2027, 0, 1)) === 2026 && P.mappeJahr(new Date(2027, 1, 28)) === 2026, "Jahresmappe: Anfang des Jahres das Vorjahr");
   pruefe(P.mappeJahr(new Date(2027, 2, 1)) === null && P.mappeJahr(new Date(2026, 11, 31)) === null, "Jahresmappe: sonst keine Erinnerung");

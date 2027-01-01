@@ -15,6 +15,13 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.20", datum: "01.01.2027", leise: true, punkte: [
+      "Scanner: nimmt von drei Bildern das schärfste und wartet, solange das Bild noch verwackelt ist",
+      "Scanner: sagt, wenn eine Seite unscharf ist, statt sie still zu sichern",
+      "Scanner: Seite antippen oder mit zwei Fingern aufziehen, um das Kleingedruckte zu prüfen",
+      "Scanner: „Filter für alle“ stellt bei mehreren Seiten alle auf einmal um",
+      ["Notiz: Knöpfe für Verletzung, Matchstrafe, Protest und mehr setzen das Stichwort mit Uhrzeit", "notiz_knoepfe"]
+    ] },
     { version: "2.19", datum: "01.01.2027", leise: true, punkte: [
       "Spielseite: Zugeklappte Karten sagen rechts, was drinsteht, zum Beispiel „2 Dokumente“ oder „1 Änderung“",
       "Wetter: eigenes Symbol für Sonne, Wolken, Regen, Schnee, Nebel und Gewitter",
@@ -513,6 +520,8 @@
     // Version 2.14
     ["halle_vorschlag", "Andere Halle vorschlagen", "Wird woanders gespielt, wählt man auf der Spielseite die richtige Halle aus der Liste. Der Vorschlag geht an die Pflege, die ihn für das eine Spiel oder für den Verein übernimmt", false, "beta"],
     ["halle_erstmals", "Zum ersten Mal in einer Halle", "Hast du in einer Halle noch nie gepfiffen, sagt es die Spielseite und zeigt Hallenhinweise und Anfahrt ganz oben", false, "beta"],
+    // Version 2.20
+    ["notiz_knoepfe", "Schnelle Notiz", "Über der Notiz stehen Knöpfe wie „Verletzung“, „Matchstrafe“ oder „Protest“. Ein Tipp setzt das Stichwort mit Uhrzeit in die Notiz, den Rest schreibst du später", false, "beta"],
     // Version 2.19
     ["notiz_halle", "Notiz vom letzten Mal", "Hast du beim letzten Spiel in einer Halle etwas notiert, steht es auf der Spielseite gleich bei der Anfahrt. Sehen kannst das nur du", false, "beta"],
     // Version 2.16
@@ -532,7 +541,7 @@
       ["spielbericht", "zeitleiste", "zeitleiste_gross", "berichtfarben", "regelbuch", "meine_zahlen", "strafprofil", "strafstatistik", "rekorde"]],
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard", "plan_tag", "kurzmenue"]],
-    ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline"]],
+    ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline", "notiz_knoepfe"]],
     ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "zeit_vorschlag", "vorschlag_zurueck", "halle_herkunft", "hallen_besuche", "halle_erstmals", "route_heim", "notiz_halle"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette", "aenderung_karte"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
@@ -575,7 +584,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["halle_vorschlag", "Andere Halle vorgeschlagen", "tat", "halle_vorschlag"], ["zeit_vorschlag", "Andere Uhrzeit vorgeschlagen", "tat", "zeit_vorschlag"], ["plan_tag", "Tagesansicht im Spielplan", "tat", "plan_tag"], ["route_heim", "Nach dem Spiel nach Hause", "tat", "route_heim"], ["notiz_halle", "Notiz vom letzten Mal geöffnet", "tat", "notiz_halle"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["halle_vorschlag", "Andere Halle vorgeschlagen", "tat", "halle_vorschlag"], ["zeit_vorschlag", "Andere Uhrzeit vorgeschlagen", "tat", "zeit_vorschlag"], ["plan_tag", "Tagesansicht im Spielplan", "tat", "plan_tag"], ["route_heim", "Nach dem Spiel nach Hause", "tat", "route_heim"], ["notiz_halle", "Notiz vom letzten Mal geöffnet", "tat", "notiz_halle"], ["notiz_knoepfe", "Stichwort in die Notiz gesetzt", "tat", "notiz_knoepfe"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
@@ -6216,7 +6225,7 @@
   // Platz frei, und der Zeitraumkopf klebt wieder (Klasse "tag-folgt").
   function planTagSicht() {
     var leiste = el("plan-woche"), sek = el("plan");
-    if (sek.classList.contains("versteckt") || leiste.classList.contains("versteckt") || planModus() === "tag") return;
+    if (!sek || !leiste || sek.classList.contains("versteckt") || leiste.classList.contains("versteckt") || planModus() === "tag") return;
     var karten = el("plan-liste").querySelectorAll("[data-spiel]");
     var linie = document.querySelector("#plan .filterleiste").getBoundingClientRect().bottom + leiste.offsetHeight + 8;
     // Halbierend gesucht: bei 500 Karten waere alles zu messen je Bild zu viel
