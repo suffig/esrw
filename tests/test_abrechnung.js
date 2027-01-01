@@ -925,6 +925,21 @@ abschnitt("Vereine mit Tippfehler");
   gleich(P.hallenGruppen(stand, {}, heimV).map(function (g) { return g.heim + ":" + g.spiele.length + ":" + g.verein + ":" + g.wartet; }).join(),
     "EC Falsch:2:true:false,EC Ort:1:false:false,EC Teils:1:false:false,EC Warten:1:true:true", "Abgleich: Verein falsch oder nur ein Spiel");
   gleich(P.hallenGruppen(stand, { "EC Falsch|Ort A": 1 }, heimV).length, 3, "Abgleich: Stimmt so gemerkt");
+  // Version 2.15: Vorschlaege zu Halle und Uhrzeit
+  var zh = "Bully für „EC Muster“: stimmt nicht (Sa. 02.01., 14:00 Uhr). Richtig: 03.01.2027, 15:30 Uhr";
+  gleich(P.zeitAusHinweis(zh).getTime(), new Date(2027, 0, 3, 15, 30).getTime(), "Uhrzeit aus dem Vorschlag");
+  gleich(P.zeitAusHinweis("Halle für „X“: stimmt nicht"), null, "ohne Uhrzeit nichts");
+  function vh(id, slug, seite, halle, ziel) { return { id: id, slug: slug, seite: seite, geraet: "Hallenhinweis", text: "Halle für „EC Muster“: stimmt nicht (" + halle + ", Spiel am Sa. 02.01.). Richtig: " + ziel }; }
+  var bu = P.vorschlaegeBuendeln([vh(1, "a", "#spiel/x", "Alt", "Halle Ost"), vh(2, "b", "#spiel/x", "Alt", "halle  ost"), vh(3, "b", "#spiel/x", "Alt", "Halle Ost"),
+    vh(4, "c", "#spiel/y", "Alt", "Halle Ost"), vh(5, "c", "#spiel/x", "Alt", "Halle West"), { id: 6, slug: "d", seite: "#spiel/x", geraet: "Zeithinweis", text: zh }, { id: 7, geraet: "Hallenhinweis", text: "frei" }]);
+  gleich(bu.map(function (x) { return x.ids.join("+") + ":" + x.slugs.length + (x.zeit ? "z" : ""); }).join(), "1+2+3:2,4:1,5:1,6:1z,7:1", "gleiche Vorschlaege gebuendelt, andere nicht");
+  function vs(o) { var v = P.vorschlagStand(Object.assign({ geraet: "Hallenhinweis", text: "x. Richtig: Halle Ost" }, o)); return v.marke + "|" + v.wert + "|" + v.text; }
+  gleich(vs({}), "wird geprüft|Halle Ost|", "Vorschlag offen");
+  gleich(vs({ erledigt: "x", antwort: "Danke! Für das Spiel steht jetzt Halle Ost in der App." }), "übernommen|Halle Ost|", "Vorschlag uebernommen");
+  gleich(vs({ erledigt: "x", antwort: "Danke! „EC Muster“ ist jetzt Halle Ost zugeordnet." }), "übernommen|Halle Ost|", "Vorschlag fuer den Verein uebernommen");
+  gleich(vs({ erledigt: "x", antwort: "Danke! Stimmt aber so." }), "beantwortet|Halle Ost|Danke! Stimmt aber so.", "eigene Antwort ist kein Uebernehmen");
+  gleich(vs({ erledigt: "x" }), "geprüft|Halle Ost|", "erledigt ohne Antwort");
+  gleich(P.laufLage({ k: "deb", aus: true }, { zeit: "2026-01-01" }, { ergebnis: "failure" }, new Date()).art, "aus", "abgeschalteter Lauf ist nicht rot");
   gleich(P.hallAusHinweis("Möhnesee oder Lippstadt, weiß nicht", nm), null, "zwei gleich gute: keine Wahl");
 })();
 

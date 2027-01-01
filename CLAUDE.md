@@ -370,11 +370,22 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   liefert einen Namen aus `daten.adressen`. Die Pflege übernimmt ihn für das eine
   Spiel (`spiel_korrekturen`) oder für alle Heimspiele (`vereine_extra`). Nach jeder
   Änderung dort `betreiberNeu()`: das lädt seit 2.14 auch die Korrekturen.
+* **Vorschläge** (2.15, Beta `zeit_vorschlag`): Halle und Uhrzeit sind Zeilen in
+  `rueckmeldungen` (`geraet` „Hallenhinweis“ oder „Zeithinweis“), geschrieben von
+  `vorschlagSenden()`. Was daraus wurde, liest `vorschlagStand()` aus der Antwort:
+  wer in der Pflege übernimmt oder ablehnt, nimmt `VORSCHLAG_JA` bzw. `VORSCHLAG_NEIN`
+  wörtlich, sonst zeigt die Spielseite „beantwortet“. Gleiche Vorschläge bündelt
+  `vorschlaegeBuendeln()`, abgehakt werden immer alle (`x.ids`).
+* **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
+  vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
+* **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und
+  `frisch()` in `verband_abgleich.py` lassen einen Verband weg, der zwei Tage nicht ankam.
 * **„Noch nie“ braucht ein volles Archiv** (2.14, Beta `halle_erstmals`): die Liste aus
   `archivSpiele()` trägt `luecke`, wenn eine Quelle schwieg, und reicht nie weiter
   zurück als die App. `hallenErstmals()` fragt beides, der Text sagt, seit wann.
 * **Der DEB lässt automatische Abrufe nicht mehr zu** (seit 30.12.2026, HTTP 403).
-  Nicht umgehen; der Abruf sagt es und hört auf, bis es mit dem DEB geklärt ist.
+  Nicht umgehen. Seit 01.01.2027 ist der Abruf aus (Vorgabe des Betreibers): `quelle`
+  in `spielplan.yml` nennt nur `ehv`, in `LAEUFE` steht `aus: true`.
 * **Vor `.zahl` in einem neuen Baustein** Innenabstand prüfen: die Kacheln der
   Statistik heißen so, das hob die Stufen der Abrechnung bis 2.08 auf 88 px.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.

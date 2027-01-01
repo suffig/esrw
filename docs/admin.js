@@ -1292,7 +1292,8 @@ window.AdminTeil = function (kern) {
     { k: "push", titel: "Push", takt: "nach jedem Lauf der Einteilungen", max: 2, wf: "einteilungen", mitLauf: true, bereich: "push",
       was: "Meldet Änderungen und Erinnerungen an die Geräte. Gibt es nichts zu melden, entsteht kein Eintrag: dann zählt der Lauf der Einteilungen." },
     { k: "ehv", titel: "Spielplan des EHV", takt: "viermal am Tag", max: 14, wf: "spielplan", was: "Spiele, Ergebnisse und Tabellen von ehv-nrw.de." },
-    { k: "deb", titel: "Spielplan des DEB", takt: "viermal am Tag", max: 14, wf: "spielplan", was: "Spiele von deb-online.live." },
+    { k: "deb", titel: "Spielplan des DEB", takt: "viermal am Tag", max: 14, wf: "spielplan", aus: true,
+      was: "Abgeschaltet seit 01.01.2027: deb-online.live lässt automatische Abrufe nicht mehr zu. Die Spiele vom letzten Abruf bleiben stehen." },
     { k: "berichte", titel: "Spielberichte", takt: "mit dem Spielplan des EHV", wf: "spielplan", was: "Holt je Lauf bis zu 160 Berichte, jeden einmal und am Tag danach noch einmal." },
     { k: "tabellen", titel: "Tabellen der Ligen", takt: "mit dem Spielplan des EHV", wf: "spielplan", was: "Schreibt die Tabellen des Verbands je Saison fort. In der Sommerpause steht das still." },
     { k: "sicherung", titel: "Sicherung der Datenbank", takt: "einmal am Tag", max: 48, wf: "einteilungen", bereich: "speicher", was: "Verschlüsselt in den geschützten Speicher, dazu 90 Tage bei GitHub. Montags zusätzlich die Berichte je Saison." },
@@ -1310,6 +1311,7 @@ window.AdminTeil = function (kern) {
   // keine } aus der Datenbank, gh: letzter fertiger Lauf bei GitHub.
   function laufLage(l, q, gh, jetzt) {
     q = q || {};
+    if (l.aus) return { k: l.k, zeit: q.zeit || null, art: "aus", text: "abgeschaltet" };
     var rot = gh && /^(failure|timed_out|startup_failure)$/.test(gh.ergebnis || "");
     var zeit = q.zeit || (!q.keine && gh && gh.zeit) || null;
     // Laeuft im selben Workflow mit und schreibt nur, wenn es etwas tat
@@ -1405,7 +1407,7 @@ window.AdminTeil = function (kern) {
     return !o.length ? "alles im Takt" : o.length === 1 ? o[0].lauf.titel + ": " + o[0].text : o.length + " Abläufe brauchen einen Blick";
   }
   function laufEinzelheiten(x) {
-    var z = x.q.z, l = [["Takt", x.lauf.takt]];
+    var z = x.q.z, l = [["Takt", x.lauf.aus ? "zurzeit keiner" : x.lauf.takt]];
     if (x.zeit) l.push(["Zuletzt", tagUndZeit(x.zeit)]);
     if (z && (x.k === "ehv" || x.k === "deb")) {
       l.push(["Gelesen", z.spiele + " Spiele aus " + z.listen + " Listen"]);
@@ -1415,7 +1417,7 @@ window.AdminTeil = function (kern) {
     if (z && x.k === "sicherung") l.push(["Umfang", z.tabellen + " Tabellen, " + tausender(z.zeilen) + " Zeilen"]);
     if (z && x.k === "dateien") l.push(["Umfang", z.dateien + (z.dateien === 1 ? " Datei, " : " Dateien, ") + kb(z.bytes)]);
     if (z && x.k === "probe" && z.saisonwechsel) l.push(["Saisonwechsel", z.saisonwechsel.schritte + " Prüfungen, " + (z.saisonwechsel.befunde ? z.saisonwechsel.befunde + " Befunde" : "kein Befund")]);
-    if (x.gh) l.push(["Bei GitHub", ({ success: "erfolgreich", failure: "gescheitert", timed_out: "abgebrochen, zu lang" }[x.gh.ergebnis] || x.gh.ergebnis) + ", " + tagUndZeit(x.gh.zeit)]);
+    if (x.gh && !x.lauf.aus) l.push(["Bei GitHub", ({ success: "erfolgreich", failure: "gescheitert", timed_out: "abgebrochen, zu lang" }[x.gh.ergebnis] || x.gh.ergebnis) + ", " + tagUndZeit(x.gh.zeit)]);
     return l;
   }
   function laeufeRendern(box, neu) {
@@ -1445,7 +1447,7 @@ window.AdminTeil = function (kern) {
       var g = h("div", { class: "lauf-liste" });
       r.zeilen.forEach(function (x) {
         g.appendChild(h("details", { class: "falt lauf-" + x.art }, [
-          h("summary", { class: "falt-kopf" }, [h("span", { class: "lauf-punkt", role: "img", "aria-label": { gut: "in Ordnung", offen: "braucht einen Blick", unklar: "keine Auskunft" }[x.art] }),
+          h("summary", { class: "falt-kopf" }, [h("span", { class: "lauf-punkt", role: "img", "aria-label": { gut: "in Ordnung", offen: "braucht einen Blick", unklar: "keine Auskunft", aus: "abgeschaltet" }[x.art] }),
             h("b", { text: x.lauf.titel }), h("span", { class: "falt-wert", text: x.text })]),
           h("div", { class: "falt-inhalt" }, [h("p", { class: "meta", style: "margin:0 0 6px", text: x.lauf.was })]
             .concat(laufEinzelheiten(x).map(function (z) { return h("div", { class: "sperre" }, [h("span", { text: z[0] }), h("span", { class: "meta", text: z[1] })]); }))
@@ -1742,6 +1744,27 @@ window.AdminTeil = function (kern) {
     var gut = Object.keys(punkte).sort(function (a, b) { return punkte[b] - punkte[a]; });
     if (!gut.length || (gut.length > 1 && punkte[gut[0]] === punkte[gut[1]])) return null;
     return gut[0];
+  }
+  // 2.15: die Uhrzeit aus einem Vorschlag, geschrieben von vorschlagSenden()
+  function zeitAusHinweis(text) {
+    var m = /Richtig: (\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2}) Uhr/.exec(String(text || ""));
+    return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]) : null;
+  }
+  // Schlagen mehrere dasselbe vor, steht es einmal da. liste ist nach Zeit
+  // sortiert, die neueste Zeile fuehrt die Gruppe an.
+  function vorschlaegeBuendeln(liste) {
+    var je = {}, raus = [];
+    (liste || []).forEach(function (m) {
+      var mm = String(m.text || "").match(/^(?:Halle|Bully) für „(.+?)“: ([\s\S]*)$/);
+      var ort = mm ? mm[1] : "", was = mm ? mm[2] : String(m.text || ""), falsch = !!mm && was.indexOf(kern ? kern.HALLE_FALSCH : "stimmt nicht") === 0;
+      // Die Klammer nennt die Halle, die beim Absenden dastand - zaehlt nicht
+      var ziel = falsch ? (was.split(/\. (?=Richtig)/)[1] || was) : was;
+      var k = [m.geraet, falsch ? m.seite : ort, ziel.toLowerCase().replace(/\s+/g, " ").trim()].join("|");
+      if (!je[k]) raus.push(je[k] = { m: m, ort: ort, was: was, ziel: ziel, falsch: falsch, zeit: m.geraet === "Zeithinweis", ids: [], slugs: [] });
+      je[k].ids.push(m.id);
+      var wer = m.slug || "Jemand"; if (je[k].slugs.indexOf(wer) < 0) je[k].slugs.push(wer);
+    });
+    return raus;
   }
   // 2.04: Abweichungen vom Verband, zusammengefasst je Heimverein und Halle.
   // verein: true heisst, der Verein ist falsch zugeordnet. Weicht nur ein
@@ -2322,70 +2345,113 @@ window.AdminTeil = function (kern) {
       });
     } else box.appendChild(h("p", { class: "meta", text: "Alle Hallen im Spielplan erkannt ✓" }));
     // "Halle stimmt nicht" (2.04): der Verein hat schon eine Halle, steht also
-    // nicht unter "Nicht erkannt" - zuordnen muss man ihn trotzdem koennen
+    // nicht unter "Nicht erkannt" - zuordnen muss man ihn trotzdem koennen.
+    // Seit 2.15 auch Uhrzeiten, und gleiche Vorschlaege nur einmal.
+    function abhaken(x, antwort) {
+      var jetzt = new Date().toISOString();
+      return speichern(kern.sb.from("rueckmeldungen").update(antwort ? { erledigt: jetzt, antwort: antwort, antwort_am: jetzt } : { erledigt: jetzt }).in("id", x.ids))
+        .then(function (r) { if (r && r.error) throw r.error; });
+    }
+    // Bei 120 Zeichen ist die Adresse gekappt und trifft kein Spiel mehr
+    function kennungAus(x) { return (x.m.seite || "").length < 120 ? (String(x.m.seite || "").match(/^#spiel\/(.+)$/) || [])[1] : ""; }
+    function spielAus(x) {
+      var k = kennungAus(x);
+      return k ? ((kern.ctx.daten && kern.ctx.daten.spiele) || []).filter(function (s) { return kern.ctx.kennungVon(s) === k; })[0] : null;
+    }
+    function werSagt(x) {
+      var n = x.slugs.map(function (sl) {
+        var p = ((kern.ctx.daten && kern.ctx.daten.personen) || []).filter(function (y) { return y.slug === sl; })[0];
+        return p ? anzeigeName(p.name, "") : sl;
+      });
+      return n.length > 3 ? n.slice(0, 2).join(", ") + " und " + (n.length - 2) + " weitere" : n.length > 1 ? n.slice(0, -1).join(", ") + " und " + n[n.length - 1] : n[0];
+    }
+    // Nur das eine Spiel: eine Korrektur wie unter "Korrigieren"
+    function amSpiel(x, knopf, felder, was) {
+      knopf.disabled = true;
+      return speichern(kern.sb.from("spiel_korrekturen").upsert(Object.assign({ kennung: kennungAus(x), von: kern.profil.name || kern.profil.slug, geaendert: new Date().toISOString() }, felder), { onConflict: "kennung" })).then(function (r) {
+        if (r && r.error) throw r.error;
+        return abhaken(x, kern.VORSCHLAG_JA + was + " in der App.");
+      }).then(betreiberNeu).then(function () { kurzMeldung("Spiel → " + was + " ✓ In der App sofort, im Kalender beim nächsten Lauf.", "gut"); neu(); })
+        .catch(function (e) { knopf.disabled = false; meldung("Nicht übernommen: " + fehlerText(e), "warn"); });
+    }
+    function neueZeit(x, weg) {
+      var d = x.zeit && kennungAus(x) ? zeitAusHinweis(x.was) : null;
+      if (!d) return null;
+      var k = h("button", { type: "button", class: "anfrage", text: "Übernehmen", onclick: function () {
+        // Der Treffpunkt rechnet sich aus dem Bully: ein frueher von Hand
+        // gesetzter gehoerte zur alten Uhrzeit
+        amSpiel(x, k, { beginn: d.toISOString(), treffpunkt: null }, datum(d) + ", " + uhr(d) + " Uhr");
+      } });
+      return h("span", { class: "ort-zuordnen-zeile halle-uebernehmen" }, [k, weg]);
+    }
     function falscheHalle(x) {
-      if (!x.ort || x.was.indexOf(kern.HALLE_FALSCH) !== 0) return null;
+      if (!x.ort || !x.falsch) return null;
       var wahl = hallenWahl(), t = hallAusHinweis((x.was.split("Richtig: ")[1] || ""), hallenNamen);
       wahl.setAttribute("aria-label", "Halle für " + x.ort); if (t) wahl.value = t;
       // 2.14: meistens ist nur das eine Spiel verlegt. Dann gehoert eine
       // Korrektur an das Spiel und nicht an den Verein, sonst zoegen alle
-      // seine Heimspiele mit um. Bei 120 Zeichen ist die Adresse gekappt.
-      var kennung = (x.m.seite || "").length < 120 ? (String(x.m.seite || "").match(/^#spiel\/(.+)$/) || [])[1] : "";
-      var eins = kennung ? h("button", { type: "button", class: "anfrage", text: "Nur dieses Spiel", onclick: function () {
+      // seine Heimspiele mit um.
+      var eins = kennungAus(x) ? h("button", { type: "button", class: "anfrage", text: "Nur dieses Spiel", onclick: function () {
         if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
-        var jetzt = new Date().toISOString(), halle = wahl.value;
-        eins.disabled = true;
-        speichern(kern.sb.from("spiel_korrekturen").upsert({ kennung: kennung, halle: halle, von: kern.profil.name || kern.profil.slug, geaendert: jetzt }, { onConflict: "kennung" })).then(function (r) {
-          if (r && r.error) throw r.error;
-          return Promise.resolve(kern.sb.from("rueckmeldungen").update({ erledigt: jetzt, antwort: "Danke! Für das Spiel steht jetzt " + halle + " in der App.", antwort_am: jetzt }).eq("id", x.m.id));
-        }).then(function (r) { if (r && r.error) throw r.error; return betreiberNeu(); })
-          .then(function () { kurzMeldung("Spiel → " + halle + " ✓ In der App sofort, im Kalender beim nächsten Lauf.", "gut"); neu(); })
-          .catch(function (e) { eins.disabled = false; meldung("Nicht übernommen: " + fehlerText(e), "warn"); });
+        amSpiel(x, eins, { halle: wahl.value }, wahl.value);
       } }) : null;
-      return h("span", { class: "ort-zuordnen-zeile halle-uebernehmen" }, [wahl, eins, h("button", { type: "button", class: eins ? "mg-neben" : "anfrage", text: eins ? "Alle Heimspiele" : "Zuordnen", title: "Gilt für jedes Spiel von " + x.ort, onclick: function () {
+      function trifft() { return wahl.value ? kern.ctx.heimspieleBetroffen(x.ort, wahl.value) : []; }
+      var alle = h("button", { type: "button", class: eins ? "mg-neben" : "anfrage", title: "Gilt für jedes Spiel von " + x.ort, onclick: function () {
         if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
-        hinweise[x.ort] = [x.m.id];
-        speichern(kern.sb.from("vereine_extra").upsert({ verein: x.ort, halle: wahl.value, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" })).then(function (r) {
-          if (r && r.error) { meldung(fehlerText(r.error), "warn"); return; }
-          return hinweiseErledigen(x.ort, wahl.value).then(betreiberNeu).then(function () { kurzMeldung(x.ort + " → " + wahl.value + " ✓ Gilt ab dem nächsten Lauf.", "gut"); neu(); });
-        });
-      } })]);
+        var halle = wahl.value, l = trifft();
+        kern.ctx.nachfrage({ titel: "Alle Heimspiele umstellen?", art: "normal", ja: "Umstellen",
+          text: l.length ? "„" + x.ort + "“ spielt dann in " + halle + ". Das trifft " + (l.length === 1 ? "ein kommendes Spiel" : l.length + " kommende Spiele") + ":"
+            : "„" + x.ort + "“ spielt dann in " + halle + ". Zurzeit trifft das kein kommendes Spiel, es gilt für die nächsten.",
+          liste: l.map(function (s) { var d = new Date(s.beginn); return datum(d) + ", " + uhr(d) + " Uhr: " + s.paarung; }) }).then(function (ok) {
+          if (!ok) return;
+          alle.disabled = true;
+          return speichern(kern.sb.from("vereine_extra").upsert({ verein: x.ort, halle: halle, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" })).then(function (r) {
+            if (r && r.error) throw r.error;
+            return abhaken(x, "Danke! „" + x.ort + "“ ist jetzt " + halle + " zugeordnet.");
+          }).then(betreiberNeu).then(function () { kurzMeldung(x.ort + " → " + halle + " ✓ Gilt ab dem nächsten Lauf.", "gut"); neu(); });
+        }).catch(function (e) { alle.disabled = false; meldung("Nicht übernommen: " + fehlerText(e), "warn"); });
+      } });
+      function zaehlen() { var n = trifft().length; alle.textContent = n > 1 ? "Alle " + n + " Heimspiele" : "Alle Heimspiele"; }
+      wahl.addEventListener("change", zaehlen); zaehlen();
+      return h("span", { class: "ort-zuordnen-zeile halle-uebernehmen" }, [wahl, eins, alle]);
+    }
+    function vorschlagZeile(x) {
+      var s = spielAus(x), d = s && new Date(s.beginn);
+      var nz = x.zeit && zeitAusHinweis(x.was);
+      var kurz = nz ? "Bully: " + kern.ctx.amStueck(datum(nz) + ", " + uhr(nz) + " Uhr") : x.falsch ? "Halle: " + (/^Richtig: /.test(x.ziel) ? x.ziel.slice(9) : "stimmt nicht, die richtige ist nicht bekannt") : "„" + x.was + "“";
+      var weg = h("button", { type: "button", class: "mg-neben", text: x.falsch ? "Bleibt so" : "Erledigt", onclick: function () {
+        weg.disabled = true;
+        abhaken(x, x.falsch ? kern.VORSCHLAG_NEIN : "").then(function () { weg.closest(".sperre").remove(); kurzMeldung("Erledigt ✓", "gut"); })
+          .catch(function (e) { weg.disabled = false; meldung(fehlerText(e), "warn"); });
+      } });
+      var zeitKnopf = neueZeit(x, weg);
+      return h("div", { class: "sperre vorschlag-zeile" }, [
+        h("span", {}, [h("b", { text: s ? kern.ctx.amStueck(s.paarung) : x.ort || "Hinweis" }),
+          s ? h("small", { class: "meta", text: kern.ctx.amStueck(datum(d) + ", " + uhr(d) + " Uhr · " + (s.halle || "Halle unbekannt")) }) : null,
+          h("span", { class: "pflege-hinweis" }, [x.ids.length > 1 ? h("span", { class: "vorschlag-zahl", text: x.ids.length + "×" }) : null, kurz]),
+          h("small", { class: "meta", text: "von " + werSagt(x) }),
+          kennungAus(x) ? h("span", { class: "abgleich-spiele" }, [h("a", { href: "#spiel/" + encodeURIComponent(kennungAus(x)), text: "Spiel öffnen" })]) : null]),
+        zeitKnopf || (x.zeit ? null : falscheHalle(x)), zeitKnopf ? null : weg]);
     }
     // Hinweise lesen darf nur der Betreiber (RLS v71), abhaken auch
-    if (istAdminAn()) Promise.resolve(kern.sb.from("rueckmeldungen").select("id,zeit,slug,seite,text").eq("geraet", "Hallenhinweis").is("erledigt", null)
+    if (istAdminAn()) Promise.resolve(kern.sb.from("rueckmeldungen").select("id,zeit,slug,seite,geraet,text").in("geraet", ["Hallenhinweis", "Zeithinweis"]).is("erledigt", null)
       .order("zeit", { ascending: false }).limit(50)).then(function (r) {
       if (!box.isConnected || !r || r.error || !(r.data || []).length) return;
       var rest = [];
-      r.data.forEach(function (m) {
-        var mm = String(m.text || "").match(/^Halle für „(.+?)“: ([\s\S]*)$/);
-        var ort = mm ? mm[1] : "", was = mm ? mm[2] : String(m.text || "");
-        var zl = ort && zeilen[ort];
-        if (!zl) { rest.push({ m: m, ort: ort, was: was }); return; }
-        (hinweise[ort] = hinweise[ort] || []).push(m.id);
-        var treffer = hallAusHinweis(was, hallenNamen);
+      vorschlaegeBuendeln(r.data).forEach(function (x) {
+        var zl = !x.zeit && x.ort && zeilen[x.ort];
+        if (!zl) { rest.push(x); return; }
+        hinweise[x.ort] = (hinweise[x.ort] || []).concat(x.ids);
+        var treffer = hallAusHinweis(x.was, hallenNamen);
         zl.zeile.querySelector("span").appendChild(h("small", { class: "pflege-hinweis",
-          text: (m.slug || "Jemand") + " weiß: „" + was + "“" + (treffer ? " · erkannt: " + treffer : "") }));
+          text: werSagt(x) + ": „" + x.was + "“" + (treffer ? " · erkannt: " + treffer : "") }));
         zl.zeile.classList.add("mit-pflege-hinweis");
         var kn = zl.zeile.querySelector("button.anfrage");
         if (treffer) { zl.wahl.value = treffer; if (kn) kn.textContent = "Übernehmen"; }
       });
       if (!rest.length) return;
-      var det = h("details", { class: "tausch", open: true, style: "margin-top:8px" }, [h("summary", { text: "Hallenhinweise ohne offene Lücke (" + rest.length + ")" })]);
-      rest.forEach(function (x) {
-        det.appendChild(h("div", { class: "sperre" }, [
-          h("span", {}, [h("b", { text: x.ort || "Hinweis" }), h("small", { class: "pflege-hinweis", text: (x.m.slug || "Jemand") + ": „" + x.was + "“" }),
-            /^#spiel\/./.test(x.m.seite || "") ? h("span", { class: "abgleich-spiele" }, [h("a", { href: x.m.seite, text: "Spiel öffnen" })]) : null]),
-          falscheHalle(x),
-          h("button", { type: "button", class: "mg-neben", text: "Erledigt", onclick: function () {
-            var kn = this; kn.disabled = true;
-            Promise.resolve(kern.sb.from("rueckmeldungen").update({ erledigt: new Date().toISOString() }).eq("id", x.m.id)).then(function (r2) {
-              if (r2 && r2.error) { kn.disabled = false; meldung(fehlerText(r2.error), "warn"); return; }
-              kn.closest(".sperre").remove(); kurzMeldung("Erledigt ✓", "gut");
-            });
-          } })
-        ]));
-      });
-      box.insertBefore(det, box.querySelector("details.tausch"));
+      box.insertBefore(h("details", { class: "tausch", open: true, style: "margin-top:8px" }, [h("summary", { text: "Vorschläge von Kollegen (" + rest.length + ")" })].concat(rest.map(vorschlagZeile))),
+        box.querySelector("details.tausch"));
     }).catch(function () {});
     // Verein/Ort frei zuordnen
     var verein = h("input", { type: "text", placeholder: "Verein oder Ort, wie auf esrw.de", maxlength: "80" });
@@ -4309,7 +4375,7 @@ window.AdminTeil = function (kern) {
     pruefstand: {
       fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz, fehltOrdnen: fehltOrdnen,
       angeschriebenAm: angeschriebenAm, angeschriebenAufraeumen: angeschriebenAufraeumen,
-      probeBefund: probeBefund, laufLage: laufLage, berichteLage: berichteLage, hallAusHinweis: hallAusHinweis, hallenGruppen: hallenGruppen, doppelteGruppen: doppelteGruppen,
+      probeBefund: probeBefund, laufLage: laufLage, berichteLage: berichteLage, hallAusHinweis: hallAusHinweis, zeitAusHinweis: zeitAusHinweis, vorschlaegeBuendeln: vorschlaegeBuendeln, hallenGruppen: hallenGruppen, doppelteGruppen: doppelteGruppen,
       gespielt: gespielt, gruppenSchluessel: gruppenSchluessel, keinVerein: keinVerein,
       saisonUebernahme: saisonUebernahme, saisonVerschieben: saisonVerschieben,
       vereineOhneAnschrift: vereineOhneAnschrift, gebuehrenPosten: gebuehrenPosten

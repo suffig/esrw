@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.15", datum: "01.01.2027", leise: true, punkte: [
+      ["Spielseite: Stimmt die Uhrzeit nicht, schlägst du die richtige vor, genau wie die Halle", "zeit_vorschlag"],
+      ["Spielseite: Dort steht jetzt auch, was aus deinem Vorschlag wurde", "zeit_vorschlag"],
+      ["Nach einer Verlegung steht vier Tage lang durchgestrichen auf der Karte, was vorher galt", "aenderung_karte"]
+    ] },
     { version: "2.14", datum: "01.01.2027", leise: true, punkte: [
       "Spielplan: Über der Liste steht, was gefiltert ist, etwa „nur meine ×“. Ein Tipp nimmt es weg",
       "Spielplan: Die Tagesleiste bleibt beim Scrollen oben und markiert den Tag, den du gerade siehst",
@@ -489,6 +494,9 @@
     // Version 2.14
     ["halle_vorschlag", "Andere Halle vorschlagen", "Wird woanders gespielt, wählt man auf der Spielseite die richtige Halle aus der Liste. Der Vorschlag geht an die Pflege, die ihn für das eine Spiel oder für den Verein übernimmt", false, "beta"],
     ["halle_erstmals", "Zum ersten Mal in einer Halle", "Hast du in einer Halle noch nie gepfiffen, sagt es die Spielseite und zeigt Hallenhinweise und Anfahrt ganz oben", false, "beta"],
+    // Version 2.15
+    ["zeit_vorschlag", "Andere Uhrzeit vorschlagen", "Stimmt Tag oder Uhrzeit nicht, schlägt man auf der Spielseite den richtigen Bully vor. Übernommen wird er wie eine Halle unter Hallen und Zuordnung", false, "beta"],
+    ["aenderung_karte", "Was vorher galt", "Nach einer Verlegung stehen alte Uhrzeit, alter Tag oder alte Halle vier Tage lang durchgestrichen auf der Spielkarte, auf Start und im Spielplan", false, "beta"],
     ["hallen_besuche", "Deine Besuche je Halle", "Auf der Hallenseite steht, wie oft du dort schon gepfiffen hast und wann zuletzt. Ein Tipp zeigt die Spiele im Archiv", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
@@ -500,8 +508,8 @@
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard", "kurzmenue"]],
     ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline"]],
-    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "halle_herkunft", "hallen_besuche", "halle_erstmals"]],
-    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette"]],
+    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "zeit_vorschlag", "halle_herkunft", "hallen_besuche", "halle_erstmals"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette", "aenderung_karte"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
@@ -542,7 +550,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["halle_vorschlag", "Andere Halle vorgeschlagen", "tat", "halle_vorschlag"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["halle_vorschlag", "Andere Halle vorgeschlagen", "tat", "halle_vorschlag"], ["zeit_vorschlag", "Andere Uhrzeit vorgeschlagen", "tat", "zeit_vorschlag"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
@@ -1031,6 +1039,16 @@
       w.pop();
     }
     return null;
+  }
+  // 2.15: welche kommenden Spiele "Alle Heimspiele" trifft. Nennt esrw.de den
+  // Ort selbst oder steht eine Korrektur am Spiel, aendert die Zuordnung nichts.
+  function heimspieleBetroffen(spiele, zuo, ort, halle, jetzt) {
+    var mit = Object.assign({}, zuo); mit[vereinSchluessel(ort)] = halle;
+    return (spiele || []).filter(function (s) {
+      if (s.manuell || new Date(s.beginn).getTime() < jetzt || s.halle === halle) return false;
+      if ((s.halle_quelle === "ort" && !s.ort_hinweis) || s.halle_quelle === "hand" || (s.korrektur && s.korrektur.halle)) return false;
+      return zuordnungFuer(s.paarung, mit, s.ort_hinweis) === halle && zuordnungFuer(s.paarung, zuo, s.ort_hinweis) !== halle;
+    });
   }
   function halleSetzen(s, halle) {
     var adr = daten.adressen[halle] || "";
@@ -3249,8 +3267,8 @@
       ht.appendChild(hs); hz.appendChild(ht);
       var hp = document.createElement("span"); hp.className = "pfeil"; hp.textContent = "›"; hz.appendChild(hp);
       ort.appendChild(hz); ort._hinweisZeile = hz; ort._hinweisText = hs;
-      halleMelden(s, ort);
     }
+    halleMelden(s, ort);
     if (meins && s.halle && !s.vergangen) {
       ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) { return st.eingerichtet && st.session ? wegZumSpiel(s) : null; })
         .then(function (roh) {
@@ -3995,7 +4013,7 @@
         var oben = document.createElement("b"); oben.textContent = wochentag[d.getDay()] + " " + uhr(d) + " · " + (s.halle || s.paarung);
         var unten = document.createElement("small");
         unten.textContent = "Treffpunkt " + uhr(new Date(s.treffpunkt)) + ((s.gespann || []).length > 1 ? " · " + gespannNamen(s) : "");
-        links.appendChild(oben); links.appendChild(unten); a.appendChild(links);
+        links.appendChild(oben); links.appendChild(unten); links.appendChild(altZeile(s, "small")); a.appendChild(links);
         var pf = document.createElement("span"); pf.className = "pfeil"; pf.textContent = "›"; a.appendChild(pf);
         fahrten.appendChild(a);
         a._unten = unten; a._spiel = s; spielMarke(a, s);
@@ -4374,6 +4392,7 @@
     });
     var ha = document.createElement("div"); ha.className = "halle"; ha.appendChild(ikone("i-pin"));
     ha.appendChild(document.createTextNode(amStueck((s.halle || "Halle unbekannt") + " · Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr"))); h.appendChild(ha);
+    h.appendChild(altZeile(s));
     // Das ganze Gespann mit Vor- und Nachnamen, auch man selbst: Vorgabe des
     // Betreibers fuer die eigenen Spiele. Bis 2.07 stand hier "Mit Alex".
     var andere = (s.gespann || []).filter(function (x) { return x.slug !== p.slug; });
@@ -6524,6 +6543,58 @@
     return leerZustand("Im Datenfenster steht kein kommendes Spiel. Was war, zeigt das Archiv.",
       { label: "Zum Archiv", href: "#archiv" }, "i-cal");
   }
+  // ---- Was vorher galt (2.15, Beta "aenderung_karte") -------------------
+  // Aus dem Protokoll, vier Tage lang. Zaehlt die aelteste Aenderung in der
+  // Zeit: wer zweimal verlegt, kennt noch den Termin vor beiden.
+  var ALT_TAGE = 4;
+  function alteWerte(pl, jetzt) {
+    var raus = {};
+    (pl || []).filter(function (e) { return e && e.kennung && e.art === "geaendert" && e.stand && jetzt - new Date(e.stand).getTime() < ALT_TAGE * 86400000; })
+      .sort(function (a, b) { return new Date(a.stand) - new Date(b.stand); })
+      .forEach(function (e) {
+        var x = raus[e.kennung] = raus[e.kennung] || {};
+        (e.felder || []).forEach(function (f) { var n = feldName(f.feld); if (f.vorher && !(n in x) && /^(Bully|Datum|Halle)$/.test(n)) x[n] = f.vorher; });
+      });
+    return raus;
+  }
+  // Was davon heute anders ist. orig: die Werte vor einer Korrektur, die der
+  // Lauf noch nicht gesehen hat. Steht wieder das Alte da, bleibt es leer.
+  function altTexte(s, alt, orig) {
+    var d = new Date(s.beginn), x = Object.assign({}, alt), teile = [];
+    function tag(t) { return ("0" + t.getDate()).slice(-2) + "." + ("0" + (t.getMonth() + 1)).slice(-2) + "." + t.getFullYear(); }
+    if (orig) {
+      var o = new Date(orig.beginn);
+      if (!x.Bully && uhr(o) !== uhr(d)) x.Bully = uhr(o) + " Uhr";
+      if (!x.Datum && tag(o) !== tag(d)) x.Datum = tag(o);
+      if (!x.Halle) x.Halle = orig.halle;
+    }
+    var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(x.Datum || ""), andererTag = m && x.Datum !== tag(d), andereZeit = x.Bully && x.Bully !== uhr(d) + " Uhr";
+    if (andererTag) teile.push(datumKurz(new Date(+m[3], m[2] - 1, +m[1])) + ", " + (x.Bully || uhr(d) + " Uhr"));
+    else if (andereZeit) teile.push(x.Bully);
+    if (x.Halle && s.halle && x.Halle !== s.halle && !/unbekannt|offen/i.test(x.Halle)) teile.push(x.Halle);
+    return teile;
+  }
+  var altMerk = null, altLaeuft = null;
+  // Das Protokoll kommt oft nach der Karte: dann fuellt sich die Zeile spaeter
+  function altZeile(s, art) {
+    var z = document.createElement(art || "div"); z.className = "alt-zeile versteckt";
+    if (!funktion("aenderung_karte") || s.vergangen || !sitzungVorhanden()) return z;
+    z._alt = function () {
+      if (!altMerk || altMerk.pl !== protokollDaten) altMerk = { pl: protokollDaten, werte: alteWerte(protokollDaten, Date.now()) };
+      var k = korrekturen[kennungVon(s)], frisch = k && k.geaendert && Date.now() - new Date(k.geaendert).getTime() < ALT_TAGE * 86400000;
+      var t = altTexte(s, altMerk.werte[kennungVon(s)], frisch ? s._orig : null);
+      z.innerHTML = ""; z.classList.toggle("versteckt", !t.length);
+      if (!t.length) return;
+      z.appendChild(document.createTextNode("Bisher "));
+      t.forEach(function (x, i) { if (i) z.appendChild(document.createTextNode(" · ")); var e = document.createElement("s"); e.textContent = amStueck(x); z.appendChild(e); });
+    };
+    z._alt();
+    if (!protokollDaten && !altLaeuft) altLaeuft = holeProtokoll().catch(function () {}).then(function () {
+      altLaeuft = null;
+      [].forEach.call(document.querySelectorAll(".alt-zeile"), function (e) { if (e._alt) e._alt(); });
+    });
+    return z;
+  }
   // Das naechste eigene Spiel, unabhaengig von Suche und Filtern.
   // daten.spiele ist nach Beginn sortiert, der erste Treffer genuegt.
   // Nimmt das erste passende aus der Liste, nicht das zeitlich
@@ -6568,6 +6639,7 @@
     var wo = document.createElement("span");
     wo.textContent = amStueck((s.halle || "Halle unbekannt") + " · Treffpunkt " + uhr(new Date(s.treffpunkt)) + " Uhr" + (s.system >= 3 ? " · " + s.system + "er-System" : ""));
     d.appendChild(mitIkone("i-pin", wo));
+    d.appendChild(altZeile(s));
     var chips = document.createElement("div"); chips.className = "chips"; besetzungOder(s, chips); d.appendChild(chips);
     d.classList.add("tippbar");
     d.addEventListener("click", function (ev) { if (ev.target.closest("a, button")) return; location.hash = "spiel/" + encodeURIComponent(kennungVon(s)); });
@@ -6599,7 +6671,7 @@
     if (zr !== "heute" && zr !== "morgen") klein.appendChild(document.createTextNode(datumKurz(beginn) + " · "));
     var ap = abstandPille(s, beginn, true); if (ap) { klein.appendChild(ap); klein.appendChild(document.createTextNode(" · ")); }
     klein.appendChild(document.createTextNode(s.halle || "Halle unbekannt"));
-    mitte.appendChild(titel); mitte.appendChild(klein);
+    mitte.appendChild(titel); mitte.appendChild(klein); mitte.appendChild(altZeile(s, "small"));
     var wer = document.createElement("span"); wer.className = "zeile-wer"; besetzungOder(s, wer);
     z.appendChild(zeit); z.appendChild(mitte); z.appendChild(wer);
     // Bis Fassung 373 war in Liste und Woche nur die Halle antippbar - das
@@ -8947,7 +9019,10 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, wacheFrei: wacheFrei, wacheMerken: wacheMerken, markenNeu: markenNeu, markenSetzen: markenSetzen, ohneZeichen: ohneZeichen, suchtextVon: suchtextVon, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: betreiberNeu, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, wacheFrei: wacheFrei, wacheMerken: wacheMerken, markenNeu: markenNeu, markenSetzen: markenSetzen, ohneZeichen: ohneZeichen, suchtextVon: suchtextVon, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: betreiberNeu, heimspieleBetroffen: function (ort, halle) {
+    var zuo = {}; (betreiber.vereine || []).forEach(function (z) { if (z && z.verein && z.halle) zuo[vereinSchluessel(z.verein)] = z.halle; });
+    return heimspieleBetroffen(daten && daten.spiele, zuo, ort, halle, Date.now());
+  }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -10516,15 +10591,22 @@
     zeiten.sort(function (a, b) { return new Date(a.spiel.beginn) - new Date(b.spiel.beginn); });
     return { gut: gut, anders: anders, unklar: unklar, zeiten: zeiten, spiele: Object.keys(zu).length };
   }
+  // Kam der Spielplan eines Verbands zwei Tage nicht an, sagt er nichts mehr
+  // ueber heute: sonst gilt jede Verlegung danach als Fehler (DEB, 30.12.2026)
+  function verbandFrisch(portal, jetzt) {
+    var neu = {};
+    (portal || []).forEach(function (p) { var t = new Date(p.gesehen || 0).getTime(); if (!(neu[p.quelle] >= t)) neu[p.quelle] = t; });
+    return (portal || []).filter(function (p) { return jetzt - neu[p.quelle] < 2 * 86400000; });
+  }
   var abgleichStand = null;
   function hallenAbgleichLaden(neu) {
     if (!neu && abgleichStand && Date.now() - abgleichStand.am < 300000) return abgleichStand.p;
-    var p = Promise.all([alleZeilen("portal_spiele?select=id,quelle,liste,beginn,zeit_offen,liga,heim,gast,ort,art,weg,abgesagt&order=id"), ladePortal(),
+    var p = Promise.all([alleZeilen("portal_spiele?select=id,quelle,gesehen,liste,beginn,zeit_offen,liga,heim,gast,ort,art,weg,abgesagt&order=id"), ladePortal(),
       alleZeilen("portal_aenderungen?select=spiel,art,am,vorher_beginn&art=eq.verlegt&order=spiel,art,am")]).then(function (r) {
       var zuo = {};
       (betreiber.vereine || []).forEach(function (z) { if (z && z.verein && z.halle) zuo[vereinSchluessel(z.verein)] = z.halle; });
       // Bis 2.04 bekam die Pruefung das Spiel statt der Kennung - abgesagte liefen mit
-      return hallenAbgleich((daten.spiele || []).filter(function (s) { return !istGeloescht(s) && !istAbgesagt(kennungVon(s)); }), r[0], daten.adressen || {}, zuo, r[1].pruefstand, r[2]);
+      return hallenAbgleich((daten.spiele || []).filter(function (s) { return !istGeloescht(s) && !istAbgesagt(kennungVon(s)); }), verbandFrisch(r[0], Date.now()), daten.adressen || {}, zuo, r[1].pruefstand, r[2]);
     });
     abgleichStand = { am: Date.now(), p: p };
     p.catch(function () { abgleichStand = null; });
@@ -10545,10 +10627,11 @@
     }
   }
   function halleMelden(s, ort) {
-    if (!(funktion("halle_melden") || funktion("halle_vorschlag")) || s.manuell || !halleImPlan(s)) return;
+    var halle = (funktion("halle_melden") || funktion("halle_vorschlag")) && halleImPlan(s);
+    if (!halle && !(funktion("zeit_vorschlag") && sitzungVorhanden() && !s.vergangen) || s.manuell) return;
     var platz = document.createElement("div"); platz.className = "halle-melden"; ort.appendChild(platz);
     ladeMitglieder().then(function (M) {
-      return M.bereit(mitgliederKontext()).then(function (st) { if (st.eingerichtet && st.session && M.halleFalschKnopf) M.halleFalschKnopf(s, platz, kennungVon(s)); });
+      return M.bereit(mitgliederKontext()).then(function (st) { if (st.eingerichtet && st.session && M.halleFalschKnopf) M.halleFalschKnopf(s, platz, kennungVon(s), halle); });
     }).catch(function () {});
   }
 
@@ -17334,7 +17417,7 @@
         if (o.korrekturen !== undefined) korrekturen = o.korrekturen;
         if (o.rechner !== undefined) rechner = o.rechner;
       },
-      zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel, halleLautVerband: halleLautVerband, hallenAbgleich: hallenAbgleich, hallenBesuche: hallenBesuche, hallenErstmals: hallenErstmals, planMarkenListe: planMarkenListe, archivFilter: archivFilter, archivVerdeckt: archivVerdeckt, besucheText: besucheText,
+      zuordnungFuer: zuordnungFuer, heimspieleBetroffen: heimspieleBetroffen, verbandFrisch: verbandFrisch, alteWerte: alteWerte, altTexte: altTexte, vereinSchluessel: vereinSchluessel, halleLautVerband: halleLautVerband, hallenAbgleich: hallenAbgleich, hallenBesuche: hallenBesuche, hallenErstmals: hallenErstmals, planMarkenListe: planMarkenListe, archivFilter: archivFilter, archivVerdeckt: archivVerdeckt, besucheText: besucheText,
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
       aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende, kalTitelRolle: kalTitelRolle, kalBlatt: kalBlatt, kalAlarmMinuten: kalAlarmMinuten,

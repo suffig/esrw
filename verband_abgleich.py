@@ -52,6 +52,25 @@ def beide(p, s):
     return bool((sb.gemeinsam(ph, eh) and sb.gemeinsam(pg, eg)) or (sb.gemeinsam(ph, eg) and sb.gemeinsam(pg, eh)))
 
 
+def frisch(verband, jetzt):
+    """Nur Verbaende, deren Spielplan in den letzten zwei Tagen ankam (2.15).
+
+    Wie verbandFrisch() in app.js: ein alter Plan macht aus jeder
+    Verlegung danach eine falsche Warnung."""
+    from datetime import datetime, timedelta
+    def zeit(p):
+        try:
+            return datetime.fromisoformat(str(p.get("gesehen")).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    neu = {}
+    for p in verband:
+        t = zeit(p)
+        if t and (p.get("quelle") not in neu or t > neu[p.get("quelle")]):
+            neu[p.get("quelle")] = t
+    return [p for p in verband if p.get("quelle") in neu and jetzt - neu[p.get("quelle")] < timedelta(days=2)]
+
+
 def abweichungen(spiele, verband, verlegt, adressen, geprueft, jetzt, kennung):
     """{"zeiten": [...], "hallen": [...]} fuer kommende Spiele, als fertige Zeilen."""
     spiele = [s for s in spiele if not s.get("manuell")]

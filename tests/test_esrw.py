@@ -1938,6 +1938,14 @@ def test_push_meldungen():
     pruefe(not P.meldung_nachrichten(z[:1], jetzt, {"u": {k}}), "nur einmal je Antwort")
     z2 = dict(z[0], antwort="Doch noch etwas", antwort_am="2026-12-05T10:00:00+00:00")
     pruefe(len(P.meldung_nachrichten([z2], jetzt, {"u": {k}}).get("u", [])) == 1, "neue Antwort kommt wieder")
+    z3 = dict(z[0], geraet="Zeithinweis", seite="#spiel/2026-12-09T18:00:00+01:00|EC A - EV B")
+    n3 = P.meldung_nachrichten([z3], jetzt, {})["u"][0][1]
+    pruefe(n3["titel"] == "Antwort auf deinen Vorschlag" and n3["url"] == "./#spiel/2026-12-09T18%3A00%3A00%2B01%3A00%7CEC%20A%20-%20EV%20B",
+           "Vorschlag fuehrt zum Spiel", n3)
+    import verband_abgleich
+    vf = [{"quelle": "ehv", "gesehen": "2026-12-05T04:00:00+00:00", "id": 1}, {"quelle": "ehv", "gesehen": "2026-11-01T04:00:00+00:00", "id": 2},
+          {"quelle": "deb", "gesehen": "2026-12-02T04:00:00+00:00", "id": 3}, {"quelle": "x", "gesehen": None, "id": 4}]
+    pruefe([p["id"] for p in verband_abgleich.frisch(vf, jetzt)] == [1, 2], "alter Spielplan eines Verbands zaehlt nicht")
     p = P.pflege_hinweis({"spiele": []}, [], {}, 0, jetzt, 2)
     pruefe(p and "2 gemeldete(s) Problem(e) offen" in p[1]["text"], "offene Meldungen im Pflege-Push", p)
     pruefe(P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt)[0] == P.pflege_hinweis({"spiele": []}, [], {}, 1, jetzt, 0)[0],

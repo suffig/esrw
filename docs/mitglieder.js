@@ -10620,41 +10620,111 @@ window.Mitglieder = (function () {
   }
   // 2.04 (Beta "halle_melden"): die Halle steht da, ist aber falsch. Die
   // Meldung laeuft wie ein Hallenhinweis, der Heimverein steht vorn: ihm
-  // ordnet die Pflege die richtige Halle zu.
-  var halleGemeldet = {};
-  function halleFalschKnopf(s, platz, kennung) {
-    var ausListe = fn("halle_vorschlag");
-    function danke() {
-      var t = halleGemeldet[kennung];
-      leeren(platz); platz.appendChild(h("small", { class: "meta", text: t && t !== true ? "Vorgeschlagen: " + t + ". Die Pflege prüft das, danke!" : "Gemeldet, danke! Die Pflege prüft die Halle." }));
-    }
-    function fragen() {
+  // ordnet die Pflege die richtige Halle zu. Seit 2.15 genauso die Uhrzeit
+  // (Beta "zeit_vorschlag"), und die Spielseite zeigt, was daraus wurde.
+  var VORSCHLAG_JA = "Danke! Für das Spiel steht jetzt ", VORSCHLAG_NEIN = "Danke! Nachgesehen, es bleibt, wie es in der App steht.";
+  // Was aus einer eigenen Meldung wurde. Rechnet ohne DOM.
+  function vorschlagStand(z) {
+    var t = String(z.text || ""), m = /Richtig: ([\s\S]+)$/.exec(t), a = String(z.antwort || "");
+    var r = { art: z.geraet === "Zeithinweis" ? "zeit" : "halle", wert: m ? m[1].trim() : "", lage: "offen", marke: "wird geprüft", text: "" };
+    if (a.indexOf(VORSCHLAG_JA) === 0 || /^Danke! „.+“ ist jetzt .+ zugeordnet\.$/.test(a)) { r.lage = "gut"; r.marke = "übernommen"; }
+    else if (a === VORSCHLAG_NEIN) { r.lage = "fertig"; r.marke = "bleibt so"; }
+    else if (a) { r.lage = "fertig"; r.marke = "beantwortet"; r.text = a; }
+    else if (z.erledigt) { r.lage = "fertig"; r.marke = "geprüft"; }
+    return r;
+  }
+  // Einmal fuer alle Spiele: wer durch die Spielseiten blaettert, fragt sonst
+  // jedes Mal. Gilt fuer fuenf Minuten und nur fuer dieses Konto.
+  var eigeneVorschlaege = null;
+  function vorschlaegeLaden() {
+    var uid = session && session.user.id;
+    if (!uid) return Promise.resolve([]);
+    if (eigeneVorschlaege && eigeneVorschlaege.uid === uid && Date.now() - eigeneVorschlaege.am < 300000) return eigeneVorschlaege.p;
+    var p = Promise.resolve(sb.from("rueckmeldungen").select("id,zeit,seite,geraet,text,erledigt,antwort").eq("user_id", uid)
+      .in("geraet", ["Hallenhinweis", "Zeithinweis"]).order("zeit", { ascending: false }).limit(50)).then(function (r) {
+      if (r && r.error) throw r.error;
+      return (r && r.data) || [];
+    });
+    eigeneVorschlaege = { uid: uid, am: Date.now(), p: p };
+    p.catch(function () { eigeneVorschlaege = null; });
+    return p;
+  }
+  function vorschlagSenden(s, kennung, art, text) {
+    var zeit = art === "zeit", d = new Date(s.beginn);
+    return Promise.resolve(sb.from("rueckmeldungen").insert({ user_id: session.user.id, slug: (profil && profil.slug) || null,
+      fassung: String((window.ESRW && window.ESRW.fassung) || "").slice(0, 20), seite: ("#spiel/" + (kennung || "")).slice(0, 120), geraet: zeit ? "Zeithinweis" : "Hallenhinweis",
+      text: ((zeit ? "Bully" : "Halle") + " für „" + luekenSchluessel(s) + "“: " + HALLE_FALSCH + " (" + (zeit ? datum(d) + ", " + uhr(d) + " Uhr" : s.halle + ", Spiel am " + datum(d)) + "). "
+        + (text ? "Richtig: " + text : "Richtige Halle nicht bekannt.")).slice(0, 2000) })).then(function (r) {
+      if (r && r.error) throw r.error;
+      eigeneVorschlaege = null;
+      ctx.nutzen(zeit ? "zeit_vorschlag" : fn("halle_vorschlag") ? "halle_vorschlag" : "halle_melden");
+    });
+  }
+  // mitHalle: ob an der Halle etwas zu melden ist, entscheidet die Spielseite
+  function halleFalschKnopf(s, platz, kennung, mitHalle) {
+    var ausListe = fn("halle_vorschlag"), kannHalle = mitHalle && (ausListe || fn("halle_melden")), kannZeit = fn("zeit_vorschlag"), d = new Date(s.beginn);
+    function halleFragen() {
       if (!ausListe) return eingabeBlatt({ titel: "Halle stimmt nicht?", text: "In der App steht „" + s.halle + "“. Weißt du, wo gespielt wird? Das Feld darf auch leer bleiben.",
         eingabe: { wert: "", max: 200, platzhalter: "Richtige Halle oder Ort" }, ja: "Melden", nein: "Abbrechen", art: "normal" }, "Wo wird gespielt?");
       return halleWaehlen("Wo wird gespielt?", "In der App steht „" + s.halle + "“.", s.halle).then(function (t) {
         // In einer langen Liste vertippt man sich leicht
         if (!t) return t;
-        return ctx.nachfrage({ titel: t + " vorschlagen?", text: "Für das Spiel " + ctx.amStueck(s.paarung) + " (" + datum(new Date(s.beginn)) + "). Die Pflege prüft den Vorschlag, bis dahin bleibt alles, wie es ist.", ja: "Vorschlagen", art: "normal" })
+        return ctx.nachfrage({ titel: t + " vorschlagen?", text: "Für das Spiel " + ctx.amStueck(s.paarung) + " (" + datum(d) + "). Die Pflege prüft den Vorschlag, bis dahin bleibt alles, wie es ist.", ja: "Vorschlagen", art: "normal" })
           .then(function (ok) { return ok ? t : null; });
       });
     }
-    if (halleGemeldet[kennung]) { danke(); return; }
-    leeren(platz);
-    var marke = ctx.betaMarke(ausListe ? "halle_vorschlag" : "halle_melden");
-    var knopf = h("button", { type: "button", class: "textknopf", onclick: function () {
-      fragen().then(function (text) {
-          if (text === null) return;
-          text = String(text || "").trim();
-          knopf.disabled = true;
-          return Promise.resolve(sb.from("rueckmeldungen").insert({ user_id: session.user.id, slug: (profil && profil.slug) || null,
-            fassung: String((window.ESRW && window.ESRW.fassung) || "").slice(0, 20), seite: ("#spiel/" + (kennung || "")).slice(0, 120), geraet: "Hallenhinweis",
-            text: ("Halle für „" + luekenSchluessel(s) + "“: " + HALLE_FALSCH + " (" + s.halle + ", Spiel am " + datum(new Date(s.beginn)) + "). " + (text ? "Richtig: " + text : "Richtige Halle nicht bekannt.")).slice(0, 2000) })).then(function (r) {
-            if (r && r.error) throw r.error;
-            ctx.nutzen(ausListe ? "halle_vorschlag" : "halle_melden"); halleGemeldet[kennung] = (ausListe && text) || true; danke();
+    function zwei(n) { return ("0" + n).slice(-2); }
+    function zeitFragen() {
+      var feld = d.getFullYear() + "-" + zwei(d.getMonth() + 1) + "-" + zwei(d.getDate()) + "T" + zwei(d.getHours()) + ":" + zwei(d.getMinutes());
+      return eingabeBlatt({ titel: "Wann ist Bully?", text: "In der App steht " + ctx.amStueck(datum(d) + ", " + uhr(d) + " Uhr") + ". Die Pflege prüft den Vorschlag, bis dahin bleibt alles, wie es ist.",
+        eingabe: { typ: "datetime-local", wert: feld, pruefen: function (v) { var n = new Date(v); return !isNaN(n) && n.getTime() !== d.getTime() && Math.abs(n - d) < 200 * 86400000; } },
+        ja: "Vorschlagen", nein: "Abbrechen", art: "normal" }, "Wann ist Bully?").then(function (v) {
+        var n = v ? new Date(v) : null;
+        return n && !isNaN(n) ? zwei(n.getDate()) + "." + zwei(n.getMonth() + 1) + "." + n.getFullYear() + ", " + zwei(n.getHours()) + ":" + zwei(n.getMinutes()) + " Uhr" : null;
+      });
+    }
+    function artFragen(halle, zeit) {
+      if (!halle || !zeit) return Promise.resolve(halle ? "halle" : "zeit");
+      function zeile(wert, name, jetzt) { var z = h("button", { type: "button", class: "falt-kopf" }, [h("b", { class: "mit-unter" }, [name, h("small", { text: "jetzt " + jetzt })])]); z._wert = wert; return z; }
+      return ctx.nachfrage({ titel: "Was stimmt nicht?", ja: false, wahl: [zeile("halle", "Halle", s.halle), zeile("zeit", "Uhrzeit oder Tag", ctx.amStueck(datum(d) + ", " + uhr(d) + " Uhr"))] });
+    }
+    function mitWochentag(t) {
+      var m = /^(\d{2})\.(\d{2})\.(\d{4}), (.+)$/.exec(t);
+      return m ? datum(new Date(+m[3], m[2] - 1, +m[1])) + ", " + m[4] : t;
+    }
+    function zeichnen(liste) {
+      leeren(platz);
+      var offen = {}, schon = {};
+      liste.filter(function (z) { return z.seite === ("#spiel/" + (kennung || "")).slice(0, 120); }).forEach(function (z) {
+        var v = vorschlagStand(z);
+        // Je Halle und Uhrzeit nur der neueste
+        if (schon[v.art]) return;
+        schon[v.art] = true; if (v.lage === "offen") offen[v.art] = true;
+        platz.appendChild(h("div", { class: "vorschlag-stand" }, [
+          h("span", {}, [h("small", { class: "meta", text: v.wert ? "Dein Vorschlag" : "Deine Meldung" }), h("b", { text: v.wert ? ctx.amStueck(mitWochentag(v.wert)) : "Halle stimmt nicht" }),
+            v.text ? h("small", { class: "meta", text: v.text }) : null]),
+          h("span", { class: "merkzeichen" + (v.lage === "gut" ? " gut" : ""), text: v.marke })]));
+      });
+      var halle = kannHalle && !offen.halle, zeit = kannZeit && !offen.zeit;
+      if (!halle && !zeit) return;
+      var marke = ctx.betaMarke(!halle ? "zeit_vorschlag" : ausListe ? "halle_vorschlag" : "halle_melden");
+      var knopf = h("button", { type: "button", class: "textknopf", onclick: function () {
+        artFragen(halle, zeit).then(function (art) {
+          if (art !== "halle" && art !== "zeit") return;
+          return (art === "zeit" ? zeitFragen() : halleFragen()).then(function (text) {
+            if (text === null || text === false) return;
+            knopf.disabled = true;
+            return vorschlagSenden(s, kennung, art, String(text || "").trim()).then(function () {
+              kurzMeldung("Danke! Die Pflege prüft das.", "gut");
+              return vorschlaegeLaden().then(zeichnen);
+            });
           });
         }).catch(function (e) { knopf.disabled = false; meldung("Meldung nicht gesendet: " + fehlerText(e), "warn"); });
-    } }, [ausListe ? "Andere Halle vorschlagen" : "Halle stimmt nicht", marke ? " " : null, marke]);
-    platz.appendChild(knopf);
+      } }, [halle && zeit ? "Halle oder Uhrzeit falsch?" : zeit ? "Andere Uhrzeit vorschlagen" : ausListe ? "Andere Halle vorschlagen" : "Halle stimmt nicht", marke ? " " : null, marke]);
+      platz.appendChild(knopf);
+    }
+    // Kommt keine Antwort, geht das Melden trotzdem
+    vorschlaegeLaden().catch(function () { return []; }).then(zeichnen);
   }
   var HALLE_FALSCH = "stimmt nicht";
 
@@ -12571,7 +12641,7 @@ window.Mitglieder = (function () {
       fehlerText: fehlerText, ging: ging, gebuehrenAbweichungLaden: gebuehrenAbweichungLaden,
       gebuehrenName: gebuehrenName, gefragt: gefragt, h: h, hallenVorschlag: hallenVorschlag,
       holeJson: holeJson, ikone: ikone, istAdminAn: istAdminAn, kopieren: kopieren,
-      kurzMeldung: kurzMeldung, leeren: leeren, luekenSchluessel: luekenSchluessel, HALLE_FALSCH: HALLE_FALSCH, meldung: meldung,
+      kurzMeldung: kurzMeldung, leeren: leeren, luekenSchluessel: luekenSchluessel, HALLE_FALSCH: HALLE_FALSCH, VORSCHLAG_JA: VORSCHLAG_JA, VORSCHLAG_NEIN: VORSCHLAG_NEIN, meldung: meldung,
       nameWoerter: nameWoerter, namenAliasLaden: namenAliasLaden, personenNamen: personenNamen,
       portalAus: portalAus, rueckHolen: rueckHolen, saisonAus: saisonAus,
       schemaStandLaden: schemaStandLaden, skelett: skelett, spalteFehlt: spalteFehlt,
@@ -15141,7 +15211,7 @@ window.Mitglieder = (function () {
   // Verweise auf die echten Funktionen plus ein Setzer fuer den
   // Modulzustand, an dem sie haengen. tests/test_abrechnung.js laedt die
   // Datei damit in Node. Nur rechnen und lesen - nichts davon schreibt.
-  var pruefstand = {
+  var pruefstand = { vorschlagStand: vorschlagStand,
     fehlerText: fehlerText,
     setze: function (o) {
       if (o.profil !== undefined) profil = o.profil;

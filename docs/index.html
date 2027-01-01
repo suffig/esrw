@@ -7059,6 +7059,22 @@
   .ort-zuordnen-zeile.halle-uebernehmen { flex:1 1 100%; flex-wrap:wrap; }
   .ort-zuordnen-zeile.halle-uebernehmen select { flex:1 1 100%; }
   .ort-zuordnen-zeile.halle-uebernehmen button { flex:1 1 0; padding:0 var(--abstand-s); border-radius:var(--radius-m); font-size:var(--s-m); font-weight:700; }
+  /* Version 2.15: was vorher galt, Stand des eigenen Vorschlags, Vorschlaege in der Pflege */
+  .alt-zeile { margin-top:4px; padding-left:20px; color:var(--dim); font-size:var(--s-s); }
+  small.alt-zeile { display:block; padding-left:0; font-size:var(--s-xs); }
+  .held .alt-zeile { color:inherit; opacity:.9; }
+  .alt-zeile s { text-decoration-thickness:1.5px; }
+  .vorschlag-stand { display:flex; align-items:center; justify-content:space-between; gap:var(--abstand-s); min-height:44px; padding:var(--halb) 0; }
+  .vorschlag-stand > span:first-child { min-width:0; }
+  .vorschlag-stand small, .vorschlag-stand b { display:block; }
+  .vorschlag-stand b { font-size:var(--s-m); overflow-wrap:anywhere; }
+  .vorschlag-stand .merkzeichen { flex:none; }
+  .vorschlag-stand .merkzeichen:not(.gut) { background-color:var(--akzent-hell); color:var(--text); }
+  .ort-zuordnen-zeile.halle-uebernehmen button { justify-content:center; text-align:center; }
+  .vorschlag-zeile > span:first-child { flex:1 1 100%; }
+  .vorschlag-zeile small.meta { display:block; margin-top:2px; }
+  .vorschlag-zeile > .mg-neben { flex:1 1 100%; }
+  .vorschlag-zahl { margin-right:6px; padding:0 6px; border-radius:var(--radius-pille); background-color:var(--akzent); color:var(--akzent-text); font-size:var(--s-xs); font-weight:800; }
 </style>
 </head>
 <body>
@@ -7616,6 +7632,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.14"></script>
+<script src="app.js?v=2.15"></script>
 </body>
 </html>

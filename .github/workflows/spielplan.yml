@@ -32,7 +32,10 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        quelle: [ehv, deb]
+        # deb ist seit 01.01.2027 abgeschaltet: deb-online.live laesst
+        # automatische Abrufe nicht mehr zu (403). Wieder an: hier "deb"
+        # ergaenzen und in LAEUFE (docs/admin.js) das "aus" streichen.
+        quelle: [ehv]
     name: ${{ matrix.quelle }}
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

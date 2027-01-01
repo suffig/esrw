@@ -2427,6 +2427,32 @@ pruefe(!P.planStandGleich({ m: true }, {}), "Ansicht: anderer Filter ist eine an
   gleich(treffer("quatschwort").length, 0, "Lagen: sonst nichts");
 })();
 
+console.log("\nVersion 2.15: was vorher galt, betroffene Heimspiele, alter Spielplan");
+(function () {
+  var jetzt = new Date(2027, 0, 5, 12).getTime();
+  function ae(tag, felder, art) { return { kennung: "k", art: art || "geaendert", stand: new Date(2027, 0, tag, 10).toISOString(), felder: felder.map(function (f) { return { feld: f[0], vorher: f[1], nachher: "?" }; }) }; }
+  var w = P.alteWerte([ae(4, [["Bully", "15:00 Uhr"]]), ae(3, [["Anstoß", "14:00 Uhr"], ["Gespann", "A"]]), ae(1, [["Halle", "Uralt"]]), ae(4, [["Halle", "Alt"]], "gespann")], jetzt);
+  gleich(JSON.stringify(w), '{"k":{"Bully":"14:00 Uhr"}}', "die aelteste Aenderung der letzten vier Tage");
+  var s = { beginn: new Date(2027, 0, 9, 16, 0).toISOString(), halle: "Neu" };
+  gleich(P.altTexte(s, { Bully: "14:00 Uhr", Halle: "Alt" }).join("|"), "14:00 Uhr|Alt", "alte Uhrzeit und alte Halle");
+  gleich(P.altTexte(s, { Bully: "16:00 Uhr", Halle: "Neu" }).length, 0, "wieder wie vorher: nichts");
+  gleich(P.altTexte(s, { Halle: "unbekannt" }).length, 0, "unbekannte Halle war keine");
+  pruefe(/08\.01\..*16:00 Uhr/.test(P.altTexte(s, { Datum: "08.01.2027" })[0]), "anderer Tag, gleiche Uhrzeit");
+  gleich(P.altTexte(s, null, { beginn: new Date(2027, 0, 9, 15, 0).toISOString(), halle: "Neu" }).join("|"), "15:00 Uhr", "frische Korrektur, vor dem naechsten Lauf");
+  gleich(P.altTexte(s, undefined).length, 0, "nichts geaendert");
+  function sp(tag, paarung, mehr) { return Object.assign({ beginn: new Date(2027, 0, tag, 16).toISOString(), paarung: paarung, halle: "Alt", halle_quelle: "verein" }, mehr); }
+  var l = [sp(4, "EC Muster - X"), sp(6, "EC Muster - A"), sp(7, "EC Muster 1b - B"), sp(8, "X - EC Muster"), sp(9, "EC Muster - C", { halle_quelle: "ort" }),
+    sp(10, "EC Muster - D", { korrektur: { halle: "Alt" } }), sp(11, "EC Muster - E", { halle: "Neu" }), sp(12, "EC Muster - F", { ort_hinweis: "Soest" })];
+  function b(ort, zuo) { return P.heimspieleBetroffen(l, zuo || {}, ort, "Neu", jetzt).map(function (x) { return x.paarung; }).join("|"); }
+  gleich(b("EC Muster"), "EC Muster - A|EC Muster 1b - B", "nur kommende Heimspiele ohne eigenen Ort und ohne Korrektur");
+  var z = {}; z[P.vereinSchluessel("EC Muster 1b")] = "Andere";
+  gleich(b("EC Muster", z), "EC Muster - A", "die genauere Zuordnung der 1b bleibt");
+  gleich(b("Soest"), "EC Muster - F", "Ort statt Verein");
+  var t = Date.UTC(2027, 0, 5);
+  gleich(P.verbandFrisch([{ id: 1, quelle: "ehv", gesehen: "2027-01-04T20:00:00Z" }, { id: 2, quelle: "ehv", gesehen: "2026-12-01T00:00:00Z" }, { id: 3, quelle: "deb", gesehen: "2026-12-30T09:00:00Z" }], t)
+    .map(function (x) { return x.id; }).join(), "1,2", "ein alter Spielplan zaehlt nicht mit");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

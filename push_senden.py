@@ -753,7 +753,8 @@ def verband_vergleich(url, service, daten, jetzt):
     import verband_abgleich
     q = urllib.parse.quote
     seit = lambda tage: q((jetzt - timedelta(days=tage)).astimezone(timezone.utc).isoformat())
-    verband = api(url, service, "portal_spiele?select=id,beginn,zeit_offen,liga,heim,gast,ort,art,weg,abgesagt&beginn=gte." + seit(1)) or []
+    verband = api(url, service, "portal_spiele?select=id,quelle,gesehen,beginn,zeit_offen,liga,heim,gast,ort,art,weg,abgesagt&beginn=gte." + seit(1)) or []
+    verband = verband_abgleich.frisch(verband, jetzt)
     if not verband:
         return None
     verlegt = api(url, service, "portal_aenderungen?select=spiel,vorher_beginn&art=eq.verlegt&am=gte." + seit(60)) or []
@@ -868,21 +869,27 @@ def meldung_nachrichten(zeilen, jetzt, schon):
                 return None
             return t if t >= seit else None
         text = (z.get("text") or "").strip()
+        # 2.15: ein Vorschlag zu Halle oder Uhrzeit fuehrt zum Spiel. Bei 120
+        # Zeichen ist die Adresse gekappt und trifft keins mehr.
+        vorschlag = z.get("geraet") in ("Hallenhinweis", "Zeithinweis")
+        seite = str(z.get("seite") or "")
+        zum_spiel = vorschlag and seite.startswith("#spiel/") and len(seite) < 120
         kurz = text if len(text) <= 60 else text[:58].rstrip() + "…"
         if z.get("antwort") and frisch("antwort_am"):
             k = "meldung:%s:%s" % (z.get("id"), str(z.get("antwort_am"))[:19])
-            titel = "Antwort auf deine Meldung"
+            titel = "Antwort auf deinen Vorschlag" if vorschlag else "Antwort auf deine Meldung"
             rumpf = z["antwort"].strip()[:180]
         elif z.get("erledigt") and frisch("erledigt"):
             k = "meldung:%s:erledigt" % z.get("id")
-            titel = "Dein gemeldetes Problem ist erledigt"
+            titel = "Dein Vorschlag wurde geprüft" if vorschlag else "Dein gemeldetes Problem ist erledigt"
             rumpf = "„%s“. Danke fürs Melden!" % kurz
         else:
             continue
         if k in (schon or {}).get(uid, set()):
             continue
         raus.setdefault(uid, []).append((k, {"titel": titel, "text": rumpf,
-                                            "url": "./#mitglieder/melden", "tag": "meldung-%s" % z.get("id")}))
+                                            "url": "./#spiel/" + urllib.parse.quote(seite[7:], safe="") if zum_spiel else "./#mitglieder/melden",
+                                            "tag": "meldung-%s" % z.get("id")}))
     return raus
 
 
@@ -1215,7 +1222,7 @@ def main():
     try:
         seit2 = urllib.parse.quote((jetzt - timedelta(days=2)).astimezone(timezone.utc).isoformat())
         try:
-            zeilen = api(url, service, "rueckmeldungen?select=id,user_id,text,erledigt,antwort,antwort_am"
+            zeilen = api(url, service, "rueckmeldungen?select=id,user_id,text,seite,geraet,erledigt,antwort,antwort_am"
                          "&or=(erledigt.gte.%s,antwort_am.gte.%s)" % (seit2, seit2)) or []
         except Exception:
             zeilen = api(url, service, "rueckmeldungen?select=id,user_id,text,erledigt&erledigt=gte." + seit2) or []
