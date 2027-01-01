@@ -66,7 +66,7 @@ PRIMAER = {
     "profile": "id", "push_abos": "id", "push_gesendet": "id", "push_neuladen": "id", "push_test": "id",
     "rechnungen": "id", "rueckmeldungen": "id", "saisons": "saison", "spiel_korrekturen": "kennung",
     "spiel_marken": "user_id,kennung", "spiel_status": "kennung,user_id", "vereine_adressen": "verein",
-    "vereine_ignoriert": "verein", "mitfahrten": "id", "mitfahrt_zusagen": "id", "spielkommentare": "id",
+    "vereine_ignoriert": "verein", "mitfahrten": "id", "mitfahrt_zusagen": "id", "spielkommentare": "id", "spiel_dokumente": "id",
     "wohnorte": "user_id", "hallen_notizen": "id", "portal_spiele": "id", "portal_aenderungen": "spiel,art,am", "namen_geprueft": "art,name",
 }
 
@@ -1012,6 +1012,42 @@ def papierkorb_leeren(url, service, jetzt, rufe=None, weg=None):
     return n
 
 
+def dokument_nachrichten(zeilen, profil_von, schon, frei):
+    """Neues Dokument am Spiel (2.22): das uebrige Gespann bekommt Bescheid.
+
+    Gemerkt in push_gesendet mit Spiel und Zeitpunkt, nicht mit der id der
+    Zeile: wer Seiten nachreicht, bekommt eine neue Zeile mit altem "angelegt".
+    frei: fuer alle, sonst nur Admins (Beta). -> {user_id: [(schluessel, nutzlast)]}"""
+    uid_von = {p.get("slug"): uid for uid, p in profil_von.items() if p.get("slug")}
+    raus = {}
+    for z in zeilen or []:
+        for slug in set(g for g in (z.get("gespann") or []) if isinstance(g, str)):
+            uid = uid_von.get(slug)
+            if not uid or uid == z.get("user_id") or slug == z.get("slug"):
+                continue
+            p = profil_von[uid]
+            if not frei and not p.get("admin"):
+                continue
+            if str((p.get("einstellungen") or {}).get("pushdokument") or "") == "0":
+                continue
+            k = "dokument|%s|%s" % (z.get("kennung") or "", z.get("angelegt") or "")
+            if k not in schon.get(uid, set()):
+                raus.setdefault(uid, {}).setdefault((z.get("kennung") or "", z.get("user_id")), []).append((k, z))
+    fertig = {}
+    for uid, gruppen in raus.items():
+        for (kennung, _), liste in gruppen.items():
+            z = liste[0][1]
+            wer = (z.get("name") or "").split(",")[-1].strip() or "Jemand aus dem Gespann"
+            was = {"spielbericht": "den Spielbericht", "zusatzmeldung": "eine Zusatzmeldung"}.get(z.get("art"), "ein Dokument")
+            if len(liste) > 1:
+                was = "%d Dokumente" % len(liste)
+            n = {"titel": "%s hat %s angehängt" % (wer, was), "text": (z.get("paarung") or "Dein Spiel")[:120],
+                 "url": "./#spiel/" + urllib.parse.quote(kennung, safe=""), "tag": "dokument-" + kennung}
+            # Jeder Schluessel braucht eine Nachricht; mehrere Dokumente sind eine
+            fertig.setdefault(uid, []).append(([k for k, _ in liste], n))
+    return fertig
+
+
 def nur_freigeschaltete(profile):
     """Den Namen waehlt man bei der Registrierung selbst: bis zur
     Freischaltung bekaeme sonst ein Fremder die Spiele dieses Namens per Push."""
@@ -1311,6 +1347,16 @@ def main():
     except Exception as e:
         print("Push: Gespann-Notizen nicht verarbeitet: %s" % str(e)[:120], file=sys.stderr)
 
+    dokumente = {}
+    if not funktionen.get("aus:dokument_push") or an("dokument_push", False):
+        try:
+            seit_dok = (jetzt - timedelta(hours=24)).astimezone(timezone.utc).isoformat()
+            dokumente = dokument_nachrichten(
+                api(url, service, "spiel_dokumente?select=user_id,slug,name,kennung,paarung,gespann,art,angelegt&order=angelegt,id&angelegt=gte."
+                    + urllib.parse.quote(seit_dok)) or [], profil_von, schon, an("dokument_push", False))
+        except Exception as e:
+            print("Push: Dokumente nicht verarbeitet: %s %s" % (type(e).__name__, getattr(e, "code", "")), file=sys.stderr)
+
     # "Bin unterwegs" / "Bin da" (v65): das Gespann bekommt Bescheid. Nur
     # Meldungen der letzten 90 Minuten - der Workflow laeuft nicht jede
     # Stunde, und "ist unterwegs" von heute Mittag hilft abends niemandem.
@@ -1569,7 +1615,7 @@ def main():
         if not nachrichten[uid]:
             del nachrichten[uid]
 
-    if not nachrichten:
+    if not nachrichten and not dokumente:
         # Auch ohne Empfaenger die Haken setzen - sonst meldet sich dieselbe
         # Notiz jede Stunde neu.
         haken_setzen()
@@ -1578,6 +1624,8 @@ def main():
 
     gesendet_n, tot, fehler_n, neu_gemerkt = 0, 0, 0, []
     versand = {uid: buendeln(liste) for uid, liste in nachrichten.items()}
+    for uid, liste in dokumente.items():
+        versand.setdefault(uid, []).extend(liste)
     erreicht = set()
     for abo in abos:
         for schluessel_liste, nutzlast in versand.get(abo["user_id"], []):
@@ -1587,7 +1635,8 @@ def main():
                     subscription_info={"endpoint": abo["endpoint"],
                                        "keys": {"p256dh": abo["p256dh"], "auth": abo["auth"]}},
                     data=json.dumps(nutzlast, ensure_ascii=False), vapid_private_key=vapid,
-                    vapid_claims={"sub": kontakt}, ttl=3600 if schluessel else 86400,
+                    vapid_claims={"sub": kontakt}, # Ein Dokument ist auch morgen noch da
+                    ttl=3600 if schluessel and not schluessel.startswith("dokument|") else 86400,
                     # Ohne Zeitgrenze haengt ein stummer Push-Dienst den
                     # ganzen Lauf, und die naechsten Stunden stauen sich.
                     timeout=15)

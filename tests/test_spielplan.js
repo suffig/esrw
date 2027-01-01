@@ -2459,6 +2459,14 @@ console.log("\nVersion 2.17: Weg nach dem Abpfiff");
   function um(std, min) { return new Date(2027, 0, 9, std, min || 0).getTime(); }
   function kurz(w) { return w ? (w.heim ? "heim" : w.spiel.halle) : "-"; }
   var eins = sp(10, "Ost"), zwei = sp(16, "West"), tag = [eins, zwei];
+  // 2.22: geschaetzte Dauer, null heisst: nichts anzeigen
+  gleich(P.spielMinuten("Senioren RLW", null), 135, "Ende: Senioren 3 x 20");
+  gleich(P.spielMinuten("U20 Regionalliga", null), 135, "Ende: U20");
+  gleich(P.spielMinuten("U13 Landesliga", null), null, "Ende: U13 ohne Bericht unbekannt");
+  gleich(P.spielMinuten("U13 Landesliga", 15), 110, "Ende: U13 mit Drittellaenge aus den Berichten");
+  gleich(P.spielMinuten("U9 Turnier", 20), null, "Ende: Turnier der Kleinen nie");
+  gleich(P.spielMinuten("Frauen Landesliga", null), null, "Ende: Frauen nur mit Bericht");
+  gleich(P.spielMinuten("", null), null, "Ende: ohne Liga nichts");
   gleich(kurz(P.wegDanach([eins], eins, um(12), 150)), "-", "waehrend des Spiels bleibt es bei der Halle");
   gleich(kurz(P.wegDanach([eins], eins, um(12, 30), 150)), "heim", "nach dem Abpfiff nach Hause");
   gleich(kurz(P.wegDanach([eins], eins, um(16, 30), 150)), "-", "vier Stunden danach nicht mehr");

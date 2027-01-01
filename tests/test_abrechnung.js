@@ -1734,6 +1734,10 @@ console.log("\nScan als PDF: ganze Seiten");
     "heute/true | morgen/true | Sa. 09.01./false", "Kollegen: wann das naechste Spiel zusammen ist");
   // Version 2.20: Stichwort in die Notiz, Uhrzeit nur rund ums Spiel
   var b220 = new Date(2027, 0, 9, 19, 30).toISOString();
+  gleich(P.scanName("Spielbericht scannen", "EC Alt - EV Neu", "2027-01-09T19:30:00"), "Spielbericht EC Alt - EV Neu, 09.01.2027", "Scan: heisst nach dem Spiel");
+  gleich(P.scanName("Sonstiges scannen", "EC A/B: x – Y", "2027-01-09T19:30:00"), "Dokument EC A B x – Y, 09.01.2027", "Scan: keine Zeichen, die Dateinamen nicht vertragen");
+  gleich(P.scanName("Beleg scannen", "A - B", "2027-01-09T19:30:00"), "", "Scan: ein Beleg behaelt seinen Namen");
+  gleich(P.scanName("Spielbericht scannen", "", null), "", "Scan: ohne Spiel wie bisher");
   gleich(P.notizMit("", "Protest: ", b220, new Date(2027, 0, 9, 20, 5)), "20:05 Protest: ", "Notiz: Stichwort mit Uhrzeit");
   gleich(P.notizMit("Gutes Spiel \n", "Matchstrafe Nr. ", b220, new Date(2027, 0, 9, 21, 7)), "Gutes Spiel\n21:07 Matchstrafe Nr. ", "Notiz: neue Zeile, was da steht, bleibt");
   gleich([new Date(2027, 0, 10, 9, 0), new Date(2027, 0, 9, 18, 0)].map(function (j) { return P.notizMit("", "Lernpunkt: ", b220, j); }).join("|"), "Lernpunkt: |Lernpunkt: ", "Notiz: am Tag danach und lange vorher ohne Uhrzeit");

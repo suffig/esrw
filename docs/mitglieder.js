@@ -3352,7 +3352,7 @@ window.Mitglieder = (function () {
     if (!scannerGeladen) {
       scannerGeladen = new Promise(function (ok, nein) {
         if (window.Scan) return ok(window.Scan);
-        var s = document.createElement("script"); s.src = "scan.js?v=4";
+        var s = document.createElement("script"); s.src = "scan.js?v=5";
         s.onload = function () { ok(window.Scan); };
         s.onerror = function () { scannerGeladen = null; nein(new Error("scan.js nicht ladbar")); };
         document.head.appendChild(s);
@@ -3362,10 +3362,17 @@ window.Mitglieder = (function () {
   }
   // Liefert eine Datei (JPEG, bei mehreren Seiten PDF) oder null. Mit
   // belege darf jede Seite ein eigener Beleg sein: dann eine Liste.
-  // sp: zu welchem Spiel, damit ein angefangener Scan nicht beim falschen landet
+  // sp: zu welchem Spiel, damit ein angefangener Scan nicht beim falschen landet.
+  // Ein Dokument heisst nach dem Spiel (2.22), ein Beleg nach Art und Betrag.
+  function scanName(titel, paarung, beginn) {
+    var art = String(titel || "").replace(/ scannen$/, ""), d = new Date(beginn);
+    if (!paarung || !art || /^(Beleg|Seite)/.test(art) || isNaN(d)) return "";
+    var wer = String(paarung).replace(/[^0-9A-Za-zÀ-ž .,&()'–-]+/g, " ").replace(/ +/g, " ").trim().slice(0, 80);
+    return (art === "Sonstiges" ? "Dokument" : art) + " " + wer + ", " + d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  }
   function scannen(titel, belege, sp) {
     return ladeScanner().then(function (S) {
-      return S.oeffnen({ titel: titel, belege: !!belege, konto: session ? session.user.id : null, spiel: sp ? { kennung: sp.kennung || echteKennung(kennungVon(sp)), paarung: sp.paarung || "" } : null, datum: belege ? belegDatum : null, pdf: function (bilder) { return ladeRechnung().then(function (R) { return R.blatt([], null, bilder); }); } });
+      return S.oeffnen({ titel: titel, name: sp ? scanName(titel, sp.paarung, sp.beginn) : "", belege: !!belege, konto: session ? session.user.id : null, spiel: sp ? { kennung: sp.kennung || echteKennung(kennungVon(sp)), paarung: sp.paarung || "" } : null, datum: belege ? belegDatum : null, pdf: function (bilder) { return ladeRechnung().then(function (R) { return R.blatt([], null, bilder); }); } });
     }).catch(function (e) { meldung("Der Scanner ließ sich nicht öffnen: " + (e && e.message ? e.message : e), "warn"); return null; });
   }
   function ladeRechnung() {
@@ -5839,11 +5846,13 @@ window.Mitglieder = (function () {
         var liste = h("div", { class: "dok-liste" }), eigene = false;
         zeilen.forEach(function (z) {
           var art = DOK_ARTEN.filter(function (a) { return a[0] === z.art; })[0];
+          // Paarung und Datum im Namen eines Scans stehen hier schon oben auf der Seite
+          var nachSpiel = art && String(z.titel || "").replace(/\.[a-z]+$/, "") === scanName(art[1] + " scannen", z.paarung, z.beginn);
           var oeffnen = h("button", { type: "button", class: "dok-datei",
             title: "Öffnen", onclick: function () { dokumentOeffnen(z.pfad); } }, [
             h("span", { class: "dok-typ", text: dokTyp(z.titel) }),
-            h("span", { class: "dok-text" }, [h("b", { text: z.titel }),
-              h("small", { text: (art ? art[1] : z.art) + " · " + anzeigeName(z.name)
+            h("span", { class: "dok-text" }, [h("b", { text: nachSpiel ? art[1] : z.titel, title: z.titel }),
+              h("small", { text: (nachSpiel ? "" : (art ? art[1] : z.art) + " · ") + anzeigeName(z.name)
                 + (z.groesse ? " · " + dokumentGroesse(z.groesse) : "")
                 + " · " + new Date(z.angelegt).toLocaleDateString("de-DE") })])]);
           var zeile = h("div", { class: "dok-zeile" }, [oeffnen]);
@@ -10432,7 +10441,7 @@ window.Mitglieder = (function () {
 
   // push_gesendet merkt sich "art|kennung" - die Art steht vorn (push_senden.py)
   var PUSH_ART = { spieltag: "Erinnerung am Spieltag", abfahrt: "Abfahrt", woche: "Wochenvorschau",
-                   abrechnung: "Abrechnung", gespann: "Gespannwechsel" };
+                   abrechnung: "Abrechnung", gespann: "Gespannwechsel", dokument: "Dokument am Spiel" };
   function pushArt(schluessel) {
     return PUSH_ART[String(schluessel || "").split("|")[0]] || "Mitteilung";
   }
@@ -10832,6 +10841,15 @@ window.Mitglieder = (function () {
           kurzMeldung(gp.checked ? "Du bekommst Bescheid, wenn sich dein Gespann ändert." : "Gespannwechsel kommen nicht mehr per Push.", "");
         });
         box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, [gp, " Wenn sich dein Gespann ändert"]));
+        if (fn("dokument_push")) {
+          var dp = h("input", { type: "checkbox" }); dp.checked = !(ctx && ctx.lesen && ctx.lesen("pushdokument") === "0");
+          dp.addEventListener("change", function () {
+            if (ctx && ctx.schreiben) ctx.schreiben("pushdokument", dp.checked ? null : "0");
+            if (ctx && ctx.einstellungenSync) ctx.einstellungenSync();
+            kurzMeldung(dp.checked ? "Du bekommst Bescheid, wenn jemand ein Dokument an dein Spiel hängt." : "Neue Dokumente kommen nicht mehr per Push.", "");
+          });
+          box.appendChild(h("label", { class: "mg-check mg-woche", style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, [dp, " Wenn jemand ein Dokument an dein Spiel hängt", ctx.betaMarke("dokument_push")]));
+        }
 
         // Fassung 330: der Pflege-Hinweis geht an den Betreiber (das erste
         // Admin-Konto), nicht mehr an jeden Admin. Ohne eigene Wahl zeigt
@@ -15350,7 +15368,7 @@ window.Mitglieder = (function () {
   // Verweise auf die echten Funktionen plus ein Setzer fuer den
   // Modulzustand, an dem sie haengen. tests/test_abrechnung.js laedt die
   // Datei damit in Node. Nur rechnen und lesen - nichts davon schreibt.
-  var pruefstand = { vorschlagStand: vorschlagStand, notizMit: notizMit,
+  var pruefstand = { vorschlagStand: vorschlagStand, scanName: scanName, notizMit: notizMit,
     fehlerText: fehlerText,
     setze: function (o) {
       if (o.profil !== undefined) profil = o.profil;

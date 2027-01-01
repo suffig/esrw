@@ -3196,6 +3196,23 @@ def test_dateien_sichern():
             D.TEIL_BYTES = gross
 
 
+def test_push_dokumente():
+    """Version 2.22: neues Dokument am Spiel ans uebrige Gespann."""
+    print("\nPush: Dokument am Spiel")
+    import push_senden as P
+    prof = {"a": {"slug": "eins", "admin": True}, "b": {"slug": "zwei"}, "c": {"slug": "drei", "einstellungen": {"pushdokument": "0"}}, "d": {"slug": "vier", "admin": True}}
+    z = {"user_id": "a", "slug": "eins", "name": "Muster, Eins", "kennung": "k|A - B", "paarung": "A - B", "art": "spielbericht",
+         "angelegt": "2027-01-01T20:00:00+00:00", "gespann": ["eins", "zwei", "drei", "vier", "fremd"]}
+    r = P.dokument_nachrichten([z], prof, {}, True)
+    pruefe(sorted(r) == ["b", "d"], "alle im Gespann, nicht der Absender, nicht wer es abgeschaltet hat", str(sorted(r)))
+    pruefe(r["b"][0][1]["titel"] == "Eins hat den Spielbericht angehängt", "Titel", r["b"][0][1]["titel"])
+    pruefe(sorted(P.dokument_nachrichten([z], prof, {}, False)) == ["d"], "in der Beta nur Admins")
+    zwei = P.dokument_nachrichten([z, dict(z, angelegt="2027-01-01T20:01:00+00:00", art="sonstiges")], prof, {}, True)
+    pruefe(len(zwei["b"]) == 1 and len(zwei["b"][0][0]) == 2 and "2 Dokumente" in zwei["b"][0][1]["titel"], "zwei Dokumente, eine Nachricht")
+    pruefe("b" not in P.dokument_nachrichten([dict(z, id="neu")], prof, {"b": set(r["b"][0][0])}, True), "nachgereichte Seite meldet sich nicht noch einmal")
+    pruefe(P.dokument_nachrichten(None, prof, {}, True) == {}, "keine Antwort, keine Nachricht")
+
+
 def test_papierkorb():
     """Version 1.60: nach 30 Tagen weg, aber nie eine fremde Datei."""
     print("\nPapierkorb leeren")
@@ -3452,7 +3469,7 @@ def main():
                  test_archivkennung, test_statistik_zaehlt_einmal, test_spielschluessel, test_blattfokus, test_netzstand,
                  test_push_nachrichten, test_push_erinnerungen, test_push_rechnungen,
                  test_anzeigenamen, test_abgesetzt,
-                 test_tresor, test_push_meldungen, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_schrift_lokal, test_nichts_von_fremden, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
+                 test_tresor, test_push_meldungen, test_push_dokumente, test_nichts_oeffentlich, test_sicherung_schluessel, test_ablage, test_push_marken, test_schrift_lokal, test_nichts_von_fremden, test_push_freischaltung, test_saisonarchiv_kennung, test_statistik_neu, test_spiel_nr, test_wetter_puffer, test_buendeln, test_push_tage, test_ort_hinweis, test_pflege_hinweis, test_archivschluessel, test_saisonwechsel,
                  test_nichts_still, test_doppelte_namen, test_feste_stufen, test_schema_stand, test_probe_zeile, test_saison_probe, test_dateien_sichern, test_papierkorb, test_meine_daten, test_portal, test_kalender_ablage, test_spielbericht, test_verband_abgleich):
         test()
     print("\n" + "-" * 58)

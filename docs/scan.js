@@ -1479,7 +1479,7 @@
         if (!seiten.length || sichert) return;
         if (opt.belege && !art && seiten.length > 1) { stapelFrage(); return; }
         sichert = true; leisteZeichnen(); melden("Seiten werden fertig gerechnet …");
-        var name = zeitName();
+        var name = opt.name || zeitName();
         function warten() {
           var offen = seiten.filter(function (s) { return s.laedt; });
           return offen.length ? Promise.all(offen.map(function (s) { return s.arbeit; })).then(warten) : null;

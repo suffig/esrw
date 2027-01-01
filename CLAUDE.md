@@ -411,6 +411,14 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   `scannen(titel, belege, sp)` gibt das Spiel mit, damit er nicht still beim falschen landet; eine neue Stelle
   tut das auch. Solange `fragtNoch` gilt, löscht kein Schließen den Entwurf (`schliessen(null, true)`).
 * **Lichtfleck** (2.21): `lichtfleck()` in `scan.js` hält die Automatik höchstens 2,6 Sekunden auf.
+* **Meldungen unten** (2.22): `toast()` verschwindet beim Seitenwechsel, wenn sie älter als 0,8 Sekunden ist. Fehler
+  (`warn`) und Meldungen mit Knopf bleiben. Wegwischen geht bei allen.
+* **Ende des Spiels** (2.22, Beta `spielende`): `spielMinuten(liga, drittel)` rechnet ohne DOM, `null` heißt: nichts
+  anzeigen. Die Drittellänge kommt aus den Berichten der Liga (`drittelHolen()`). Nur zum Ansehen: „Ersatz finden“
+  und „Nach Hause“ rechnen weiter mit `spieldauer_minuten`.
+* **Dokument am Spiel per Push** (2.22, Beta `dokument_push`): `dokument_nachrichten()` in `push_senden.py`, gemerkt in
+  `push_gesendet` mit Spiel und `angelegt`, nie mit der `id`: nachgereichte Seiten bekommen eine neue Zeile.
+* **Name eines Scans** (2.22): `scanName()`, nur für Dokumente. Bei Belegen stehen Art und Betrag im Namen.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

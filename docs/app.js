@@ -15,6 +15,13 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.22", datum: "01.01.2027", leise: true, punkte: [
+      "Spielbericht: Was die Zeichen der Zeitleiste bedeuten, steht jetzt hinter dem „?“",
+      "Meldungen unten verschwinden beim Seitenwechsel und lassen sich wegwischen. Fehler bleiben stehen",
+      "Scans am Spiel heißen nach dem Spiel, zum Beispiel „Spielbericht EC Alt – EV Neu, 01.01.2027“",
+      ["Spielseite: wann das Spiel ungefähr zu Ende ist", "spielende"],
+      ["Push, wenn jemand aus dem Gespann ein Dokument ans Spiel hängt", "dokument_push"]
+    ] },
     { version: "2.21", datum: "01.01.2027", leise: true, punkte: [
       "Scanner: Kommt ein Anruf dazwischen oder schließt sich die App, lässt sich der angefangene Scan fortsetzen, zwei Tage lang",
       "Scanner: warnt vor einem Lichtfleck auf dem Blatt",
@@ -527,6 +534,8 @@
     ["halle_vorschlag", "Andere Halle vorschlagen", "Wird woanders gespielt, wählt man auf der Spielseite die richtige Halle aus der Liste. Der Vorschlag geht an die Pflege, die ihn für das eine Spiel oder für den Verein übernimmt", false, "beta"],
     ["halle_erstmals", "Zum ersten Mal in einer Halle", "Hast du in einer Halle noch nie gepfiffen, sagt es die Spielseite und zeigt Hallenhinweise und Anfahrt ganz oben", false, "beta"],
     // Version 2.20
+    ["spielende", "Ende des Spiels", "Auf der Spielseite steht neben dem Bully „Ende gegen 21:45 Uhr“, geschätzt nach der Drittellänge der Liga", false, "beta"],
+    ["dokument_push", "Push bei neuem Dokument", "Hängt jemand aus dem Gespann einen Spielbericht oder eine Zusatzmeldung ans Spiel, bekommen die anderen einen Push. Abschaltbar in den Einstellungen", false, "beta"],
     ["notiz_knoepfe", "Schnelle Notiz", "Über der Notiz stehen Knöpfe wie „Verletzung“, „Matchstrafe“ oder „Protest“. Ein Tipp setzt das Stichwort mit Uhrzeit in die Notiz, den Rest schreibst du später", false, "beta"],
     // Version 2.19
     ["notiz_halle", "Notiz vom letzten Mal", "Hast du beim letzten Spiel in einer Halle etwas notiert, steht es auf der Spielseite gleich bei der Anfahrt. Sehen kannst das nur du", false, "beta"],
@@ -548,8 +557,8 @@
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard", "plan_tag", "kurzmenue"]],
     ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline", "notiz_knoepfe"]],
-    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "zeit_vorschlag", "vorschlag_zurueck", "halle_herkunft", "hallen_besuche", "halle_erstmals", "route_heim", "notiz_halle"]],
-    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette", "aenderung_karte"]],
+    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "zeit_vorschlag", "vorschlag_zurueck", "halle_herkunft", "hallen_besuche", "halle_erstmals", "route_heim", "notiz_halle", "dokument_push"]],
+    ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette", "aenderung_karte", "spielende"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
   ];
@@ -1774,6 +1783,7 @@
     // kopierte (oder meldete) auch jede spaetere Meldung beim Antippen
     t.onclick = null;
     toastAktionBis = aktion ? Date.now() + (aktion.dauer || 10000) : 0;
+    toastSeit = Date.now(); t.style.transform = ""; t.style.transition = "";
     if (!text) { toastZu(t); return; }
     // Fassung 325: eine Erfolgsmeldung ("... ✓") bekommt einen kurzen
     // Haken-Moment und - direkt nach einem Tipp, sonst blockt der Browser -
@@ -1800,6 +1810,36 @@
     document.body.classList.remove("toast-offen");
   }
   window.zeigeToast = toast;
+  // Version 2.22: auf der naechsten Seite sagt eine Erfolgsmeldung nichts mehr
+  // und verdeckt nur die Liste. Fehler und "Rueckgaengig" bleiben, ebenso, was
+  // gerade erst kam: nach dem Speichern wechselt die Seite oft selbst.
+  var toastSeit = 0;
+  window.addEventListener("hashchange", function () {
+    var t = el("toast");
+    if (!t.classList.contains("zeigt") || t.classList.contains("warn") || toastAktionBis || Date.now() - toastSeit < 800) return;
+    clearTimeout(toastTimer); toastZu(t);
+  });
+  (function () {
+    var t = el("toast"), x0 = 0, y0 = 0, dx = 0, dy = 0, zieht = false, gezogen = false;
+    function weit() { return Math.abs(dx) > 8 || dy > 8; }
+    t.addEventListener("pointerdown", function (ev) { zieht = true; gezogen = false; x0 = ev.clientX; y0 = ev.clientY; dx = dy = 0; });
+    window.addEventListener("pointermove", function (ev) {
+      if (!zieht) return;
+      dx = ev.clientX - x0; dy = Math.max(0, ev.clientY - y0);
+      if (!weit()) return;
+      gezogen = true; t.style.transition = "none";
+      t.style.transform = "translateX(calc(-50% + " + Math.round(dx) + "px)) translateY(" + Math.round(dy) + "px)";
+    });
+    function los() {
+      if (!zieht) return;
+      zieht = false; t.style.transition = "";
+      if (Math.abs(dx) > 60 || dy > 24) { clearTimeout(toastTimer); toastAktionBis = 0; toastZu(t); }
+      else t.style.transform = "";
+    }
+    window.addEventListener("pointerup", los); window.addEventListener("pointercancel", los);
+    // Das Loslassen nach dem Wischen ist kein Tipp auf "Rueckgaengig"
+    t.addEventListener("click", function (ev) { if (gezogen) { gezogen = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+  })();
 
   function onboardingStand() {
     var box = el("onboarding");
@@ -2066,6 +2106,39 @@
     return kartenApp() === "google"
       ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(ort)
       : "https://maps.apple.com/?daddr=" + encodeURIComponent(ort);
+  }
+  // Version 2.22 (Beta "spielende"): wie lange ein Spiel dauert, geschaetzt aus
+  // der Drittellaenge. Ein Drittel braucht rund 1,75-mal so lange wie auf der
+  // Uhr, dazu zwei Pausen zu 15 Minuten. Ohne Bericht weiss die App die Laenge
+  // nur bei Senioren, U17 und U20; bei Turnieren der Kleinen nie. Ohne DOM.
+  function spielMinuten(liga, drittel) {
+    var g = ligaGruppe(liga);
+    if (/^U([1-9]|1[01])$/.test(g)) return null;
+    var L = drittel || (/^U[1-9]/.test(g) ? (/^U(17|20)$/.test(g) ? 20 : null) : g === "Frauen" || g === "?" ? null : 20);
+    return L ? Math.round((L * 3 * 1.75 + 30) / 5) * 5 : null;
+  }
+  var drittelMerker = {};
+  function dauerVon(s) { return (funktion("spielende") && spielMinuten(s.liga, drittelMerker[s.liga])) || daten.spieldauer_minuten || 150; }
+  // Die Drittellaenge aus den letzten Berichten derselben Liga. esrw.de nennt
+  // sie anders als der Verband, deshalb ueber das Spiel selbst.
+  function drittelHolen(s) {
+    if (s.liga in drittelMerker || !sitzungVorhanden()) return Promise.resolve(drittelMerker[s.liga] || null);
+    return supabaseRest("spiel_berichte?select=liga&kennung=eq." + encodeURIComponent(kennungVon(s)) + "&limit=1").then(function (r) {
+      if (!r || !r[0] || !r[0].liga) return null;
+      return supabaseRest("spiel_berichte?select=id,liga,strafen:bericht->strafen,tore:bericht->torfolge&bericht=not.is.null&liga=eq." + encodeURIComponent(r[0].liga) + "&order=beginn.desc,id&limit=12")
+        .then(function (b) { if (!b) return null; drittelMerker[s.liga] = drittelJeLiga(b)[r[0].liga] || null; return drittelMerker[s.liga]; });
+    }).catch(function () { return null; });
+  }
+  function endeZeigen(z, s) {
+    if (!funktion("spielende") || s.vergangen || istAbgesagt(kennungVon(s))) return;
+    var e = document.createElement("span"); e.className = "zeit-ende"; z.appendChild(e);
+    function setzen(drittel) {
+      var min = spielMinuten(s.liga, drittel);
+      e.textContent = min ? amStueck("Ende gegen " + uhr(new Date(Math.round((new Date(s.beginn).getTime() + min * 60000) / 300000) * 300000)) + " Uhr") : "";
+      var bm = min && betaMarke("spielende"); if (bm) { e.appendChild(document.createTextNode(" ")); e.appendChild(bm); }
+    }
+    setzen(drittelMerker[s.liga]);
+    drittelHolen(s).then(function (d) { if (d && e.isConnected) setzen(d); });
   }
   // Version 2.17 (Beta "route_heim"): wohin nach dem Abpfiff. Noch ein Spiel am
   // selben Tag: in dessen Halle, sonst nach Hause. Vier Stunden danach ist man
@@ -3238,7 +3311,7 @@
     // darunter, in der Liste faerbt sie weiterhin die Datumskachel.
     var w = document.createElement("div"); w.className = "wann";
     var t = tagTitel(d); w.textContent = t[0] + (t[1] ? " · " + t[1] : ""); h.appendChild(w);
-    var z = document.createElement("div"); z.className = "zeit"; z.textContent = uhr(d) + " Uhr"; h.appendChild(z);
+    var z = document.createElement("div"); z.className = "zeit"; z.textContent = uhr(d) + " Uhr"; endeZeigen(z, s); h.appendChild(z);
     var pa = document.createElement("p"); pa.className = "paarung"; paarungSetzen(pa, s.paarung); h.appendChild(pa);
     var info = document.createElement("div"); info.className = "halle"; info.style.marginTop = "8px";
     info.appendChild(ikone("i-clock")); info.appendChild(document.createTextNode(amStueck("Treffpunkt " + uhr(treff) + " Uhr" + (s.system >= 3 ? " · " + s.system + "er-System" : " · 2er-System"))));
@@ -4724,12 +4797,13 @@
     return !!(h._spiel && kennungVon(h._spiel) === k) || (h._tag || []).some(function (x) { return kennungVon(x) === k; });
   }
   function ketteZeichnen(kette, s) {
-    var dauer = daten.spieldauer_minuten || 150, box = document.createElement("div"); box.className = "tag-kette";
+    var box = document.createElement("div"); box.className = "tag-kette";
     var t = document.createElement("p"); t.className = "tk-titel"; t.textContent = "Dein Tag: " + kette.length + " Spiele";
     var bm = betaMarke("spieltag_kette"); if (bm) t.appendChild(bm);
     box.appendChild(t);
     kette.forEach(function (x, i) {
-      if (i) box.appendChild(ketteWeg(kette[i - 1], x, dauer));
+      var dauer = dauerVon(x);
+      if (i) box.appendChild(ketteWeg(kette[i - 1], x, dauerVon(kette[i - 1])));
       var hier = kennungVon(x) === kennungVon(s), vorbei = x.vergangen || new Date(x.beginn).getTime() + dauer * 60000 < Date.now();
       var z = document.createElement(hier ? "div" : "a"); z.className = "tk-spiel" + (hier ? " hier" : "") + (vorbei ? " vorbei" : "");
       if (!hier) z.href = "#spiel/" + encodeURIComponent(kennungVon(x));
@@ -11412,8 +11486,14 @@
       leiste.appendChild(s);
     }
     w.appendChild(leiste);
-    w.appendChild(info);
-    var leg = document.createElement("div"); leg.className = "dia-legende zl-legende";
+    // Version 2.22: die Erklaerung der Zeichen nahm fuenf Zeilen. Wer sie einmal
+    // gelesen hat, braucht sie nicht mehr
+    var fuss = document.createElement("div"); fuss.className = "zl-fuss"; fuss.appendChild(info); w.appendChild(fuss);
+    var leg = document.createElement("div"); leg.className = "dia-legende zl-legende"; leg.hidden = true;
+    var frage = document.createElement("button"); frage.type = "button"; frage.className = "zl-frage"; frage.textContent = "?";
+    frage.setAttribute("aria-label", "Zeichen erklären"); frage.setAttribute("aria-expanded", "false");
+    frage.addEventListener("click", function () { leg.hidden = !leg.hidden; frage.setAttribute("aria-expanded", leg.hidden ? "false" : "true"); });
+    fuss.appendChild(frage); w.appendChild(leg);
     [["heim", namen[0] || kurz[0]], ["gast", namen[1] || kurz[1]]].forEach(function (x, i) {
       var z = document.createElement("span");
       var p = document.createElement("i"); p.className = "zl-punkt " + x[0]; z.appendChild(p);
@@ -11433,7 +11513,6 @@
       gross.addEventListener("click", function () { nutzen("zeitleiste_gross"); zeitleisteGross(b, kurz, namen, stand); });
       w.appendChild(gross);
     }
-    w.appendChild(leg);
     k.appendChild(w);
   }
   // ---- Zeitleiste im Querformat (2.00, Beta "zeitleiste_gross") ----------
@@ -15594,7 +15673,7 @@
   // Sicherung: alles, was nur hier liegt und nach einem verlorenen Konto
   // oder einem neuen Handy sonst neu getippt werden muesste.
   var SICHER_SCHLUESSEL = ["karten", "schrift", "akzent", "kompakt", "ziel", "start", "bereiche",
-    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "spielseite", "plan-ansichten", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
+    "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushdokument", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage", "kalender", "schnell-aus", "start-ordnung", "spielseite", "plan-ansichten", "tab2", "tab3", "tab4", "thema", "funktionen", "verkehr", "verkehrmin",
     "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
     "frueher"];
   function sicherungBauen() {
@@ -15744,7 +15823,7 @@
   // nur an einer Stelle eintrug, wurde nie gespeichert (so ging es
   // "pushvorlauf", "pushgespann" und den Kalenderwuenschen).
   var SYNC_SCHLUESSEL = ["verkehr", "verkehrmin", "karten", "schrift", "akzent", "kompakt",
-    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
+    "ziel", "start", "bereiche", "pushwoche", "pushabrechnung", "pushvorlauf", "pushgespann", "pushdokument", "pushfreischaltung", "pushmarken", "pushpflege", "pushtage",
     "kalender", "schnell-aus", "start-ordnung", "spielseite", "plan-ansichten", "tab2", "tab3", "tab4",
     "extra-tafel", "extra-eis", "extra-tickets", "extra-zeichen", "extra-lampe", "extra-stempel", "extra-tuer", "extra-striche", "extra-bogen", "extra-karte", "extra-geschrieben",
     // Spiele frueherer Saisons, selbst nachgetragen (Fassung 365)
@@ -17685,7 +17764,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { wegDanach: wegDanach, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { wegDanach: wegDanach, spielMinuten: spielMinuten, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;
