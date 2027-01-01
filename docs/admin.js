@@ -1750,6 +1750,18 @@ window.AdminTeil = function (kern) {
     var m = /Richtig: (\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2}) Uhr/.exec(String(text || ""));
     return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]) : null;
   }
+  // 2.16: was sich aendern wuerde, als "alt -> neu". Am selben Tag reicht die
+  // Uhrzeit. null, wenn nichts Genaues vorgeschlagen ist.
+  function vorschlagWechsel(x, s) {
+    var nz = x.zeit && zeitAusHinweis(x.was), ad = s ? new Date(s.beginn) : null;
+    if (nz) {
+      var selber = ad && ad.toDateString() === nz.toDateString();
+      return { was: "Bully", alt: !ad ? "" : selber ? uhr(ad) : datum(ad) + ", " + uhr(ad), neu: (selber ? "" : datum(nz) + ", ") + uhr(nz) + " Uhr", gleich: !!ad && ad.getTime() === nz.getTime() };
+    }
+    if (!x.falsch || !/^Richtig: /.test(x.ziel)) return null;
+    var neu = x.ziel.slice(9), alt = s ? s.halle || "unbekannt" : "";
+    return { was: "Halle", alt: alt, neu: neu, gleich: alt === neu };
+  }
   // Schlagen mehrere dasselbe vor, steht es einmal da. liste ist nach Zeit
   // sortiert, die neueste Zeile fuehrt die Gruppe an.
   function vorschlaegeBuendeln(liste) {
@@ -2352,6 +2364,16 @@ window.AdminTeil = function (kern) {
       return speichern(kern.sb.from("rueckmeldungen").update(antwort ? { erledigt: jetzt, antwort: antwort, antwort_am: jetzt } : { erledigt: jetzt }).in("id", x.ids))
         .then(function (r) { if (r && r.error) throw r.error; });
     }
+    // 2.16: inzwischen zurueckgezogen? Die Liste kann eine Weile offen stehen,
+    // und uebernommen wuerde sonst etwas, das niemand mehr vorschlaegt.
+    function nochOffen(x) {
+      return speichern(kern.sb.from("rueckmeldungen").select("id").in("id", x.ids).is("erledigt", null)).then(function (r) {
+        if (r && r.error) throw r.error;
+        var da = ((r && r.data) || []).map(function (z) { return z.id; });
+        if (!da.length) { neu(); throw new Error("Der Vorschlag wurde zurückgezogen oder ist schon erledigt."); }
+        x.ids = da;
+      });
+    }
     // Bei 120 Zeichen ist die Adresse gekappt und trifft kein Spiel mehr
     function kennungAus(x) { return (x.m.seite || "").length < 120 ? (String(x.m.seite || "").match(/^#spiel\/(.+)$/) || [])[1] : ""; }
     function spielAus(x) {
@@ -2368,7 +2390,9 @@ window.AdminTeil = function (kern) {
     // Nur das eine Spiel: eine Korrektur wie unter "Korrigieren"
     function amSpiel(x, knopf, felder, was) {
       knopf.disabled = true;
-      return speichern(kern.sb.from("spiel_korrekturen").upsert(Object.assign({ kennung: kennungAus(x), von: kern.profil.name || kern.profil.slug, geaendert: new Date().toISOString() }, felder), { onConflict: "kennung" })).then(function (r) {
+      return nochOffen(x).then(function () {
+        return speichern(kern.sb.from("spiel_korrekturen").upsert(Object.assign({ kennung: kennungAus(x), von: kern.profil.name || kern.profil.slug, geaendert: new Date().toISOString() }, felder), { onConflict: "kennung" }));
+      }).then(function (r) {
         if (r && r.error) throw r.error;
         return abhaken(x, kern.VORSCHLAG_JA + was + " in der App.");
       }).then(betreiberNeu).then(function () { kurzMeldung("Spiel → " + was + " ✓ In der App sofort, im Kalender beim nächsten Lauf.", "gut"); neu(); })
@@ -2405,7 +2429,9 @@ window.AdminTeil = function (kern) {
           liste: l.map(function (s) { var d = new Date(s.beginn); return datum(d) + ", " + uhr(d) + " Uhr: " + s.paarung; }) }).then(function (ok) {
           if (!ok) return;
           alle.disabled = true;
-          return speichern(kern.sb.from("vereine_extra").upsert({ verein: x.ort, halle: halle, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" })).then(function (r) {
+          return nochOffen(x).then(function () {
+            return speichern(kern.sb.from("vereine_extra").upsert({ verein: x.ort, halle: halle, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" }));
+          }).then(function (r) {
             if (r && r.error) throw r.error;
             return abhaken(x, "Danke! „" + x.ort + "“ ist jetzt " + halle + " zugeordnet.");
           }).then(betreiberNeu).then(function () { kurzMeldung(x.ort + " → " + halle + " ✓ Gilt ab dem nächsten Lauf.", "gut"); neu(); });
@@ -2417,18 +2443,27 @@ window.AdminTeil = function (kern) {
     }
     function vorschlagZeile(x) {
       var s = spielAus(x), d = s && new Date(s.beginn);
-      var nz = x.zeit && zeitAusHinweis(x.was);
-      var kurz = nz ? "Bully: " + kern.ctx.amStueck(datum(nz) + ", " + uhr(nz) + " Uhr") : x.falsch ? "Halle: " + (/^Richtig: /.test(x.ziel) ? x.ziel.slice(9) : "stimmt nicht, die richtige ist nicht bekannt") : "„" + x.was + "“";
+      var w = vorschlagWechsel(x, s), am = kern.ctx.amStueck;
+      var zahl = x.ids.length > 1 ? h("span", { class: "vorschlag-zahl", text: x.ids.length + "×" }) : null;
+      var kurz = w ? h("span", { class: "pflege-hinweis vorschlag-wechsel" }, [zahl, h("span", { class: "was", text: w.was }),
+          w.gleich ? h("span", { class: "neu", text: am(w.neu) + " steht schon so in der App" }) : null,
+          !w.gleich && w.alt ? h("span", { class: "alt", text: am(w.alt) }) : null, // Der Pfeil bricht mit dem neuen Wert um, nie allein am Zeilenende
+          w.gleich ? null : h("span", { class: "neu" }, [w.alt ? h("span", { role: "img", "aria-label": "wird zu", text: "→\u00a0" }) : null, am(w.neu)])])
+        : h("span", { class: "pflege-hinweis" }, [zahl, x.falsch ? "Halle: stimmt nicht, die richtige ist nicht bekannt" : "„" + x.was + "“"]);
       var weg = h("button", { type: "button", class: "mg-neben", text: x.falsch ? "Bleibt so" : "Erledigt", onclick: function () {
-        weg.disabled = true;
-        abhaken(x, x.falsch ? kern.VORSCHLAG_NEIN : "").then(function () { weg.closest(".sperre").remove(); kurzMeldung("Erledigt ✓", "gut"); })
-          .catch(function (e) { weg.disabled = false; meldung(fehlerText(e), "warn"); });
+        // Der Grund ist freiwillig: wer nachgesehen hat, soll nicht tippen muessen
+        (x.falsch ? kern.ctx.eingabe({ titel: "Bleibt es, wie es ist?", text: (x.slugs.length > 1 ? "Alle, die das vorgeschlagen haben, bekommen" : werSagt(x) + " bekommt") + " Bescheid. Einen kurzen Grund kannst du dazuschreiben.",
+          eingabe: { wert: "", max: 200, platzhalter: "z. B. Halle hat die Zeit bestätigt" }, ja: "Bleibt so", nein: "Abbrechen", art: "normal" }) : Promise.resolve("")).then(function (grund) {
+          if (grund === null || grund === false || grund === undefined) return;
+          weg.disabled = true;
+          return abhaken(x, x.falsch ? (kern.VORSCHLAG_NEIN + " " + String(grund).trim()).trim() : "").then(function () { weg.closest(".sperre").remove(); kurzMeldung("Erledigt ✓", "gut"); });
+        }).catch(function (e) { weg.disabled = false; meldung(fehlerText(e), "warn"); });
       } });
       var zeitKnopf = neueZeit(x, weg);
       return h("div", { class: "sperre vorschlag-zeile" }, [
         h("span", {}, [h("b", { text: s ? kern.ctx.amStueck(s.paarung) : x.ort || "Hinweis" }),
-          s ? h("small", { class: "meta", text: kern.ctx.amStueck(datum(d) + ", " + uhr(d) + " Uhr · " + (s.halle || "Halle unbekannt")) }) : null,
-          h("span", { class: "pflege-hinweis" }, [x.ids.length > 1 ? h("span", { class: "vorschlag-zahl", text: x.ids.length + "×" }) : null, kurz]),
+          // Was sich aendern soll, steht schon darunter
+          s ? h("small", { class: "meta", text: am(datum(d) + (w && w.was === "Bully" ? "" : ", " + uhr(d) + " Uhr") + (w && w.was === "Halle" ? "" : " · " + (s.halle || "Halle unbekannt"))) }) : null, kurz,
           h("small", { class: "meta", text: "von " + werSagt(x) }),
           kennungAus(x) ? h("span", { class: "abgleich-spiele" }, [h("a", { href: "#spiel/" + encodeURIComponent(kennungAus(x)), text: "Spiel öffnen" })]) : null]),
         zeitKnopf || (x.zeit ? null : falscheHalle(x)), zeitKnopf ? null : weg]);
@@ -4375,7 +4410,7 @@ window.AdminTeil = function (kern) {
     pruefstand: {
       fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz, fehltOrdnen: fehltOrdnen,
       angeschriebenAm: angeschriebenAm, angeschriebenAufraeumen: angeschriebenAufraeumen,
-      probeBefund: probeBefund, laufLage: laufLage, berichteLage: berichteLage, hallAusHinweis: hallAusHinweis, zeitAusHinweis: zeitAusHinweis, vorschlaegeBuendeln: vorschlaegeBuendeln, hallenGruppen: hallenGruppen, doppelteGruppen: doppelteGruppen,
+      probeBefund: probeBefund, laufLage: laufLage, berichteLage: berichteLage, hallAusHinweis: hallAusHinweis, zeitAusHinweis: zeitAusHinweis, vorschlaegeBuendeln: vorschlaegeBuendeln, vorschlagWechsel: vorschlagWechsel, hallenGruppen: hallenGruppen, doppelteGruppen: doppelteGruppen,
       gespielt: gespielt, gruppenSchluessel: gruppenSchluessel, keinVerein: keinVerein,
       saisonUebernahme: saisonUebernahme, saisonVerschieben: saisonVerschieben,
       vereineOhneAnschrift: vereineOhneAnschrift, gebuehrenPosten: gebuehrenPosten

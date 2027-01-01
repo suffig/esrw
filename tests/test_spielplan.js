@@ -2453,6 +2453,24 @@ console.log("\nVersion 2.15: was vorher galt, betroffene Heimspiele, alter Spiel
     .map(function (x) { return x.id; }).join(), "1,2", "ein alter Spielplan zaehlt nicht mit");
 })();
 
+console.log("\nVersion 2.16: Tagesansicht");
+(function () {
+  function sp(tag, std, min, halle) { return { beginn: new Date(2027, 0, tag, std, min).toISOString(), halle: halle }; }
+  var p = P.tagesPlan([sp(9, 17, 30, "Ost"), sp(9, 14, 15, "Ost"), sp(9, 15, 0, "West"), sp(9, 16, 0, "Ost"), sp(9, 15, 30, "")], 150);
+  gleich(p.hallen.map(function (h) { return h.halle + ":" + h.spiele.length; }).join("|"), "Ost:3|West:1|Halle unbekannt:1", "je Halle, die fruehste zuerst");
+  gleich(new Date(p.ab).getHours() + "-" + new Date(p.bis).getHours(), "14-20", "volle Stunden rundherum");
+  gleich(new Date(p.hallen[0].spiele[0].bis).getHours(), 16, "das naechste Spiel in der Halle beendet das davor");
+  gleich(p.gleich + "|" + new Date(p.gleichAb).getHours() + ":" + new Date(p.gleichAb).getMinutes(), "3|15:30", "drei laufen zugleich");
+  var q = P.tagesPlan([sp(9, 10, 0, "Ost"), sp(9, 12, 0, "Ost")], 150);
+  gleich(q.gleich + "|" + q.gleichAb, "1|null", "hintereinander in einer Halle ist nicht gleichzeitig");
+  gleich(new Date(P.tagesPlan([sp(9, 21, 30, "Ost")], 150).bis).getDate(), 10, "bis Mitternacht");
+  gleich(P.tagesPlan([], 150), null, "kein Spiel, kein Plan");
+  var n = P.tagNachbarn([sp(3, 12, 0), sp(5, 9, 0), sp(9, 12, 0), sp(9, 22, 0), sp(12, 8, 0), sp(20, 8, 0)], new Date(2027, 0, 9, 13));
+  gleich(n.davor.getDate() + "|" + n.danach.getDate() + "|" + n.danach.getHours(), "5|12|0", "leere Tage werden uebersprungen");
+  n = P.tagNachbarn([sp(9, 12, 0)], new Date(2027, 0, 9));
+  gleich(n.davor + "|" + n.danach, "null|null", "sonst nichts");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

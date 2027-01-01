@@ -376,6 +376,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   wer in der Pflege übernimmt oder ablehnt, nimmt `VORSCHLAG_JA` bzw. `VORSCHLAG_NEIN`
   wörtlich, sonst zeigt die Spielseite „beantwortet“. Gleiche Vorschläge bündelt
   `vorschlaegeBuendeln()`, abgehakt werden immer alle (`x.ids`).
+* **Vorschlag zurückziehen** (2.16, Beta `vorschlag_zurueck`, v109): `vorschlagWeg()` löscht
+  nur eigene, ungeprüfte Zeilen und liefert `false`, wenn die Datenbank nichts löschte.
+  Die Pflege fragt vor jedem Übernehmen `nochOffen(x)`. Ein Grund bei „Bleibt so“ steht
+  hinter `VORSCHLAG_NEIN`, deshalb `indexOf(…) === 0` und nie `===`.
+* **Tagesansicht** (2.16, Beta `plan_tag`): `tagesPlan()` und `tagNachbarn()` rechnen ohne DOM,
+  `zeigeTagansicht()` zeichnet. Eine neue Ansicht im Spielplan gehört in `planModus()`,
+  `zeigePlan()` (`ohneListe`), ins Wischen und in die Pfeiltasten.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

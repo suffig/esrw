@@ -878,7 +878,8 @@ def meldung_nachrichten(zeilen, jetzt, schon):
         if z.get("antwort") and frisch("antwort_am"):
             k = "meldung:%s:%s" % (z.get("id"), str(z.get("antwort_am"))[:19])
             titel = "Antwort auf deinen Vorschlag" if vorschlag else "Antwort auf deine Meldung"
-            rumpf = z["antwort"].strip()[:180]
+            # Ein Grund ("Bleibt so") steht hinten und fiele bei 180 weg
+            rumpf = z["antwort"].strip()[:280 if vorschlag else 180]
         elif z.get("erledigt") and frisch("erledigt"):
             k = "meldung:%s:erledigt" % z.get("id")
             titel = "Dein Vorschlag wurde geprüft" if vorschlag else "Dein gemeldetes Problem ist erledigt"

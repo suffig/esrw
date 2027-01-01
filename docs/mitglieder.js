@@ -10628,7 +10628,8 @@ window.Mitglieder = (function () {
     var t = String(z.text || ""), m = /Richtig: ([\s\S]+)$/.exec(t), a = String(z.antwort || "");
     var r = { art: z.geraet === "Zeithinweis" ? "zeit" : "halle", wert: m ? m[1].trim() : "", lage: "offen", marke: "wird geprüft", text: "" };
     if (a.indexOf(VORSCHLAG_JA) === 0 || /^Danke! „.+“ ist jetzt .+ zugeordnet\.$/.test(a)) { r.lage = "gut"; r.marke = "übernommen"; }
-    else if (a === VORSCHLAG_NEIN) { r.lage = "fertig"; r.marke = "bleibt so"; }
+    // Dahinter steht seit 2.16 manchmal ein Grund
+    else if (a.indexOf(VORSCHLAG_NEIN) === 0) { r.lage = "fertig"; r.marke = "bleibt so"; r.text = a.slice(VORSCHLAG_NEIN.length).trim(); }
     else if (a) { r.lage = "fertig"; r.marke = "beantwortet"; r.text = a; }
     else if (z.erledigt) { r.lage = "fertig"; r.marke = "geprüft"; }
     return r;
@@ -10660,6 +10661,15 @@ window.Mitglieder = (function () {
       ctx.nutzen(zeit ? "zeit_vorschlag" : fn("halle_vorschlag") ? "halle_vorschlag" : "halle_melden");
     });
   }
+  // 2.16 (Beta "vorschlag_zurueck"): geloescht wird nur, was noch niemand
+  // geprueft hat. Liefert false, wenn die Datenbank nichts geloescht hat.
+  function vorschlagWeg(ids) {
+    return Promise.resolve(sb.from("rueckmeldungen").delete().in("id", ids).is("erledigt", null).select("id")).then(function (r) {
+      if (r && r.error) throw r.error;
+      eigeneVorschlaege = null;
+      return !!((r && r.data) || []).length;
+    });
+  }
   // mitHalle: ob an der Halle etwas zu melden ist, entscheidet die Spielseite
   function halleFalschKnopf(s, platz, kennung, mitHalle) {
     var ausListe = fn("halle_vorschlag"), kannHalle = mitHalle && (ausListe || fn("halle_melden")), kannZeit = fn("zeit_vorschlag"), d = new Date(s.beginn);
@@ -10674,8 +10684,10 @@ window.Mitglieder = (function () {
       });
     }
     function zwei(n) { return ("0" + n).slice(-2); }
-    function zeitFragen() {
-      var feld = d.getFullYear() + "-" + zwei(d.getMonth() + 1) + "-" + zwei(d.getDate()) + "T" + zwei(d.getHours()) + ":" + zwei(d.getMinutes());
+    function zeitFragen(bisher) {
+      var m = /^(\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2})/.exec(bisher || "");
+      var feld = m ? m[3] + "-" + m[2] + "-" + m[1] + "T" + m[4] + ":" + m[5]
+        : d.getFullYear() + "-" + zwei(d.getMonth() + 1) + "-" + zwei(d.getDate()) + "T" + zwei(d.getHours()) + ":" + zwei(d.getMinutes());
       return eingabeBlatt({ titel: "Wann ist Bully?", text: "In der App steht " + ctx.amStueck(datum(d) + ", " + uhr(d) + " Uhr") + ". Die Pflege prüft den Vorschlag, bis dahin bleibt alles, wie es ist.",
         eingabe: { typ: "datetime-local", wert: feld, pruefen: function (v) { var n = new Date(v); return !isNaN(n) && n.getTime() !== d.getTime() && Math.abs(n - d) < 200 * 86400000; } },
         ja: "Vorschlagen", nein: "Abbrechen", art: "normal" }, "Wann ist Bully?").then(function (v) {
@@ -10692,10 +10704,53 @@ window.Mitglieder = (function () {
       var m = /^(\d{2})\.(\d{2})\.(\d{4}), (.+)$/.exec(t);
       return m ? datum(new Date(+m[3], m[2] - 1, +m[1])) + ", " + m[4] : t;
     }
+    // Ist der Vorschlag noch da, fehlt der Datenbank die Regel aus v109. Ist
+    // er weg oder beantwortet, war die Pflege schneller.
+    function nichtWeg(ids) {
+      return vorschlaegeLaden().then(function (l) {
+        if (l.some(function (z) { return ids.indexOf(z.id) >= 0 && vorschlagStand(z).lage === "offen"; })) {
+          spalteFehlt("rueckmeldungen.zurueck", 109, "Vorschläge ändern und zurückziehen");
+          meldung("Das geht gerade nicht, dein Vorschlag steht noch.", "warn");
+        } else meldung("Dein Vorschlag wurde inzwischen geprüft.", "warn");
+        zeichnen(l);
+      });
+    }
+    function wege(v, ids) {
+      function knopf(name, tun) {
+        var k = h("button", { type: "button", class: "textknopf", text: name, onclick: function () {
+          Promise.resolve(tun()).catch(function (e) {
+            meldung("Nicht gespeichert: " + fehlerText(e), "warn");
+            return vorschlaegeLaden().then(zeichnen).catch(function () {});
+          });
+        } });
+        return k;
+      }
+      return h("div", { class: "vorschlag-wege" }, [
+        // Eine Halle aendern kann nur, wer eine vorschlagen kann
+        (v.art === "zeit" ? kannZeit : kannHalle) ? knopf("Ändern", function () {
+          return (v.art === "zeit" ? zeitFragen(v.wert) : halleFragen()).then(function (text) {
+            if (text === null || text === false || (text && text === v.wert)) return;
+            return vorschlagWeg(ids).then(function (weg) {
+              if (!weg) return nichtWeg(ids);
+              return vorschlagSenden(s, kennung, v.art, String(text || "").trim()).then(vorschlaegeLaden).then(function (l) { kurzMeldung("Vorschlag geändert ✓", "gut"); zeichnen(l); });
+            });
+          });
+        }) : null,
+        knopf("Zurückziehen", function () {
+          return ctx.nachfrage({ titel: "Vorschlag zurückziehen?", text: "Die Pflege sieht ihn dann nicht mehr.", ja: "Zurückziehen" }).then(function (ok) {
+            if (!ok) return;
+            return vorschlagWeg(ids).then(function (weg) {
+              if (!weg) return nichtWeg(ids);
+              return vorschlaegeLaden().then(function (l) { kurzMeldung("Zurückgezogen ✓", "gut"); zeichnen(l); });
+            });
+          });
+        }), ctx.betaMarke("vorschlag_zurueck")]);
+    }
     function zeichnen(liste) {
       leeren(platz);
       var offen = {}, schon = {};
-      liste.filter(function (z) { return z.seite === ("#spiel/" + (kennung || "")).slice(0, 120); }).forEach(function (z) {
+      var hier = liste.filter(function (z) { return z.seite === ("#spiel/" + (kennung || "")).slice(0, 120); });
+      hier.forEach(function (z) {
         var v = vorschlagStand(z);
         // Je Halle und Uhrzeit nur der neueste
         if (schon[v.art]) return;
@@ -10704,6 +10759,9 @@ window.Mitglieder = (function () {
           h("span", {}, [h("small", { class: "meta", text: v.wert ? "Dein Vorschlag" : "Deine Meldung" }), h("b", { text: v.wert ? ctx.amStueck(mitWochentag(v.wert)) : "Halle stimmt nicht" }),
             v.text ? h("small", { class: "meta", text: v.text }) : null]),
           h("span", { class: "merkzeichen" + (v.lage === "gut" ? " gut" : ""), text: v.marke })]));
+        // Derselbe Vorschlag kann von einem zweiten Geraet noch einmal offen sein
+        if (v.lage === "offen" && fn("vorschlag_zurueck")) platz.appendChild(wege(v, hier.filter(function (y) {
+          return y.geraet === z.geraet && vorschlagStand(y).lage === "offen"; }).map(function (y) { return y.id; })));
       });
       var halle = kannHalle && !offen.halle, zeit = kannZeit && !offen.zeit;
       if (!halle && !zeit) return;
@@ -12680,7 +12738,7 @@ window.Mitglieder = (function () {
   // Datenbank dahinter, sagt der Adminbereich das - vorher blieben
   // einzelne Teile still leer, und niemand wusste, warum.
   // Zaehlt mit jedem neuen Abschnitt hoch (test_esrw.py prueft das).
-  var SCHEMA_SOLL = 108;
+  var SCHEMA_SOLL = 109;
   // Stellen, die auf eine fehlende Spalte zurueckgefallen sind. Der
   // Rueckfall selbst bleibt (die App laeuft weiter), aber er ist nicht
   // mehr still: der Adminbereich listet ihn.

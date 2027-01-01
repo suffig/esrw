@@ -939,6 +939,17 @@ abschnitt("Vereine mit Tippfehler");
   gleich(vs({ erledigt: "x", antwort: "Danke! „EC Muster“ ist jetzt Halle Ost zugeordnet." }), "übernommen|Halle Ost|", "Vorschlag fuer den Verein uebernommen");
   gleich(vs({ erledigt: "x", antwort: "Danke! Stimmt aber so." }), "beantwortet|Halle Ost|Danke! Stimmt aber so.", "eigene Antwort ist kein Uebernehmen");
   gleich(vs({ erledigt: "x" }), "geprüft|Halle Ost|", "erledigt ohne Antwort");
+  // Version 2.16: Grund hinter "Bleibt so", Vorschlag als "alt -> neu"
+  var nein = "Danke! Nachgesehen, es bleibt, wie es in der App steht.";
+  gleich(vs({ erledigt: "x", antwort: nein }) + "/" + vs({ erledigt: "x", antwort: nein + " Die Halle hat es bestätigt." }),
+    "bleibt so|Halle Ost|/bleibt so|Halle Ost|Die Halle hat es bestätigt.", "bleibt so, mit und ohne Grund");
+  function vw(x, tag, std, halle) { var w = P.vorschlagWechsel(x, tag ? { beginn: new Date(2027, 0, tag, std, 0).toISOString(), halle: halle } : null); return w && [w.was, w.alt, w.neu, w.gleich].join("|"); }
+  gleich(vw(bu[3], 3, 14), "Bully|14:00|15:30 Uhr|false", "gleicher Tag: nur die Uhrzeit");
+  gleich(vw(bu[3], 2, 14), "Bully|Sa. 02.01., 14:00|So. 03.01., 15:30 Uhr|false", "anderer Tag: beide mit Datum");
+  gleich(vw(bu[3]), "Bully||So. 03.01., 15:30 Uhr|false", "Spiel nicht mehr im Plan");
+  gleich(vw(bu[0], 2, 14, "Halle Alt"), "Halle|Halle Alt|Halle Ost|false", "Halle alt und neu");
+  gleich(vw(bu[0], 2, 14, "Halle Ost"), "Halle|Halle Ost|Halle Ost|true", "steht schon so");
+  gleich(vw(bu[4], 2, 14, "Halle Ost"), null, "freier Text hat kein neu");
   gleich(P.laufLage({ k: "deb", aus: true }, { zeit: "2026-01-01" }, { ergebnis: "failure" }, new Date()).art, "aus", "abgeschalteter Lauf ist nicht rot");
   gleich(P.hallAusHinweis("Möhnesee oder Lippstadt, weiß nicht", nm), null, "zwei gleich gute: keine Wahl");
 })();

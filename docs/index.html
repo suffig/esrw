@@ -7075,6 +7075,48 @@
   .vorschlag-zeile small.meta { display:block; margin-top:2px; }
   .vorschlag-zeile > .mg-neben { flex:1 1 100%; }
   .vorschlag-zahl { margin-right:6px; padding:0 6px; border-radius:var(--radius-pille); background-color:var(--akzent); color:var(--akzent-text); font-size:var(--s-xs); font-weight:800; }
+  /* Version 2.16: abgeschalteter Lauf, Vorschlag "alt -> neu", Tagesansicht */
+  .lauf-aus .lauf-punkt { background-color:var(--dim); opacity:.5; }
+  .vorschlag-wechsel { display:flex; flex-wrap:wrap; align-items:center; gap:2px var(--halb); }
+  .vorschlag-wechsel .vorschlag-zahl { margin-right:0; }
+  .vorschlag-wechsel .was { color:var(--dim); font-size:var(--s-s); font-weight:600; }
+  .vorschlag-wechsel .alt { color:var(--dim); font-weight:600; }
+  .vorschlag-wechsel .neu { font-weight:800; }
+  .vorschlag-wege { display:flex; align-items:center; gap:var(--abstand-l); margin-top:-4px; }
+  .vorschlag-wege .textknopf { min-height:44px; }
+  /* Mit drei Ansichten passt das Wort Filter am Handy nicht mehr daneben -
+     vorgelesen wird es weiter */
+  @media (max-width:430px) {
+    #plan .schalterzeile.mit-tag .filter-wort { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    #plan .schalterzeile.mit-tag .modus button { padding-left:10px; padding-right:10px; }
+  }
+  @media (max-width:359px) {
+    #plan .schalterzeile.mit-tag { gap:4px; }
+    #plan .schalterzeile.mit-tag .modus button { padding-left:6px; padding-right:6px; }
+    #plan .schalterzeile.mit-tag #plan-heute { padding-left:4px; padding-right:0; }
+  }
+  .tp-satz { margin:0 0 var(--halb); }
+  .tp-hinweis { margin:var(--halb) 0 0; }
+  .tagplan { padding:var(--halb) var(--abstand-l) var(--abstand-m); overflow:visible; }
+  /* Bleibt beim Scrollen stehen: weiter unten weiss man sonst nicht mehr,
+     welcher Strich welche Stunde ist */
+  html.kopf-klein .tagplan .tp-achse { top:calc(var(--filter-hoehe, 110px) + var(--mini-h)); }
+  .tp-achse { position:sticky; top:var(--filter-hoehe, 110px); z-index:3; background-color:var(--karte); height:24px; line-height:24px; color:var(--dim); font-size:var(--s-xs); font-variant-numeric:tabular-nums; }
+  .tp-achse span { position:absolute; transform:translateX(-50%); }
+  .tp-halle + .tp-halle { margin-top:var(--halb); padding-top:var(--halb); border-top:1px solid var(--linie); }
+  .tp-halle h3 { display:flex; align-items:center; gap:6px; margin:0; color:var(--dim); font-size:var(--s-s); font-weight:700; }
+  .tp-halle h3 svg { flex:none; width:14px; height:14px; }
+  .tp-spiel { display:block; padding:6px 0; color:inherit; text-decoration:none; }
+  .tp-spiel.war .tp-balken { opacity:.45; }
+  .tp-paarung { display:flex; align-items:flex-start; gap:6px; font-size:var(--s-m); }
+  /* Alle Zeiten gleich breit, die eigene nur hinterlegt: so steht jede Paarung an derselben Kante */
+  .tp-paarung .tp-zeit { flex:none; min-width:42px; margin-left:-6px; padding:0 6px; font-variant-numeric:tabular-nums; }
+  .tp-spiel.meins .tp-zeit { border-radius:var(--radius-xs); background-color:var(--akzent); color:var(--akzent-text); }
+  .tp-spur { position:relative; display:block; height:16px; margin:4px 0; border-radius:var(--radius-xs); background-color:var(--bg); overflow:hidden; }
+  .tp-spur i { position:absolute; top:0; bottom:0; width:1px; background-color:var(--linie); }
+  .tp-spur .tp-balken { position:absolute; top:2px; bottom:2px; border-radius:var(--radius-xs); }
+  .tp-spur .tp-jetzt { width:2px; background-color:var(--rot, #e30613); }
+  .tp-spiel small { display:block; color:var(--dim); font-size:var(--s-s); }
 </style>
 </head>
 <body>
@@ -7169,10 +7211,10 @@
       </div>
       <div class="schalterzeile">
         <span class="modus" id="plan-modus" role="tablist">
-          <button type="button" data-modus="karten" class="aktiv">Karten</button><button type="button" data-modus="liste">Liste</button><button type="button" data-modus="woche">Woche</button><button type="button" data-modus="monat">Monat</button>
+          <button type="button" data-modus="karten" class="aktiv">Karten</button><button type="button" data-modus="liste">Liste</button><button type="button" data-modus="tag" class="versteckt">Tag</button><button type="button" data-modus="woche">Woche</button><button type="button" data-modus="monat">Monat</button>
         </span>
         <button type="button" class="filterknopf" id="plan-suche-knopf" title="Suchen" aria-label="Spielplan durchsuchen"><svg class="i"><use href="#i-suche"/></svg></button>
-        <button type="button" class="filterknopf" id="plan-filter-knopf"><svg class="i"><use href="#i-list"/></svg> Filter <span class="zaehler versteckt" id="plan-filter-zahl"></span></button>
+        <button type="button" class="filterknopf" id="plan-filter-knopf"><svg class="i"><use href="#i-list"/></svg> <span class="filter-wort">Filter</span> <span class="zaehler versteckt" id="plan-filter-zahl"></span></button>
         <button type="button" class="textknopf" id="plan-heute">Heute ↓</button>
       </div>
       <div class="filterblatt karte blatt versteckt" id="plan-filter-blatt" role="dialog" aria-modal="true" aria-label="Filter">
@@ -7201,6 +7243,7 @@
     <div class="ligen plan-ansichten versteckt" id="plan-ansichten" role="group" aria-label="Meine Ansichten"></div>
     <div class="ligen filter-marken versteckt" id="plan-marken" role="group" aria-label="Gesetzte Filter"></div>
     <div class="woche" id="plan-woche"></div>
+    <div id="plan-tagansicht" class="versteckt"></div>
     <div id="plan-wochenansicht" class="versteckt"></div>
     <div id="plan-monat" class="versteckt"></div>
     <div id="plan-liste"></div>
@@ -7632,6 +7675,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.15"></script>
+<script src="app.js?v=2.16"></script>
 </body>
 </html>

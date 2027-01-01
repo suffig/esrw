@@ -234,6 +234,19 @@ def main():
         r, f = als("Kollege", "insert into public.papierkorb (user_id, art, titel, zeile) values (%s, 'hinweis', 'Hinweis, H', '{}')", (kollege_id,))
         pruefe(r == 1, "ein Hinweis passt in den Papierkorb", (r, f))
         db.execute("delete from public.hallen_notizen where text = 'v105'")
+        # v109: eigenen Vorschlag zurueckziehen, solange ihn niemand geprueft hat
+        for geraet, erledigt, antwort in (("Hallenhinweis", None, None), ("Zeithinweis", "now", "Danke"), ("iPhone", None, None)):
+            db.execute("insert into public.rueckmeldungen (user_id, slug, geraet, text, erledigt, antwort) values (%s, 'kollege', %s, 'v109', %s, %s)",
+                       (kollege_id, geraet, erledigt, antwort))
+        zurueck = "delete from public.rueckmeldungen where text = 'v109' returning geraet"
+        for wer in ("Mitglied", "Obmann", "Wartend"):
+            r, f = als(wer, zurueck)
+            pruefe(r == [], "%s zieht keinen fremden Vorschlag zurueck" % wer, (r, f))
+        r, f = als("Kollege", zurueck)
+        pruefe(r == [("Hallenhinweis",)], "den eigenen offenen Vorschlag zurueckziehen, sonst nichts", (r, f))
+        r, f = als(None, zurueck)
+        pruefe(bool(f), "ohne Konto nicht", (r, f))
+        db.execute("delete from public.rueckmeldungen where text = 'v109'")
         # v106: "Stimmt noch" - erst nur Admins, nach der Freigabe alle Freigeschalteten
         hinweis = db.execute("insert into public.hallen_notizen (user_id, slug, name, halle, text) values (%s, 'kollege', 'Kollege', 'H', 'v106') returning id",
                              (kollege_id,)).fetchone()[0]

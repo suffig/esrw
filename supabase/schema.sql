@@ -5314,3 +5314,18 @@ alter table public.namen_geprueft drop constraint if exists namen_geprueft_art_c
 alter table public.namen_geprueft add constraint namen_geprueft_art_check check (art in ('liga', 'verein', 'halle', 'zeit'));
 
 select public.schema_stand_setzen(108);
+
+
+-- ======================================================================
+-- v109: einen eigenen Vorschlag zurueckziehen
+-- ======================================================================
+-- Loeschen durfte Meldungen bisher nur der Betreiber (v71). Wer eine andere
+-- Halle oder Uhrzeit vorgeschlagen und sich vertan hat, nimmt seinen
+-- Vorschlag jetzt selbst zurueck - nur den eigenen, und nur, solange ihn
+-- niemand geprueft hat. Gemeldete Probleme bleiben davon unberuehrt.
+drop policy if exists "Vorschlag zurueckziehen" on public.rueckmeldungen;
+create policy "Vorschlag zurueckziehen" on public.rueckmeldungen for delete to authenticated
+  using (user_id = auth.uid() and erledigt is null and antwort is null
+         and geraet in ('Hallenhinweis', 'Zeithinweis'));
+
+select public.schema_stand_setzen(109);
