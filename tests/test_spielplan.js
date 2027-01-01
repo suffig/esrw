@@ -2497,6 +2497,21 @@ console.log("\nVersion 2.19: Wettersymbol");
 gleich([[0, 0, true], [1, 0, false], [3, 0, true], [45, 0, true], [61, 0, true], [61, 0.2, true], [73, 0, true], [81, 0, true], [86, 0, true], [96, 0, true]]
   .map(function (x) { return P.wetterZeichen(x[0], x[1], x[2]).slice(2); }).join(), "sun,mond,wolke,nebel,regen,schnee,schnee,regen,schnee,gewitter", "je Wetterlage ein Zeichen");
 
+console.log("\nVersion 2.24: ruhigere Seiten");
+(function () {
+  function zu(a) { return P.aufgabenSichtbar(a).map(function (x) { return x ? 1 : 0; }).join(""); }
+  gleich(zu([0, 0, 0, 0]), "1111", "bis vier Aufgaben stehen alle da");
+  gleich(zu([0, 1, 1, 0, 1, 0]), "011010", "ab fuenf drei, die dringenden zuerst");
+  gleich(zu([0, 0, 0, 0, 1]), "11001", "eine dringende hinten kommt mit nach vorn");
+  gleich(P.mehrOft({ "#a": 2, "#b": 3, "#c": 9, "#weg": 20, "#neu-laden": 50 }, ["#a", "#b", "#c", "#neu-laden"]).join(), "#c,#b", "oft benutzt: ab drei Mal, nur was es noch gibt");
+  var k = "2026-10-02T18:00:00+02:00|EC Alt - EV Neu", nr = P.spielNr(k).toLowerCase().replace(/[^a-z0-9]/g, "");
+  var sp = [{ kennung: k, paarung: "EC Alt - EV Neu", besetzung: [] }, { kennung: "x|y", paarung: "HC Ost - SC West", besetzung: [] }];
+  function f(q) { return P.archivFilter(sp, { q: q }).length; }
+  gleich([f(nr), f(nr.slice(0, 5) + " " + nr.slice(5)), f(nr.slice(0, 4)), f("ost")].join(), "1,1,1,1", "Archiv: Suche nach der Spiel-ID und nach dem Namen");
+  gleich(P.archivFilter(sp, { q: nr.slice(0, 3) }).indexOf(sp[0]) < 0 ? "nein" : "ja", "nein", "drei Zeichen sind noch keine Spiel-ID");
+  pruefe(P.SPIEL_REIHE.nach.every(function (x) { return x !== "dokumente" && x !== "bewerten"; }), "nach dem Spiel stehen Dokumente und Bewertung in einer Karte");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

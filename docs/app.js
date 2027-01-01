@@ -15,6 +15,12 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.24", datum: "01.01.2027", punkte: [
+      "Start: „Zu erledigen“ zeigt die drei wichtigsten Zeilen, der Rest klappt auf",
+      "Statistik: Überblick, Saison, Bestenliste, Zeiten und Berichte sind jetzt Reiter",
+      "Archiv: kommende Spiele stehen zugeklappt. Mehr: was du oft öffnest, steht oben",
+      "Nach dem Spiel liegen Dokumente und Hallenbewertung in einer Karte"
+    ] },
     { version: "2.23", datum: "01.01.2027", leise: true, punkte: [
       "Spielmappe: Spiele ohne Eintrag stehen ruhiger in einer Zeile zum Aufklappen",
       "Kollegen: dein Gespann steht ganz oben, der Hinweis auf fehlende Nummern darunter",
@@ -661,7 +667,7 @@
     if (nutzWeg && Date.now() - nutzWeg > NUTZ_PAUSE) { nutzGesehen = {}; nutzen(nutzLetzte); }
   });
   document.addEventListener("click", function (e) {
-    var k = e.target && e.target.closest && e.target.closest(".abschnitt-karte");
+    var k = e.target && e.target.closest && e.target.closest(".karten-falt, .abschnitt-karte");
     if (k && k._titel && !e.target.closest(".abschnitt-kopf")) nutzen(NUTZ_KARTEN[k._titel]);
   }, true);
   // Die letzten zwoelf Wochen einer Zeile, und ob es mehr oder weniger wird:
@@ -3191,7 +3197,8 @@
     "Dokumente": "dokumente", "Änderungsverlauf": "verlauf", "Korrigieren": "korrigieren" };
   var SPIEL_REIHE = {
     vor: ["anfahrt", "gespann", "vorgeschichte", "absprachen", "checkliste", "weiteres", "bewerten", "ersatz", "tausch", "regeln", "dokumente", "verlauf", "korrigieren"],
-    nach: ["weiteres", "bericht", "dokumente", "bewerten", "absprachen", "gespann", "anfahrt", "regeln", "verlauf", "korrigieren"]
+    // Dokumente und Bewertung sind seit 2.24 Zeilen in "Nach dem Spiel"
+    nach: ["weiteres", "bericht", "absprachen", "gespann", "anfahrt", "regeln", "verlauf", "korrigieren"]
   };
   // Von Haus aus zugeklappt. Was jemand selbst auf- oder zuklappt, gilt.
   var SPIEL_ZU = { vor: ["ersatz", "tausch", "regeln", "dokumente", "verlauf", "korrigieren"],
@@ -3355,7 +3362,7 @@
     var danach = meins && !!s.vergangen;
     var neu = funktion("spielseite"), art = s.vergangen ? "nach" : "vor";
     inhalt.classList.toggle("spiel-geordnet", neu);
-    var RANG = ["Nach dem Spiel", "Spielbericht", "Vorgeschichte", "Dokumente", "Halle bewerten", "Notizen", "Gespann", "Anfahrt", "Regeln für dieses Spiel", "Änderungsverlauf", "Korrigieren"];
+    var RANG = ["Nach dem Spiel", "Spielbericht", "Vorgeschichte", "Notizen", "Gespann", "Anfahrt", "Regeln für dieses Spiel", "Änderungsverlauf", "Korrigieren"];
     // Version 2.19: was drinsteht, rechts im Kopf. Zu sehen nur zugeklappt,
     // aufgeklappt steht es ja darunter.
     function karteStand(k, text) {
@@ -3366,7 +3373,7 @@
     }
     function karteAbschnitt(titel, marke) {
       var k = document.createElement("div"); k.className = "karte abschnitt-karte"; k._titel = titel;
-      var rang = danach ? RANG.indexOf(titel) : -1, zu = rang > RANG.indexOf("Halle bewerten");
+      var rang = danach ? RANG.indexOf(titel) : -1, zu = rang > RANG.indexOf("Vorgeschichte");
       var karte = neu && SPIEL_TITEL[titel];
       if (karte) {
         var r = spielReihe(spielWahl(), art);
@@ -3384,6 +3391,16 @@
       var vor = rang < 0 ? null : [].filter.call(inhalt.children, function (x) { return (x._rang === undefined ? 99 : x._rang) > rang; })[0] || null;
       if (rang >= 0) k._rang = rang;
       inhalt.insertBefore(k, vor); return k;
+    }
+
+    // Version 2.24: nach dem eigenen Spiel standen drei grosse Karten
+    // untereinander (Abrechnung, Dokumente, Bewertung), alles Dinge zum
+    // Abhaken. Jetzt eine Karte mit Zeilen, die man aufklappt.
+    var nachSpiel = null;
+    function nachZeile(titel, zeichen) {
+      var z = mitZeichen(statZeile(titel, ""), zeichen);
+      z.classList.add("karten-falt"); z._titel = titel; z._stand = z.querySelector(".falt-wert");
+      nachSpiel.insertBefore(z, nachSpiel._ende || null); return z;
     }
 
     // Alles zum Hinkommen in einer Karte: wann los, wie weit, wohin, wie das
@@ -3579,6 +3596,7 @@
     if (abgabe) { var abk = karteAbschnitt("Abgegeben"); abk._rang = -1; inhalt.insertBefore(abk, inhalt.firstChild); abgabeKarte(abk, s, abgabe); }
     if (meins) {
       var ab = karteAbschnitt(danach ? "Nach dem Spiel" : "Weiteres");
+      if (danach) nachSpiel = ab;
       // Version 2.18: zwei Gruppen, aber nur, wenn es auch zwei gibt
       var geteilt = !s.vergangen && funktion("abrechnung") && (funktion("obmann") || sitzungVorhanden());
       function gruppenTitel(text) {
@@ -3617,8 +3635,9 @@
       // die kennt nur die laufende Saison. Hier steht es bei jedem
       // gespielten Spiel, auch bei einem von vor drei Jahren.
       if (s.vergangen && funktion("abrechnung")) {
-        var afZeile = document.createElement("div");
-        ab.appendChild(afZeile);
+        // Braucht man einmal in der Saison: klein und ganz unten
+        var afZeile = document.createElement("div"); afZeile.className = "nach-ausfall";
+        ab.appendChild(afZeile); ab._ende = afZeile;
         ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
           .then(function (st) {
             if (!st.eingerichtet || !st.session || !window.Mitglieder.ausfallZeile) return;
@@ -3646,14 +3665,17 @@
     // holt sie jetzt aus dem Archiv.
     if (meins && sitzungVorhanden()) {
       // Der Satz, wer die Dokumente sieht, steht jetzt unter dem Knopf.
-      var dokKarte = karteAbschnitt("Dokumente");
+      var dokKarte = nachSpiel ? nachZeile("Dokumente", "i-note") : karteAbschnitt("Dokumente");
       ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
         .then(function (st) {
           if (!st.eingerichtet || !st.session || !window.Mitglieder.dokumenteZeile) { dokKarte.classList.add("versteckt"); return; }
-          dokKarte.appendChild(window.Mitglieder.dokumenteZeile({
+          (dokKarte._inhalt || dokKarte).appendChild(window.Mitglieder.dokumenteZeile({
             kennung: kennungVon(s), beginn: s.beginn, paarung: s.paarung,
             gespann: (s.besetzung || []).map(function (b) { return b.slug; }).filter(Boolean),
-            stand: function (n) { karteStand(dokKarte, n === 0 ? "noch keine" : n === 1 ? "1 Dokument" : n + " Dokumente"); }
+            stand: function (n) {
+              if (dokKarte._stand) dokKarte._stand.textContent = n ? String(n) : "noch keine";
+              else karteStand(dokKarte, n === 0 ? "noch keine" : n === 1 ? "1 Dokument" : n + " Dokumente");
+            }
           }));
         }).catch(function () { dokKarte.classList.add("versteckt"); });
     }
@@ -3718,13 +3740,17 @@
     if (meins && s.halle && funktion("hallen") && sitzungVorhanden()) {
       var tageDanach = (Date.now() - new Date(s.beginn).getTime()) / 86400000;
       if (tageDanach > 0.05 && tageDanach < 21) {
-        var bk = karteAbschnitt("Halle bewerten");
+        var bk = nachSpiel ? nachZeile("Halle bewerten", "i-pin") : karteAbschnitt("Halle bewerten");
         // Die Spiel-ID bleibt die letzte Zeile der Seite
         if (!danach && bk._rang === undefined && idZeile.parentNode === inhalt) inhalt.insertBefore(bk, idZeile);
-        if (bewertenSprung) { bewertenSprung = false; bk.classList.remove("ausgeblendet"); zurBewertung(bk); }
-        var bz = document.createElement("div"); bk.appendChild(bz);
+        if (bewertenSprung) {
+          bewertenSprung = false; bk.classList.remove("ausgeblendet"); bk.open = true;
+          if (nachSpiel) { nachSpiel.classList.remove("ausgeblendet"); nachSpiel.dispatchEvent(new CustomEvent("aufklappen")); }
+          zurBewertung(bk);
+        }
+        var bz = document.createElement("div"); (bk._inhalt || bk).appendChild(bz);
         ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
-          if (st.eingerichtet && st.session && window.Mitglieder.hallenBewertung) window.Mitglieder.hallenBewertung(s.halle, bz, kennungVon(s), true);
+          if (st.eingerichtet && st.session && window.Mitglieder.hallenBewertung) window.Mitglieder.hallenBewertung(s.halle, bz, kennungVon(s), true, function (hat) { if (bk._stand) bk._stand.textContent = hat ? "bewertet ✓" : "offen"; });
           else bk.classList.add("versteckt");
         }).catch(function () { bk.classList.add("versteckt"); });
       }
@@ -5242,9 +5268,32 @@
       liste.insertBefore(zeile, danach);
     }
     if (alt) alt.remove();
-    el("aufgaben").classList.toggle("versteckt", !liste.children.length);
+    var da = aufgabenKuerzen(liste);
+    el("aufgaben").classList.toggle("versteckt", !da);
     // Neues zu lesen ist keine Aufgabe - allein steht es ohne Ueberschrift
-    el("aufgaben-titel").classList.toggle("versteckt", liste.children.length === 1 && !!platz("neu"));
+    el("aufgaben-titel").classList.toggle("versteckt", da === 1 && !!platz("neu"));
+  }
+  // Version 2.24: drei Zeilen, der Rest auf Tipp. Dringendes geht vor, die
+  // Reihenfolge bleibt. Ab vier waere die Zeile "1 weitere" so hoch wie das,
+  // was sie versteckt - also erst ab fuenf.
+  var aufgabenOffen = false;
+  function aufgabenSichtbar(dringend) {
+    if (dringend.length < 5) return dringend.map(function () { return true; });
+    var vorn = dringend.map(function (d, i) { return i; }).sort(function (a, b) { return (dringend[b] ? 1 : 0) - (dringend[a] ? 1 : 0) || a - b; }).slice(0, 3);
+    return dringend.map(function (d, i) { return vorn.indexOf(i) >= 0; });
+  }
+  function aufgabenKuerzen(liste) {
+    var zeilen = [].filter.call(liste.children, function (z) { return z.hasAttribute("data-aufgabe"); });
+    var mehr = liste.querySelector(":scope > .aufgaben-mehr"); if (mehr) mehr.remove();
+    var sicht = aufgabenSichtbar(zeilen.map(function (z) { return !!z.querySelector(".achtung"); }));
+    zeilen.forEach(function (z, i) { z.classList.toggle("aufgabe-zu", !aufgabenOffen && !sicht[i]); });
+    var zu = sicht.filter(function (x) { return !x; }).length;
+    if (zu) {
+      mehr = statZeile(aufgabenOffen ? "Weniger zeigen" : zu + " weitere", "", function () { aufgabenOffen = !aufgabenOffen; aufgabenKuerzen(liste); });
+      mehr.classList.add("aufgaben-mehr"); mehr.setAttribute("aria-expanded", aufgabenOffen ? "true" : "false");
+      liste.appendChild(mehr);
+    }
+    return zeilen.length;
   }
   function mitZeichen(zeile, zeichen) {
     var kopf = zeile.classList.contains("falt-kopf") ? zeile : zeile.firstChild;
@@ -7832,7 +7881,7 @@
   // Pfeil der Kollegen rutschte unter den Balken. Jetzt vier Abschnitte mit
   // Sprungleiste; Ligen, Hallen und Kollegen stehen als Bestenliste in
   // einer Karte mit Reitern, Wochentag und Anstoss unter "Wann du pfeifst".
-  var statReiter = "ligen", statAlle = false, statBeobachter = null;
+  var statReiter = "ligen", statAlle = false;
   function statRuhig() {
     try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
   }
@@ -8088,33 +8137,34 @@
     }
     return box;
   }
-  // Die Sprungleiste klebt unter dem Kopf; hervorgehoben ist der
-  // Abschnitt, der gerade oben steht.
-  function statSprung(abschnitte) {
-    var nav = document.createElement("nav"); nav.className = "stat-sprung"; nav.setAttribute("aria-label", "Abschnitte der Statistik");
-    var knoepfe = {};
-    function markieren(id) {
-      Object.keys(knoepfe).forEach(function (k) { knoepfe[k].classList.toggle("aktiv", k === id); });
-    }
-    abschnitte.forEach(function (a, i) {
-      var b = document.createElement("button"); b.type = "button"; b.textContent = a[2];
-      if (!i) b.classList.add("aktiv");
-      b.addEventListener("click", function () {
-        var z = el("stat-" + a[0]); if (!z) return;
-        markieren("stat-" + a[0]);
-        z.scrollIntoView({ block: "start", behavior: statRuhig() ? "auto" : "smooth" });
+  // Seit 2.24 Reiter: bis dahin sprang die Leiste nur, und alles stand
+  // sieben Bildschirme lang untereinander. Gezeichnet wird ein Teil erst,
+  // wenn man ihn oeffnet - die Spielberichte laden sonst fuer jeden mit.
+  // abschnitte: [id, Name, Funktion, die den Teil in einen Kasten zeichnet]
+  var statTeil = "ueberblick";
+  function statReiterLeiste(abschnitte) {
+    var nav = document.createElement("nav"); nav.className = "stat-sprung"; nav.setAttribute("aria-label", "Teile der Statistik");
+    var platz = document.createElement("div"); platz.className = "stat-teil";
+    var kaesten = {};
+    function zeigen(id) {
+      abschnitte.forEach(function (a) {
+        var an = a[0] === id;
+        if (an && !kaesten[id]) { kaesten[id] = document.createElement("div"); platz.appendChild(kaesten[id]); a[2](kaesten[id]); }
+        if (kaesten[a[0]]) kaesten[a[0]].classList.toggle("versteckt", !an);
       });
-      knoepfe["stat-" + a[0]] = b; nav.appendChild(b);
-    });
-    if (statBeobachter) statBeobachter.disconnect();
-    statBeobachter = null;
-    if (window.IntersectionObserver) {
-      statBeobachter = new IntersectionObserver(function (es) {
-        es.forEach(function (e) { if (e.isIntersecting) markieren(e.target.id); });
-      }, { rootMargin: "-130px 0px -60% 0px" });
-      setTimeout(function () { abschnitte.forEach(function (a) { var z = el("stat-" + a[0]); if (z && statBeobachter) statBeobachter.observe(z); }); }, 0);
+      [].forEach.call(nav.children, function (b) { b.classList.toggle("aktiv", b._teil === id); b.setAttribute("aria-pressed", b._teil === id ? "true" : "false"); });
     }
-    return nav;
+    abschnitte.forEach(function (a) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = a[1]; b._teil = a[0];
+      b.addEventListener("click", function () {
+        // Klebt die Leiste schon, faengt der neue Teil oben an
+        var oben = platz.getBoundingClientRect().top + window.scrollY - nav.offsetHeight - (parseFloat(getComputedStyle(nav).top) || 0);
+        statTeil = a[0]; zeigen(a[0]);
+        if (window.scrollY > oben) window.scrollTo(0, Math.max(0, oben));
+      });
+      nav.appendChild(b);
+    });
+    return { nav: nav, platz: platz, zeigen: function () { zeigen(abschnitte.some(function (a) { return a[0] === statTeil; }) ? statTeil : abschnitte[0][0]); } };
   }
 
   // Eine Zeile der Liste (siehe .falt im CSS). Mit Aktion ein Knopf, sonst
@@ -8186,17 +8236,19 @@
       ["besten", "Ligen, Hallen, Kollegen", "Bestenliste", [bestenKarte(s)]],
       ["zeiten", "Zeiten", "Zeiten", [zeitenKarte(s)]]
     ].map(function (a) { return [a[0], a[1], a[2], a[3].filter(Boolean)]; }).filter(function (a) { return a[3].length; });
-    // Bis 2.09 kam die Leiste erst nach den Spielberichten: ein paar
-    // Bildschirme weit unten, wo sie niemandem mehr half
-    var leiste = berichte.length ? [["berichte", "", "Berichte"]].concat(abschnitte) : abschnitte;
-    if (leiste.length > 2) ziel.appendChild(statSprung(leiste));
-    if (berichte.length) { var bPlatz = document.createElement("div"); ziel.appendChild(bPlatz); berichteBlock(p, bPlatz, berichte); }
-    abschnitte.forEach(function (a) {
-      var gruppe = document.createElement("div"); gruppe.className = "stat-gruppe"; gruppe.id = "stat-" + a[0];
-      var kopf = document.createElement("h4"); kopf.className = "stat-abschnitt"; kopf.textContent = a[1]; gruppe.appendChild(kopf);
-      a[3].forEach(function (k) { gruppe.appendChild(k); });
-      ziel.appendChild(gruppe);
+    var teile = abschnitte.map(function (a) {
+      return [a[0], a[2], function (gruppe) {
+        gruppe.className = "stat-gruppe"; gruppe.id = "stat-" + a[0];
+        gruppe.setAttribute("aria-label", a[1]);
+        a[3].forEach(function (k) { gruppe.appendChild(k); });
+      }];
     });
+    if (berichte.length) teile.push(["berichte", "Berichte", function (k) { berichteBlock(p, k, berichte); }]);
+    if (teile.length) {
+      var sr = statReiterLeiste(teile);
+      if (teile.length > 1) ziel.appendChild(sr.nav);
+      ziel.appendChild(sr.platz); sr.zeigen();
+    }
     var fuss = document.createElement("p"); fuss.className = "meta"; fuss.style.marginTop = "10px";
     fuss.textContent = "Das Archiv wächst mit jedem Lauf, esrw.de selbst zeigt nur wenige Tage.";
     ziel.appendChild(fuss);
@@ -9276,7 +9328,7 @@
     // Genau einer ist an. Bis 2.09 stand hier eine Liste der Seiten unter
     // "Mehr", in der Archiv, Aenderungen und Mitfahren fehlten: dort
     // war unten nichts markiert.
-    var start = !einer && ["auswahl", "detail", "spiel", "statseite"].indexOf(fuerLeiste) >= 0;
+    var start = !einer && ["auswahl", "detail", "spiel"].indexOf(fuerLeiste) >= 0;
     el("tab-meine").classList.toggle("aktiv", start);
     el("tab-mitglieder").classList.toggle("aktiv", !einer && !start && fuerLeiste !== "gesperrt");
     Array.prototype.forEach.call(document.querySelectorAll(".leiste button"), function (b) {
@@ -12026,8 +12078,15 @@
       var ich = w.wer ? s.besetzung.filter(function (b) { return b.slug === w.wer; })[0] : null;
       if (w.wer && !ich) return false;
       if (w.r && (ich ? ich.rolle !== w.r : !s.besetzung.some(function (b) { return b.rolle === w.r; }))) return false;
-      return !w.q || suchtextVon((s.liga || "") + " " + s.paarung + " " + (s.halle || "") + " " + s.besetzung.map(function (b) { return b.name; }).join(" ")).indexOf(w.q) >= 0;
+      return !w.q || suchtextVon((s.liga || "") + " " + s.paarung + " " + (s.halle || "") + " " + s.besetzung.map(function (b) { return b.name; }).join(" ")).indexOf(w.q) >= 0 || archivNrPasst(s, w.q);
     });
+  }
+  // Die Spiel-ID steht seit 2.24 nicht mehr an jeder Zeile, dafuer findet
+  // die Suche sie. Ab vier Zeichen: vorher traefe sie halbe Namen.
+  function archivNrPasst(s, q) {
+    // Mit oder ohne Bindestrich getippt
+    q = (q || "").replace(/ /g, "");
+    return q.length >= 4 && !!s.kennung && ohneZeichen(spielNr(s.kennung)).replace(/ /g, "").indexOf(q) === 0;
   }
   // Wie planVerdeckt(): was die Suche faende, die Auswahl aber verdeckt
   function archivVerdeckt(spiele, w) {
@@ -12103,16 +12162,26 @@
       vk.addEventListener("click", function () { archivVerdecktZeigen(verdeckt.art); });
       liste.appendChild(vk);
     }
-    var monat = null, box = null, n = 0, jetzt = new Date();
+    var jetzt = new Date();
     // Ticketabrisse (Extra): nur das eigene Archiv - "alle Spiele aller
     // Kollegen" sind keine Andenken und Tausende Zeilen lang
     var alsTicket = extraAn("tickets") && !alle;
     liste.classList.toggle("als-tickets", alsTicket);
-    treffer.forEach(function (s) {
+    // Version 2.24: was noch kommt, steht zugeklappt darueber. Bis 2.23 musste
+    // man daran vorbei, um das letzte gepfiffene Spiel zu sehen.
+    var kommende = treffer.filter(function (s) { return new Date(s.beginn) > jetzt; });
+    if (kommende.length) {
+      var kz = statZeile("Kommende Spiele", String(kommende.length)), kg = document.createElement("div");
+      kg.className = "falt-gruppe archiv-kommende"; kg.appendChild(kz);
+      kz.open = !!f || kommende.length === treffer.length;
+      liste.appendChild(kg); reihen(kommende.reverse(), kz._inhalt);
+    }
+    reihen(treffer.filter(function (s) { return !(new Date(s.beginn) > jetzt); }), liste);
+    function reihen(spiele, liste) { var monat = null, box = null; spiele.forEach(function (s) {
       var d = new Date(s.beginn), m = d.getFullYear() + "-" + d.getMonth();
       if (m !== monat) {
         monat = m; var h = document.createElement("div"); h.className = "archiv-monat"; var l = document.createElement("span"); l.textContent = d.toLocaleDateString("de-DE", { month: "long", year: "numeric" }); h.appendChild(l);
-        var anz = treffer.filter(function (x) { var dd = new Date(x.beginn); return dd.getFullYear() + "-" + dd.getMonth() === m; }).length; var r = document.createElement("span"); r.textContent = anz + (anz === 1 ? " Spiel" : " Spiele"); h.appendChild(r);
+        var anz = spiele.filter(function (x) { var dd = new Date(x.beginn); return dd.getFullYear() + "-" + dd.getMonth() === m; }).length; var r = document.createElement("span"); r.textContent = anz + (anz === 1 ? " Spiel" : " Spiele"); h.appendChild(r);
         liste.appendChild(h); box = document.createElement("div"); box.className = "karte archiv-liste"; liste.appendChild(box);
       }
       // Frueher war nur ein Link, was im Datenfenster stand - alles
@@ -12129,7 +12198,6 @@
       // Fassung 368: die Paarung steht fuer sich, Liga und Halle klein
       // darunter. Das eigene Gespann steht auf der Spielseite.
       var tx = document.createElement("span"); tx.className = "text"; var b1 = document.createElement("b"); paarungSetzen(b1, s.paarung); tx.appendChild(b1);
-      if (kommt) { var km = document.createElement("span"); km.className = "archiv-kommt"; km.textContent = "kommt"; b1.appendChild(document.createTextNode(" ")); b1.appendChild(km); }
       var erg = !kommt && berichteStand && funktion("spielbericht") ? berichteStand[s.kennung] : null;
       if (erg) {
         var es = document.createElement("span"), sieg = siegerSeite(erg);
@@ -12144,11 +12212,11 @@
       var re = document.createElement("span"); re.className = "archiv-rechts"; if (erg) re.appendChild(es); re.appendChild(ro); zl.appendChild(re);
       if (alsTicket) {
         if (s.liga) zl.style.setProperty("--liga-ton", ligaTon(s.liga));
-        var tn = document.createElement("small"); tn.className = "ticket-nr"; tn.textContent = "Nr. " + spielNr(s.kennung); tx.appendChild(tn);
       }
-      box.appendChild(zl); n++;
+      if (archivNrPasst(s, f)) { var tn = document.createElement("small"); tn.className = "ticket-nr"; tn.textContent = "Nr. " + spielNr(s.kennung); tx.appendChild(tn); }
+      box.appendChild(zl);
       if (f) markenSetzen(zl, f);
-    });
+    }); }
     liste.appendChild(ex);
   }
 
@@ -13168,6 +13236,20 @@
 
   // Fassung 368: Zeilen statt 22 Kacheln. Auf einen Schirm passen so alle,
   // und der Satz unter jedem Namen ist weg - die Lupe findet ihn weiter.
+  // Version 2.24: was man unter "Mehr" oft antippt, steht oben noch einmal.
+  // Nur auf diesem Geraet, und erst ab dem dritten Mal.
+  function mehrZaehlung() { try { return JSON.parse(lesen("mehr-oft") || "{}") || {}; } catch (e) { return {}; } }
+  function mehrMerken(ziel) {
+    var z = mehrZaehlung(); z[ziel] = (z[ziel] || 0) + 1;
+    // Halbieren statt ewig zaehlen: was man nicht mehr braucht, faellt heraus
+    if (z[ziel] > 30) Object.keys(z).forEach(function (k) { z[k] = Math.floor(z[k] / 2); if (!z[k]) delete z[k]; });
+    schreiben("mehr-oft", JSON.stringify(z));
+  }
+  function mehrOft(z, erlaubt) {
+    return erlaubt.filter(function (k) { return z[k] >= 3 && k !== "#neu-laden"; })
+      .sort(function (a, b) { return z[b] - z[a] || erlaubt.indexOf(a) - erlaubt.indexOf(b); }).slice(0, 4);
+  }
+
   function zeigeMehr() {
     ansicht("mehr"); aktuell = null;
     // Direkt geladen steht das Recht noch nicht fest; nur ein neues Ja zeichnet neu
@@ -13194,7 +13276,8 @@
       // Fassung 348: steht der Tausch nicht in der Leiste, steht er hier -
       // sonst zeigte die Zahl an "Mehr" auf etwas, das es dort nicht gab
       funktion("tausch") && sitzungVorhanden() && !platzMit("mitglieder/tausch") ? ["#mitglieder/tausch", "i-swap", "Tauschbörse", "Spiele abgeben und übernehmen", "gesuche"] : null,
-      funktion("telefon") ? ["#mitglieder/kollegen", "i-users", "Kollegen", "Telefonliste: anrufen, WhatsApp, kopieren"] : null,
+      // Steht es unten in der Leiste, findet es hier nur noch die Suche (2.24)
+      funktion("telefon") ? ["#mitglieder/kollegen", "i-users", "Kollegen", "Telefonliste: anrufen, WhatsApp, kopieren", null, false, !!platzMit("mitglieder/kollegen")] : null,
       funktion("info") ? ["#mitglieder/info", "i-info", "Info", "Ank\u00fcndigungen und Termine", "info"] : null,
       funktion("frei") ? ["#mitglieder/frei", "i-cal", "Verf\u00fcgbarkeit", "Wann du nicht kannst oder gern pfeifst"] : null,
       // Erst wenn feststeht, dass man es sehen darf - auch die Suche liest
@@ -13232,7 +13315,20 @@
       if (e[4]) { var z = document.createElement("span"); z.className = "zaehler versteckt"; a.appendChild(z); links[e[4]] = z; }
       if (e[5]) { a.classList.add("versteckt"); a._nurAdmin = true; }
       a._ziel = e[0];
+      a.addEventListener("click", function () { mehrMerken(e[0]); });
       return a;
+    }
+    var oft = mehrOft(mehrZaehlung(), mehrEintraege.filter(function (e) { return !e[5] && !e[6]; }).map(function (e) { return e[0]; }));
+    if (oft.length) {
+      var chips = document.createElement("div"); chips.className = "datei-filter mehr-oft"; chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Oft benutzt");
+      oft.forEach(function (ziel) {
+        var e = mehrEintraege.filter(function (x) { return x[0] === ziel; })[0], a = document.createElement("a");
+        a.className = "datei-chip"; a.href = ziel; a.appendChild(ikone(e[1])); a.appendChild(document.createTextNode(e[2]));
+        if (/^https?:/.test(ziel)) { a.target = "_blank"; a.rel = "noopener"; }
+        a.addEventListener("click", function () { mehrMerken(ziel); });
+        chips.appendChild(a);
+      });
+      liste.appendChild(chips);
     }
     var gruppe = null;
     function gruppeNeu(titel) {
@@ -13240,8 +13336,19 @@
       if (titel) { var t = document.createElement("p"); t.className = "falt-titel"; t.textContent = titel; teil.appendChild(t); }
       gruppe = document.createElement("div"); gruppe.className = "falt-gruppe"; teil.appendChild(gruppe); liste.appendChild(teil);
     }
-    eintraege.forEach(function (e) {
-      if (e.length === 1) { gruppeNeu(e[0]); return; }
+    eintraege.forEach(function (e, i) {
+      if (e.length === 1) {
+        gruppeNeu(e[0]);
+        // Die Verbandsseiten sieht man selten an: eine Zeile statt vier
+        var n = eintraege.slice(i + 1).findIndex(function (x) { return x.length === 1; });
+        if (e[0] === "Verband" && n > 1) {
+          gruppe.previousElementSibling.remove();
+          var vz = mitZeichen(statZeile("Verband", eintraege.slice(i + 1, i + 1 + n).map(function (x) { return x[2].split(" ")[0]; }).slice(0, 2).join(", ") + " …"), "i-balken");
+          vz.classList.add("mehr-falt"); gruppe.appendChild(vz); gruppe = vz._inhalt;
+        }
+        return;
+      }
+      if (e[6]) return;
       if (!gruppe) gruppeNeu("");
       gruppe.appendChild(zeile(e));
     });
@@ -17772,7 +17879,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { wegDanach: wegDanach, spielMinuten: spielMinuten, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { aufgabenSichtbar: aufgabenSichtbar, mehrOft: mehrOft, archivFilter: archivFilter, wegDanach: wegDanach, spielMinuten: spielMinuten, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;

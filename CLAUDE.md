@@ -424,6 +424,14 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Ein neuer Bereich braucht eine Zeile in `adminAbschnitte()`, einen Platz in `ADMIN_GRUPPEN` und bei langem Namen
   einen kurzen in `ADMIN_KOPF`. Erklärungen gehören in `hilfe()`, nicht als Absatz über die Knöpfe. „Was ansteht“
   zeigt nur, was etwas braucht, der Rest steht unter „Alles andere“.
+* **Eine Seite je Kollege, je Verein, eine für das System** (2.24, nur Admins): `#mitglieder/admin/kollegen/<slug>`,
+  `#mitglieder/admin/vereine/<Name>`, `#mitglieder/admin/system`. Wer, steht in `kern.adminWer`. Zeilen baut `aktenZeile()`.
+  Ein Teil von „System“ (`SYSTEM_TEILE`) behält seine Adresse und öffnet dort die passende Zeile. Telefonliste, Anzeigenamen und
+  Anschriften stehen für Admins nur noch in der Suche und am Fuß der Listen (`nebenbei()`), für Helfer wie bisher. Was es an
+  beiden Stellen gibt, kommt aus einer Funktion: `kontoHelfer()`, `namenZeile()`, `vereinEintrag()`.
+* **Ruhige Seiten** (2.24): auf Start zeigt `aufgabenSichtbar()` ab fünf Aufgaben nur drei, dringende (`.achtung`) zuerst. Die Teile
+  der Statistik sind Reiter und werden erst beim Öffnen gezeichnet (`statReiterLeiste()`). Nach dem Spiel liegen Dokumente und
+  Bewertung als Zeilen in „Nach dem Spiel“ (`nachZeile()`). „Mehr“ zählt auf dem Gerät mit, was man öffnet (`mehr-oft`).
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

@@ -7203,6 +7203,44 @@
   .mappe-leer > :is(b, small) { display:block; }
   .mappe-leer > b { font-size:var(--s-m); font-weight:600; }
   .mappe-leer > small { margin-top:2px; font-size:var(--s-s); color:var(--dim); }
+
+  /* Version 2.24: ruhigere Seiten */
+  .karten-falt { margin:0 -14px; border-top:1px solid var(--linie); }
+  .karten-falt > .falt-kopf > svg.i { width:18px; height:18px; flex:none; }
+  .aufgabe-zu { display:none !important; }
+  .falt-gruppe > .aufgaben-mehr { color:var(--dim); }
+  .aufgaben-mehr::after { transform:translateY(-2px) rotate(45deg); }
+  .aufgaben-mehr[aria-expanded="true"]::after { transform:translateY(2px) rotate(-135deg); }
+  .archiv-kommende { margin:0 0 4px; }
+  .archiv-kommende .falt-inhalt { padding:0 10px 10px; }
+  .mehr-falt > .falt-inhalt { padding:0; }
+  .mehr-falt > .falt-inhalt > .falt-kopf { padding-left:28px; border-top:1px solid var(--linie); }
+  .mehr-oft { margin:0 0 4px; }
+  .mehr-oft .datei-chip { display:inline-flex; align-items:center; gap:6px; color:var(--text); text-decoration:none; }
+  .mehr-oft .datei-chip svg.i { width:16px; height:16px; }
+  :root[data-design="neu"] .mg-abrechnung-kopf > .mg-ablage { display:flex; justify-content:space-between; gap:8px; margin:2px 0 0; }
+  :root[data-design="neu"] .mg-abrechnung-kopf > .mg-ablage .mg-archivzeile { flex:0 1 auto; width:auto; min-height:44px; padding:0 2px; border:0; background-color:transparent; box-shadow:none; }
+  :root[data-design="neu"] .mg-abrechnung-kopf > .mg-ablage .mg-archivzeile b { display:inline; font-size:var(--s-s); font-weight:700; }
+  :root[data-design="neu"] .mg-abrechnung-kopf > .mg-ablage .mg-archivzeile span small { display:inline; margin-left:5px; }
+  :root[data-design="neu"] .mg-abrechnung-kopf > .mg-ablage .mg-archivzeile.aktiv { text-decoration:underline; text-underline-offset:4px; }
+  .mg-abrechnung-kopf:not(.alles-fertig) .mg-wegband.mit-fahne .mg-wegband-text { display:none; }
+  .mg-weg-erklaerung > :is(p, .textknopf) { margin-left:14px; margin-right:14px; }
+  .mehr-teil > .falt-gruppe:first-child { margin-top:12px; }
+  .nach-ausfall { margin:0 -14px; border-top:1px solid var(--linie); }
+  :root .nach-ausfall .zweit { margin:0; }
+  :root .nach-ausfall .zweit button { border:0; background-color:transparent; box-shadow:none; color:var(--dim); font-size:var(--s-s); }
+  .admin-start:not(.sucht) .nur-suche { display:none; }
+  .akten-kopf { margin:4px 2px 12px; }
+  .akten-kopf h3 { margin:0; font-size:var(--s-xl); }
+  .akten-kopf p { margin:2px 0 0; }
+  .admin-akten .falt-kopf > svg.i { width:18px; height:18px; flex:none; }
+  .admin-akten .falt-wert { max-width:52%; }
+  .akten-liste .falt-kopf > b.mit-unter { flex:1 1 auto; min-width:0; }
+  .akten-liste .falt-kopf > b > small { display:block; margin-top:2px; font-size:var(--s-s); font-weight:400; color:var(--dim); }
+  .admin-akten > .mg-suche, .admin-akten > .such-feld { margin:0 0 10px; }
+  .team-halle { display:grid; gap:6px; padding:10px 0; }
+  .team-halle .anfrage { width:100%; justify-content:center; text-align:center; }
+  .team-halle + .team-halle { border-top:1px solid var(--linie); }
 </style>
 </head>
 <body>
@@ -7765,6 +7803,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.23"></script>
+<script src="app.js?v=2.24"></script>
 </body>
 </html>

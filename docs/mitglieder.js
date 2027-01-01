@@ -539,7 +539,7 @@ window.Mitglieder = (function () {
     // Rechnungen vom letzten Laden (2.08), mit Anschrift und Betrag
     "mg_rechnungen_stand",
     // Wann ein angefangener Scan zuletzt abgelegt wurde (2.21)
-    "scan-entwurf"];
+    "scan-entwurf", "mehr-oft"];
   // Darf auch beim naechsten Konto bleiben: nichts davon sagt etwas ueber die Person
   var VOM_GERAET = ["thema", "funktionen", "install-weg", "sw-neu", "vollbild-an", "vollbild-zu", "geraet-konto"];
   // Beim Abmelden bleibt, was noch nicht gespeichert werden konnte (mg_queue,
@@ -1419,7 +1419,7 @@ window.Mitglieder = (function () {
       });
     }
     reiterListe.forEach(function (t) {
-      leiste.appendChild(h("button", { type: "button", "data-reiter": t[0], onclick: function () { adminBereich = null; zeigeReiter(t[0]); } }, [ikone(t[2]), t[1], h("span", { class: "zaehler versteckt" })]));
+      leiste.appendChild(h("button", { type: "button", "data-reiter": t[0], onclick: function () { adminBereich = null; adminWer = null; zeigeReiter(t[0]); } }, [ikone(t[2]), t[1], h("span", { class: "zaehler versteckt" })]));
     });
     // Eine Zeile mit einem einzigen Reiter sagt nichts - sie zeigt nur,
     // wo man ohnehin ist.
@@ -8129,7 +8129,8 @@ window.Mitglieder = (function () {
     // Fassung 341: was die drei Schritte bedeuten, einmal in je einem Satz.
     // Danach weiss man es; die Erklaerung steht auch im title der Knoepfe.
     if (!(ctx && ctx.lesen && ctx.lesen("weg-erklaert")) && !kopf.classList.contains("alles-fertig")) {
-      var erkl = h("div", { class: "karte mg-weg-erklaerung" }, [
+      var erkl = h("details", { class: "falt-gruppe falt mg-weg-erklaerung" }, [
+        h("summary", { class: "falt-kopf" }, [h("b", { text: "Was bedeuten die drei Schritte?" })]),
         h("p", {}, [h("b", { text: "Prüfen: " }), "Die App rechnet Betrag und Kilometer vor, du schaust drüber."]),
         h("p", {}, [h("b", { text: "Abrechnen: " }), "Für geprüfte Spiele die Rechnung an den Verein schreiben."]),
         h("p", {}, [h("b", { text: "Geld: " }), autoBezahltAn()
@@ -8148,12 +8149,14 @@ window.Mitglieder = (function () {
     // schreiben" unter einem Aufklapper - wer eine alte suchte, fand sie
     // nicht, und an "Geld" stand "erledigt", waehrend welche offen waren.
     var rgAlle = rechnungListe || [], rgOffen = rechnungenOffenSumme(rgAlle);
-    inhalt.appendChild(h("div", { class: "mg-ablage" }, [
+    // Seit 2.24 zwei Links in einer Zeile unter dem Band, keine Kacheln: der
+    // Kopf war hoeher als das erste Spiel darunter.
+    kopf.appendChild(h("div", { class: "mg-ablage" }, [
       h("button", { type: "button", class: "mg-archivzeile" + (nurErledigt ? " aktiv" : ""),
         title: "Bezahlte Spiele dieser Saison",
         onclick: function () { anfangGesetzt = true; alleAus(); nurErledigt = true; rendereAbrechnung(); } }, [
         h("span", {}, [h("b", { text: "Archiv" }), h("small", { text: archivN
-          ? archivN + (archivN === 1 ? " bezahltes Spiel" : " bezahlte Spiele") : "noch nichts abgehakt" })]),
+          ? archivN + " bezahlt" : "noch leer" })]),
         h("small", { "aria-hidden": "true", text: "›" })]),
       h("button", { type: "button", class: "mg-archivzeile mg-rgkachel" + (abrechnungPanel === "rechnungen" ? " aktiv" : "")
           + (rgOffen.zeilen.length ? " hat-offene" : ""),
@@ -12756,8 +12759,13 @@ window.Mitglieder = (function () {
   var adressenNurOhneVorwahl = false;
   // Wer aus der Liste der Bereiche kommt, will alle Vereine sehen (adminTipp)
   var adminTipp = null;
+  // Seit 2.24 auch kollegen/<slug> und vereine/<Name>
+  var adminWer = null;
   function adminSprung(kennung) {
-    adminBereich = String(kennung || "") || null;
+    var teile = String(kennung || "").split("/");
+    kennung = teile.shift(); adminWer = null;
+    try { adminWer = decodeURIComponent(teile.join("/")) || null; } catch (e) {}
+    adminBereich = kennung || null;
     adressenNurOhneVorwahl = kennung === "adressen" && !(adminTipp && adminTipp.bereich === kennung && !adminTipp.offen);
     adminTipp = null;
   }
@@ -12819,6 +12827,7 @@ window.Mitglieder = (function () {
       zeilenDerSaison: zeilenDerSaison,
       get aboStand() { return aboStand; }, set aboStand(x) { aboStand = x; },
       get adminBereich() { return adminBereich; }, set adminBereich(x) { adminBereich = x; },
+      get adminWer() { return adminWer; }, set adminWer(x) { adminWer = x; },
       get adminTipp() { return adminTipp; }, set adminTipp(x) { adminTipp = x; },
       get adressenNurOhneVorwahl() { return adressenNurOhneVorwahl; }, set adressenNurOhneVorwahl(x) { adressenNurOhneVorwahl = x; },
       get archivDaten() { return archivDaten; },
@@ -14414,7 +14423,7 @@ window.Mitglieder = (function () {
   // Ein Wort je Stufe: "4 Pucks" sagt wenig, "gut" sofort, was gemeint ist
   var BEWERTUNG_WORT = ["", "schlecht", "mäßig", "okay", "gut", "top"];
   function bewertet(z) { return !!(z && (z.kabine || z.parken || z.eis)); }
-  function hallenBewertung(halle, ziel, kennung, eigeneZeigen) {
+  function hallenBewertung(halle, ziel, kennung, eigeneZeigen, stand) {
     leeren(ziel);
     if (!halle || !session || !frei()) return;
     sb.from("hallen_bewertung").select("user_id,kabine,parken,eis").eq("halle", halle).then(function (r) {
@@ -14447,6 +14456,7 @@ window.Mitglieder = (function () {
           box.appendChild(h("small", { class: "meta", text: "Noch keine Bewertung. Die gibt man nach einem Spiel auf der Spielseite ab." }));
         }
         if (eigeneZeigen) {
+          if (stand) stand(!!bewertet(meine));
           var hat = bewertet(meine), alle = BEWERTUNG.every(function (b) { return meine[b[0]]; });
           box.appendChild(h("p", { class: "meta bew-hinweis", text: hat
             ? "Deine Bewertung. Antippen ändert sie, derselbe Puck nochmal nimmt sie zurück."

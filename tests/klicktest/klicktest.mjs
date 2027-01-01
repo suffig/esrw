@@ -34,7 +34,7 @@ const ZIELE = ["#start", "#plan", "#mitglieder/kollegen", "#statistik", "#archiv
   "#karte/meine", "#mitglieder/abrechnung", "#mitglieder/info", "#mitglieder/notizen", "#mehr",
   "#einstellungen", "#mitfahren", "#regeln", "#rechner", "#spiel/s0", "#spiel/s10",
   "#statistik/kollege-zwei", "#archiv/alle", "#portal", "#portal/deb", "#portal/ligen", "#mitglieder/admin", "#start"];
-const BEREICHE = ["freischaltung", "funktionen", "nutzung", "korrekturen", "einsaetze", "saison", "hallen", "verband", "zeiten", "push", "laeufe", "datenbank", "abzeichen"];
+const BEREICHE = ["freischaltung", "funktionen", "nutzung", "korrekturen", "einsaetze", "saison", "hallen", "verband", "zeiten", "push", "laeufe", "datenbank", "abzeichen", "kollegen", "kollegen/kollege-zwei", "vereine", "vereine/EC%20Alt", "system"];
 // Was der Layout-Waechter zusaetzlich ansieht
 const AUCH = ["#mitglieder/notizen/s0", "#karte/pucks", "#mitglieder/tausch", "#mitglieder/frei", "#mitglieder/profil", "#halle/sporthalle-nord", "#kollege-zwei",
   "#mitteilungen", "#status", "#versionen", "#suche", "#liga", "#strafen", "#rekorde", "#spiele", "#liga/Senioren%20RLW", "#bericht/b4", "#bericht/b3", "#bericht/gibt-es-nicht"].concat(BEREICHE.map((b) => "#mitglieder/admin/" + b));
@@ -241,11 +241,19 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) {
   }
   // Zurueck aus einem Bereich der Pflege fuehrt zur Uebersicht (bis 2.22
   // fuehrte es ganz hinaus, und "Admin" oeffnete danach den alten Bereich)
-  await besuch("#mehr", 900); await besuch("#mitglieder/admin", 2500); await besuch("#mitglieder/admin/hallen", 1500);
+  // Das Profil von eben ist noch geaendert: erst die Nachfrage wegraeumen, sonst
+  // steht sie vor jeder weiteren Seite (Lauf 42)
+  await besuch("#mehr", 900);
+  await seite.evaluate(() => { const k = document.querySelector(".frage-blatt.offen .frage-ja"); if (k) k.click(); }); await seite.waitForTimeout(900);
+  await besuch("#mitglieder/admin", 2500); await besuch("#mitglieder/admin/hallen", 1500);
   const pflege = () => seite.evaluate(() => `${location.hash} ${document.querySelector(".admin-start") ? "Uebersicht" : document.querySelector(".admin-bereich") ? "Bereich" : "nichts"}`);
   if (await pflege() !== "#mitglieder/admin/hallen Bereich") fehler.push(`#mitglieder/admin/hallen: zeigt ${await pflege()}`);
   await seite.goBack(); await seite.waitForTimeout(1500);
   if (await pflege() !== "#mitglieder/admin Uebersicht") fehler.push(`#mitglieder/admin/hallen: Zurueck zeigt ${await pflege()}`);
+  // Seit 2.24 geht es eine Stufe tiefer: der Pfeil fuehrt zur Liste, nicht zur Uebersicht
+  await besuch("#mitglieder/admin/kollegen", 1500); await besuch("#mitglieder/admin/kollegen/kollege-zwei", 2000);
+  await seite.evaluate(() => document.getElementById("kopf-zurueck").click()); await seite.waitForTimeout(1500);
+  if (await pflege() !== "#mitglieder/admin/kollegen Bereich") fehler.push(`#mitglieder/admin/kollegen/…: Pfeil zurueck zeigt ${await pflege()}`);
   await ctx.close();
   console.log(`Zweimal geoeffnet: ${seiten.length} Seiten.`);
 }

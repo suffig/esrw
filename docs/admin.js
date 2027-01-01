@@ -1630,6 +1630,12 @@ window.AdminTeil = function (kern) {
        "Neue Anmeldungen freigeben, Rechte vergeben, Einladungen"],
       ["funktionen", "Funktionen", "i-shield", funktionenRendern, "funktionen",
        "Welche Teile der App für alle an sind"],
+      ["kollegen", "Kollegen", "i-users", kollegenRendern, null,
+       "Konto, Rechte, Nummer, Anzeigename und Push eines Kollegen auf einer Seite"],
+      ["vereine", "Vereine", "i-pin", vereineRendern, null,
+       "Anschrift, Halle und Heimspiele eines Vereins auf einer Seite"],
+      ["system", "System", "i-shield", systemRendern, null,
+       "Läufe, Push, Datenbank, Speicher und Abo auf einer Seite"],
       ["fehlt", "Wer fehlt noch?", "i-users", fehltRendern, null,
        "Wer Spiele hat, aber kein Konto oder keinen Push"],
       ["ansehen", "Ansehen als", "i-auge", ansehenRendern, null,
@@ -1706,17 +1712,17 @@ window.AdminTeil = function (kern) {
   // Seit 2.23 fuenf Gruppen: unter "System" standen neun Bereiche, von den
   // Meldungen der Mitglieder bis zum Abo.
   var ADMIN_GRUPPEN = [
-    ["Mitglieder", "blau", ["freischaltung", "fehlt", "probleme", "ansehen"]],
+    ["Mitglieder", "blau", ["freischaltung", "kollegen", "fehlt", "probleme", "ansehen", "telefon", "namen"]],
     ["Spiele", "orange", ["korrekturen", "spiel", "verband", "doppelt", "spiele", "einsaetze"]],
-    ["Stammdaten", "gruen", ["hallen", "adressen", "telefon", "namen", "gebuehren", "zeiten", "staerken", "saison"]],
+    ["Stammdaten", "gruen", ["vereine", "hallen", "adressen", "gebuehren", "zeiten", "staerken", "saison"]],
     ["App", "lila", ["funktionen", "nutzung", "abzeichen", "betrieb"]],
-    ["System", "tuerkis", ["laeufe", "push", "fehler", "datenbank", "speicher", "abo"]]
+    ["System", "tuerkis", ["system", "fehler", "laeufe", "push", "datenbank", "speicher", "abo"]]
   ];
   // Im Kopf ist neben Pfeil und Knoepfen nur Platz fuer ein kurzes Wort
   var ADMIN_KOPF = { einsaetze: "Einsätze", hallen: "Hallen", verband: "Abgleich", adressen: "Anschriften",
     laeufe: "Läufe", probleme: "Probleme", fehlt: "Wer fehlt?", gebuehren: "Gebühren", staerken: "Stärken", saison: "Saison" };
   // Womit man sucht, wenn man den Namen des Bereichs nicht weiss
-  var ADMIN_WORTE = { freischaltung: "Konto Konten E-Mail Rechte Obmann sperren löschen", korrekturen: "Uhrzeit Absage verlegt", spiel: "Turnier Lehrgang Ausfall",
+  var ADMIN_WORTE = { kollegen: "Telefon Handy Nummer Rechte Mitglied", vereine: "Adresse Rechnung Zuordnung", freischaltung: "Konto Konten E-Mail Rechte Obmann sperren löschen", korrekturen: "Uhrzeit Absage verlegt", spiel: "Turnier Lehrgang Ausfall",
     hallen: "Adresse Ort Hallenhinweis", adressen: "Adresse Rechnung Verein", telefon: "Handy Nummer", gebuehren: "Geld Vergütung Kilometer Satz", saison: "umbenannt Liga Verein",
     funktionen: "Beta freigeben Schalter", betrieb: "Treffpunkt Vorlauf Dauer", laeufe: "Workflow GitHub Spielbericht Sicherung", speicher: "Backup Sicherung Supabase", datenbank: "Schema SQL Supabase", fehler: "Absturz", push: "Mitteilung Benachrichtigung" };
   // Erklaerungen standen als Absatz ueber allem, was man tun will, und wer
@@ -2005,15 +2011,27 @@ window.AdminTeil = function (kern) {
   function adminHinein(kennung, nurOffene) {
     var ziel = "#mitglieder/admin/" + kennung;
     kern.adminTipp = { bereich: kennung, offen: !!nurOffene };
-    if (location.hash === ziel) { kern.adminBereich = kennung; zeigeReiter("admin"); }
+    if (location.hash === ziel) { kern.adminBereich = kennung; kern.adminWer = null; zeigeReiter("admin"); }
     else location.hash = ziel;
   }
 
   function adminZuletzt() { return String((kern.ctx.lesen && kern.ctx.lesen("adminbereich")) || "").split(",").filter(Boolean); }
   function adminEinBereich(abschnitte) {
-    var k = kern.adminBereich, b = abschnitte.filter(function (x) { return x[0] === k; })[0];
+    var k = kern.adminBereich, wer = AKTEN.indexOf(k) >= 0 ? kern.adminWer : null, teil = null;
+    // Die fuenf Teile von "System" behalten ihre Adressen: daran haengen der
+    // Pflege-Push und "Was ansteht"
+    if (SYSTEM_TEILE.indexOf(k) >= 0) { teil = k; k = "system"; }
+    var b = abschnitte.filter(function (x) { return x[0] === k; })[0];
     if (kern.ctx.schreiben) kern.ctx.schreiben("adminbereich", [k].concat(adminZuletzt().filter(function (x) { return x !== k; })).slice(0, 3).join(","));
-    kern.blattAllein("admin:" + k, ADMIN_KOPF[k] || b[1], function () { kern.ctx.seiteZurueck("mitglieder/admin"); });
+    kern.blattAllein("admin:" + k + (wer ? "/" + wer : ""), wer ? (k === "vereine" ? "Verein" : "Kollege") : ADMIN_KOPF[k] || b[1],
+      function () { kern.ctx.seiteZurueck("mitglieder/admin" + (wer ? "/" + k : "")); });
+    if (AKTEN.indexOf(k) >= 0 || k === "system") {
+      var flach = h("div", { class: "admin-bereich admin-akten" }, [skelett(2)]);
+      kern.inhalt.appendChild(flach);
+      b[3](flach, wer || teil, abschnitte);
+      if (wer) window.scrollTo(0, 0);
+      return;
+    }
     // admin-bereich: daran haengen die Tippflaechen (index.html, Fassung 282).
     var box = h("div", { class: "melde karte admin-bereich" }, [skelett(1)]);
     kern.inhalt.appendChild(box);
@@ -2051,6 +2069,7 @@ window.AdminTeil = function (kern) {
       var zeilen = drin.map(function (b) {
         var z = h("button", { type: "button", class: "falt-kopf", onclick: function () { hin(b); } }, [ikone(b[2]),
           h("b", { class: "mit-unter" }, [b[1], b[0] === "spiele" ? kern.ctx.betaMarke("gesamtplan") : null, h("small", { text: b[5] })])]);
+        if (nebenbei(b[0], abschnitte)) z.classList.add("nur-suche");
         z._text = kern.ctx.ohneZeichen(b[1] + " " + b[5] + " " + g[0] + " " + (ADMIN_WORTE[b[0]] || ""));
         return z;
       });
@@ -2093,6 +2112,311 @@ window.AdminTeil = function (kern) {
   // er auch abarbeiten darf.
   // stand.json aendert sich einmal in der Stunde, die Pflegeseite wird
   // oefter betreten und verlassen - einmal holen reicht.
+  // ---- Version 2.24: eine Seite je Kollege, eine je Verein, eine fuer das System
+  //
+  // Konto, Nummer, Anzeigename und Push eines Kollegen standen in vier
+  // Bereichen; wer jemandem helfen wollte, suchte ihn viermal. Die alten
+  // Bereiche bleiben fuer alles, was man fuer viele auf einmal tut, stehen
+  // fuer den Betreiber aber nur noch in der Suche und am Fuss der Listen.
+  var AKTEN = ["kollegen", "vereine"], SYSTEM_TEILE = ["laeufe", "push", "datenbank", "speicher", "abo"];
+  function nebenbei(k, abschnitte) {
+    function da(x) { return abschnitte.some(function (b) { return b[0] === x; }); }
+    if (SYSTEM_TEILE.indexOf(k) >= 0) return da("system");
+    if (k === "telefon" || k === "namen") return da("kollegen");
+    return k === "adressen" && da("vereine");
+  }
+  // Eine Zeile zum Aufklappen. bauen() laeuft erst beim Oeffnen.
+  function aktenZeile(zeichen, titel, wert, bauen, offen, achtung) {
+    var innen = h("div", { class: "falt-inhalt" }), fertig = false;
+    var stand = h("span", { class: "falt-wert" + (achtung ? " achtung" : ""), text: wert || "" });
+    var d = h("details", { class: "falt" }, [h("summary", { class: "falt-kopf" }, [ikone(zeichen), h("b", { text: titel }), stand]), innen]);
+    function auf() { if (d.open && !fertig) { fertig = true; bauen(innen); } }
+    d.addEventListener("toggle", auf);
+    if (offen) { d.open = true; auf(); }
+    d._stand = stand;
+    return d;
+  }
+  function aktenLink(zeichen, titel, ziel, wert) {
+    return h("a", { class: "falt-kopf", href: ziel }, [ikone(zeichen), h("b", { text: titel }), h("span", { class: "falt-wert", text: wert || "" })]);
+  }
+  function aktenFehler(box, e, neu) {
+    leeren(box);
+    box.appendChild(kern.ctx.leerZustand("Das lässt sich gerade nicht laden. " + fehlerText(e), { label: "Noch einmal versuchen", fn: neu }));
+  }
+  // Suchfeld, Filter und Liste. filter: [Schluessel, Name, Praedikat]
+  var aktenStand = { kollegen: { q: "", f: "" }, vereine: { q: "", f: "" } };
+  function aktenListe(box, art, zeilen, filter, platzhalter) {
+    var st = aktenStand[art];
+    var suche = h("input", { type: "search", class: "mg-suche", placeholder: platzhalter, "aria-label": platzhalter, value: st.q, autocomplete: "off" });
+    var leiste = h("div", { class: "datei-filter", role: "group", "aria-label": "Filter" }), liste = h("div", { class: "falt-gruppe akten-liste" });
+    var leer = h("p", { class: "leer", text: "Niemand gefunden." });
+    if (art === "vereine") leer.textContent = "Kein Verein gefunden.";
+    [suche, leiste, liste, leer].forEach(function (x) { box.appendChild(x); });
+    function zeichnen() {
+      var q = kern.ctx.ohneZeichen(st.q), f = filter.filter(function (x) { return x[0] === st.f; })[0];
+      leeren(leiste);
+      [["", "Alle", null]].concat(filter).forEach(function (x) {
+        var n = x[2] ? zeilen.filter(x[2]).length : zeilen.length;
+        if (x[2] && !n && st.f !== x[0]) return;
+        leiste.appendChild(h("button", { type: "button", class: "datei-chip" + (st.f === x[0] ? " aktiv" : ""), "aria-pressed": st.f === x[0] ? "true" : "false",
+          text: x[1] + " " + n, onclick: function () { st.f = x[0]; zeichnen(); } }));
+      });
+      leeren(liste);
+      var da = zeilen.filter(function (z) { return (!f || f[2](z)) && (!q || z._text.indexOf(q) >= 0); });
+      da.forEach(function (z) {
+        liste.appendChild(h("a", { class: "falt-kopf", href: "#mitglieder/admin/" + art + "/" + encodeURIComponent(z.id) }, [
+          h("b", { class: "mit-unter" }, [z.name, z.unter ? h("small", { text: z.unter }) : null]),
+          h("span", { class: "falt-wert" + (z.achtung ? " achtung" : ""), text: z.wert || "" })]));
+      });
+      liste.classList.toggle("versteckt", !da.length); leer.classList.toggle("versteckt", !!da.length);
+    }
+    suche.addEventListener("input", function () { st.q = suche.value; zeichnen(); });
+    zeichnen();
+  }
+
+  // ---- Kollegen
+  // Jeder aus dem Plan und jedes Konto, auch eines ohne Namen. Ohne DOM,
+  // steht im Abrechnungstest. geraete ist null, wenn die Datenbank es nicht sagt.
+  function kollegenAkten(personen, profile, einladungen, geraete, nummern, alias, jetzt) {
+    var konto = {}, ein = {}, liste = [], drin = {};
+    (profile || []).forEach(function (p) { if (p.slug) konto[p.slug] = p; });
+    (einladungen || []).forEach(function (e) { if (e.slug && !e.eingeloest_am) ein[e.slug] = e; });
+    function push(p) { return !p || !geraete ? null : geraete[p.id] || 0; }
+    (personen || []).forEach(function (x) {
+      var k = konto[x.slug] || null, kommt = (x.spiele || []).filter(function (s) { return new Date(s.beginn).getTime() > jetzt; })
+        .sort(function (a, b) { return a.beginn < b.beginn ? -1 : 1; });
+      if (k) drin[k.id] = 1;
+      liste.push({ id: x.slug, slug: x.slug, name: x.name, person: x, konto: k, einladung: k ? null : ein[x.slug] || null, push: push(k),
+        nummer: (nummern || {})[x.slug] || null, alias: (alias || {})[x.slug] || null, kommende: kommt.length, naechstes: kommt[0] ? kommt[0].beginn : null });
+    });
+    (profile || []).forEach(function (p) {
+      if (drin[p.id]) return;
+      liste.push({ id: p.slug || "konto:" + p.id, slug: p.slug || null, name: p.name || p.email || "Konto ohne Namen", person: null, konto: p, einladung: null, push: push(p),
+        nummer: (p.slug && (nummern || {})[p.slug]) || null, alias: null, kommende: 0, naechstes: null });
+    });
+    return liste.sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "de"); });
+  }
+  function akteWartet(z) { return !!z.konto && !z.konto.freigeschaltet && !z.konto.admin; }
+  function akteFehlt(z) {
+    return [!z.konto ? (z.einladung ? "eingeladen" : "kein Konto") : akteWartet(z) ? "wartet" : null,
+      z.konto && !akteWartet(z) && z.push === 0 ? "kein Push" : null,
+      z.nummer && z.nummer.telefon ? null : "keine Nummer"].filter(Boolean);
+  }
+  function kollegenHolen() {
+    return Promise.all([
+      speichern(kern.sb.from("profile").select("id,name,slug,email,freigeschaltet,admin,obmann,rechte,angelegt,geaendert").order("name")),
+      speichern(kern.sb.from("einladungen").select("email,slug,name,freischalten,eingeloest_am,angelegt")),
+      speichern(kern.sb.rpc("push_geraete_je_konto")), telefonbuchLaden(),
+      speichern(kern.sb.from("namen_alias").select("*"))
+    ]).then(function (r) {
+      // Ohne Antwort stuende jeder als "kein Konto" da
+      [0, 1].forEach(function (i) { if (!r[i] || r[i].error) throw (r[i] && r[i].error) || new Error("keine Antwort"); });
+      if (r[3].fehler) throw r[3].fehler;
+      var geraete = null, nummern = {}, alias = {};
+      if (r[2] && !r[2].error) { geraete = {}; (r[2].data || []).forEach(function (g) { geraete[g.uid] = g.geraete; }); }
+      telefonbuchZeilen(r[3]).forEach(function (z) { nummern[z.slug] = z; });
+      ((r[4] && r[4].data) || []).forEach(function (a) { alias[a.slug] = a; });
+      return { profile: r[0].data || [], aliasDa: !!(r[4] && !r[4].error),
+        liste: kollegenAkten((kern.ctx.daten && kern.ctx.daten.personen) || [], r[0].data, r[1].data, geraete, nummern, alias, Date.now()) };
+    });
+  }
+  function kollegenRendern(box, wer) {
+    function neu() { kollegenRendern(box, wer); }
+    kollegenHolen().then(function (d) {
+      if (!box.isConnected) return;
+      leeren(box);
+      if (wer) { kollegeSeite(box, d, wer, neu); return; }
+      d.liste.forEach(function (z) {
+        var fehlt = akteFehlt(z);
+        z.unter = fehlt.join(" · "); z.achtung = akteWartet(z);
+        z.wert = z.konto && z.konto.admin ? "Admin" : z.konto && z.konto.obmann ? "Obmann" : "";
+        z._text = kern.ctx.ohneZeichen(z.name + " " + ((z.konto && z.konto.email) || "") + " " + ((z.person && z.person.varianten) || []).join(" "));
+      });
+      aktenListe(box, "kollegen", d.liste, [["wartet", "Wartet", akteWartet],
+        ["ohne", "Ohne Konto", function (z) { return !z.konto; }],
+        ["push", "Ohne Push", function (z) { return !!z.konto && !akteWartet(z) && z.push === 0; }],
+        ["nummer", "Ohne Nummer", function (z) { return !(z.nummer && z.nummer.telefon); }],
+        ["rechte", "Mit Rechten", function (z) { return !!z.konto && !!(z.konto.admin || (z.konto.rechte || []).length); }]], "Name oder E-Mail suchen");
+      box.appendChild(h("p", { class: "falt-titel", text: "Für viele auf einmal" }));
+      box.appendChild(h("div", { class: "falt-gruppe" }, [
+        aktenLink("i-check", "Konten und Einladungen", "#mitglieder/admin/freischaltung"),
+        aktenLink("i-telefon", "Telefonliste einfügen", "#mitglieder/admin/telefon"),
+        aktenLink("i-users", "Alle Anzeigenamen", "#mitglieder/admin/namen")]));
+    }).catch(function (e) { if (box.isConnected) aktenFehler(box, e, neu); });
+  }
+  function kollegeSeite(box, d, wer, neu) {
+    var z = d.liste.filter(function (x) { return x.id === wer; })[0];
+    if (!z) { box.appendChild(kern.ctx.leerZustand("Diesen Kollegen gibt es hier nicht.", { label: "Alle Kollegen", fn: function () { adminHinein("kollegen"); } })); return; }
+    var fehlt = akteFehlt(z), tag = z.naechstes && new Date(z.naechstes);
+    box.appendChild(h("div", { class: "akten-kopf" }, [h("h3", { text: z.name }),
+      h("p", { class: "meta", text: z.kommende ? z.kommende + (z.kommende === 1 ? " kommendes Spiel" : " kommende Spiele") + ", das nächste am " + WT[tag.getDay()] + " "
+        + tag.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : z.person ? "Zurzeit keine kommenden Spiele" : "Steht in keiner Einteilung" })]));
+    var K = kontoHelfer(neu); d.profile.forEach(function (p) { if (p.slug) K.vergeben[p.slug] = p.id; });
+    var p = z.konto, wartet = akteWartet(z), rechte = p ? (p.rechte || []).length : 0;
+    var gruppe = h("div", { class: "falt-gruppe" });
+    box.appendChild(gruppe);
+    gruppe.appendChild(aktenZeile("i-check", "Konto", !p ? fehlt[0] : p.admin ? "Admin" : wartet ? "wartet" : p.obmann ? "Obmann" : rechte ? rechte + (rechte === 1 ? " Recht" : " Rechte") : "freigeschaltet", function (innen) {
+      if (p) { innen.appendChild(p.admin ? K.admin(p) : wartet ? K.wartend(p) : K.dabei(p)); return; }
+      innen.appendChild(h("p", { class: "meta", text: z.einladung ? "Eingeladen" + (z.einladung.angelegt ? " " + seitText(z.einladung.angelegt) : "") + ", noch nicht registriert."
+        : "Noch nicht registriert. Mit einer Einladung ist der Kollege sofort dabei." }));
+      innen.appendChild(h("button", { type: "button", class: "mg-neben", text: z.einladung ? "Zu den Einladungen" : "Einladung vorbereiten", onclick: function () { adminHinein("freischaltung"); } }));
+    }, wartet, wartet));
+    if (p && !wartet) gruppe.appendChild(aktenZeile("i-bell", "Push", z.push === null ? "unbekannt" : z.push ? z.push + (z.push === 1 ? " Gerät" : " Geräte") : "aus", function (innen) {
+      innen.appendChild(h("p", { class: "meta", text: z.push ? "Bekommt Änderungen aufs Handy. Mehr als die Zahl der Geräte ist hier nicht zu sehen."
+        : z.push === 0 ? "Kein Gerät angemeldet. Einschalten kann es nur der Kollege selbst: Einstellungen → Mitteilungen." : "Die Datenbank sagt es gerade nicht." }));
+    }));
+    if (z.slug && z.person) {
+      var n = z.nummer;
+      gruppe.appendChild(aktenZeile("i-telefon", "Nummer", n && n.telefon ? (n.eigen ? "selbst freigegeben" : "vom Betreiber") : "fehlt", function (innen) { nummerFeld(innen, z, neu); }));
+      if (d.aliasDa) gruppe.appendChild(aktenZeile("i-note", "Anzeigename", z.alias ? "geändert" : "wie auf esrw.de", function (innen) { innen.appendChild(namenZeile(z.person, z.alias, neu)); }));
+      gruppe.appendChild(aktenLink("i-cal", "Einteilungen", "#" + z.slug, z.kommende ? String(z.kommende) : ""));
+      if (kern.fremdeStatistik()) gruppe.appendChild(aktenLink("i-balken", "Statistik", "#statistik/" + encodeURIComponent(z.slug)));
+    }
+  }
+  function nummerFeld(innen, z, neu) {
+    var n = z.nummer || {};
+    if (n.telefon) innen.appendChild(telefonZeile(n));
+    if (n.eigen) innen.appendChild(h("p", { class: "meta", text: "Diese Angaben hat der Kollege selbst freigegeben, sie gehen vor. Was du hier einträgst, gilt erst, wenn er sie zurücknimmt." }));
+    var nr = h("input", { type: "tel", placeholder: "Nummer", "aria-label": "Nummer", value: n.inListe ? (n.eigen ? n.betreiber || "" : n.telefon || "") : "" });
+    var adr = h("input", { type: "text", placeholder: "Anschrift (freiwillig)", "aria-label": "Anschrift", maxlength: "120", value: n.inListe && !n.eigen ? n.anschrift || "" : "" });
+    innen.appendChild(h("div", { class: "mg-form", "data-wache": "Nummer" }, [nr, n.eigen ? null : adr,
+      h("button", { type: "button", class: "anfrage", text: "Speichern", onclick: function () {
+        if (!nr.value.trim() && !adr.value.trim()) { meldung("Nummer oder Anschrift eintragen.", "warn"); return; }
+        var zeile = { slug: z.slug, name: z.name, telefon: nr.value.trim(), von: kern.profil.name || kern.profil.slug };
+        // Bei eigenen Angaben ist die hinterlegte Anschrift hier nicht zu sehen, also auch nicht zu aendern
+        if (!n.eigen) zeile.anschrift = adr.value.trim() || null;
+        speichern(kern.sb.from("telefonliste").upsert(zeile, { onConflict: "slug" })).then(function (r) {
+          if (r && r.error) { meldung(fehlerText(r.error), "warn"); return; }
+          cache.geladen.telefon = 0; kern.ctx.wacheFrei(); kurzMeldung("Gespeichert ✓", "gut"); neu();
+        });
+      } }),
+      n.inListe ? h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "Aus der Liste löschen", onclick: function weiter() {
+        if (!gefragt(weiter, this, arguments)("Nummer von " + z.name + " aus der Betreiberliste löschen?")) return;
+        speichern(kern.sb.from("telefonliste").delete().eq("slug", z.slug)).then(function (r) { if (!ging(r)) return; cache.geladen.telefon = 0; kern.ctx.wacheFrei(); neu(); });
+      } }) : null]));
+  }
+
+  // ---- Vereine
+  // Die Mannschaften eines Vereins mit der Halle ihrer Heimspiele. Der
+  // Schluessel ist der, unter dem auch "Hallen und Zuordnung" speichert.
+  // Es zaehlen die kommenden Spiele: ein gespieltes behaelt seine Halle auch
+  // nach einer neuen Zuordnung. gesetzt: was von Hand hinterlegt ist.
+  function vereinTeams(spiele, v, gesetzt, jetzt) {
+    var teams = {};
+    (spiele || []).forEach(function (s) {
+      if (vereinKanon(String(s.paarung || "").split(/\s+[-–]\s+/)[0]) !== v) return;
+      var k = luekenSchluessel(s); if (!k) return;
+      var t = teams[k] = teams[k] || { name: k, spiele: [], hallen: {} };
+      t.spiele.push(s);
+    });
+    return Object.keys(teams).sort(function (a, b) { return a.localeCompare(b, "de"); }).map(function (k) {
+      var t = teams[k], kommt = t.spiele.filter(function (s) { return new Date(s.beginn).getTime() > jetzt; });
+      t.gesetzt = (gesetzt || {})[k] || null;
+      (kommt.length ? kommt : t.spiele).forEach(function (s) { if (s.halle) t.hallen[s.halle] = (t.hallen[s.halle] || 0) + 1; });
+      if (!kommt.length && t.gesetzt) { t.hallen = {}; t.hallen[t.gesetzt] = 0; }
+      t.halle = Object.keys(t.hallen).sort(function (a, b) { return t.hallen[b] - t.hallen[a]; })[0] || null;
+      return t;
+    });
+  }
+  function vereineRendern(box, wer) {
+    function neu() { kern.vereinAdressen = null; vereineRendern(box, wer); }
+    Promise.all([vereinAdressenLaden(), speichern(kern.sb.from("vereine_extra").select("verein,halle"))]).then(function (r) {
+      if (!box.isConnected) return;
+      if (!r[1] || r[1].error) throw (r[1] && r[1].error) || new Error("keine Antwort");
+      leeren(box);
+      var map = r[0], spiele = (kern.ctx.daten && kern.ctx.daten.spiele) || [], vl = vereinsListe(map), gesetzt = {};
+      (r[1].data || []).forEach(function (x) { gesetzt[x.verein] = x.halle; });
+      if (wer) { vereinSeite(box, wer, vl, map, spiele, gesetzt, neu); return; }
+      var zeilen = vl.liste.map(function (v) {
+        var a = vl.adr(v), hallen = {}; vereinTeams(spiele, v, gesetzt, Date.now()).forEach(function (t) { Object.keys(t.hallen).forEach(function (x) { hallen[x] = 1; }); });
+        var hl = Object.keys(hallen);
+        return { id: v, name: a.name || v, anschrift: !!a.strasse, offen: !!a.strasse && !a.verifiziert, halle: hl.length, imPlan: !!vl.imPlan[v],
+          unter: hl.length === 1 ? hl[0] : hl.length ? hl.length + " Hallen" : vl.imPlan[v] ? "Halle unbekannt" : "nicht im Spielplan",
+          wert: !a.strasse ? "ohne Anschrift" : a.verifiziert ? "" : "zu prüfen", achtung: !a.strasse,
+          _text: kern.ctx.ohneZeichen(v + " " + (a.name || "") + " " + (a.plz_ort || "") + " " + hl.join(" ")) };
+      });
+      aktenListe(box, "vereine", zeilen, [["ohne", "Ohne Anschrift", function (z) { return !z.anschrift; }],
+        ["offen", "Zu prüfen", function (z) { return z.offen; }],
+        ["halle", "Halle unbekannt", function (z) { return z.imPlan && !z.halle; }]], "Verein, Ort oder Halle suchen");
+      box.appendChild(h("p", { class: "falt-titel", text: "Für viele auf einmal" }));
+      box.appendChild(h("div", { class: "falt-gruppe" }, [
+        aktenLink("i-note", "Vereine anlegen und einlesen", "#mitglieder/admin/adressen"),
+        aktenLink("i-pin", "Hallen und Zuordnung", "#mitglieder/admin/hallen")]));
+    }).catch(function (e) { if (box.isConnected) aktenFehler(box, e, neu); });
+  }
+  function vereinSeite(box, v, vl, map, spiele, gesetzt, neu) {
+    if (vl.liste.indexOf(v) < 0) { box.appendChild(kern.ctx.leerZustand("Diesen Verein gibt es hier nicht.", { label: "Alle Vereine", fn: function () { adminHinein("vereine"); } })); return; }
+    var a = vl.adr(v), jetzt = Date.now(), teams = vereinTeams(spiele, v, gesetzt, jetzt);
+    var kommt = []; teams.forEach(function (t) { t.spiele.forEach(function (s) { if (new Date(s.beginn).getTime() > jetzt) kommt.push(s); }); });
+    kommt.sort(function (x, y) { return x.beginn < y.beginn ? -1 : 1; });
+    box.appendChild(h("div", { class: "akten-kopf" }, [h("h3", { text: a.name || v }),
+      h("p", { class: "meta", text: kommt.length ? kommt.length + (kommt.length === 1 ? " kommendes Heimspiel" : " kommende Heimspiele") : "Zurzeit keine kommenden Heimspiele" })]));
+    var gruppe = h("div", { class: "falt-gruppe" });
+    box.appendChild(gruppe);
+    gruppe.appendChild(aktenZeile("i-note", "Anschrift", !a.strasse ? "fehlt" : a.verifiziert ? "geprüft" : "zu prüfen", function (innen) {
+      var e = vereinEintrag(v, a, !!vl.imPlan[v], !!map[v], neu);
+      // Der Kopf des Eintrags steht schon darueber, hier nur das Formular
+      if (a.strasse) innen.appendChild(h("p", { class: "meta", text: a.strasse + ", " + (a.plz_ort || "") + (a.von && !a.verifiziert ? " · von " + a.von : "") }));
+      var form = e.querySelector(".mg-form"); form.setAttribute("data-wache", "Anschrift"); innen.appendChild(form);
+    }, !a.strasse, !a.strasse));
+    var hallen = []; teams.forEach(function (t) { Object.keys(t.hallen).forEach(function (x) { if (hallen.indexOf(x) < 0) hallen.push(x); }); });
+    if (teams.length) gruppe.appendChild(aktenZeile("i-pin", hallen.length > 1 ? "Hallen" : "Halle", hallen.length === 1 ? hallen[0] : hallen.length ? String(hallen.length) : "unbekannt", function (innen) {
+      teams.forEach(function (t) { innen.appendChild(teamHalle(t, neu)); });
+    }, !hallen.length, !hallen.length));
+    if (kommt.length) gruppe.appendChild(aktenZeile("i-cal", "Kommende Heimspiele", String(kommt.length), function (innen) {
+      kommt.slice(0, 12).forEach(function (s) {
+        var d = new Date(s.beginn);
+        innen.appendChild(h("a", { class: "zeile-link", href: "#spiel/" + encodeURIComponent(kern.ctx.kennungVon ? kern.ctx.kennungVon(s) : s.kennung) },
+          [h("span", {}, [kern.ctx.amStueck(datum(d) + ", " + uhr(d) + " Uhr"), h("small", { class: "meta", style: "display:block", text: kern.ctx.amStueck(s.paarung) })])]));
+      });
+      if (kommt.length > 12) innen.appendChild(h("p", { class: "meta", text: "und " + (kommt.length - 12) + " weitere" }));
+    }));
+  }
+  function teamHalle(t, neu) {
+    var wahl = h("select", { class: "mg-select", "aria-label": "Halle für " + t.name }, [h("option", { value: "", text: "Halle wählen" })]
+      .concat(Object.keys(kern.ctx.daten.adressen || {}).sort(function (a, b) { return a.localeCompare(b, "de"); }).map(function (n) { return h("option", { value: n, text: n }); })));
+    wahl.value = t.halle || "";
+    var knopf = h("button", { type: "button", class: "anfrage", text: "Für alle Heimspiele setzen", style: "display:none", onclick: function () {
+      var halle = wahl.value, l = kern.ctx.heimspieleBetroffen(t.name, halle);
+      kern.ctx.nachfrage({ titel: "Alle Heimspiele umstellen?", art: "normal", ja: "Umstellen",
+        text: "„" + t.name + "“ spielt dann in " + halle + ". " + (l.length ? "Das trifft " + (l.length === 1 ? "ein kommendes Spiel:" : l.length + " kommende Spiele:") : "Zurzeit trifft das kein kommendes Spiel, es gilt für die nächsten."),
+        liste: l.map(function (s) { var d = new Date(s.beginn); return datum(d) + ", " + uhr(d) + " Uhr: " + s.paarung; }) }).then(function (ok) {
+        if (!ok) return;
+        knopf.disabled = true;
+        return speichern(kern.sb.from("vereine_extra").upsert({ verein: t.name, halle: halle, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" })).then(function (r) {
+          if (!ging(r)) { knopf.disabled = false; return; }
+          return betreiberNeu().then(function () { kern.ctx.wacheFrei(); kurzMeldung(t.name + " → " + halle + " ✓ Im Kalender beim nächsten Lauf.", "gut"); neu(); });
+        });
+      });
+    } });
+    wahl.addEventListener("change", function () { knopf.style.display = wahl.value && wahl.value !== t.halle ? "" : "none"; });
+    return h("div", { class: "team-halle", "data-wache": "Halle" }, [h("b", { text: t.name }),
+      h("small", { class: "meta", text: Object.keys(t.hallen).sort(function (a, b) { return t.hallen[b] - t.hallen[a]; }).map(function (x) { return x + (t.hallen[x] ? " (" + t.hallen[x] + ")" : ""); }).join(", ").concat(t.gesetzt ? " · hinterlegt: " + t.gesetzt : "") || "keine Halle erkannt" }), wahl, knopf]);
+  }
+
+  // ---- System: fuenf Bereiche, die man zusammen ansieht, wenn etwas klemmt
+  function systemRendern(box, offen, abschnitte) {
+    leeren(box);
+    var gruppe = h("div", { class: "falt-gruppe" }), zeilen = {};
+    SYSTEM_TEILE.forEach(function (k) {
+      var b = abschnitte.filter(function (x) { return x[0] === k; })[0]; if (!b) return;
+      zeilen[k] = aktenZeile(b[2], b[1], "", function (innen) {
+        var m = h("div", { class: "melde" }, [skelett(1)]); innen.appendChild(m); b[3](m);
+      }, offen === k);
+      gruppe.appendChild(zeilen[k]);
+    });
+    box.appendChild(gruppe);
+    function stand(k, text, achtung) { if (zeilen[k]) { zeilen[k]._stand.textContent = text; zeilen[k]._stand.classList.toggle("achtung", !!achtung); } }
+    laeufeLaden().then(function (l) {
+      var n = l.zeilen.filter(function (x) { return x.art === "offen"; }).length;
+      stand("laeufe", n ? n + (n === 1 ? " steht aus" : " stehen aus") : "in Ordnung", n);
+    }).catch(function () { stand("laeufe", "keine Auskunft"); });
+    schemaStandLaden(true).then(function (st) {
+      var bf = datenbankBefund(st, SCHEMA_SOLL, Object.keys(spaltenLuecken).length);
+      if (bf) stand("datenbank", bf.offen ? "Schema einspielen" : "v" + SCHEMA_SOLL, bf.offen); else stand("datenbank", "keine Auskunft");
+    }).catch(function () { stand("datenbank", "keine Auskunft"); });
+  }
+
   var adminStand = null;
   function adminStandHolen() {
     if (adminStand) return Promise.resolve(adminStand);
@@ -2733,45 +3057,10 @@ window.AdminTeil = function (kern) {
     } })]));
     zeichne();
   }
-  function namenPflegeRendern(box) {
-    function neu() { leeren(box); namenPflegeRendern(box); }
-    leeren(box);
-    box.appendChild(h("h4", {}, [ikone("i-users"), " Anzeigenamen"]));
-    box.appendChild(h("p", { class: "meta", style: "margin:0 0 10px", text:
-      "Ändert nur, was die App anzeigt. Von esrw.de werden die Kollegen "
-      + "weiter unter ihrem dortigen Namen geholt, und alle Links, Profile "
-      + "und Abrechnungen bleiben erhalten. Sichtbar wird es nach dem "
-      + "nächsten stündlichen Lauf." }));
-    var personen = (kern.ctx.daten && kern.ctx.daten.personen) || [];
-    if (!personen.length) { box.appendChild(h("p", { class: "meta", text: "Keine Kollegen geladen." })); return; }
-    var liste = h("div", { class: "mg-liste" });
-    box.appendChild(liste);
-    liste.appendChild(h("p", { class: "meta", text: "lädt …" }));
-    speichern(kern.sb.from("namen_alias").select("*")).then(function (r) {
-      leeren(liste);
-      if (r && r.error) {
-        liste.appendChild(h("p", { class: "achtung", text: /namen_alias/.test(r.error.message || "")
-          ? "Noch nicht eingerichtet: schema.sql (v59) ausführen." : fehlerText(r.error) }));
-        return;
-      }
-      var alias = {};
-      ((r && r.data) || []).forEach(function (z) { alias[z.slug] = z; });
-      var suche = h("input", { type: "search", placeholder: "Name suchen", class: "mg-suche" });
-      liste.appendChild(suche);
-      var zeilen = h("div");
-      liste.appendChild(zeilen);
-      function malen() {
-        leeren(zeilen);
-        var f = (suche.value || "").toLowerCase().trim();
-        var geaendert = personen.filter(function (p) { return alias[p.slug]; });
-        if (geaendert.length) zeilen.appendChild(h("p", { class: "meta", text:
-          geaendert.length + (geaendert.length === 1 ? " Name ist geändert." : " Namen sind geändert.") }));
-        personen.forEach(function (p) {
-          var a = alias[p.slug];
+  function namenZeile(p, a, neu) {
           // Der Name von esrw.de: steht in varianten, sonst ist es der
           // angezeigte selbst (dann gibt es noch keine Aenderung).
           var vonSeite = (p.varianten && p.varianten[0]) || p.name;
-          if (f && (p.name + " " + vonSeite).toLowerCase().indexOf(f) < 0) return;
           var feld = h("input", { type: "text", value: a ? a.name : p.name });
           var zeile = h("div", { class: "mg-zeile" + (a ? " geaendert" : "") }, [
             h("div", { class: "mg-namenfeld" }, [
@@ -2818,7 +3107,45 @@ window.AdminTeil = function (kern) {
               });
             } }));
           zeile.appendChild(knoepfe);
-          zeilen.appendChild(zeile);
+          return zeile;
+  }
+  function namenPflegeRendern(box) {
+    function neu() { leeren(box); namenPflegeRendern(box); }
+    leeren(box);
+    box.appendChild(h("h4", {}, [ikone("i-users"), " Anzeigenamen"]));
+    box.appendChild(h("p", { class: "meta", style: "margin:0 0 10px", text:
+      "Ändert nur, was die App anzeigt. Von esrw.de werden die Kollegen "
+      + "weiter unter ihrem dortigen Namen geholt, und alle Links, Profile "
+      + "und Abrechnungen bleiben erhalten. Sichtbar wird es nach dem "
+      + "nächsten stündlichen Lauf." }));
+    var personen = (kern.ctx.daten && kern.ctx.daten.personen) || [];
+    if (!personen.length) { box.appendChild(h("p", { class: "meta", text: "Keine Kollegen geladen." })); return; }
+    var liste = h("div", { class: "mg-liste" });
+    box.appendChild(liste);
+    liste.appendChild(h("p", { class: "meta", text: "lädt …" }));
+    speichern(kern.sb.from("namen_alias").select("*")).then(function (r) {
+      leeren(liste);
+      if (r && r.error) {
+        liste.appendChild(h("p", { class: "achtung", text: /namen_alias/.test(r.error.message || "")
+          ? "Noch nicht eingerichtet: schema.sql (v59) ausführen." : fehlerText(r.error) }));
+        return;
+      }
+      var alias = {};
+      ((r && r.data) || []).forEach(function (z) { alias[z.slug] = z; });
+      var suche = h("input", { type: "search", placeholder: "Name suchen", class: "mg-suche" });
+      liste.appendChild(suche);
+      var zeilen = h("div");
+      liste.appendChild(zeilen);
+      function malen() {
+        leeren(zeilen);
+        var f = (suche.value || "").toLowerCase().trim();
+        var geaendert = personen.filter(function (p) { return alias[p.slug]; });
+        if (geaendert.length) zeilen.appendChild(h("p", { class: "meta", text:
+          geaendert.length + (geaendert.length === 1 ? " Name ist geändert." : " Namen sind geändert.") }));
+        personen.forEach(function (p) {
+          var a = alias[p.slug];
+          if (f && (p.name + " " + ((p.varianten && p.varianten[0]) || "")).toLowerCase().indexOf(f) < 0) return;
+          zeilen.appendChild(namenZeile(p, a, neu));
         });
       }
       suche.addEventListener("input", malen);
@@ -2928,6 +3255,80 @@ window.AdminTeil = function (kern) {
     });
     return Object.keys(gesehen).sort(function (a, b) { return a.localeCompare(b, "de"); });
   }
+  function vereinsListe(map) {
+      var ausSpielen = vereineAusDaten(), imPlan = {}, liste = [];
+      ausSpielen.forEach(function (v) { imPlan[v] = true; liste.push(v); });
+      // Gespeicherte Zeilen, die zu einem Verein im Plan gehoeren (alte
+      // Teamnamen wie "Duesseldorfer EG U15"), stehen nicht noch einmal da.
+      var imPlanSchl = {};
+      ausSpielen.forEach(function (v) { imPlanSchl[vereinSchluessel(v)] = 1; });
+      Object.keys(map).forEach(function (v) {
+        if (!imPlan[v] && !imPlanSchl[vereinSchluessel(vereinKanon(v))]) liste.push(v);
+      });
+      function adr(v) { return imPlan[v] ? (vereinAnschrift(map, v) || {}) : (map[v] || {}); }
+      liste.sort(function (a, b) { return a.localeCompare(b, "de"); });
+      return { liste: liste, adr: adr, imPlan: imPlan };
+  }
+  function vereinEintrag(v, a, imPlan, gespeichert, neu) {
+        var stand = a.verifiziert ? ["geprüft", "gut"] : a.strasse ? ["Vorschlag", "warn"] : null;
+        var kopfText = h("span", {}, [
+          h("b", { text: a.name || v }),
+          h("small", { style: "display:block;color:" + (a.strasse ? "var(--dim)" : "var(--warn)"),
+                       text: (a.strasse ? a.strasse + ", " + (a.plz_ort || "") : "keine Adresse")
+                             + (a.von && !a.verifiziert ? " · von " + a.von : "") })]);
+        var st = a.verifiziert ? [] : stimmenFuer(a);
+        if (st.length) kopfText.appendChild(h("small", { class: "gut", style: "display:block",
+          text: st.length + "× bestätigt: " + st.map(function (b) { return anzeigeName(b.name || "", ""); }).join(", ") }));
+        if (stand) kopfText.insertBefore(h("span", { class: "merkzeichen " + stand[1], text: stand[0] }), kopfText.firstChild);
+        var det = h("details", { class: "tausch" }, [h("summary", {}, [kopfText])]);
+        var fSchl = h("input", { type: "text", value: v, placeholder: "Verein im Spielplan" });
+        var fName = h("input", { type: "text", value: a.name || v, placeholder: "Name auf der Rechnung" });
+        var fOrt = h("input", { type: "text", value: a.plz_ort || "", placeholder: "PLZ und Ort" });
+        var fAdr = adressFeld({ wert: a.strasse || "", platzhalter: "Straße und Hausnummer …",
+          gewaehlt: function (teil) { if (teil.plz_ort) fOrt.value = teil.plz_ort; } });
+        var fStr = fAdr.feld;
+        det.appendChild(h("div", { class: "mg-form" }, [
+          h("label", { text: "Name im Spielplan" }), fSchl,
+          h("p", { class: "meta", style: "margin:-2px 0 6px", text: imPlan
+            ? "Steht so im Spielplan, daran wird die Adresse erkannt. Ändern nur, wenn der Spielplan anders schreibt."
+            : "Kommt im Spielplan nicht vor, selbst angelegt." }),
+          h("label", { text: "Name auf der Rechnung" }), fName,
+          h("label", { text: "Anschrift" }), fAdr.box, fOrt,
+          h("div", { class: "zweit", style: "margin-top:8px" }, [
+            h("button", { type: "button", class: "haupt", text: "Speichern", onclick: function () {
+              var schl = fSchl.value.trim();
+              if (!schl) { meldung("Der Name im Spielplan darf nicht leer sein.", "warn"); return; }
+              vereinSpeichern(schl, { name: fName.value.trim() || schl, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim() }, v)
+                .then(function (ok) { if (ok) { kurzMeldung("Gespeichert ✓", "gut"); neu(); } });
+            } }),
+            h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function weiter() {
+              if (!gespeichert) { meldung("Zu diesem Verein ist nichts gespeichert.", "warn"); return; }
+              if (!gefragt(weiter, this, arguments)("Adresse von " + (a.name || v) + " löschen? Der Verein bleibt im Spielplan.")) return;
+              speichern(kern.sb.from("vereine_adressen").delete().eq("verein", v)).then(function (r) {
+                if (r && r.error) { meldung(vereinFehler(r.error), "warn"); return; }
+                kurzMeldung("Gelöscht.", ""); neu();
+              });
+            } })]),
+          a.strasse ? h("button", { type: "button", class: "anfrage", style: "margin-top:8px;width:100%",
+            text: a.verifiziert ? "Prüfung zurücknehmen (wieder änderbar)" : "Anschrift bestätigen",
+            onclick: function () {
+              vereinSpeichern(v, { name: fName.value.trim() || v, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim(),
+                                   verifiziert: !a.verifiziert })
+                .then(function (ok) { if (ok) { kurzMeldung(a.verifiziert ? "Wieder änderbar." : "Geprüft ✓ Kollegen können sie jetzt nicht mehr ändern.", "gut"); neu(); } });
+            } }) : h("p", { class: "meta", style: "margin:8px 0 0", text: "Erst eine Anschrift eintragen, dann lässt sie sich bestätigen." }),
+          // Fassung 343: ein Turnier- oder Auswahlteam bekommt keine
+          // Rechnung - bis dahin stand es fuer immer als Luecke da
+          imPlan && !a.strasse ? h("button", { type: "button", class: "mg-neben", style: "margin-top:8px;width:100%",
+            text: "Bekommt keine Rechnung: ignorieren", onclick: function weiter() {
+              if (!gefragt(weiter, this, arguments)(v + " ignorieren? Er fehlt dann nicht mehr in der Pflege und im Pflege-Push. Zurück geht es unten unter „Ignoriert“.")) return;
+              speichern(kern.sb.from("vereine_ignoriert").upsert({ verein: v, angelegt_von: kern.session.user.id }, { onConflict: "verein" })).then(function (r) {
+                if (r && r.error) { meldung(/vereine_ignoriert/.test(r.error.message || "") ? "Ignorieren geht nach schema.sql (v76)." : fehlerText(r.error), "warn"); return; }
+                kurzMeldung("Ignoriert ✓", "gut"); neu();
+              });
+            } }) : null
+        ]));
+        return det;
+  }
   function vereinsAdressenRendern(box) {
     function neu() { kern.vereinAdressen = null; leeren(box); vereinsAdressenRendern(box); }
     leeren(box); box.appendChild(h("h4", {}, [ikone("i-pin"), " Vereinsanschriften"]));
@@ -3007,17 +3408,7 @@ window.AdminTeil = function (kern) {
 
     vereinAdressenLaden().then(function (map) {
       if (!box.isConnected) return;
-      var ausSpielen = vereineAusDaten(), imPlan = {}, liste = [];
-      ausSpielen.forEach(function (v) { imPlan[v] = true; liste.push(v); });
-      // Gespeicherte Zeilen, die zu einem Verein im Plan gehoeren (alte
-      // Teamnamen wie "Duesseldorfer EG U15"), stehen nicht noch einmal da.
-      var imPlanSchl = {};
-      ausSpielen.forEach(function (v) { imPlanSchl[vereinSchluessel(v)] = 1; });
-      Object.keys(map).forEach(function (v) {
-        if (!imPlan[v] && !imPlanSchl[vereinSchluessel(vereinKanon(v))]) liste.push(v);
-      });
-      function adr(v) { return imPlan[v] ? (vereinAnschrift(map, v) || {}) : (map[v] || {}); }
-      liste.sort(function (a, b) { return a.localeCompare(b, "de"); });
+      var vl = vereinsListe(map), liste = vl.liste, adr = vl.adr, imPlan = vl.imPlan;
       var ohne = liste.filter(function (v) { return !adr(v).strasse; }).length;
       var offen = liste.filter(function (v) { return adr(v).strasse && !adr(v).verifiziert; }).length;
       zaehlZeile.textContent = "Anschrift hinterlegt bei " + (liste.length - ohne) + " von " + liste.length + " Vereinen"
@@ -3034,67 +3425,6 @@ window.AdminTeil = function (kern) {
         " nur Vereine ohne Anschrift (" + ohne + ")"]);
       if (ohne) zaehlZeile.parentNode.insertBefore(nurOhne, zaehlZeile.nextSibling);
 
-      function eintrag(v) {
-        var a = adr(v);
-        var stand = a.verifiziert ? ["geprüft", "gut"] : a.strasse ? ["Vorschlag", "warn"] : null;
-        var kopfText = h("span", {}, [
-          h("b", { text: a.name || v }),
-          h("small", { style: "display:block;color:" + (a.strasse ? "var(--dim)" : "var(--warn)"),
-                       text: (a.strasse ? a.strasse + ", " + (a.plz_ort || "") : "keine Adresse")
-                             + (a.von && !a.verifiziert ? " · von " + a.von : "") })]);
-        var st = a.verifiziert ? [] : stimmenFuer(a);
-        if (st.length) kopfText.appendChild(h("small", { class: "gut", style: "display:block",
-          text: st.length + "× bestätigt: " + st.map(function (b) { return anzeigeName(b.name || "", ""); }).join(", ") }));
-        if (stand) kopfText.insertBefore(h("span", { class: "merkzeichen " + stand[1], text: stand[0] }), kopfText.firstChild);
-        var det = h("details", { class: "tausch" }, [h("summary", {}, [kopfText])]);
-        var fSchl = h("input", { type: "text", value: v, placeholder: "Verein im Spielplan" });
-        var fName = h("input", { type: "text", value: a.name || v, placeholder: "Name auf der Rechnung" });
-        var fOrt = h("input", { type: "text", value: a.plz_ort || "", placeholder: "PLZ und Ort" });
-        var fAdr = adressFeld({ wert: a.strasse || "", platzhalter: "Straße und Hausnummer …",
-          gewaehlt: function (teil) { if (teil.plz_ort) fOrt.value = teil.plz_ort; } });
-        var fStr = fAdr.feld;
-        det.appendChild(h("div", { class: "mg-form" }, [
-          h("label", { text: "Name im Spielplan" }), fSchl,
-          h("p", { class: "meta", style: "margin:-2px 0 6px", text: imPlan[v]
-            ? "Steht so im Spielplan, daran wird die Adresse erkannt. Ändern nur, wenn der Spielplan anders schreibt."
-            : "Kommt im Spielplan nicht vor, selbst angelegt." }),
-          h("label", { text: "Name auf der Rechnung" }), fName,
-          h("label", { text: "Anschrift" }), fAdr.box, fOrt,
-          h("div", { class: "zweit", style: "margin-top:8px" }, [
-            h("button", { type: "button", class: "haupt", text: "Speichern", onclick: function () {
-              var schl = fSchl.value.trim();
-              if (!schl) { meldung("Der Name im Spielplan darf nicht leer sein.", "warn"); return; }
-              vereinSpeichern(schl, { name: fName.value.trim() || schl, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim() }, v)
-                .then(function (ok) { if (ok) { kurzMeldung("Gespeichert ✓", "gut"); neu(); } });
-            } }),
-            h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function weiter() {
-              if (!map[v]) { meldung("Zu diesem Verein ist nichts gespeichert.", "warn"); return; }
-              if (!gefragt(weiter, this, arguments)("Adresse von " + (a.name || v) + " löschen? Der Verein bleibt im Spielplan.")) return;
-              speichern(kern.sb.from("vereine_adressen").delete().eq("verein", v)).then(function (r) {
-                if (r && r.error) { meldung(vereinFehler(r.error), "warn"); return; }
-                kurzMeldung("Gelöscht.", ""); neu();
-              });
-            } })]),
-          a.strasse ? h("button", { type: "button", class: "anfrage", style: "margin-top:8px;width:100%",
-            text: a.verifiziert ? "Prüfung zurücknehmen (wieder änderbar)" : "Anschrift bestätigen",
-            onclick: function () {
-              vereinSpeichern(v, { name: fName.value.trim() || v, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim(),
-                                   verifiziert: !a.verifiziert })
-                .then(function (ok) { if (ok) { kurzMeldung(a.verifiziert ? "Wieder änderbar." : "Geprüft ✓ Kollegen können sie jetzt nicht mehr ändern.", "gut"); neu(); } });
-            } }) : h("p", { class: "meta", style: "margin:8px 0 0", text: "Erst eine Anschrift eintragen, dann lässt sie sich bestätigen." }),
-          // Fassung 343: ein Turnier- oder Auswahlteam bekommt keine
-          // Rechnung - bis dahin stand es fuer immer als Luecke da
-          imPlan[v] && !a.strasse ? h("button", { type: "button", class: "mg-neben", style: "margin-top:8px;width:100%",
-            text: "Bekommt keine Rechnung: ignorieren", onclick: function weiter() {
-              if (!gefragt(weiter, this, arguments)(v + " ignorieren? Er fehlt dann nicht mehr in der Pflege und im Pflege-Push. Zurück geht es unten unter „Ignoriert“.")) return;
-              speichern(kern.sb.from("vereine_ignoriert").upsert({ verein: v, angelegt_von: kern.session.user.id }, { onConflict: "verein" })).then(function (r) {
-                if (r && r.error) { meldung(/vereine_ignoriert/.test(r.error.message || "") ? "Ignorieren geht nach schema.sql (v76)." : fehlerText(r.error), "warn"); return; }
-                kurzMeldung("Ignoriert ✓", "gut"); neu();
-              });
-            } }) : null
-        ]));
-        return det;
-      }
       function zeichne() {
         var q = suche.value.trim().toLowerCase();
         var treffer = liste.filter(function (v) {
@@ -3106,7 +3436,7 @@ window.AdminTeil = function (kern) {
         });
         leeren(innen);
         if (!treffer.length) { innen.appendChild(h("p", { class: "leer", text: "Kein Verein gefunden." })); return; }
-        treffer.forEach(function (v) { innen.appendChild(eintrag(v)); });
+        treffer.forEach(function (v) { innen.appendChild(vereinEintrag(v, adr(v), !!imPlan[v], !!map[v], neu)); });
       }
       suche.addEventListener("input", zeichne);
       zeichne();
@@ -4261,9 +4591,9 @@ window.AdminTeil = function (kern) {
     return String(t || "").toLowerCase()
       .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
   }
-  function adminRendern(box) {
-    namenAbgleichen();
-    function neu() { adminRendern(box); }
+  // Was sich an einem Konto tun laesst. Zwei Seiten zeigen es: die
+  // Freischaltung und seit 2.24 die Seite des Kollegen.
+  function kontoHelfer(neu) {
     // Ein Name gehoert genau einem Konto (Schema v32) - zur Auswahl
     // stehen deshalb nur die, die noch frei sind.
     var vergeben = {};
@@ -4387,6 +4717,50 @@ window.AdminTeil = function (kern) {
         kurzMeldung("Entfernt.", ""); neu();
       });
     }
+    function wartend(p) {
+        var marken = [[p.obmann ? "wartet, Obmann" : p.slug ? "wartet" : "wartet, ohne Namen", "warn"]];
+        var wann = p.angelegt ? "registriert " + seitText(p.angelegt) : "";
+        var z = zeile(p, [
+          h("button", { type: "button", class: "anfrage", text: "Freischalten", onclick: function () {
+            speichern(kern.sb.from("profile").update({ freigeschaltet: true }).eq("id", p.id)).then(function (r2) {
+              if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
+              kurzMeldung((p.name || "Konto") + " freigeschaltet ✓", "gut"); neu();
+            });
+          } }),
+          h("button", { type: "button", class: "textknopf", text: "E-Mail", onclick: function () { mailAendern(p); } }),
+          obmannKnopf(p),
+          h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "Entfernen", onclick: function () { entfernen(p); } })
+        ], marken, wann);
+        if (!p.slug && !p.obmann) nameZuordnen(p, z);
+        return z;
+    }
+    function dabei(p) {
+          return zeile(p, [
+            h("button", { type: "button", class: "textknopf", text: "Admin", title: "Zum Admin machen", onclick: function weiter() {
+              if (!gefragt(weiter, this, arguments)((p.name || p.email) + " zum Admin machen? Kann dann freischalten und Admins ernennen.")) return;
+              speichern(kern.sb.from("profile").update({ admin: true }).eq("id", p.id)).then(function (r2) { if (r2 && r2.error) meldung(fehlerText(r2.error), "warn"); neu(); });
+            } }),
+            h("button", { type: "button", class: "textknopf", text: "sperren", onclick: function () {
+              speichern(kern.sb.from("profile").update({ freigeschaltet: false }).eq("id", p.id)).then(function (r) { if (ging(r)) neu(); });
+            } }),
+            h("button", { type: "button", class: "textknopf", text: "E-Mail", onclick: function () { mailAendern(p); } }),
+            obmannKnopf(p),
+            h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "Entfernen", onclick: function () { entfernen(p); } })
+          ], p.obmann ? [["Obmann", "gut"]] : p.slug ? null : [["ohne Namen", "warn"]], null, rechteKasten(p));
+    }
+    function admin(p) {
+        return zeile({ id: p.id, name: (p.name || p.slug || "(ohne Namen)") + (p.id === kern.session.user.id ? " (du)" : ""), email: p.email },
+          [p.id === kern.session.user.id ? null : h("button", { type: "button", class: "textknopf", text: "Admin entfernen", onclick: function weiter() {
+            if (!gefragt(weiter, this, arguments)((p.name || p.email) + " das Admin-Recht nehmen?")) return;
+            speichern(kern.sb.from("profile").update({ admin: false, freigeschaltet: true }).eq("id", p.id)).then(function (r) { if (ging(r)) neu(); });
+          } })]);
+    }
+    return { vergeben: vergeben, wartend: wartend, dabei: dabei, admin: admin };
+  }
+  function adminRendern(box) {
+    namenAbgleichen();
+    function neu() { adminRendern(box); }
+    var K = kontoHelfer(neu), vergeben = K.vergeben;
 
     Promise.all([
       speichern(kern.sb.from("profile").select("id,name,slug,email,freigeschaltet,admin,obmann,rechte,angelegt,geaendert").order("name")),
@@ -4434,23 +4808,7 @@ window.AdminTeil = function (kern) {
       // ---- wer wartet
       if (!offen.length) box.appendChild(h("p", { class: "meta", text: kontoSuche || kontoFilter ? "Niemand, der wartet, passt dazu." : "Niemand wartet." }));
       offen.sort(function (a, b) { return String(a.angelegt || "") < String(b.angelegt || "") ? -1 : 1; });
-      offen.forEach(function (p) {
-        var marken = [[p.obmann ? "wartet, Obmann" : p.slug ? "wartet" : "wartet, ohne Namen", "warn"]];
-        var wann = p.angelegt ? "registriert " + seitText(p.angelegt) : "";
-        var z = zeile(p, [
-          h("button", { type: "button", class: "anfrage", text: "Freischalten", onclick: function () {
-            speichern(kern.sb.from("profile").update({ freigeschaltet: true }).eq("id", p.id)).then(function (r2) {
-              if (r2 && r2.error) { meldung(fehlerText(r2.error), "warn"); return; }
-              kurzMeldung((p.name || "Konto") + " freigeschaltet ✓", "gut"); neu();
-            });
-          } }),
-          h("button", { type: "button", class: "textknopf", text: "E-Mail", onclick: function () { mailAendern(p); } }),
-          obmannKnopf(p),
-          h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "Entfernen", onclick: function () { entfernen(p); } })
-        ], marken, wann);
-        box.appendChild(z);
-        if (!p.slug && !p.obmann) nameZuordnen(p, z);
-      });
+      offen.forEach(function (p) { box.appendChild(K.wartend(p)); });
 
       // ---- Einladung vorbereiten
       var eMail = h("input", { type: "email", placeholder: "E-Mail des Kollegen", autocomplete: "off" });
@@ -4507,20 +4865,7 @@ window.AdminTeil = function (kern) {
         var det = h("details", { class: "tausch" }, [h("summary", { text: freie.length + " freigeschaltet" })]);
         // Wer sucht, will die Treffer sehen und nicht erst aufklappen
         if (kontoSuche || kontoFilter) det.open = true;
-        freie.forEach(function (p) {
-          det.appendChild(zeile(p, [
-            h("button", { type: "button", class: "textknopf", text: "Admin", title: "Zum Admin machen", onclick: function weiter() {
-              if (!gefragt(weiter, this, arguments)((p.name || p.email) + " zum Admin machen? Kann dann freischalten und Admins ernennen.")) return;
-              speichern(kern.sb.from("profile").update({ admin: true }).eq("id", p.id)).then(function (r2) { if (r2 && r2.error) meldung(fehlerText(r2.error), "warn"); neu(); });
-            } }),
-            h("button", { type: "button", class: "textknopf", text: "sperren", onclick: function () {
-              speichern(kern.sb.from("profile").update({ freigeschaltet: false }).eq("id", p.id)).then(function (r) { if (ging(r)) neu(); });
-            } }),
-            h("button", { type: "button", class: "textknopf", text: "E-Mail", onclick: function () { mailAendern(p); } }),
-            obmannKnopf(p),
-            h("button", { type: "button", class: "textknopf", style: "color:var(--rot)", text: "Entfernen", onclick: function () { entfernen(p); } })
-          ], p.obmann ? [["Obmann", "gut"]] : p.slug ? null : [["ohne Namen", "warn"]], null, rechteKasten(p)));
-        });
+        freie.forEach(function (p) { det.appendChild(K.dabei(p)); });
         box.appendChild(det);
       }
 
@@ -4528,13 +4873,7 @@ window.AdminTeil = function (kern) {
       var admins = alle.filter(function (p) { return p.admin; }).filter(passt);
       var adet = h("details", { class: "tausch" }, [h("summary", { text: admins.length + (admins.length === 1 ? " Admin" : " Admins") })]);
       if ((kontoSuche || kontoFilter) && admins.length) adet.open = true;
-      admins.forEach(function (p) {
-        adet.appendChild(zeile({ id: p.id, name: (p.name || p.slug || "(ohne Namen)") + (p.id === kern.session.user.id ? " (du)" : ""), email: p.email },
-          [p.id === kern.session.user.id ? null : h("button", { type: "button", class: "textknopf", text: "Admin entfernen", onclick: function weiter() {
-            if (!gefragt(weiter, this, arguments)((p.name || p.email) + " das Admin-Recht nehmen?")) return;
-            speichern(kern.sb.from("profile").update({ admin: false, freigeschaltet: true }).eq("id", p.id)).then(function (r) { if (ging(r)) neu(); });
-          } })]));
-      });
+      admins.forEach(function (p) { adet.appendChild(K.admin(p)); });
       box.appendChild(adet);
       box.appendChild(hilfe([ADMIN_FUSS, "„Entfernen“ löscht die Profilzeile, nicht den Zugang selbst, "
         + "den löscht nur das Supabase-Dashboard (Authentication → Users). Dasselbe gilt für die Adresse zum Anmelden."]));
@@ -4546,7 +4885,7 @@ window.AdminTeil = function (kern) {
     zeige: zeigeAdmin,
     // Fuer tests/test_abrechnung.js: rechnet ohne Oberflaeche
     pruefstand: {
-      fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz, fehltOrdnen: fehltOrdnen,
+      kollegenAkten: kollegenAkten, akteFehlt: akteFehlt, vereinTeams: vereinTeams, fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz, fehltOrdnen: fehltOrdnen,
       angeschriebenAm: angeschriebenAm, angeschriebenAufraeumen: angeschriebenAufraeumen,
       probeBefund: probeBefund, laufLage: laufLage, berichteLage: berichteLage, hallAusHinweis: hallAusHinweis, zeitAusHinweis: zeitAusHinweis, vorschlaegeBuendeln: vorschlaegeBuendeln, vorschlagWechsel: vorschlagWechsel, vorschlagPlan: vorschlagPlan, hallenGruppen: hallenGruppen, doppelteGruppen: doppelteGruppen,
       gespielt: gespielt, gruppenSchluessel: gruppenSchluessel, keinVerein: keinVerein,

@@ -893,6 +893,27 @@ grundstellung();
 
 // Vereine mit Tippfehler finden ihren Verein (Fassung 290)
 abschnitt("Vereine mit Tippfehler");
+// Version 2.24: eine Seite je Kollege und je Verein
+(function () {
+  var jetzt = Date.parse("2027-01-01T12:00:00Z");
+  var l = P.kollegenAkten([{ slug: "a", name: "Alt, Anna", spiele: [{ beginn: "2027-01-05T18:00:00Z" }, { beginn: "2027-01-03T18:00:00Z" }, { beginn: "2026-12-01T18:00:00Z" }] },
+    { slug: "b", name: "Berg, Ben" }, { slug: "c", name: "Cramer, Cem" }],
+    [{ id: "1", slug: "a", name: "Alt, Anna", freigeschaltet: true }, { id: "2", slug: null, name: null, email: "x@example.org" }],
+    [{ slug: "b", email: "b@example.org" }, { slug: "c", eingeloest_am: "2026-01-01" }], { "1": 2 }, { a: { telefon: "1" } }, {}, jetzt);
+  gleich(l.map(function (z) { return z.id; }).join(), "a,b,c,konto:2", "Kollegen: jeder aus dem Plan und jedes Konto, auch ohne Namen");
+  gleich(l[0].kommende + "|" + l[0].naechstes.slice(0, 10) + "|" + l[0].push, "2|2027-01-03|2", "Kollegen: kommende Spiele, das naechste, Geraete");
+  gleich(l.map(function (z) { return P.akteFehlt(z).join("+"); }).join("|"), "|eingeladen+keine Nummer|kein Konto+keine Nummer|wartet+keine Nummer", "Kollegen: was fehlt");
+  var ohne = P.kollegenAkten([{ slug: "a", name: "A" }], [{ id: "1", slug: "a", freigeschaltet: true }], [], null, {}, {}, jetzt);
+  gleich(P.akteFehlt(ohne[0]).join(), "keine Nummer", "Kollegen: keine Auskunft ist nicht kein Push");
+  var sp = [{ paarung: "EC Alt - EV Neu", liga: "U17", beginn: "2026-12-01T18:00:00Z", halle: "Halle Ost" }, { paarung: "EV Neu - EC Alt", liga: "U17", beginn: "2027-02-01T18:00:00Z", halle: "Halle West" }];
+  function h(x, g) { var t = P.vereinTeams(x, "EC Alt", g, jetzt); return t.length + "|" + t[0].halle; }
+  gleich(h(sp, {}), "1|Halle Ost", "Verein: nur Heimspiele zaehlen");
+  var name = P.vereinTeams(sp, "EC Alt", {}, jetzt)[0].name, g = {}; g[name] = "Halle Nord";
+  gleich(h(sp, g), "1|Halle Nord", "Verein: ohne kommendes Spiel gilt die hinterlegte Halle");
+  sp.push({ paarung: "EC Alt - HC Ost", liga: "U17", beginn: "2027-02-08T18:00:00Z", halle: "Halle Sued" });
+  gleich(h(sp, g), "1|Halle Sued", "Verein: sonst die des kommenden Spiels");
+})();
+
 (function () {
   P.vereinAliaseSetzen({ vereine: [{ verein: "Krefelder EV" }, { verein: "Neusser EV" }, { verein: "Düsseldorfer EG" },
                                    { verein: "Herner EV" }], aliase: {} });
