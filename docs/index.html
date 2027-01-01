@@ -5325,8 +5325,8 @@
      Karte allein in der Reihe, nimmt sie die volle Breite. */
   @media (min-width: 900px) {
     #statistik .stat-gruppe { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:16px; align-items:start; }
-    #statistik .stat-gruppe > .stat-abschnitt,
-    #statistik .stat-gruppe > .stat-karte:last-child:nth-child(even) { grid-column:1 / -1; }
+    #statistik .stat-gruppe > .stat-abschnitt, #statistik .stat-gruppe > .stat-teilen,
+    #statistik .stat-gruppe > .stat-karte:last-child:nth-child(odd) { grid-column:1 / -1; }
   }
   #statistik .stat-sprung button.aktiv { background:var(--akzent); border-color:var(--akzent); color:var(--akzent-text); }
   #statistik .stat-gruppe { scroll-margin-top:calc(var(--mini-h) + 54px); }
@@ -5885,7 +5885,6 @@
   @media (min-width: 900px) {
     #statistik .stat-gruppe > .karte:nth-child(3) { margin-top:0; }
     #statistik .stat-gruppe > .sk-platz { grid-row:span 3; }
-    #statistik .stat-gruppe > .sk-platz ~ .stat-karte:last-child:nth-child(even) { grid-column:auto; }
   }
 
   /* ===== Fassung 366: Lesbarkeit und kleine Schirme ====================
@@ -7253,6 +7252,12 @@
   .falt-inhalt.fahrt > .textknopf { display:flex; align-items:center; min-height:44px; padding:0; margin:0; }
   #statistik .stat-sprung { margin-top:0; }
   #statistik .stat-teil .zahlen { margin-top:12px; }
+  /* Zwei Spalten: den Abstand macht das Raster. Bis 2.24 hing er daran, dass
+     vorn eine Ueberschrift stand - ohne sie standen die Karten schief. */
+  @media (min-width: 900px) {
+    #statistik .stat-gruppe { row-gap:12px; margin-top:12px; }
+    :root #statistik .stat-gruppe.stat-gruppe > * { margin-top:0; margin-bottom:0; }
+  }
 </style>
 </head>
 <body>
