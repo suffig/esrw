@@ -11250,24 +11250,33 @@ window.Mitglieder = (function () {
   // (Ueberschrift, darunter eine Karte), eine Zeile je Kollege mit Farbe,
   // und wer keine Nummer hat, steht zugeklappt darunter - sein Profil gibt
   // es trotzdem, und die Suche findet ihn auch.
+  // Wann man sich das naechste Mal sieht, kurz genug fuer eine Marke neben dem Namen
+  function zusammenText(ms, jetzt) {
+    var d = new Date(ms), a = new Date(ms), h0 = new Date(jetzt || Date.now()); a.setHours(0, 0, 0, 0); h0.setHours(0, 0, 0, 0);
+    var tage = Math.round((a - h0) / 86400000);
+    return { bald: tage < 2, text: tage <= 0 ? "heute" : tage === 1 ? "morgen" : datumLang(d).replace(/\d{4}$/, "") };
+  }
   function kollegenZeile(z, suche) {
     var titel = z.rufname ? z.name + " (" + z.rufname + ")" : z.name;
     var bild = bildZeichen(z.name, z.slug, z.bild, "avatar-klein");
     if (!z.bild && z.slug && ctx.farbeFuer) bild.style.backgroundColor = ctx.farbeFuer(z.slug);
     var name = h("span", { class: "kollegen-name" }, [h("b", { text: titel })]);
-    var unter = z.kommt
-      ? (z.naechstes ? "am " + datumLang(new Date(z.naechstes)).replace(/(\d{2}\.\d{2})\.\d{4}/, "$1.") + " zusammen" : "kommt zusammen")
-        + (z.kommt > 1 ? " · noch " + (z.kommt - 1) + " weitere" : "")
+    var unter = z.kommt ? z.kommt + (z.kommt === 1 ? " Spiel demnächst" : " Spiele demnächst")
       : z.war ? (z.war === 1 ? "1 Spiel zusammen" : z.war + " Spiele zusammen") : "";
     if (z.ohne && suche) unter = unter ? unter + " · keine Nummer" : "keine Nummer freigegeben";
     else if (!z.ohne && !z.telefon && !z.anschrift) unter = unter || (z.bild ? "nur das Bild freigegeben" : "keine Angaben");
-    if (unter) name.appendChild(h("small", { text: unter }));
+    if (unter) name.appendChild(h("small", { text: ctx.amStueck(unter) }));
     if (z.hinweis) name.appendChild(h("small", { class: "kollegen-hinweis", text: z.hinweis }));
     // Ohne Slug (eine Nummer aus der Telefonliste ohne Profil) kein Link:
     // ein Link ins Leere waere schlimmer als keiner
     var kopf = z.slug
       ? h("a", { class: "kollegen-kopf", href: "#" + z.slug, title: "Profil von " + titel + " ansehen" }, [bild, name])
       : h("div", { class: "kollegen-kopf" }, [bild, name]);
+    if (z.naechstes) {
+      var wann = zusammenText(z.naechstes);
+      kopf.appendChild(h("span", { class: "abstand-pille zusammen-marke" + (wann.bald ? " bald" : ""), title: "Euer nächstes Spiel zusammen",
+        "aria-label": "nächstes Spiel zusammen " + wann.text, text: wann.text }));
+    }
     var vz = ctx && ctx.vitrineZeichen ? ctx.vitrineZeichen(z.slug) : null;
     if (vz) kopf.appendChild(vz);
     var zeile = h("div", { class: "kollegen-zeile" }, [kopf]);
@@ -15318,7 +15327,7 @@ window.Mitglieder = (function () {
     uebergreifendMoeglich: uebergreifendMoeglich, betragFuer: betragFuer,
     fahrtkosten: fahrtkosten, summen: summen,
     rechnungSummeAus: rechnungSummeAus, rechnungDateiname: rechnungDateiname,
-    nummerVorschlag: nummerVorschlag, zaehlerNach: zaehlerNach, zaehlerLuecke: zaehlerLuecke, loeschPlan: loeschPlan, mitfahrtStand: mitfahrtStand, rueckNummer: rueckNummer, laufNummern: laufNummern,
+    nummerVorschlag: nummerVorschlag, zaehlerNach: zaehlerNach, zaehlerLuecke: zaehlerLuecke, loeschPlan: loeschPlan, mitfahrtStand: mitfahrtStand, zusammenText: zusammenText, rueckNummer: rueckNummer, laufNummern: laufNummern,
     heimVereinVon: heimVereinVon,
     hallenVorschlag: hallenVorschlag, nameWoerter: nameWoerter,
     scanRahmen: scanRahmen, scanTon: scanTon, laengsterLauf: laengsterLauf,

@@ -15,6 +15,10 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.18", datum: "01.01.2027", leise: true, punkte: [
+      "Kollegen: Neben dem Namen steht als Marke, wann ihr das nächste Mal zusammen pfeift",
+      "Spielseite: „Weiteres“ ist geteilt in „Abrechnung“ und „Spiel“"
+    ] },
     { version: "2.17", datum: "01.01.2027", leise: true, punkte: [
       "Start: Die Spiele dieser Woche stehen nur noch unter „Diese Woche“, jetzt mit Paarung. „Danach“ beginnt erst dahinter",
       "Kopf: Der Knopf für hell und dunkel ist weg, der Titel hat mehr Platz. Umstellen geht unter Einstellungen → Aussehen",
@@ -3437,6 +3441,13 @@
     if (abgabe) { var abk = karteAbschnitt("Abgegeben"); abk._rang = -1; inhalt.insertBefore(abk, inhalt.firstChild); abgabeKarte(abk, s, abgabe); }
     if (meins) {
       var ab = karteAbschnitt(danach ? "Nach dem Spiel" : "Weiteres");
+      // Version 2.18: zwei Gruppen, aber nur, wenn es auch zwei gibt
+      var geteilt = !s.vergangen && funktion("abrechnung") && (funktion("obmann") || sitzungVorhanden());
+      function gruppenTitel(text) {
+        var t = document.createElement("p"); t.className = "karten-gruppe"; t.textContent = text; ab.appendChild(t); return t;
+      }
+      if (geteilt) gruppenTitel("Abrechnung");
+      var spielTitel = null;
       if (funktion("abrechnung")) {
         var l = document.createElement("a"); l.className = "zeile-link"; l.href = "#abrechnen/" + encodeURIComponent(kennungVon(s));
         l.appendChild(ikone("i-euro")); l.appendChild(document.createTextNode("Zur Abrechnung dieses Spiels")); ab.appendChild(l);
@@ -3452,6 +3463,9 @@
       // es beim Obmann. Die Zeile steht gleich da und wird erst sichtbar,
       // wenn die Antwort kommt: in einem eigenen Kasten verloere sie den
       // Strich darueber.
+      // Ohne Obmann-Zeile steht darunter vielleicht gar nichts: dann kommt die
+      // Ueberschrift erst mit der Antwort
+      if (geteilt) { spielTitel = gruppenTitel("Spiel"); spielTitel.classList.toggle("versteckt", !funktion("obmann")); }
       if (!s.vergangen && sitzungVorhanden()) {
         var abg = document.createElement("a"); abg.className = "zeile-link versteckt"; abg.href = "#";
         abg.appendChild(ikone("i-swap")); abg.appendChild(document.createTextNode("Kann nicht, jemand übernimmt"));
@@ -3459,7 +3473,7 @@
         ab.appendChild(abg);
         ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
           .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.darfKorrigieren ? window.Mitglieder.darfKorrigieren() : false; })
-          .then(function (ja) { if (ja) abg.classList.remove("versteckt"); }).catch(function () {});
+          .then(function (ja) { if (ja) { abg.classList.remove("versteckt"); if (spielTitel) spielTitel.classList.remove("versteckt"); } }).catch(function () {});
       }
       // Ausgefallen melden - frueher nur in der Abrechnungskarte, und
       // die kennt nur die laufende Saison. Hier steht es bei jedem
@@ -3475,7 +3489,6 @@
           }).catch(function () {});
       }
       if (!s.vergangen && funktion("obmann")) {
-        var mailZeile = document.createElement("div");
         var mail = document.createElement("a"); mail.className = "zeile-link"; mail.href = "#"; mail.appendChild(ikone("i-bell")); mail.appendChild(document.createTextNode("Obmann anschreiben")); mail.title = "Absage oder Frage per E-Mail";
         mail.addEventListener("click", function (ev) {
           ev.preventDefault();
@@ -3486,7 +3499,7 @@
               if (!an) toast("Obmann-Adresse fehlt. Trag sie unter Konto → Einstellungen ein, dann steht sie gleich drin.", "");
             }).catch(function () {});
         });
-        mailZeile.appendChild(mail); ab.appendChild(mailZeile);
+        ab.appendChild(mail);
       }
     }
     // Dokumente am Spiel - Spielberichte, Zusatzmeldungen. Sie haengen

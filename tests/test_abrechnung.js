@@ -1714,6 +1714,10 @@ console.log("\nScan als PDF: ganze Seiten");
   pruefe(/abgelaufen/.test(P.fehlerText({ message: "JWT expired" })), "Fehlertext: Anmeldung abgelaufen");
   gleich(P.fehlerText({ message: 'new row violates row-level security policy for table "x"' }), "Dafür fehlt dir das Recht.", "Fehlertext: verboten");
   pruefe(/E-Mail oder Passwort/.test(P.fehlerText({ message: "Invalid login credentials" })), "Fehlertext: Anmeldung wie bisher");
+  // Version 2.18: Marke in der Kollegenliste, gezaehlt werden Kalendertage
+  var jetzt218 = new Date(2027, 0, 1, 22, 0).getTime();
+  gleich([new Date(2027, 0, 1, 23, 0), new Date(2027, 0, 2, 9, 0), new Date(2027, 0, 9, 14, 0)].map(function (d) { var r = P.zusammenText(d.getTime(), jetzt218); return r.text + "/" + r.bald; }).join(" | "),
+    "heute/true | morgen/true | Sa. 09.01./false", "Kollegen: wann das naechste Spiel zusammen ist");
   // Version 1.82: im Januar und Februar geht es um das Jahr davor
   pruefe(P.mappeJahr(new Date(2027, 0, 1)) === 2026 && P.mappeJahr(new Date(2027, 1, 28)) === 2026, "Jahresmappe: Anfang des Jahres das Vorjahr");
   pruefe(P.mappeJahr(new Date(2027, 2, 1)) === null && P.mappeJahr(new Date(2026, 11, 31)) === null, "Jahresmappe: sonst keine Erinnerung");

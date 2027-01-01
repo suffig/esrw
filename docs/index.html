@@ -7074,6 +7074,13 @@
   .vorschlag-zeile small.meta { display:block; margin-top:2px; }
   .vorschlag-zeile > .mg-neben { flex:1 1 100%; }
   .vorschlag-zahl { margin-right:6px; padding:0 6px; border-radius:var(--radius-pille); background-color:var(--akzent); color:var(--akzent-text); font-size:var(--s-xs); font-weight:800; }
+  /* Version 2.18: Gruppen in "Weiteres", Marke in der Kollegenliste */
+  .karten-gruppe { margin:14px 0 0; font-size:var(--s-s); font-weight:600; color:var(--dim); }
+  .abschnitt-karte h4 + .karten-gruppe { margin-top:4px; }
+  .karten-gruppe + .zeile-link, .karten-gruppe + .versteckt + .zeile-link { border-top:0; }
+  .kollegen-kopf > .zusammen-marke { flex:none; margin:0; padding:3px 10px; font-size:var(--s-s); font-weight:600; white-space:nowrap; }
+  .kollegen-kopf > .zusammen-marke + .vitrine { margin-left:0; }
+
   /* Version 2.17: leere Absprachen als Knoepfe, Weg nach Hause, Woche mit Paarung */
   .absprachen-leer { display:flex; gap:8px; padding:8px 0 2px; }
   .absprachen-leer > button { flex:1 1 0; min-width:0; min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 6px;
@@ -7689,6 +7696,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.17"></script>
+<script src="app.js?v=2.18"></script>
 </body>
 </html>
