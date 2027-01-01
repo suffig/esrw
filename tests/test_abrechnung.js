@@ -912,6 +912,8 @@ abschnitt("Vereine mit Tippfehler");
   gleich(h(sp, g), "1|Halle Nord", "Verein: ohne kommendes Spiel gilt die hinterlegte Halle");
   sp.push({ paarung: "EC Alt - HC Ost", liga: "U17", beginn: "2027-02-08T18:00:00Z", halle: "Halle Sued" });
   gleich(h(sp, g), "1|Halle Sued", "Verein: sonst die des kommenden Spiels");
+  var vl = { liste: ["A", "B", "C", "D", "E"], imPlan: { A: 1, B: 1, C: 1, D: 1 }, adr: function (v) { return v === "C" ? { strasse: "Weg 1" } : {}; } };
+  gleich(P.offeneVereine(vl, "B").join() + "|" + P.offeneVereine(vl, "D").join(), "D,A|A,B", "Speichern und weiter: der Reihe nach, am Ende von vorn, ohne sich selbst");
 })();
 
 (function () {

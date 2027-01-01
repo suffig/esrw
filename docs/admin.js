@@ -2018,6 +2018,8 @@ window.AdminTeil = function (kern) {
   function adminZuletzt() { return String((kern.ctx.lesen && kern.ctx.lesen("adminbereich")) || "").split(",").filter(Boolean); }
   function adminEinBereich(abschnitte) {
     var k = kern.adminBereich, wer = AKTEN.indexOf(k) >= 0 ? kern.adminWer : null, teil = null;
+    // Von der Hallenseite: die Liste, gesucht nach der Halle
+    if (k === "vereine" && wer && wer.indexOf("halle:") === 0) { aktenStand.vereine = { q: wer.slice(6), f: "" }; wer = null; }
     // Die fuenf Teile von "System" behalten ihre Adressen: daran haengen der
     // Pflege-Push und "Was ansteht"
     if (SYSTEM_TEILE.indexOf(k) >= 0) { teil = k; k = "system"; }
@@ -2344,6 +2346,11 @@ window.AdminTeil = function (kern) {
         aktenLink("i-pin", "Hallen und Zuordnung", "#mitglieder/admin/hallen")]));
     }).catch(function (e) { if (box.isConnected) aktenFehler(box, e, neu); });
   }
+  // Wer im Plan steht und keine Anschrift hat, ab v der Reihe nach, am Ende von vorn
+  function offeneVereine(vl, v) {
+    var i = vl.liste.indexOf(v);
+    return vl.liste.slice(i + 1).concat(vl.liste.slice(0, Math.max(0, i))).filter(function (x) { return vl.imPlan[x] && !vl.adr(x).strasse; });
+  }
   function vereinSeite(box, v, vl, map, spiele, gesetzt, neu) {
     if (vl.liste.indexOf(v) < 0) { box.appendChild(kern.ctx.leerZustand("Diesen Verein gibt es hier nicht.", { label: "Alle Vereine", fn: function () { adminHinein("vereine"); } })); return; }
     var a = vl.adr(v), jetzt = Date.now(), teams = vereinTeams(spiele, v, gesetzt, jetzt);
@@ -2353,8 +2360,12 @@ window.AdminTeil = function (kern) {
       h("p", { class: "meta", text: kommt.length ? kommt.length + (kommt.length === 1 ? " kommendes Heimspiel" : " kommende Heimspiele") : "Zurzeit keine kommenden Heimspiele" })]));
     var gruppe = h("div", { class: "falt-gruppe" });
     box.appendChild(gruppe);
+    var offen = offeneVereine(vl, v);
+    // replace statt push: der Pfeil soll zur Liste, nicht durch zwanzig Vereine zurueck
+    var seite = { weiter: offen[0] || null, offen: offen.length, weg: function (n) {
+      kern.vereinAdressen = null; location.replace("#mitglieder/admin/vereine" + (n ? "/" + encodeURIComponent(n) : "")); } };
     gruppe.appendChild(aktenZeile("i-note", "Anschrift", !a.strasse ? "fehlt" : a.verifiziert ? "geprüft" : "zu prüfen", function (innen) {
-      var e = vereinEintrag(v, a, !!vl.imPlan[v], !!map[v], neu);
+      var e = vereinEintrag(v, a, !!vl.imPlan[v], !!map[v], neu, seite);
       // Der Kopf des Eintrags steht schon darueber, hier nur das Formular
       if (a.strasse) innen.appendChild(h("p", { class: "meta", text: a.strasse + ", " + (a.plz_ort || "") + (a.von && !a.verifiziert ? " · von " + a.von : "") }));
       var form = e.querySelector(".mg-form"); form.setAttribute("data-wache", "Anschrift"); innen.appendChild(form);
@@ -3269,7 +3280,20 @@ window.AdminTeil = function (kern) {
       liste.sort(function (a, b) { return a.localeCompare(b, "de"); });
       return { liste: liste, adr: adr, imPlan: imPlan };
   }
-  function vereinEintrag(v, a, imPlan, gespeichert, neu) {
+  // seite (nur auf der Seite des Vereins): { weiter, offen, weg(name) } - der
+  // naechste ohne Anschrift, und wohin, wenn es den Namen nicht mehr gibt
+  function vereinEintrag(v, a, imPlan, gespeichert, neu, seite) {
+        function sichern(danach) {
+          var schl = fSchl.value.trim();
+          if (!schl) { meldung("Der Name im Spielplan darf nicht leer sein.", "warn"); return; }
+          if (danach && !fStr.value.trim()) { meldung("Erst Straße und Hausnummer eintragen.", "warn"); return; }
+          vereinSpeichern(schl, { name: fName.value.trim() || schl, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim() }, v)
+            .then(function (ok) {
+              if (!ok) return;
+              kern.ctx.wacheFrei(); kurzMeldung("Gespeichert ✓", "gut");
+              if (danach) danach(); else if (seite && schl !== v) seite.weg(schl); else neu();
+            });
+        }
         var stand = a.verifiziert ? ["geprüft", "gut"] : a.strasse ? ["Vorschlag", "warn"] : null;
         var kopfText = h("span", {}, [
           h("b", { text: a.name || v }),
@@ -3295,20 +3319,17 @@ window.AdminTeil = function (kern) {
           h("label", { text: "Name auf der Rechnung" }), fName,
           h("label", { text: "Anschrift" }), fAdr.box, fOrt,
           h("div", { class: "zweit", style: "margin-top:8px" }, [
-            h("button", { type: "button", class: "haupt", text: "Speichern", onclick: function () {
-              var schl = fSchl.value.trim();
-              if (!schl) { meldung("Der Name im Spielplan darf nicht leer sein.", "warn"); return; }
-              vereinSpeichern(schl, { name: fName.value.trim() || schl, strasse: fStr.value.trim(), plz_ort: fOrt.value.trim() }, v)
-                .then(function (ok) { if (ok) { kurzMeldung("Gespeichert ✓", "gut"); neu(); } });
-            } }),
-            h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function weiter() {
-              if (!gespeichert) { meldung("Zu diesem Verein ist nichts gespeichert.", "warn"); return; }
+            h("button", { type: "button", class: "haupt", text: "Speichern", onclick: function () { sichern(); } }),
+            seite && seite.weiter && !a.strasse ? h("button", { type: "button", class: "verein-weiter", text: "Speichern und weiter", title: "Weiter zu " + seite.weiter,
+              onclick: function () { sichern(function () { seite.weg(seite.weiter); }); } }) : null,
+            !gespeichert ? null : h("button", { type: "button", style: "color:var(--rot)", text: "Löschen", onclick: function weiter() {
               if (!gefragt(weiter, this, arguments)("Adresse von " + (a.name || v) + " löschen? Der Verein bleibt im Spielplan.")) return;
               speichern(kern.sb.from("vereine_adressen").delete().eq("verein", v)).then(function (r) {
                 if (r && r.error) { meldung(vereinFehler(r.error), "warn"); return; }
-                kurzMeldung("Gelöscht.", ""); neu();
+                kern.ctx.wacheFrei(); kurzMeldung("Gelöscht.", ""); if (seite && !imPlan) seite.weg(null); else neu();
               });
             } })]),
+          seite && seite.weiter && !a.strasse ? h("p", { class: "meta", style: "margin:8px 0 0", text: seite.offen === 1 ? "Danach fehlt noch eine Anschrift." : "Danach fehlen noch " + seite.offen + " Anschriften." }) : null,
           a.strasse ? h("button", { type: "button", class: "anfrage", style: "margin-top:8px;width:100%",
             text: a.verifiziert ? "Prüfung zurücknehmen (wieder änderbar)" : "Anschrift bestätigen",
             onclick: function () {
@@ -3323,7 +3344,7 @@ window.AdminTeil = function (kern) {
               if (!gefragt(weiter, this, arguments)(v + " ignorieren? Er fehlt dann nicht mehr in der Pflege und im Pflege-Push. Zurück geht es unten unter „Ignoriert“.")) return;
               speichern(kern.sb.from("vereine_ignoriert").upsert({ verein: v, angelegt_von: kern.session.user.id }, { onConflict: "verein" })).then(function (r) {
                 if (r && r.error) { meldung(/vereine_ignoriert/.test(r.error.message || "") ? "Ignorieren geht nach schema.sql (v76)." : fehlerText(r.error), "warn"); return; }
-                kurzMeldung("Ignoriert ✓", "gut"); neu();
+                kern.ctx.wacheFrei(); kurzMeldung("Ignoriert ✓", "gut"); if (seite) seite.weg(seite.weiter); else neu();
               });
             } }) : null
         ]));
@@ -4885,7 +4906,7 @@ window.AdminTeil = function (kern) {
     zeige: zeigeAdmin,
     // Fuer tests/test_abrechnung.js: rechnet ohne Oberflaeche
     pruefstand: {
-      kollegenAkten: kollegenAkten, akteFehlt: akteFehlt, vereinTeams: vereinTeams, fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz, fehltOrdnen: fehltOrdnen,
+      kollegenAkten: kollegenAkten, akteFehlt: akteFehlt, vereinTeams: vereinTeams, offeneVereine: offeneVereine, fehltListe: fehltListe, fehltText: fehltText, fehltSatz: fehltSatz, fehltOrdnen: fehltOrdnen,
       angeschriebenAm: angeschriebenAm, angeschriebenAufraeumen: angeschriebenAufraeumen,
       probeBefund: probeBefund, laufLage: laufLage, berichteLage: berichteLage, hallAusHinweis: hallAusHinweis, zeitAusHinweis: zeitAusHinweis, vorschlaegeBuendeln: vorschlaegeBuendeln, vorschlagWechsel: vorschlagWechsel, vorschlagPlan: vorschlagPlan, hallenGruppen: hallenGruppen, doppelteGruppen: doppelteGruppen,
       gespielt: gespielt, gruppenSchluessel: gruppenSchluessel, keinVerein: keinVerein,

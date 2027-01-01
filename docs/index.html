@@ -7241,6 +7241,18 @@
   .team-halle { display:grid; gap:6px; padding:10px 0; }
   .team-halle .anfrage { width:100%; justify-content:center; text-align:center; }
   .team-halle + .team-halle { border-top:1px solid var(--linie); }
+
+  /* Version 2.25 */
+  .falt-nest > .falt-inhalt { padding:0; }
+  .falt-nest > .falt-inhalt > .falt { border-top:1px solid var(--linie); }
+  .falt-nest > .falt-inhalt > .falt > .falt-kopf { padding-left:28px; }
+  .falt-nest > .falt-inhalt > .falt > .falt-inhalt { padding-left:28px; }
+  .falt-inhalt.fahrt { margin-bottom:0; padding-top:0; }
+  .falt-gruppe .falt-kopf > b.mit-unter { flex:1 1 auto; min-width:0; }
+  .verwalten-gruppe { margin-bottom:12px; }
+  .falt-inhalt.fahrt > .textknopf { display:flex; align-items:center; min-height:44px; padding:0; margin:0; }
+  #statistik .stat-sprung { margin-top:0; }
+  #statistik .stat-teil .zahlen { margin-top:12px; }
 </style>
 </head>
 <body>
@@ -7803,6 +7815,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.24"></script>
+<script src="app.js?v=2.25"></script>
 </body>
 </html>

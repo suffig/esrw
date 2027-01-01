@@ -15,6 +15,12 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.25", datum: "01.01.2027", leise: true, punkte: [
+      "Zusammen fahren: Spiele ohne Eintrag stehen schmal darunter, Angebote von Kollegen oben",
+      "Änderungen: jedes Spiel steht nur noch einmal da, mit dem ersten und dem jetzigen Stand",
+      "Statistik: Kacheln und Saisonziel stehen nur noch im Überblick",
+      "Einstellungen: E-Mail, Passwort und Passkey liegen zusammen unter „Anmeldung“"
+    ] },
     { version: "2.24", datum: "01.01.2027", punkte: [
       "Start: „Zu erledigen“ zeigt die drei wichtigsten Zeilen, der Rest klappt auf",
       "Statistik: Überblick, Saison, Bestenliste, Zeiten und Berichte sind jetzt Reiter",
@@ -8216,8 +8222,6 @@
       k.appendChild(woher(paar[2]));
       zahlen.appendChild(k);
     });
-    ziel.appendChild(zahlen);
-    hochzaehlen(zahlen);
     // Fassung 368: Saisonziel, Rueckblick und das Angebot der Abzeichen
     // standen als Satz, bunter Balken und grosse Karte ueber und zwischen
     // den Zahlen. Jetzt drei Zeilen darunter.
@@ -8226,12 +8230,20 @@
     if (s.gesamt) zeilen.appendChild(statZeile("Saison-Rückblick", "in Bildern", function () { rueckblickStory(p); }));
     var werbung = eigene && s.gesamt && !funktion("abzeichen") && funktionGlobal("abzeichen") && bereicheLesen().abzeichen !== "nein";
     if (werbung) zeilen.appendChild(abzeichenEinladung(s, p));
-    if (zeilen.children.length) ziel.appendChild(zeilen);
+    // Seit 2.25 nur unter "Ueberblick": ueber jedem Reiter standen sonst erst
+    // vier Kacheln und drei Zeilen
+    var teilen = [];
+    if (s.gesamt) {
+      var rk = document.createElement("button"); rk.type = "button"; rk.style.width = "100%";
+      rk.className = "knopf-zeichen stat-teilen"; rk.appendChild(ikone("i-teilen")); rk.appendChild(document.createTextNode(eigene ? "Meine Saison als Bild teilen" : "Saison als Bild teilen"));
+      rk.addEventListener("click", function () { rueckblickBild(p, rk); });
+      teilen.push(rk);
+    }
     var berichte = eigene && s.gesamt && funktion("spielbericht") && sitzungVorhanden()
       ? ["meine_zahlen", "strafprofil"].filter(function (k) { return funktion(k); }) : [];
     // [id, Ueberschrift, Name in der Sprungleiste, Karten]
     var abschnitte = [
-      ["ueberblick", "Überblick", "Überblick", [sammelKarte(s, p), rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p)]],
+      ["ueberblick", "Überblick", "Überblick", [zahlen, zeilen.children.length ? zeilen : null, sammelKarte(s, p), rollenKarte(s), faktenKarte(s, p), abzeichenKarte(s, p)].concat(teilen)],
       ["saison", eigene ? "Deine Saison" : "Saison", "Saison", [waermeKarte(s, p), strichKarte(s, monatsKarte(s)), saisonsKarte(s), frueherKarte(p)]],
       ["besten", "Ligen, Hallen, Kollegen", "Bestenliste", [bestenKarte(s)]],
       ["zeiten", "Zeiten", "Zeiten", [zeitenKarte(s)]]
@@ -8241,6 +8253,7 @@
         gruppe.className = "stat-gruppe"; gruppe.id = "stat-" + a[0];
         gruppe.setAttribute("aria-label", a[1]);
         a[3].forEach(function (k) { gruppe.appendChild(k); });
+        if (a[0] === "ueberblick") hochzaehlen(zahlen);
       }];
     });
     if (berichte.length) teile.push(["berichte", "Berichte", function (k) { berichteBlock(p, k, berichte); }]);
@@ -8252,12 +8265,6 @@
     var fuss = document.createElement("p"); fuss.className = "meta"; fuss.style.marginTop = "10px";
     fuss.textContent = "Das Archiv wächst mit jedem Lauf, esrw.de selbst zeigt nur wenige Tage.";
     ziel.appendChild(fuss);
-    if (s.gesamt) {
-      var rk = document.createElement("button"); rk.type = "button"; rk.style.width = "100%";
-      rk.className = "knopf-zeichen stat-teilen"; rk.appendChild(ikone("i-teilen")); rk.appendChild(document.createTextNode(eigene ? "Meine Saison als Bild teilen" : "Saison als Bild teilen"));
-      rk.addEventListener("click", function () { rueckblickBild(p, rk); });
-      ziel.appendChild(rk);
-    }
   }
 
   // Zeichnet die Saison auf eine Leinwand (1080x1350) und teilt sie als PNG.
@@ -9157,8 +9164,16 @@
     return aus.sort(function (x, y) { return new Date(y.beginn) - new Date(x.beginn); });
   }
   // Fremdes Profil: gemeinsame Spiele, Kontakt, Mitfahrt anfragen
+  // Seit 2.25: von der Seite, die alle sehen, gleich zur Verwaltung. Nur Admins.
+  function verwaltenZeile(klein, ziel) {
+    if (!betaSicht()) return null;
+    var z = halleZeile("a", "Verwalten", klein, "Admin"); z.href = "#mitglieder/admin/" + ziel; z.classList.add("verwalten"); return z;
+  }
   function zeigeKollege(p, meins) {
     var alt = el("detail").querySelector(".kollege"); if (alt) alt.remove();
+    var av = el("detail").querySelector(".verwalten-gruppe"); if (av) av.remove();
+    var vz = meins ? null : verwaltenZeile("Konto, Push, Nummer, Anzeigename", "kollegen/" + encodeURIComponent(p.slug));
+    if (vz) { var vg = document.createElement("div"); vg.className = "falt-gruppe halle-zeilen verwalten-gruppe"; vg.appendChild(vz); el("spiele").parentNode.insertBefore(vg, el("spiele")); }
     if (meins || !profil || !profil.slug || !personMit(profil.slug)) return;
     var box = document.createElement("div"); box.className = "karte kollege";
     var hh = document.createElement("h4"); hh.appendChild(ikone("i-users")); hh.appendChild(document.createTextNode("Du und " + (p.name.split(",")[1] || p.name).trim())); box.appendChild(hh);
@@ -9514,6 +9529,8 @@
       var kk = document.createElement("a"); kk.href = "#karte"; kk.appendChild(ikone("i-pin")); kk.appendChild(document.createTextNode("Karte")); kn.appendChild(kk);
     }
     var st = el("halle-strecke"); st.innerHTML = "";
+    var hv = verwaltenZeile("Vereine, die hier zu Hause spielen", "vereine/" + encodeURIComponent("halle:" + name));
+    if (hv) st.appendChild(hv);
     var hw = el("halle-hinweise"); hw.innerHTML = "";
     // Die offiziellen Hinweise stehen neben diesem Kasten, nicht darin: bis
     // 2.06 blieben sie beim Wechsel der Halle stehen und wurden immer mehr
@@ -9673,22 +9690,24 @@
         + zahlAngebote + (zahlAngebote === 1 ? " Eintrag von Kollegen" : " Einträge von Kollegen")
         + (zahlWeg ? " · " + zahlWeg + " auf deinem Weg" : "");
       liste.appendChild(bilanz);
-      gruppen.forEach(function (g) {
-        var s = g.s, d = new Date(s.beginn), box = document.createElement("div"); box.className = "karte fahrt";
+      // Seit 2.25: eine Karte nur, wo jemand etwas eingetragen hat. Sieben
+      // Karten mit "Noch niemand bietet" versteckten die eine mit Angebot.
+      function eintraegeZu(g) { var l = []; g.dort.forEach(function (x) { (mitfahrten[kennungVon(x)] || []).forEach(function (m) { l.push(m); }); }); return l; }
+      function zeichne(g, box) {
+        var s = g.s, d = new Date(s.beginn), zu = box.classList.contains("falt-inhalt");
         // Fassung 368: die Ueberschrift fuehrt zum Spiel, das Feld "Zur
         // Spielseite" am Ende jeder Karte ist weg
         var hh = document.createElement("h4"), hl = document.createElement("a"); hl.className = "falt-kopf fahrt-kopf";
         hl.href = "#spiel/" + encodeURIComponent(kennungVon(s)); hl.title = "Zum Spiel";
         var hlt = document.createElement("b"); hlt.textContent = amStueck((s.halle || "Halle unbekannt") + " · " + datumKurz(d) + " " + uhr(d) + " Uhr");
-        hl.appendChild(hlt); hh.appendChild(hl); box.appendChild(hh);
+        hl.appendChild(hlt); hh.appendChild(hl); if (!zu) box.appendChild(hh);
         var meta = document.createElement("p"); meta.className = "meta"; meta.style.margin = "0 0 4px";
         meta.textContent = amStueck((s.liga ? s.liga + ": " : "") + s.paarung + (g.dort.length > 1 ? " · " + g.dort.length + " Spiele an dem Tag dort" : ""));
         box.appendChild(meta);
         // Alle Mitfahrten zu Spielen an diesem Tag in dieser Halle. Sie
         // stehen als Block aus mitglieder.js da - derselbe wie auf der
         // Spielseite, mit "Ich fahre mit" und dem eigenen Eintrag.
-        var eintraege = [];
-        g.dort.forEach(function (x) { (mitfahrten[kennungVon(x)] || []).forEach(function (m) { eintraege.push(m); }); });
+        var eintraege = eintraegeZu(g);
         var mitEintrag = {}; eintraege.forEach(function (m) { mitEintrag[m.slug] = 1; });
         box.appendChild(window.Mitglieder.mitfahrtBlock(s, eintraege, { eigenes: true, nachher: zeigeMitfahren }));
         // Wer im Gespann steht, aber nichts eingetragen hat - mit Weg und
@@ -9733,8 +9752,30 @@
           if (nr) { var a2 = document.createElement("a"); a2.className = "anfrage"; a2.href = nr.wa + "?text=" + encodeURIComponent("Hallo " + (k.name.split(",")[1] || "").trim() + ", fahren wir am " + datumKurz(d) + " zusammen nach " + (s.halle || "zur Halle") + "?"); a2.target = "_blank"; a2.rel = "noopener"; a2.textContent = "Fragen"; rechts.appendChild(a2); }
           z.appendChild(rechts); box.appendChild(z);
         });
-        liste.appendChild(box);
+        if (zu) {
+          var zs = document.createElement("a"); zs.className = "textknopf"; zs.href = hl.href; zs.textContent = "Zum Spiel"; box.appendChild(zs);
+        }
+      }
+      var leere = gruppen.filter(function (g) { return !eintraegeZu(g).length; });
+      gruppen.forEach(function (g) {
+        if (leere.indexOf(g) >= 0) return;
+        var karteBox = document.createElement("div"); karteBox.className = "karte fahrt";
+        zeichne(g, karteBox); liste.appendChild(karteBox);
       });
+      if (leere.length) {
+        var lt = document.createElement("p"); lt.className = "falt-titel"; lt.textContent = "Noch ohne Eintrag"; liste.appendChild(lt);
+        var lg = document.createElement("div"); lg.className = "falt-gruppe"; liste.appendChild(lg);
+        leere.forEach(function (g) {
+          var d = new Date(g.s.beginn), weg = Object.keys(window.Mitglieder.vorschlaegeFuer(g.s, g.leute.map(function (k) { return k.slug; })) || {}).length;
+          var z = statZeile("", weg ? weg + " auf dem Weg" : ""), b = z.querySelector(".falt-kopf > b"); b.className = "mit-unter";
+          b.appendChild(document.createTextNode(amStueck(datumKurz(d) + " · " + (g.s.halle || "Halle unbekannt"))));
+          var kl = document.createElement("small"); kl.textContent = amStueck(uhr(d) + " Uhr · " + g.s.paarung); b.appendChild(kl);
+          z._inhalt.classList.add("fahrt");
+          // Erst beim Aufklappen: die Umwege fragen sonst fuer jede Zeile die Route ab
+          z.addEventListener("toggle", function () { if (z.open && !z._inhalt.firstChild) zeichne(g, z._inhalt); });
+          lg.appendChild(z);
+        });
+      }
       // Karte: Hallen der naechsten Spiele, Zuhause
       var punkte = meine.filter(function (s) { return daten.hallen && daten.hallen[s.halle]; });
       if (!punkte.length && !heim) return;
@@ -12476,6 +12517,33 @@
       var i = b.querySelector("i"); if (i && b._art) i.textContent = zahlen[b._art] || 0;
     });
   }
+  // Seit 2.25 steht jedes Spiel einmal da, auch ueber Tage: erst 13:00 auf
+  // 17:00, dann auf 15:00 heisst "13:00 → 15:00", der Weg dorthin klappt auf.
+  // Gebuendelt wird nur nach der Kennung - href zeigt bei einem entfallenen
+  // Spiel auf die Person und warf verschiedene Spiele zusammen.
+  function aendBuendeln(liste) {
+    var je = {}, raus = [];
+    (liste || []).forEach(function (e) {
+      var b = e.kennung && je[e.kennung];
+      if (b) { b.alle.push(e); return; }
+      b = { alle: [e] }; raus.push(b); if (e.kennung) je[e.kennung] = b;
+    });
+    raus.forEach(function (b) {
+      b.alle.sort(function (x, y) { return new Date(y.zeit) - new Date(x.zeit); });
+      b.kopf = b.alle[0]; b.frueher = b.alle.slice(1);
+      if (!b.frueher.length || !b.alle.every(function (e) { return e.art === "geaendert" && (e.felder || []).length; })) return;
+      var felder = [], feld = {};
+      b.alle.slice().reverse().forEach(function (e) { e.felder.forEach(function (f) {
+        var n = feldName(f.feld);
+        if (feld[n]) { feld[n].nachher = f.nachher; return; }
+        feld[n] = { feld: f.feld, vorher: f.vorher, nachher: f.nachher }; felder.push(feld[n]);
+      }); });
+      felder = felder.filter(function (f) { return f.vorher !== f.nachher; });
+      // Hin und zurueck: dann zeigt der Kopf die letzte Aenderung, wie sie war
+      if (felder.length) { b.kopf = Object.assign({}, b.kopf, { felder: felder }); b.frueher = b.alle; }
+    });
+    return raus;
+  }
   function aendRendern() {
     var ziel = el("aenderungen-liste"); if (!ziel) return;
     var f = aendFilterLesen();
@@ -12491,6 +12559,8 @@
     }
     // Nach Spieltag: was noch kommt zuerst (naechstes Spiel oben), Vergangenes
     // danach - und ohne erkennbaren Spieltag ganz unten.
+    var buendel = aendBuendeln(liste);
+    liste = buendel.map(function (b) { b.kopf._buendel = b; return b.kopf; });
     if (f.sort === "spieltag") liste.sort(function (a, b) {
       var jetzt = Date.now(), av = a.spiel || 0, bv = b.spiel || 0;
       var ar = av ? (av >= jetzt ? 0 : 1) : 2, br = bv ? (bv >= jetzt ? 0 : 1) : 2;
@@ -12512,8 +12582,8 @@
       ub.textContent = (f.tage === 1 ? "In 24 Stunden: " : "In " + f.tage + " Tagen: ") + aendZusammenfassung(liste);
       ziel.appendChild(ub);
     }
-    var gruppe = null, box = null, imTag = {}, huellen = [];
-    liste.forEach(function (e, nr) {
+    var gruppe = null, box = null;
+    liste.forEach(function (e) {
       var d = new Date(e.zeit);
       var titel, schluessel;
       if (f.sort === "spieltag") {
@@ -12522,31 +12592,21 @@
         titel = sd ? "Spieltag " + tagKopf(sd) : "Ohne Spieltag";
       } else { schluessel = d.toDateString(); titel = tagKopf(d); }
       if (schluessel !== gruppe) {
-        gruppe = schluessel; imTag = {};
+        gruppe = schluessel;
         var hh = document.createElement("div"); hh.className = "protokoll-tag"; hh.textContent = titel; ziel.appendChild(hh);
         box = document.createElement("div"); box.className = "karte protokoll"; ziel.appendChild(box);
       }
-      // Wird dasselbe Spiel an einem Tag mehrfach geaendert, standen hier
-      // drei fast gleiche Zeilen untereinander. Jetzt steht die erste da,
-      // der Rest dahinter in einem Aufklapper.
-      var k = e.href || ("x" + nr);
-      if (imTag[k]) { imTag[k].weitere.push(e); return; }
-      var zeileEl = aendZeile(e, d);
-      var huelle = { zeile: zeileEl, eintrag: e, weitere: [] };
-      imTag[k] = huelle; huellen.push(huelle);
-      box.appendChild(zeileEl);
-    });
-    huellen.forEach(function (hu) {
-      if (!hu.weitere.length || !hu.zeile.parentNode) return;
-      var det = document.createElement("details"); det.className = "aend-weitere";
+      box.appendChild(aendZeile(e, d));
+      var fr = e._buendel.frueher; if (!fr.length) return;
+      var ganz = fr.length === e._buendel.alle.length, det = document.createElement("details"); det.className = "aend-weitere";
       var sum = document.createElement("summary");
-      sum.textContent = hu.weitere.length === 1 ? "eine weitere Änderung an diesem Spiel"
-                                                : hu.weitere.length + " weitere Änderungen an diesem Spiel";
+      sum.textContent = ganz ? "In " + fr.length + " Schritten geändert" : fr.length === 1 ? "Eine frühere Änderung" : fr.length + " frühere Änderungen";
       det.appendChild(sum);
-      hu.weitere.forEach(function (e2) { det.appendChild(aendZeile(e2, new Date(e2.zeit))); });
-      hu.zeile.parentNode.insertBefore(det, hu.zeile.nextSibling);
+      fr.forEach(function (e2) { det.appendChild(aendZeile(e2, new Date(e2.zeit), true)); });
+      box.appendChild(det);
     });
-    gesehenAusListe(huellen.map(function (hu) { return hu.eintrag; }));
+    // Der zusammengefasste Kopf zeigt, was jede einzelne Aenderung bewirkt hat
+    gesehenAusListe([].concat.apply([], buendel.map(function (b) { return b.frueher.length === b.alle.length ? b.alle : [b.alle[0]]; })));
   }
 
   // Fassung 348: die Aenderungen in Klartext. Oben, was passiert ist
@@ -12647,7 +12707,8 @@
     if (min >= 60 && min < 360) return "vor " + Math.round(min / 60) + " Std.";
     return amStueck(uhr(d) + " Uhr");
   }
-  function aendZeile(e, d) {
+  // mitTag: im Aufklapper stehen Aenderungen von verschiedenen Tagen
+  function aendZeile(e, d, mitTag) {
     var z = document.createElement(e.href ? "a" : "div"); z.className = "zeile aend-zeile art-" + e.art;
     if (e.href) z.href = e.href;
     if (aendGesehen && d.getTime() > aendGesehen) z.classList.add("frisch");
@@ -12679,7 +12740,7 @@
       txt.appendChild(wo);
     }
     var sm = document.createElement("small"); sm.className = "aend-meta";
-    sm.textContent = [aendFuer(e), e.quelle ? "vom " + e.quelle : "", e.halle, aendZeitText(d)].filter(Boolean).join("\u00a0· ");
+    sm.textContent = [aendFuer(e), e.quelle ? "vom " + e.quelle : "", e.halle, mitTag ? amStueck(datumKurz(d) + " " + uhr(d) + " Uhr") : aendZeitText(d)].filter(Boolean).join("\u00a0· ");
     txt.appendChild(sm); z.appendChild(txt);
     return z;
   }
@@ -12807,17 +12868,18 @@
         return !t || t > jetzt - 3 * 3600000;
       });
       if (!meine.length || !platz.isConnected) return;
-      var e = meine[0], eins = meine.length === 1;
+      var bd = aendBuendeln(meine.map(function (x) { return Object.assign({}, x, { zeit: x.stand }); }));
+      var e = bd[0].kopf, eins = bd.length === 1;
       var a = document.createElement("a"); a.className = "aend-banner karte art-" + (eins ? e.art : "geaendert"); a.href = "#aenderungen";
       var ik = document.createElement("span"); ik.className = "aend-ikone"; ik.appendChild(ikone(eins ? (AEND_IKONE[e.art] || "i-swap") : "i-swap")); a.appendChild(ik);
       var t = document.createElement("span"); t.className = "aend-banner-text";
       var b = document.createElement("b");
-      b.textContent = eins ? aendUeberschrift({ art: e.art, felder: e.felder, rollen: [aendRolle(e.text)] }) : meine.length + " Änderungen an deinen Spielen";
+      b.textContent = eins ? aendUeberschrift({ art: e.art, felder: e.felder, rollen: [aendRolle(e.text)] }) : bd.length + " Änderungen an deinen Spielen";
       t.appendChild(b);
       var sm = document.createElement("small");
       sm.textContent = eins
         ? [aendOhneRolle(e.text)].concat((e.felder || []).map(function (f) { var x = aendFeldText(f); return x.feld + " " + (x.vorher ? x.vorher + " → " : "") + x.nachher; })).join(" · ")
-        : aendZusammenfassung(meine);
+        : aendZusammenfassung(bd.map(function (b) { return b.kopf; }));
       t.appendChild(sm); a.appendChild(t);
       var zu = document.createElement("button"); zu.type = "button"; zu.className = "aend-banner-zu";
       zu.setAttribute("aria-label", "Gesehen, ausblenden"); zu.textContent = "×";
@@ -12826,7 +12888,7 @@
         schreiben("aenderungen-gesehen", String(Date.now()));
         // Nur wenn das Banner die Aenderung selbst nannte, nicht bei
         // "3 Änderungen an deinen Spielen"
-        if (eins) gesehenAusListe([{ art: e.art, felder: e.felder, kennung: e.kennung, zeit: e.stand, slugs: [e.slug] }]);
+        if (eins) gesehenAusListe(bd[0].alle.map(function (x) { return { art: x.art, felder: x.felder, kennung: x.kennung, zeit: x.zeit, slugs: [x.slug] }; }));
         if (a.parentNode) a.parentNode.removeChild(a);
       });
       a.appendChild(zu);
@@ -14592,7 +14654,7 @@
         var k = el(ziel === "kalender" ? "kalender-einst" : ziel);
         if (gefunden || !k || el("einstellungen").classList.contains("versteckt")) return;
         gefunden = true;
-        var d = k.closest("details.falt"); if (d) { d.open = true; k = d; }
+        var d = k.closest("details.falt"); if (d) { k = d; while (d) { d.open = true; d = d.parentNode.closest("details.falt"); } }
         window.scrollTo(0, Math.max(0, k.getBoundingClientRect().top + window.scrollY - 70));
         k.classList.add("hervor");
         setTimeout(function () { k.classList.remove("hervor"); }, 2200);
@@ -16544,6 +16606,12 @@
           f.classList.toggle("such-weg", !ja);
           if (ja && !f.classList.contains("versteckt")) sichtbar++;
           if (f.tagName !== "DETAILS") return;
+          // "Anmeldung" enthaelt selbst Zeilen (seit 2.25)
+          [].forEach.call(f.querySelectorAll("details.falt"), function (d) {
+            var passt = !!q && norm(text(d)).indexOf(q) >= 0;
+            if (passt && !d.open) { d.open = true; d._vonSuche = true; }
+            else if (!passt && d._vonSuche) { d.open = false; d._vonSuche = false; }
+          });
           if (q && ja && !f.open) { f.open = true; f._vonSuche = true; }
           else if ((!q || !ja) && f._vonSuche) { f.open = false; f._vonSuche = false; }
         });
@@ -17879,7 +17947,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { aufgabenSichtbar: aufgabenSichtbar, mehrOft: mehrOft, archivFilter: archivFilter, wegDanach: wegDanach, spielMinuten: spielMinuten, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { aendBuendeln: aendBuendeln, aufgabenSichtbar: aufgabenSichtbar, mehrOft: mehrOft, archivFilter: archivFilter, wegDanach: wegDanach, spielMinuten: spielMinuten, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;

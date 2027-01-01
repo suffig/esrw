@@ -10258,7 +10258,10 @@ window.Mitglieder = (function () {
     }
 
     var neueMail = h("input", { type: "email", placeholder: "neue@adresse.de", autocomplete: "email" });
-    gruppe.appendChild(faltZeile(null, "E-Mail-Adresse", session.user.email, [
+    // Seit 2.25 eine Zeile: alle drei braucht man vielleicht einmal im Jahr
+    var anm = faltZeile(seite ? "konto-anmeldung" : null, "Anmeldung", session.user.email, [], "falt-nest"), anmIn = anm.querySelector(".falt-inhalt");
+    gruppe.appendChild(anm);
+    anmIn.appendChild(faltZeile(null, "E-Mail-Adresse", "", [
       h("p", { text: "Aktuell: " + session.user.email + ". Nach dem Ändern kommt an beide Adressen eine Bestätigungsmail; erst wenn beide Links angetippt sind, gilt die neue." }),
       h("div", { class: "mg-form" }, [enterTippt(neueMail)]),
       h("button", { type: "button", class: "haupt", text: "Adresse ändern", onclick: function () {
@@ -10267,7 +10270,7 @@ window.Mitglieder = (function () {
       } })
     ]));
     var pw = h("input", { type: "password", placeholder: "Neues Passwort (mind. 8 Zeichen)", autocomplete: "new-password", minlength: "8" });
-    gruppe.appendChild(faltZeile(null, "Passwort", "", [
+    anmIn.appendChild(faltZeile(null, "Passwort", "", [
       h("div", { class: "mg-form" }, [enterTippt(pw)]),
       h("button", { type: "button", class: "haupt", text: "Passwort ändern", onclick: function () {
         if (pw.value.length < 8) { meldung("Mindestens 8 Zeichen.", "warn"); return; }
@@ -10276,7 +10279,7 @@ window.Mitglieder = (function () {
     ]));
     if (passkeyMoeglich()) {
       var pk = faltZeile(seite ? "konto-passkey" : null, "Passkey", "", [skelett(1)]);
-      gruppe.appendChild(pk);
+      anmIn.appendChild(pk);
       passkeysRendern(pk.querySelector(".falt-inhalt"), pk._wert);
     }
 

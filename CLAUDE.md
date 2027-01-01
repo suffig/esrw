@@ -432,6 +432,10 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Ruhige Seiten** (2.24): auf Start zeigt `aufgabenSichtbar()` ab fünf Aufgaben nur drei, dringende (`.achtung`) zuerst. Die Teile
   der Statistik sind Reiter und werden erst beim Öffnen gezeichnet (`statReiterLeiste()`). Nach dem Spiel liegen Dokumente und
   Bewertung als Zeilen in „Nach dem Spiel“ (`nachZeile()`). „Mehr“ zählt auf dem Gerät mit, was man öffnet (`mehr-oft`).
+* **Änderungen je Spiel** (2.25): `aendBuendeln()` in `app.js` macht aus mehreren Änderungen an einem Spiel einen Eintrag mit erstem und
+  jetzigem Stand, für die Liste und das Banner auf Start. Gebündelt wird nur nach der Kennung, nie nach `href`. Wer zählt, zählt Bündel.
+* **Zeile in der Zeile** (2.25): `.falt-nest` (Einstellungen → Anmeldung). Suche und Sprungziel (`#einstellungen/konto-passkey`) öffnen auch
+  die äußere. **„Verwalten“** auf der Seite eines Kollegen und einer Halle: `verwaltenZeile()`, nur mit `betaSicht()`.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

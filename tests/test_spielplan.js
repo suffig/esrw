@@ -2512,6 +2512,21 @@ console.log("\nVersion 2.24: ruhigere Seiten");
   pruefe(P.SPIEL_REIHE.nach.every(function (x) { return x !== "dokumente" && x !== "bewerten"; }), "nach dem Spiel stehen Dokumente und Bewertung in einer Karte");
 })();
 
+console.log("\nVersion 2.25: Aenderungen je Spiel buendeln");
+(function () {
+  function a(k, tag, f, art) { return { kennung: k, zeit: "2027-01-0" + tag + "T10:00:00Z", art: art || "geaendert", felder: f, slugs: ["x"] }; }
+  function b(v, n, feld) { return { feld: feld || "Bully", vorher: v, nachher: n }; }
+  var r = P.aendBuendeln([a("k1", 1, [b("13:00 Uhr", "17:00 Uhr", "Anstoß")]), a("k2", 2, [b("9:00 Uhr", "10:00 Uhr")]), a("k1", 3, [b("17:00 Uhr", "15:00 Uhr"), b("Halle Ost", "Halle West", "Halle")])]);
+  gleich(r.length + "|" + r[0].kopf.felder.map(function (f) { return f.vorher + ">" + f.nachher; }).join() + "|" + r[0].frueher.length, "2|13:00 Uhr>15:00 Uhr,Halle Ost>Halle West|2", "zwei Aenderungen: erster und jetziger Stand, auch ueber Tage");
+  gleich(r[0].kopf.zeit.slice(0, 10), "2027-01-03", "es zaehlt die neueste");
+  gleich(r[1].frueher.length, 0, "eine Aenderung bleibt, wie sie ist");
+  r = P.aendBuendeln([a("k1", 1, [b("13:00 Uhr", "17:00 Uhr")]), a("k1", 2, [b("17:00 Uhr", "13:00 Uhr")])]);
+  gleich(r[0].kopf.felder[0].vorher + "|" + r[0].frueher.length, "17:00 Uhr|1", "hin und zurueck: die letzte Aenderung im Kopf");
+  r = P.aendBuendeln([a("k1", 1, [b("13:00 Uhr", "17:00 Uhr")]), a("k1", 2, null, "entfallen")]);
+  gleich(r[0].kopf.art + "|" + r[0].frueher.length, "entfallen|1", "abgesetzt wird nicht mit einer Verlegung verrechnet");
+  gleich(P.aendBuendeln([a(null, 1, null, "entfallen"), a(null, 2, null, "entfallen")]).length, 2, "ohne Kennung nie zusammen");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was
