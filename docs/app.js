@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.26", datum: "01.01.2027", leise: true, punkte: [
+      "Profil: Jede Angabe speichert von selbst, den Knopf „Speichern“ braucht es nicht mehr",
+      "Halle: Jeder Hinweis steht nur noch einmal da",
+      "Ligen: alle in einer Karte, mit dem Team, das vorn steht"
+    ] },
     { version: "2.25", datum: "01.01.2027", leise: true, punkte: [
       "Zusammen fahren: Spiele ohne Eintrag stehen schmal darunter, Angebote von Kollegen oben",
       "Änderungen: jedes Spiel steht nur noch einmal da, mit dem ersten und dem jetzigen Stand",
@@ -3427,8 +3432,7 @@
     var koord = daten.hallen && daten.hallen[s.halle];
     if (koord && !s.vergangen && funktion("wetter")) ort.appendChild(wetterZeile(koord, treff, "Wetter zum Treffpunkt"));
     ((daten.hallen_hinweise || {})[s.halle] || []).forEach(function (t) {
-      var oh = document.createElement("div"); oh.className = "hinweis offiziell"; oh.style.marginTop = "8px"; oh.appendChild(ikone("i-pin"));
-      var os = document.createElement("span"); var ob = document.createElement("span"); ob.className = "offiziell-badge"; ob.textContent = "Offiziell"; os.appendChild(ob); os.appendChild(document.createTextNode(t)); oh.appendChild(os); ort.appendChild(oh);
+      ort.appendChild(offiziellZeile(t, "8px"));
     });
     // Der Platz steht gleich da: die Antwort kommt, wenn darunter schon alles steht
     if (meins && !s.vergangen && s.halle && funktion("notiz_halle") && sitzungVorhanden()) {
@@ -9508,6 +9512,11 @@
     var am = new Date(b.letzte).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
     return b.n === 1 ? "Du warst hier einmal, am " + am + "." : "Du warst hier " + b.n + "-mal, zuletzt am " + am + ".";
   }
+  function offiziellZeile(t, abstand) {
+    var oh = document.createElement("div"); oh.className = "hinweis offiziell"; oh.style.marginTop = abstand; oh.appendChild(ikone("i-pin"));
+    var os = document.createElement("span"), b = document.createElement("span"); b.className = "offiziell-badge"; b.textContent = "Offiziell";
+    os.appendChild(b); os.appendChild(document.createTextNode(t)); oh.appendChild(os); return oh;
+  }
   function zeigeHalle(slug) {
     var name = halleVonSlug(slug);
     if (!name) { toast("Halle nicht gefunden.", "warn"); return zeigeAuswahl(false); }
@@ -9577,17 +9586,20 @@
         }
         st.appendChild(z);
       }).catch(function () {});
-      if (funktion("hallen")) window.Mitglieder.hallenHinweise(name, hw);
-      // Bewertung (v66): auf der Hallenseite seit Fassung 344 der
-      // Steckbrief (Pucks, Platz, Parken, neuester Hinweis); die eigene
-      // Bewertung gibt man auf der Spielseite ab - dort weiss die App,
-      // dass man wirklich dort war.
+      // Die Liste nennt auch die offiziellen. Der Streifen steht nur da, wo es
+      // keine Liste gibt: bis 2.25 stand derselbe Hinweis bis zu dreimal da
+      (funktion("hallen") ? window.Mitglieder.hallenHinweise(name, hw) : Promise.resolve([])).then(function (da) {
+        if (st._lauf === lauf) streifen(da || []);
+      }, function () { if (st._lauf === lauf) streifen([]); });
+      // Bewertung (v66): abgeben kann man sie auf der Spielseite - dort weiss
+      // die App, dass man wirklich dort war.
       if (funktion("hallen") && el("halle-bewertung")) window.Mitglieder.hallenSteckbrief(name, el("halle-bewertung"));
-    }).catch(function () {});
-    var offiziell = (daten.hallen_hinweise || {})[name] || [];
-    if (offiziell.length) {
+    }).catch(function () { if (st._lauf === lauf) streifen([]); });
+    function streifen(da) {
+      var fehlt = ((daten.hallen_hinweise || {})[name] || []).filter(function (t) { return !da.some(function (n) { return n.text === t; }); });
+      if (!fehlt.length) return;
       var ob = document.createElement("div"); ob.className = "halle-offiziell"; ob.style.marginBottom = "10px";
-      offiziell.forEach(function (t) { var oh = document.createElement("div"); oh.className = "hinweis offiziell"; oh.style.marginTop = "6px"; oh.appendChild(ikone("i-pin")); var os = document.createElement("span"); var bd = document.createElement("span"); bd.className = "offiziell-badge"; bd.textContent = "Offiziell"; os.appendChild(bd); os.appendChild(document.createTextNode(t)); oh.appendChild(os); ob.appendChild(oh); });
+      fehlt.forEach(function (t) { ob.appendChild(offiziellZeile(t, "6px")); });
       hw.parentNode.insertBefore(ob, hw);
     }
     window.scrollTo(0, 0);
@@ -10425,6 +10437,19 @@
     return { saison: name, saisons: saisons, tabelle: amtlich ? amtlich.zeilen : ligaTabelle(saison, ab), ergebnisse: saison,
       kommend: kommend, toreSchnitt: tore / saison.length, verband: !!amtlich, stand: amtlich ? amtlich.stand : null };
   }
+  // Wer vorn steht, je Gruppe einer (2.26). Ohne einen Punkt fuehrt niemand
+  function ligaVorn(liga, zeilen, verband, saison) {
+    var amtlich = tabelleVerband(verband, liga, saison), gruppen = {};
+    (amtlich ? amtlich.zeilen : ligaTabelle((zeilen || []).filter(function (z) { return z.liga === liga; }))).forEach(function (x) {
+      var g = x.gruppe || 0; if (!gruppen[g] && x.pkt > 0) gruppen[g] = x.team;
+    });
+    return Object.keys(gruppen).map(function (g) { return gruppen[g]; });
+  }
+  // Ohne Saison: die Tabellen aller Ligen dieser einen, fuer die Uebersicht
+  function tabellenDerSaison(saison) {
+    return Promise.all([alleZeilen("liga_tabellen?select=*&saison=eq." + encodeURIComponent(saison) + "&order=quelle,liga,team"), ligaNamenLaden()])
+      .then(function (r) { return tabellenAngleichen(r[0], r[1]); }).catch(function () { return []; });
+  }
   function ligaListe(zeilen) {
     var je = {};
     (zeilen || []).forEach(function (z) {
@@ -10498,7 +10523,7 @@
       var s = r[0], namen = name ? ligaAlle(name, r[1]) : [];
       // Ein alter Link fuehrt zur Liga unter ihrem neuen Namen
       if (name && namen[0] !== name) { name = namen[0]; if (ziel._lauf === lauf) { ligaKopf = name; el("liga-titel").firstChild.nodeValue = name; titelAnpassen(); } }
-      return Promise.all([ligaZeilen("spiel_berichte?" + sel + (name ? ligaFrage(namen) : saisonFilter(s && s[0]))), name ? ligaTabellenLaden(name) : [], s, namen.slice(1)]);
+      return Promise.all([ligaZeilen("spiel_berichte?" + sel + (name ? ligaFrage(namen) : saisonFilter(s && s[0]))), name ? ligaTabellenLaden(name) : s && s[0] ? tabellenDerSaison(s[0]) : [], s, namen.slice(1)]);
     }).then(function (rr) {
       var zeilen = inSaison(rr[0], rr[2] && rr[2][0]);
       if (ziel._lauf !== lauf) return;
@@ -10506,19 +10531,21 @@
       if (!name) {
         var ligen = ligaListe(zeilen);
         if (!ligen.length) { ziel.appendChild(leerZustand("Beim EHV steht noch kein Ergebnis.")); return; }
-        // Seit 1.41 nach Altersklasse: Senioren, Frauen, dann U20 bis U9
+        // Seit 1.41 nach Altersklasse: Senioren, Frauen, dann U20 bis U9. Seit
+        // 2.26 eine Karte: die Klasse steht schon im Namen, und fuenf
+        // Ueberschriften ueber je einer Zeile sagten nichts dazu
         var je = {};
         ligen.forEach(function (x) { var k = altersKlasse(x.liga); (je[k] = je[k] || []).push(x); });
+        var g = document.createElement("div"); g.className = "falt-gruppe ligen-karte"; ziel.appendChild(g);
         altersSortiert(Object.keys(je)).forEach(function (k) {
-          var h = document.createElement("h4"); h.className = "falt-titel"; h.textContent = k; ziel.appendChild(h);
-          var g = document.createElement("div"); g.className = "falt-gruppe";
           je[k].forEach(function (x) {
             var a = document.createElement("a"); a.className = "falt-kopf"; a.href = "#liga/" + encodeURIComponent(x.liga);
             var b = document.createElement("b"); b.textContent = x.liga; a.appendChild(b);
+            var vorn = ligaVorn(x.liga, zeilen, rr[1], rr[2] && rr[2][0]);
+            if (vorn.length) { b.className = "mit-unter"; var v = document.createElement("small"); v.textContent = "Vorn: " + vorn.join(" · "); b.appendChild(v); }
             var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = x.spiele === 1 ? "1 Spiel" : x.spiele + " Spiele"; a.appendChild(w);
             g.appendChild(a);
           });
-          ziel.appendChild(g);
         });
         return;
       }
@@ -17947,7 +17974,7 @@
     fassung: APP_VERSION,
     letzteSeite: function () { return letzteSeite; },
     ruckeln: ruckeln,
-    pruefstand: { aendBuendeln: aendBuendeln, aufgabenSichtbar: aufgabenSichtbar, mehrOft: mehrOft, archivFilter: archivFilter, wegDanach: wegDanach, spielMinuten: spielMinuten, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
+    pruefstand: { ligaVorn: ligaVorn, aendBuendeln: aendBuendeln, aufgabenSichtbar: aufgabenSichtbar, mehrOft: mehrOft, archivFilter: archivFilter, wegDanach: wegDanach, spielMinuten: spielMinuten, tagesPlan: tagesPlan, tagNachbarn: tagNachbarn, linieText: linieText, KURZ_LAGEN: KURZ_LAGEN, lagePasst: lagePasst, versionAus: versionAus, planStandardUm: planStandardUm, planAnsichtName: planAnsichtName, planStandGleich: planStandGleich, spielReihe: spielReihe, spielSchieben: spielSchieben, SPIEL_REIHE: SPIEL_REIHE, SPIEL_KARTEN: SPIEL_KARTEN, paarungTeile: paarungTeile, vornamen: vornamen, strafPasst: strafPasst,
       setze: function (o) {
         if (o.daten !== undefined) daten = o.daten;
         if (o.profil !== undefined) profil = o.profil;

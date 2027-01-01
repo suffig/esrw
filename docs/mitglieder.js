@@ -1582,9 +1582,16 @@ window.Mitglieder = (function () {
       hinweis.textContent = feld.value.trim().length < 5 ? "" : "…";
       clearTimeout(timer); timer = setTimeout(suchen, 500);
     });
+    // Daneben getippt schliesst die Liste. Ohne das hier kam sie fuer
+    // denselben Text nie wieder, und die Adresse blieb ungespeichert (2.26)
+    function wiederSuchen() {
+      if (!stand.gewaehlt && feld.value.trim() !== stand.start && liste.classList.contains("versteckt")) { letzte = null; suchen(); }
+    }
+    feld.addEventListener("focus", wiederSuchen);
+    feld.addEventListener("click", wiederSuchen);
     feld.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { schliessen(); return; }
-      if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); suchen(); return; }
+      if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); letzte = null; suchen(); return; }
       if (e.key !== "ArrowDown") return;
       var erst = liste.querySelector(".adress-vorschlag");
       if (erst) { e.preventDefault(); erst.focus(); }
@@ -1631,6 +1638,14 @@ window.Mitglieder = (function () {
              leer: function () { return !feld.value.trim(); } };
   }
 
+  // Getippt, aber noch nicht gespeichert (Profil, seit 2.26): "change" kommt
+  // erst, wenn man das Feld verlaesst. Die Zurueck-Geste und das Wegwischen
+  // der App verlassen es nicht.
+  var profilOffen = null;
+  function profilNachholen() { var f = profilOffen; profilOffen = null; if (f) f(); }
+  window.addEventListener("hashchange", profilNachholen);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) profilNachholen(); });
+
   function zeigeEinrichtung(zurueck) {
     var seite = zurueck === "seite";
     var ziel = seite ? kontoZiel : zurueck && inhalt ? inhalt : wurzel;
@@ -1655,17 +1670,23 @@ window.Mitglieder = (function () {
     var fest = !!(p.slug && !p.admin);
     // Obmaenner pfeifen nicht selbst - von ihnen verlangt die App keinen Namen
     var istObmann = !!p.obmann;
-    var adresse = adressFeld({ wert: p.heimat || "", lat: p.heimat_lat, lon: p.heimat_lon, standort: true });
+    // Seit 2.26 speichert jedes Feld selbst. Nur beim Einrichten gibt es noch
+    // einen Knopf: dort gehoert erst der Name zum Konto.
+    var selbst = zurueck === true && !!(p.slug || istObmann), uid = session.user.id;
+    var adresse = adressFeld({ wert: p.heimat || "", lat: p.heimat_lat, lon: p.heimat_lon, standort: true,
+      gewaehlt: function () { if (selbst) adresseFertig(); } });
     var heimat = adresse.feld;
     var teilen = h("input", { type: "checkbox" });
     // Beim Speichern wird geloescht, was nicht angehakt ist. Bis 2.09 nahm
     // ein Funkloch beim Oeffnen so den geteilten Wohnort mit: das Kaestchen
     // war leer, weil niemand geantwortet hatte. Wer es selbst antippt, meint es.
     var teilenBekannt = false, kontaktBekannt = false;
+    // Was zuletzt in der Datenbank stand, um nur Geaendertes zu schreiben
+    var teilenAlt = null, kontaktAlt = "null", slugNeu = null, kette = Promise.resolve();
     teilen.addEventListener("change", function () { teilenBekannt = true; });
     sb.from("wohnorte").select("user_id").eq("user_id", session.user.id).maybeSingle().then(function (r) {
       if (r.error || teilenBekannt) return;
-      teilenBekannt = true; teilen.checked = !!r.data; werteNeu();
+      teilenBekannt = true; teilen.checked = teilenAlt = !!r.data; werteNeu();
     }).catch(function () {});
     // Nummer und Anschrift fuer die Kollegen stehen in derselben Maske -
     // sonst pflegt man dieselbe Adresse an zwei Stellen.
@@ -1681,11 +1702,13 @@ window.Mitglieder = (function () {
     var bildStand = p.bild || null;
     var bildVorschau = bildZeichen(p.name || "", null, bildStand, "avatar-gross");
     var bildWahl = h("input", { type: "file", accept: "image/*", class: "versteckt" });
+    var bildKnopf = h("button", { type: "button", class: "textknopf", text: bildStand ? "Bild ändern" : "Bild wählen", onclick: function () { bildWahl.click(); } });
     var bildWeg = h("button", { type: "button", class: "textknopf", text: "Bild entfernen",
       style: bildStand ? "" : "display:none" });
     function bildSetzen(url) {
       bildStand = url || null;
-      if (ctx.wacheMerken) ctx.wacheMerken(form);
+      if (!selbst && ctx.wacheMerken) ctx.wacheMerken(form);
+      bildKnopf.textContent = url ? "Bild ändern" : "Bild wählen";
       bildVorschau.style.backgroundImage = url ? "url(" + url + ")" : "";
       bildVorschau.classList.toggle("mit-bild", !!url);
       bildVorschau.textContent = url ? "" : initialenVon(p.name || (auswahl.options[auswahl.selectedIndex] || {}).text || "");
@@ -1698,12 +1721,23 @@ window.Mitglieder = (function () {
       var f = bildWahl.files && bildWahl.files[0];
       if (!f) return;
       profilbildVerkleinern(f).then(function (url) {
+        if (selbst) {
+          bildSetzen(url);
+          // Es gilt sofort - also fragen, bevor es jemand anders sieht
+          if (bildZeigen.checked || istObmann || !kontaktBekannt) { jetztSichern(); return; }
+          ctx.nachfrage({ titel: "Bild den Kollegen zeigen?", text: "Sonst siehst nur du es. Ändern kannst du das unter „Was Kollegen sehen“.", ja: "Zeigen", nein: "Nur für mich" })
+            .then(function (ja) { bildZeigen.checked = !!ja; vorschauNeu(); jetztSichern(); });
+          return;
+        }
         bildSetzen(url); bildZeigen.checked = true; vorschauNeu();
         kurzMeldung("Bild übernommen, jetzt noch speichern.", "gut");
       }).catch(function (e) { meldung(e.message || "Bild konnte nicht gelesen werden.", "warn"); });
       bildWahl.value = "";
     });
-    bildWeg.addEventListener("click", function () { bildSetzen(null); });
+    bildWeg.addEventListener("click", function () {
+      if (!selbst) { bildSetzen(null); return; }
+      ctx.nachfrage({ titel: "Bild entfernen?", text: "Auch die Kollegen sehen es dann nicht mehr." }).then(function (ja) { if (ja) { bildSetzen(null); jetztSichern(); } });
+    });
 
     // "So sehen dich die Kollegen" - damit die Schalter nicht geraten werden
     var vorschau = h("div", { class: "telefon-liste profil-vorschau" });
@@ -1738,6 +1772,12 @@ window.Mitglieder = (function () {
       kontaktBekannt = !!r && !r.error;
       kontaktStand = (r && r.data) || null;
       bildZeigen.disabled = !bildStand;
+      // Vorher antippen hiesse: der geladene Stand ueberschreibt es gleich wieder
+      if (selbst) {
+        if (!kontaktBekannt) { bildZeigen.disabled = true; if (!istObmann) meldung("Nummer und Freigaben ließen sich nicht laden und bleiben, wie sie sind. Bitte das Profil noch einmal öffnen.", "warn"); }
+        else [telefon, telHinweis, telefonZeigen, adresseZeigen].forEach(function (f) { f.disabled = false; });
+        kontaktAlt = kontaktText(kontaktStand);
+      }
       if (!kontaktStand) { vorschauNeu(); return; }
       telefon.value = kontaktStand.telefon || "";
       telHinweis.value = kontaktStand.hinweis || "";
@@ -1769,9 +1809,147 @@ window.Mitglieder = (function () {
     }
     [teilen, modell, satzEinfach, satzHinrueck, obmann].forEach(function (f) { f.addEventListener("input", werteNeu); f.addEventListener("change", werteNeu); });
 
+    // Wohnort fuer Fahrgemeinschaften: nur Ort und Lage auf ~1 km gerundet
+    function wohnortSichern(z) {
+      var weg = !(teilen.checked && z.heimat_lat != null && z.heimat_lon != null);
+      var ort = (String(z.heimat || "").split(",").pop() || "").replace(/\d{5}/, "").trim() || null;
+      return Promise.resolve(weg ? sb.from("wohnorte").delete().eq("user_id", uid)
+        : sb.from("wohnorte").upsert({ user_id: uid, slug: z.slug, ort: ort, lat: Math.round(z.heimat_lat * 100) / 100, lon: Math.round(z.heimat_lon * 100) / 100,
+                                       geaendert: new Date().toISOString() }, { onConflict: "user_id" })).then(function (r) { if (r && r.error) throw r.error; })
+        // Stillschweigen hiess: Teilen ausgeschaltet, Wohnort weiter in der Karte
+        .catch(function (e) { throw new Error(weg ? "Der geteilte Wohnort konnte nicht entfernt werden: " + fehlerText(e)
+          : fehlerText(e) + (/wohnorte/.test(e.message || "") ? ", schema.sql (v15) ausführen." : "")); });
+    }
+    // Nummer und Anschrift fuer die Kollegen: eine Zeile, null heisst keine.
+    // Ohne Namen steht man in keiner Kollegenliste - und die Tabelle verlangt
+    // einen. Fuer Obmaenner faellt der Eintrag also weg.
+    function kontaktZeile(z) {
+      var nr = telefon.value.trim(), zeigtBild = bildZeigen.checked && bildStand, zeigtTel = telefonZeigen.checked && nr, zeigtAdr = adresseZeigen.checked && z.heimat;
+      if (istObmann || !(zeigtBild || zeigtTel || zeigtAdr)) return null;
+      return { user_id: uid, slug: z.slug, name: z.name, telefon: zeigtTel ? nr : null, anschrift: zeigtAdr ? z.heimat : null,
+               bild: zeigtBild ? bildStand : null, rufname: rufname.value.trim() || null, hinweis: zeigtTel ? (telHinweis.value.trim() || null) : null };
+    }
+    function kontaktText(z) { return JSON.stringify(z && ["slug", "name", "telefon", "anschrift", "bild", "rufname", "hinweis"].map(function (k) { return z[k] || null; })); }
+    function kontaktSichern(zeile) {
+      return speichern(zeile ? sb.from("kontakte").upsert(zeile, { onConflict: "user_id" }) : sb.from("kontakte").delete().eq("user_id", uid)).then(function (r) {
+        if (!r || !r.error) return;
+        throw new Error(zeile ? fehlerText(r.error) + (/bild|rufname|null value/.test(r.error.message || "") ? ", schema.sql (v29) ausführen." : "")
+          : "Deine freigegebenen Angaben konnten nicht entfernt werden: " + fehlerText(r.error));
+      });
+    }
+    function nachSpeichern() {
+      cache.kontakte = {}; cache.geladen.telefon = 0;
+      bilderCache = null; try { localStorage.removeItem("bilder"); } catch (e) {}
+      document.dispatchEvent(new CustomEvent("mg-bild", { detail: { bild: bildStand } }));
+      document.dispatchEvent(new CustomEvent("mg-profil", { detail: { slug: profil.slug, name: profil.name } }));
+    }
+    function profilFehler(e) {
+      // Seit Schema v32 gehoert ein Name genau einem Konto
+      return /duplicate key|profile_slug_eindeutig|unique/i.test((e && e.message) || "")
+        ? "Diesen Namen hat schon ein anderes Konto. Wähle deinen eigenen, oder wende dich an den Betreiber."
+        : "Speichern fehlgeschlagen: " + fehlerText(e);
+    }
+
+    // ---- Jedes Feld speichert selbst (2.26). Nacheinander, damit zwei schnelle
+    // Haken sich nicht ueberholen, und nur, was sich geaendert hat: die Strecken
+    // im Profil schreibt auch die Abrechnung. adr kommt nur mit, wenn eine
+    // Adresse gewaehlt oder geloescht ist - eine halb getippte nie.
+    function jetztSichern(adr) {
+      profilOffen = null;
+      var lauf = kette.then(function () { return selbstSichern(adr); }).catch(function (e) { meldung(e.message || fehlerText(e), "warn"); return false; });
+      kette = lauf; return lauf;
+    }
+    function satzAus(feld, sonst) { var n = zahlAbNull(feld.value); return n != null ? n : sonst; }
+    function selbstSichern(adr) {
+      // Inzwischen abgemeldet: nichts unter einem anderen Konto schreiben
+      if (!session || session.user.id !== uid || !profil) return Promise.resolve(false);
+      var se = satzAus(satzEinfach, 0.38), sh = satzAus(satzHinrueck, 0.30), neu = {}, name = slugNeu;
+      var soll = { km_modell: modell.value, satz_einfach: se, satz_hinrueck: sh, km_satz: modell.value === "einfach" ? se : sh,
+                   bild: bildStand, rufname: rufname.value.trim() || null };
+      if (obmann.checkValidity()) soll.obmann_email = obmann.value.trim() || null;
+      if (name) { soll.slug = name.slug; soll.name = name.name; }
+      if (adr) { soll.heimat = adr.heimat; soll.heimat_lat = adr.lat; soll.heimat_lon = adr.lon; }
+      Object.keys(soll).forEach(function (k) { if ((soll[k] == null ? null : soll[k]) !== (profil[k] == null ? null : profil[k])) neu[k] = soll[k]; });
+      var umgezogen = "heimat" in neu, etwas = Object.keys(neu).length > 0;
+      if (umgezogen) neu.strecken = {};   // neue Adresse, alte Strecken sind wertlos
+      return Promise.resolve(etwas ? sb.from("profile").update(neu).eq("id", uid).select("id") : null).catch(function (e) { return { error: e }; }).then(function (r) {
+        slugNeu = null;
+        if (r && (r.error || !(r.data || []).length)) {
+          if (name) auswahl.value = profil.slug;
+          throw new Error(profilFehler(r.error || new Error("keine Antwort")));
+        }
+        if (etwas) { profil = p = Object.assign({}, profil, neu); offenZeigen(); }
+        if (umgezogen) kilometerNeuRechnen();
+        var auftraege = [], an = teilen.checked;
+        if (teilenBekannt && (an !== teilenAlt || (an && (adr || name)))) auftraege.push(wohnortSichern(profil).then(function () { teilenAlt = an; }));
+        var zeile = kontaktZeile(profil), text = kontaktText(zeile);
+        if (!istObmann && kontaktBekannt && text !== kontaktAlt) auftraege.push(kontaktSichern(zeile).then(function () { kontaktAlt = text; }));
+        // Scheitert das eine, soll das andere trotzdem als gespeichert gelten
+        etwas = etwas || auftraege.length > 0;
+        var fehler = null;
+        return Promise.all(auftraege.map(function (a) { return a.catch(function (e) { fehler = e; }); })).then(function () {
+          if (etwas) nachSpeichern();
+          if (fehler) throw fehler;
+          if (!etwas) return true;
+          kurzMeldung("Gespeichert ✓", "gut");
+          if (umgezogen || "km_satz" in neu || "km_modell" in neu || name) ladeEinsaetze().catch(function () {}).then(function () {
+            if (name && wurzel && form.isConnected) { rahmen(); zeigeReiter("profil"); }
+          });
+          return true;
+        });
+      });
+    }
+    function adresseFrei() { adresse.box._beruehrt = adresse.box._anders = false; adresse.box._stand = undefined; }
+    function adresseFertig() {
+      if (!hausnummerAus(heimat.value)) return;   // der Hinweis darunter sagt, was fehlt
+      var wert = heimat.value.trim();
+      vorschauNeu();
+      jetztSichern({ heimat: wert, lat: adresse.stand.lat, lon: adresse.stand.lon }).then(function (ok) {
+        if (!ok || heimat.value.trim() !== wert) return;
+        adresse.stand.start = wert; adresseFrei();
+      });
+    }
+    if (selbst) {
+      adresse.box.setAttribute("data-wache", "Heimatadresse");
+      if (!istObmann) [telefon, telHinweis, telefonZeigen, adresseZeigen].forEach(function (f) { f.disabled = true; });
+      [rufname, telefon, telHinweis, satzEinfach, satzHinrueck, obmann].forEach(function (f) {
+        f.addEventListener("input", function () { profilOffen = jetztSichern; });
+      });
+      [rufname, telefon, telHinweis, telefonZeigen, adresseZeigen, bildZeigen, modell].forEach(function (f) { f.addEventListener("change", function () { jetztSichern(); }); });
+      [[satzEinfach, 0.38], [satzHinrueck, 0.30]].forEach(function (x) {
+        x[0].addEventListener("change", function () { x[0].value = satzText(satzAus(x[0], x[1])); werteNeu(); jetztSichern(); });
+      });
+      obmann.addEventListener("change", function () {
+        if (!obmann.checkValidity()) { meldung("Das ist noch keine E-Mail-Adresse. Gespeichert bleibt die bisherige.", "warn"); return; }
+        jetztSichern();
+      });
+      teilen.addEventListener("change", function () {
+        if (teilen.checked && profil.heimat_lat == null) { teilen.checked = false; werteNeu(); meldung("Erst deine Heimatadresse eintragen, dann lässt sich der Wohnort teilen.", "warn"); return; }
+        jetztSichern();
+      });
+      heimat.addEventListener("change", function () {
+        if (!adresse.leer() || !profil.heimat) return;
+        ctx.nachfrage({ titel: "Heimatadresse löschen?", text: "Strecke, Abfahrtszeit und Kilometer rechnet die App dann nicht mehr. Ein geteilter Wohnort verschwindet auch." }).then(function (ja) {
+          if (heimat.value.trim()) return;   // inzwischen etwas Neues getippt
+          if (ja) { jetztSichern({ heimat: null, lat: null, lon: null }).then(function (ok) { if (ok) { adresse.stand.start = ""; adresseFrei(); if (teilen.checked) { teilen.checked = teilenAlt = false; werteNeu(); } } }); return; }
+          heimat.value = profil.heimat; adresse.stand.lat = profil.heimat_lat; adresse.stand.lon = profil.heimat_lon; adresse.stand.gewaehlt = true; adresseFrei(); vorschauNeu();
+        });
+      });
+      auswahl.addEventListener("change", function () {
+        var o = auswahl.options[auswahl.selectedIndex], w = o && o.value;
+        if (!w) { auswahl.value = profil.slug; return; }
+        if (w === profil.slug) return;
+        ctx.nachfrage({ titel: "Namen ändern?", text: "Dein Konto gehört dann zu „" + o.text + "“, mit dessen Spielen und Abrechnung.", ja: "Ändern" }).then(function (ja) {
+          if (!ja) { auswahl.value = profil.slug; return; }
+          slugNeu = { slug: w, name: o.text }; jetztSichern();
+        });
+      });
+    }
+
     var speichernKnopf = h("button", { type: "submit", class: "mg-haupt", text: "Speichern" });
-    var form = h("form", { class: "mg-form", id: "profil-form", "data-wache": "Dein Profil", onsubmit: function (e) {
+    var form = h("form", { class: "mg-form", id: "profil-form", "data-wache": selbst ? null : "Dein Profil", onsubmit: function (e) {
       e.preventDefault();
+      if (selbst) { jetztSichern(); return; }
       if (!istObmann && !fest && !auswahl.value) { meldung("Bitte deinen Namen wählen.", "warn"); return; }
       if (!adresse.leer() && !adresse.gueltig()) {
         meldung("Bitte die Adresse aus der Vorschlagsliste wählen, dann stimmen Hausnummer, PLZ und Ort.", "warn");
@@ -1808,11 +1986,7 @@ window.Mitglieder = (function () {
       sb.from("profile").upsert(zeile).then(function (r) {
         speichernKnopf.disabled = false;
         if (r.error) {
-          // Seit Schema v32 gehoert ein Name genau einem Konto
-          var doppelt = /duplicate key|profile_slug_eindeutig|unique/i.test(r.error.message || "");
-          meldung(doppelt
-            ? "Diesen Namen hat schon ein anderes Konto. Wähle deinen eigenen, oder wende dich an den Betreiber."
-            : "Speichern fehlgeschlagen: " + fehlerText(r.error), "warn");
+          meldung(profilFehler(r.error), "warn");
           return;
         }
         profil = Object.assign({}, profil || {}, zeile);
@@ -1821,47 +1995,14 @@ window.Mitglieder = (function () {
         // Sie werden geleert, damit die Abrechnung sie beim naechsten
         // Oeffnen neu holt; was von Hand drinsteht, bleibt unberuehrt.
         if (umgezogen) kilometerNeuRechnen();
-        // Wohnort fuer Fahrgemeinschaften: nur Ort und Lage auf ~1 km gerundet
+        function melde(e) { meldung(e.message || fehlerText(e), "warn"); }
         if (!teilenBekannt) meldung("Ob du deinen Wohnort teilst, ließ sich nicht laden. Daran hat sich nichts geändert.", "warn");
-        else if (teilen.checked && zeile.heimat_lat != null && zeile.heimat_lon != null) {
-          var ort = (heimat.value.split(",").pop() || "").replace(/\d{5}/, "").trim() || null;
-          sb.from("wohnorte").upsert({ user_id: session.user.id, slug: zeile.slug, ort: ort,
-                                       lat: Math.round(zeile.heimat_lat * 100) / 100, lon: Math.round(zeile.heimat_lon * 100) / 100,
-                                       geaendert: new Date().toISOString() }, { onConflict: "user_id" })
-            .then(function (r2) { if (r2.error) meldung(fehlerText(r2.error) + (/wohnorte/.test(r2.error.message || "") ? ", schema.sql (v15) ausführen." : ""), "warn"); });
-        } else sb.from("wohnorte").delete().eq("user_id", session.user.id)
-          // Stillschweigen hiess: Teilen ausgeschaltet, Wohnort weiter in der Karte
-          .then(function (r4) { if (r4 && r4.error) meldung("Der geteilte Wohnort konnte nicht entfernt werden: " + fehlerText(r4.error), "warn"); })
-          .catch(function (e4) { meldung("Der geteilte Wohnort konnte nicht entfernt werden: " + fehlerText(e4), "warn"); });
-        // Nummer und Anschrift fuer die Kollegen: eine Zeile, aus demselben Formular
-        var nr = telefon.value.trim();
-        // Ohne Namen steht man in keiner Kollegenliste - und die Tabelle
-        // verlangt einen. Fuer Obmaenner faellt der Eintrag also weg.
-        var zeigtBild = !istObmann && bildZeigen.checked && bildStand;
-        var zeigtTel = !istObmann && telefonZeigen.checked && nr;
-        var zeigtAdr = !istObmann && adresseZeigen.checked && zeile.heimat;
+        else wohnortSichern(zeile).catch(melde);
+        var nr = telefon.value.trim(), kz = kontaktZeile(zeile);
         if (!kontaktBekannt) {
           if (!istObmann) meldung("Nummer und Freigaben ließen sich nicht laden und bleiben, wie sie waren. Bitte das Profil noch einmal öffnen.", "warn");
-        } else if (zeigtBild || zeigtTel || zeigtAdr) {
-          speichern(sb.from("kontakte").upsert({ user_id: session.user.id, slug: zeile.slug, name: zeile.name,
-                                                 telefon: zeigtTel ? nr : null,
-                                                 anschrift: zeigtAdr ? zeile.heimat : null,
-                                                 bild: zeigtBild ? bildStand : null,
-                                                 rufname: rufname.value.trim() || null,
-                                                 hinweis: zeigtTel ? (telHinweis.value.trim() || null) : null }, { onConflict: "user_id" }))
-            .then(function (r3) {
-              if (r3 && r3.error) meldung(fehlerText(r3.error) + (/bild|rufname|null value/.test(r3.error.message || "") ? ", schema.sql (v29) ausführen." : ""), "warn");
-            });
-        } else if (kontaktStand) {
-          // Wie beim Wohnort: sonst bliebe die Nummer sichtbar, und niemand merkt es
-          speichern(sb.from("kontakte").delete().eq("user_id", session.user.id)).then(function (r3) {
-            if (r3 && r3.error) meldung("Deine freigegebenen Angaben konnten nicht entfernt werden: " + fehlerText(r3.error), "warn");
-          });
-        }
-        cache.kontakte = {}; cache.geladen.telefon = 0;
-        bilderCache = null; try { localStorage.removeItem("bilder"); } catch (e) {}
-        document.dispatchEvent(new CustomEvent("mg-bild", { detail: { bild: bildStand } }));
-        document.dispatchEvent(new CustomEvent("mg-profil", { detail: { slug: profil.slug, name: profil.name } }));
+        } else if (kz || kontaktStand) kontaktSichern(kz).catch(melde);
+        nachSpeichern();
         var ohneNummer = !istObmann && nr && !telefonZeigen.checked;
         if (teilenBekannt && (kontaktBekannt || istObmann)) meldung(ohneNummer
           ? "Gespeichert, aber ohne Handynummer: Dafür fehlt der Haken „Handynummer zeigen“." : "Gespeichert.", ohneNummer ? "warn" : "gut");
@@ -1884,8 +2025,7 @@ window.Mitglieder = (function () {
         bildVorschau,
         h("div", {}, [
           fest ? h("b", { class: "profil-name", text: p.name || p.slug, title: "Dein Name gehört zu deinem Konto. Ändern kann ihn nur der Betreiber." }) : null,
-          fn("bild") ? h("button", { type: "button", class: "textknopf", text: bildStand ? "Bild ändern" : "Bild wählen",
-                        onclick: function () { bildWahl.click(); } }) : null,
+          fn("bild") ? bildKnopf : null,
           fn("bild") ? bildWeg : null
         ]),
         bildWahl
@@ -1897,7 +2037,7 @@ window.Mitglieder = (function () {
       istObmann ? null : h("label", { text: "Handynummer (freiwillig)" }), istObmann ? null : telefon,
       istObmann ? null : h("label", { class: "mg-check" }, [telefonZeigen, " Handynummer zeigen, nur für Kollegen"]),
       istObmann ? null : telOhne,
-      speichernKnopf
+      selbst ? h("p", { class: "meta", text: "Änderungen speichert die App sofort." }) : speichernKnopf
     ]);
     // Was noch fehlt, steht oben und fuehrt hin. Bis 2.09 stand es als
     // orange Wort in zugeklappten Zeilen ganz unten.
@@ -1910,6 +2050,7 @@ window.Mitglieder = (function () {
       if (feld) feld.focus({ preventScroll: true });
     }
     function offenZeigen() {
+      leeren(offenPlatz);
       if (!zurueck || istObmann) return;
       var offen = [
         !p.heimat || p.heimat_lat == null ? ["Heimatadresse", "für Strecke, Abfahrt und Kilometer", function () { hinZu(null, heimat); }] : null,
@@ -1924,10 +2065,11 @@ window.Mitglieder = (function () {
       })));
     }
 
-    // Fassung 368: der Rest steht zugeklappt darunter. Die Felder gehoeren
-    // zum selben Formular - "Speichern" sichert immer alles, egal welcher
+    // Fassung 368: der Rest steht zugeklappt darunter. Beim Einrichten gehoeren
+    // die Felder zum selben Formular - "Speichern" sichert immer alles, egal welcher
     // der Knoepfe angetippt wird (form="profil-form").
     function mitSpeichern(rumpf) {
+      if (selbst) return [h("div", { class: "mg-form" }, rumpf)];
       return [h("div", { class: "mg-form", "data-wache": "Dein Profil" }, rumpf.concat([
         h("button", { type: "submit", form: "profil-form", class: "mg-haupt", text: "Speichern" })]))];
     }
@@ -14524,26 +14666,22 @@ window.Mitglieder = (function () {
     }, function () {});
   }
 
-  // Fassung 344: Steckbrief oben auf der Hallenseite - was man vor der
-  // Abfahrt wissen will, in einer Karte: wie die Halle abschneidet
-  // (Pucks, Platz in der Rangliste), was es zum Parken gibt und was
-  // zuletzt jemand eingetragen hat. Bewerten bleibt auf der Spielseite,
-  // dort weiss die App, dass man wirklich dort war.
+  // Fassung 344: oben auf der Hallenseite, wie die Halle abschneidet (Pucks,
+  // Platz in der Rangliste). Parktipp und neuester Hinweis standen bis 2.25
+  // auch hier und gleich darunter in der Liste noch einmal. Bewerten bleibt
+  // auf der Spielseite, dort weiss die App, dass man wirklich dort war.
   function hallenSteckbrief(halle, ziel) {
     leeren(ziel); ziel._halle = halle;
     if (!halle || !session || !frei()) return;
-    var hinweiseDa = extrasLaden([{ halle: halle, beginn: "", paarung: "", gespann: [] }]).catch(function () { return false; });
-    Promise.all([hallenWertungen(), hinweiseDa]).then(function (e) {
+    hallenWertungen().then(function (e) {
       // Zeichnet die Seite zweimal kurz nacheinander, stand die Karte bis
       // 2.00 doppelt da - oder die der vorigen Halle
       if (!ziel.isConnected || ziel._halle !== halle) return;
       leeren(ziel);
-      var alle = e[0] || {}, w = alle[halle];
-      var hinweise = (cache.hallen[halle] || []).slice().sort(function (a, b) {
-        return String(b.angelegt || "").localeCompare(String(a.angelegt || "")); });
+      var alle = e || {}, w = alle[halle];
       // Der Link zur Rangliste steht in der Kopfzeile - neben der Zahl
       // brach er "Platz 2 von 3 · 2 Bewertungen" auf zwei Zeilen um
-      var kopf = h("div", { class: "steckbrief-kopf" }, [h("h4", { class: "steckbrief-titel", text: "Auf einen Blick" })]);
+      var kopf = h("div", { class: "steckbrief-kopf" }, [h("h4", { class: "steckbrief-titel", text: "Bewertung" })]);
       if (w) kopf.appendChild(h("a", { class: "steckbrief-rang", href: "#karte/pucks", text: "Rangliste ›" }));
       var box = h("div", { class: "karte steckbrief" }, [kopf]);
       if (w) {
@@ -14561,8 +14699,6 @@ window.Mitglieder = (function () {
             h("b", { text: BEWERTUNG_WORT[Math.round(w[b[0]])] }), puckLeiste(w[b[0]])]));
         });
         box.appendChild(teile);
-      } else if (hinweise.length) {
-        box.appendChild(h("p", { class: "meta", text: "Noch keine Bewertung. Die gibt man nach einem Spiel auf der Spielseite ab." }));
       } else {
         // 2.09: eine Zeile statt einer Karte mit Ueberschrift, in der nichts steht
         ziel.appendChild(h("div", { class: "falt-gruppe halle-zeilen" }, [h("div", { class: "falt-kopf nur-wert" }, [
@@ -14570,16 +14706,6 @@ window.Mitglieder = (function () {
           h("span", { class: "falt-wert", text: "noch keine" })])]));
         return;
       }
-      // Der Parktipp ist der neueste Hinweis, der vom Parken spricht -
-      // danach der neueste ueberhaupt, wenn es ein anderer ist
-      var park = hinweise.filter(function (n) { return /park/i.test(n.text || ""); })[0], neu = hinweise[0];
-      if (park) box.appendChild(steckbriefZeile("Parken", park));
-      if (neu && neu !== park) box.appendChild(steckbriefZeile("Zuletzt", neu));
-      if (hinweise.length) box.appendChild(h("button", { type: "button", class: "textknopf steckbrief-alle",
-        text: hinweise.length === 1 ? "Zum Hinweis ↓" : "Alle " + hinweise.length + " Hinweise ↓", onclick: function () {
-          var z = document.getElementById("halle-hinweise"); if (!z) return;
-          window.scrollTo(0, Math.max(0, z.getBoundingClientRect().top + window.scrollY - 70));
-        } }));
       ziel.appendChild(box);
     }, function () {});
   }
@@ -14620,21 +14746,19 @@ window.Mitglieder = (function () {
       h("span", null, [h("span", { text: t }), h("small", { class: "meta", text: [n.name, wann].filter(Boolean).join(" · ") })])]);
   }
 
-  // ---- Hallen-Hinweise fuer die Hallen-Seite (index.html)
+  // ---- Hallen-Hinweise fuer die Hallen-Seite (index.html). Liefert, was in
+  // der Liste steht: app.js zeigt offizielle nur, wenn sie hier fehlen
 
   function hallenHinweise(halle, ziel) {
     leeren(ziel);
-    if (!fn("hallen")) return;
-    if (!session || !frei()) { ziel.appendChild(h("p", { class: "meta", text: "Hallen-Hinweise gibt es nach der Freischaltung." })); return; }
+    if (!fn("hallen")) return Promise.resolve([]);
+    if (!session || !frei()) { ziel.appendChild(h("p", { class: "meta", text: "Hallen-Hinweise gibt es nach der Freischaltung." })); return Promise.resolve([]); }
     var kopf = h("h4", { style: "margin:0 0 6px; font-size:.95rem", text: "Hallen-Hinweise" }), innen = h("div");
     ziel.appendChild(h("div", { class: "karte", style: "padding:12px 14px; margin-bottom:12px" }, [kopf, innen]));
-    hinweiseZeichnen(halle, innen, false, function (n, geaendert) {
+    return hinweiseZeichnen(halle, innen, false, function (n) {
       kopf.textContent = "Hallen-Hinweise" + (n ? " (" + n + ")" : "");
       var marke = ctx.betaMarke("hallen_eigene"); if (marke) kopf.appendChild(marke);
-      // Der Steckbrief darueber zeigt den neuesten Hinweis
-      var oben = document.getElementById("halle-bewertung");
-      if (geaendert && oben) hallenSteckbrief(halle, oben);
-    });
+    }).then(function () { return hinweisListe(halle); });
   }
 
   // ---- Hallenhinweise: Zeile, Liste und Formular (2.01) ------------------
@@ -14784,12 +14908,14 @@ window.Mitglieder = (function () {
     lesen();
     return box;
   }
-  // Liste und Formular einer Halle. fertig(Anzahl, ob sich etwas geaendert hat)
-  function hinweiseZeichnen(halle, ziel, immer, fertig, geaendert) {
-    function nochmal() { hinweiseZeichnen(halle, ziel, immer, fertig, true); }
+  // Liste und Formular einer Halle. fertig(Anzahl)
+  function hinweiseZeichnen(halle, ziel, immer, fertig) {
+    function nochmal() { hinweiseZeichnen(halle, ziel, immer, fertig); }
     return extrasLaden([{ halle: halle, beginn: "", paarung: "", gespann: [] }]).then(function () {
       var liste = hinweisListe(halle);
       leeren(ziel);
+      // Keine Antwort ist nicht "noch nichts eingetragen" (bis 2.25)
+      if (!cache.geladen["h|" + halle]) { nichtGeladen(ziel, "Die Hinweise ließen sich gerade nicht laden.", null, nochmal); return; }
       if (!liste.length) ziel.appendChild(h("p", { class: "meta", text: "Noch nichts eingetragen. Parken, Kabineneingang, Schlüssel, Kantine, was Kollegen wissen sollten." }));
       liste.forEach(function (n) { ziel.appendChild(hinweisZeile(n, nochmal, { immer: immer })); });
       var neu = h("textarea", { rows: "2", placeholder: "Hinweis hinzufügen …", maxlength: "500", "aria-label": "Neuer Hinweis zur Halle" });
@@ -14803,7 +14929,7 @@ window.Mitglieder = (function () {
         }).catch(function (e) { freigeben(ab); meldung(fehlerText(e), "warn"); });
       } });
       ziel.appendChild(h("div", { class: "mg-form", style: "margin-top:8px" }, [neu, bisF, ab]));
-      if (fertig) fertig(liste.length, !!geaendert);
+      if (fertig) fertig(liste.length);
     });
   }
   // Aufklappzeile in der Spielmappe: alle eigenen, je Halle

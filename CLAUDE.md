@@ -436,6 +436,10 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   jetzigem Stand, für die Liste und das Banner auf Start. Gebündelt wird nur nach der Kennung, nie nach `href`. Wer zählt, zählt Bündel.
 * **Zeile in der Zeile** (2.25): `.falt-nest` (Einstellungen → Anmeldung). Suche und Sprungziel (`#einstellungen/konto-passkey`) öffnen auch
   die äußere. **„Verwalten“** auf der Seite eines Kollegen und einer Halle: `verwaltenZeile()`, nur mit `betaSicht()`.
+* **Profil speichert selbst** (2.26): `jetztSichern()` in `zeigeEinrichtung()` schreibt nur, was sich geändert hat. Ein neues Feld gehört in `soll`
+  (`selbstSichern()`), zu den Hörern darunter und in `zeile` (Einrichten hat weiter einen Knopf). Die Heimatadresse gilt erst, wenn sie gewählt ist,
+  nur sie trägt noch `data-wache`. Was andere sofort sehen oder etwas löscht, fragt vorher.
+* **Hallenhinweise einmal** (2.26): auf der Hallenseite nur in der Liste. Den Streifen „Offiziell“ zeichnet `streifen()` nur, wenn die Liste ihn nicht hat.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

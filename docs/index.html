@@ -4958,7 +4958,6 @@
   .steckbrief-zeile { display:flex; gap:10px; align-items:baseline; padding:9px 0 2px; margin-top:8px; border-top:1px solid color-mix(in srgb, var(--text) 10%, transparent); }
   .steckbrief-art { flex:none; width:5.4em; font-weight:700; color:var(--dim); font-size:var(--s-xs); text-transform:uppercase; letter-spacing:.03em; }
   .steckbrief-zeile > span { min-width:0; display:flex; flex-direction:column; gap:2px; line-height:1.35; overflow-wrap:anywhere; }
-  .steckbrief-alle { min-height:44px; margin-top:2px; padding:0; font-weight:700; color:var(--akzent); }
   .bew-privat { margin:8px 0 0; font-size:var(--s-xs); }
 
   /* Ladeanzeige: ein Puck gleitet uebers Eis. Der Startbalken ist die
@@ -7241,6 +7240,9 @@
   .team-halle .anfrage { width:100%; justify-content:center; text-align:center; }
   .team-halle + .team-halle { border-top:1px solid var(--linie); }
 
+  /* Version 2.26 */
+  .ligen-karte { margin-top:12px; }
+  .ligen-karte .falt-kopf > .falt-wert { flex:none; }
   /* Version 2.25 */
   .falt-nest > .falt-inhalt { padding:0; }
   .falt-nest > .falt-inhalt > .falt { border-top:1px solid var(--linie); }
@@ -7820,6 +7822,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.25"></script>
+<script src="app.js?v=2.26"></script>
 </body>
 </html>

@@ -2527,6 +2527,16 @@ console.log("\nVersion 2.25: Aenderungen je Spiel buendeln");
   gleich(P.aendBuendeln([a(null, 1, null, "entfallen"), a(null, 2, null, "entfallen")]).length, 2, "ohne Kennung nie zusammen");
 })();
 
+console.log("\nVersion 2.26: wer in der Liga vorn steht");
+(function () {
+  var z = [{ liga: "L", beginn: "2026-10-01T18:00:00Z", heim: "A", gast: "B", tore_heim: 1, tore_gast: 2 }, { liga: "M", beginn: "2026-10-01T18:00:00Z", heim: "X", gast: "Y", tore_heim: 3, tore_gast: 0 }];
+  function v(team, platz, gruppe, pkt, saison) { return { liga: "L", team: team, platz: platz, gruppe: gruppe, pkt: pkt, saison: saison || "2026/27" }; }
+  gleich(P.ligaVorn("L", z, [], "2026/27").join(), "B", "ohne Verbandstabelle gerechnet, nur diese Liga");
+  gleich(P.ligaVorn("L", z, [v("C", 2, 0, 3), v("D", 1, 0, 6), v("E", 1, 0, 9, "2025/26")], "2026/27").join(), "D", "Tabelle des Verbands, nur diese Saison");
+  gleich(P.ligaVorn("L", z, [v("C", 1, 1, 3), v("D", 1, 2, 6), v("F", 2, 2, 1)], "2026/27").join(), "C,D", "zwei Gruppen, zwei Erste");
+  gleich(P.ligaVorn("L", z, [v("C", 1, 0, 0), v("D", 2, 0, 0)], "2026/27").length, 0, "vor dem ersten Punkt fuehrt niemand");
+})();
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

@@ -228,16 +228,21 @@ if (!NUR_LAYOUT && !NUR_FREIGABE) {
   }
   // Geaendertes Formular (2.11): erst fragen, "Hier bleiben" behaelt die Eingabe
   await besuch("#mitglieder/profil", 1500);
-  await seite.getByPlaceholder("z. B. Alex").fill("Probe");
+  // Seit 2.26 speichert das Profil jedes Feld selbst; eine getippte, nicht
+  // gewaehlte Adresse ist das Einzige, was noch verloren gehen kann
+  await seite.getByPlaceholder("z. B. Alex").fill("Probe"); await besuch("#mehr", 900); await besuch("#mitglieder/profil", 1500);
+  if (await seite.getByPlaceholder("z. B. Alex").inputValue() !== "Probe" || await seite.evaluate(() => !!document.querySelector(".frage-blatt.offen"))) fehler.push("#mitglieder/profil: der Rufname speichert sich nicht von selbst");
+  const ADRESSE = "z. B. Musterstr. 1, 45127 Essen";
+  await seite.getByPlaceholder(ADRESSE).fill("Probeweg");
   const knopf = async (art) => { await seite.evaluate((a) => { const k = document.querySelector(`.frage-blatt.offen .${a}`); if (k) k.click(); }, art); await seite.waitForTimeout(900); return seite.evaluate(() => location.hash); };
   await besuch("#plan", 700);
   if (!await seite.evaluate(() => !!document.querySelector(".frage-blatt.offen"))) fehler.push("#mitglieder/profil: geaendertes Formular verlassen, keine Nachfrage");
   else {
-    if (await knopf("frage-nein") !== "#mitglieder/profil" || await seite.getByPlaceholder("z. B. Alex").inputValue() !== "Probe") fehler.push("#mitglieder/profil: „Hier bleiben“ behaelt Seite oder Eingabe nicht");
+    if (await knopf("frage-nein") !== "#mitglieder/profil" || await seite.getByPlaceholder(ADRESSE).inputValue() !== "Probeweg") fehler.push("#mitglieder/profil: „Hier bleiben“ behaelt Seite oder Eingabe nicht");
     await besuch("#plan", 700);
     if (await knopf("frage-ja") !== "#plan" || !await seite.evaluate(() => !!document.querySelector("#plan:not(.versteckt)"))) fehler.push("#mitglieder/profil: „Verwerfen“ fuehrt nicht weiter");
     await seite.evaluate(() => { const b = document.querySelector("#toast button"); if (b) b.click(); }); await seite.waitForTimeout(3500);
-    if (await seite.evaluate(() => { const f = document.querySelector('input[placeholder="z. B. Alex"]'); return location.hash + "|" + (f && f.value); }) !== "#mitglieder/profil|Probe") fehler.push("#mitglieder/profil: „Rückgängig“ holt die verworfene Eingabe nicht zurueck");
+    if (await seite.evaluate(() => { const f = document.querySelector('.adress-feld input'); return location.hash + "|" + (f && f.value); }) !== "#mitglieder/profil|Probeweg") fehler.push("#mitglieder/profil: „Rückgängig“ holt die verworfene Eingabe nicht zurueck");
   }
   // Zurueck aus einem Bereich der Pflege fuehrt zur Uebersicht (bis 2.22
   // fuehrte es ganz hinaus, und "Admin" oeffnete danach den alten Bereich)
