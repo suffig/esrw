@@ -362,6 +362,19 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   sagt `eigenesSpiel(s)`, nie `s.rolle`: auf fremden Karten ist das deren Rolle.
 * **Suchwort markieren** (2.13): `markenNeu()`, dann `markenSetzen(el, frage)`, ohne
   das Markup zu ändern (`::highlight(suchwort)`).
+* **Filter im Spielplan stehen als Marken da** (2.14): ein neuer Schalter gehört in
+  `planMarkenListe()` und `planMarkeWeg()`, sonst filtert er, ohne dass es dasteht.
+* **Tagesleiste** (2.14): `planTagSicht()` markiert den sichtbaren Tag, die Klasse
+  `tag-folgt` an `#plan` tauscht, was klebt: Leiste oder Zeitraumkopf.
+* **Andere Halle vorschlagen** (2.14, Beta `halle_vorschlag`): `halleWaehlen()`
+  liefert einen Namen aus `daten.adressen`. Die Pflege übernimmt ihn für das eine
+  Spiel (`spiel_korrekturen`) oder für alle Heimspiele (`vereine_extra`). Nach jeder
+  Änderung dort `betreiberNeu()`: das lädt seit 2.14 auch die Korrekturen.
+* **„Noch nie“ braucht ein volles Archiv** (2.14, Beta `halle_erstmals`): die Liste aus
+  `archivSpiele()` trägt `luecke`, wenn eine Quelle schwieg, und reicht nie weiter
+  zurück als die App. `hallenErstmals()` fragt beides, der Text sagt, seit wann.
+* **Der DEB lässt automatische Abrufe nicht mehr zu** (seit 30.12.2026, HTTP 403).
+  Nicht umgehen; der Abruf sagt es und hört auf, bis es mit dem DEB geklärt ist.
 * **Vor `.zahl` in einem neuen Baustein** Innenabstand prüfen: die Kacheln der
   Statistik heißen so, das hob die Stufen der Abrechnung bis 2.08 auf 88 px.
 * **Testdaten für Berichte** (seit 1.51): `tests/klicktest/berichte.mjs`.

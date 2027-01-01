@@ -533,7 +533,7 @@ window.Mitglieder = (function () {
   // Einstellungen des Vorgaengers in sein eigenes.
   var PERSOENLICH = ["tresor", "profil", "person", "konto-slug", "mein-bild", "bilder", "vitrinen", "mg_profil_cache",
     "mg_einsaetze_cache", "mg_rechnung", "suchverlauf", "suchziele", "zuletzt", "zuletzt-spiel", "zuletzt-ziele",
-    "ersatz-anfragen", "jahresmappe-fertig", "plan-ansichten", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name",
+    "ersatz-anfragen", "hallen-bekannt", "jahresmappe-fertig", "plan-ansichten", "stand-zuletzt", "namen-stand", "push_version", "testrolle", "testrechte", "wunsch-slug", "wunsch-name",
     // Kurzregeln (1.96): kein Name darin, aber nur fuer Freigeschaltete
     "kurzregeln",
     // Rechnungen vom letzten Laden (2.08), mit Anschrift und Betrag
@@ -10577,9 +10577,9 @@ window.Mitglieder = (function () {
     leeren(platz);
     platz.className = "ort-zuordnen";
     var knopf = h("button", { type: "button", class: "mg-neben hallen-hinweis-knopf", text: "Ich weiß die Halle", onclick: function () {
-      eingabeBlatt({ titel: "Welche Halle ist es?",
+      (fn("halle_vorschlag") ? halleWaehlen("Welche Halle ist es?", "esrw.de nennt nur „" + schl + "“. Dein Vorschlag geht an die Pflege.") : eingabeBlatt({ titel: "Welche Halle ist es?",
         text: "esrw.de nennt nur „" + schl + "“. Dein Hinweis geht an die Pflege; dort wird der Ort einmal zugeordnet, dann stimmt er für alle.",
-        eingabe: { wert: "", mehrzeilig: true, zeilen: 3, max: 300 }, ja: "Senden", nein: "Abbrechen" }, "Welche Halle ist es?")
+        eingabe: { wert: "", mehrzeilig: true, zeilen: 3, max: 300 }, ja: "Senden", nein: "Abbrechen" }, "Welche Halle ist es?"))
         .then(function (text) {
           text = String(text || "").trim();
           if (!text) return;
@@ -10596,19 +10596,53 @@ window.Mitglieder = (function () {
     platz.appendChild(knopf);
   }
 
+  // 2.14 (Beta "halle_vorschlag"): die Halle aus der Liste waehlen statt
+  // tippen - so trifft der Vorschlag genau einen Namen, den die Pflege
+  // uebernehmen kann. Liefert null (abgebrochen), "" (weiss nicht) oder Text.
+  function halleWaehlen(titel, text, jetzige) {
+    var adr = (ctx.daten && ctx.daten.adressen) || {};
+    function zeile(wert, name, klein) {
+      var z = h("button", { type: "button", class: "falt-kopf" }, [h("b", { class: "mit-unter" }, [name, klein ? h("small", { text: klein }) : null])]);
+      z._wert = wert; return z;
+    }
+    var andere = zeile("frei", "Andere Halle", "steht nicht in der Liste"), offen = zeile("offen", "Weiß ich nicht", "nur melden, dass sie nicht stimmt");
+    andere._immer = offen._immer = true;
+    var namen = Object.keys(adr).filter(function (n) { return n !== jetzige; }).sort(function (a, b) { return a.localeCompare(b, "de"); });
+    return ctx.nachfrage({ titel: titel, text: text, ja: false, suche: "Halle oder Ort suchen …",
+      wahl: namen.map(function (n) { return zeile("h:" + n, n, adr[n]); }).concat([andere], jetzige ? [offen] : []) }).then(function (w) {
+      if (!w) return null;
+      if (w === "offen") return "";
+      if (w !== "frei") return w.slice(2);
+      return eingabeBlatt({ titel: "Welche Halle ist es?", text: "Name oder Ort, so genau du es weißt.",
+        eingabe: { wert: "", max: 200, platzhalter: "Halle oder Ort" }, ja: "Weiter", nein: "Abbrechen", art: "normal" }, "Welche Halle ist es?")
+        .then(function (t) { return String(t || "").trim() || null; });
+    });
+  }
   // 2.04 (Beta "halle_melden"): die Halle steht da, ist aber falsch. Die
   // Meldung laeuft wie ein Hallenhinweis, der Heimverein steht vorn: ihm
   // ordnet die Pflege die richtige Halle zu.
   var halleGemeldet = {};
   function halleFalschKnopf(s, platz, kennung) {
-    function danke() { leeren(platz); platz.appendChild(h("small", { class: "meta", text: "Gemeldet, danke! Die Pflege prüft die Halle." })); }
+    var ausListe = fn("halle_vorschlag");
+    function danke() {
+      var t = halleGemeldet[kennung];
+      leeren(platz); platz.appendChild(h("small", { class: "meta", text: t && t !== true ? "Vorgeschlagen: " + t + ". Die Pflege prüft das, danke!" : "Gemeldet, danke! Die Pflege prüft die Halle." }));
+    }
+    function fragen() {
+      if (!ausListe) return eingabeBlatt({ titel: "Halle stimmt nicht?", text: "In der App steht „" + s.halle + "“. Weißt du, wo gespielt wird? Das Feld darf auch leer bleiben.",
+        eingabe: { wert: "", max: 200, platzhalter: "Richtige Halle oder Ort" }, ja: "Melden", nein: "Abbrechen", art: "normal" }, "Wo wird gespielt?");
+      return halleWaehlen("Wo wird gespielt?", "In der App steht „" + s.halle + "“.", s.halle).then(function (t) {
+        // In einer langen Liste vertippt man sich leicht
+        if (!t) return t;
+        return ctx.nachfrage({ titel: t + " vorschlagen?", text: "Für das Spiel " + ctx.amStueck(s.paarung) + " (" + datum(new Date(s.beginn)) + "). Die Pflege prüft den Vorschlag, bis dahin bleibt alles, wie es ist.", ja: "Vorschlagen", art: "normal" })
+          .then(function (ok) { return ok ? t : null; });
+      });
+    }
     if (halleGemeldet[kennung]) { danke(); return; }
     leeren(platz);
-    var marke = ctx.betaMarke("halle_melden");
+    var marke = ctx.betaMarke(ausListe ? "halle_vorschlag" : "halle_melden");
     var knopf = h("button", { type: "button", class: "textknopf", onclick: function () {
-      eingabeBlatt({ titel: "Halle stimmt nicht?", text: "In der App steht „" + s.halle + "“. Weißt du, wo gespielt wird? Das Feld darf auch leer bleiben.",
-        eingabe: { wert: "", max: 200, platzhalter: "Richtige Halle oder Ort" }, ja: "Melden", nein: "Abbrechen", art: "normal" }, "Wo wird gespielt?")
-        .then(function (text) {
+      fragen().then(function (text) {
           if (text === null) return;
           text = String(text || "").trim();
           knopf.disabled = true;
@@ -10616,10 +10650,10 @@ window.Mitglieder = (function () {
             fassung: String((window.ESRW && window.ESRW.fassung) || "").slice(0, 20), seite: ("#spiel/" + (kennung || "")).slice(0, 120), geraet: "Hallenhinweis",
             text: ("Halle für „" + luekenSchluessel(s) + "“: " + HALLE_FALSCH + " (" + s.halle + ", Spiel am " + datum(new Date(s.beginn)) + "). " + (text ? "Richtig: " + text : "Richtige Halle nicht bekannt.")).slice(0, 2000) })).then(function (r) {
             if (r && r.error) throw r.error;
-            ctx.nutzen("halle_melden"); halleGemeldet[kennung] = 1; danke();
+            ctx.nutzen(ausListe ? "halle_vorschlag" : "halle_melden"); halleGemeldet[kennung] = (ausListe && text) || true; danke();
           });
         }).catch(function (e) { knopf.disabled = false; meldung("Meldung nicht gesendet: " + fehlerText(e), "warn"); });
-    } }, ["Halle stimmt nicht", marke ? " " : null, marke]);
+    } }, [ausListe ? "Andere Halle vorschlagen" : "Halle stimmt nicht", marke ? " " : null, marke]);
     platz.appendChild(knopf);
   }
   var HALLE_FALSCH = "stimmt nicht";
@@ -11192,14 +11226,16 @@ window.Mitglieder = (function () {
         if (az) { liste.classList.add("mit-az"); liste.appendChild(azLeiste(zeilen)); }
       }
       function zeichne() {
-        var q = suche.value.trim().toLowerCase();
+        var q = ctx.ohneZeichen(suche.value).trim();
         leeren(liste);
+        ctx.markenNeu();
         if (q) {
           var treffer = alle.concat(ohne).filter(function (z) {
-            return (z.name + " " + (z.rufname || "") + " " + (z.anschrift || "")).toLowerCase().indexOf(q) >= 0;
+            return ctx.suchtextVon(z.name + " " + (z.rufname || "") + " " + (z.anschrift || "")).indexOf(q) >= 0;
           });
           if (!treffer.length) liste.appendChild(h("p", { class: "leer", text: "Niemand gefunden." }));
           abschnitt(treffer.length === 1 ? "1 Treffer" : treffer.length + " Treffer", treffer, true);
+          treffer.forEach(function (z) { ctx.markenSetzen(z._el, q); });
           return;
         }
         if (!alle.length) liste.appendChild(h("div", { class: "leer" }, [
@@ -14299,6 +14335,16 @@ window.Mitglieder = (function () {
       ziel.appendChild(box);
     }, function () {});
   }
+  // Die drei wichtigsten Hinweise fuer die Karte "Zum ersten Mal hier" (2.14)
+  function hallenKurz(halle) {
+    var l = hinweisListe(halle).filter(function (n) { return !hinweisVorbei(n); });
+    var box = h("div", { class: "hallen-kurz" }, l.slice(0, 3).map(function (n) {
+      return steckbriefZeile(n.offiziell ? "Offiziell" : /park/i.test(n.text || "") ? "Parken" : "Hinweis", n);
+    }));
+    box.appendChild(l.length ? h("a", { class: "textknopf", href: "#halle/" + ctx.hallenSlug(halle), text: l.length === 1 ? "Zur Halle ›" : "Alle " + l.length + " Hinweise ›" })
+      : h("p", { class: "meta", text: "Hinweise von Kollegen gibt es zu dieser Halle noch nicht." }));
+    return box;
+  }
   // Version 1.20 (Beta "hallen_bis"): Ablaufdatum an Hallenhinweisen, v90.
   // Abgelaufene blendet jeder aus, auch wer die Beta nicht sieht.
   function hinweisVorbei(n) { return !!(n && n.gilt_bis && String(n.gilt_bis).slice(0, 10) < isoTag(new Date())); }
@@ -15151,7 +15197,7 @@ window.Mitglieder = (function () {
            sperrenAm: sperrenAm, gesuchAnlegen: gesuchAnlegen, offeneAbrechnungen: offeneAbrechnungen,
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            jahresmappeStand: jahresmappeStand, jahresmappeZeigen: jahresmappeZeigen,
-           extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, heimat: heimat, obmann: obmann, termine: termine,
+           extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, hallenKurz: hallenKurz, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
            kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, halleFalschKnopf: halleFalschKnopf, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, geraetLeeren: geraetLeeren, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, ersatzDaten: ersatzDaten, rechnungZurueck: rechnungZurueck, antrittsstaerken: antrittsstaerken,

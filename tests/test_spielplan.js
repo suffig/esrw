@@ -2295,6 +2295,34 @@ console.log("\nVersion 1.40: Strafen im Verband, leere Karten mit Grund");
   gleich(P.besucheText(P.hallenBesuche(bs, "B", jz)), "Du warst hier einmal, am 20.12.2026.", "ein Besuch");
   gleich(P.hallenBesuche(bs, "C", jz).n, 0, "noch nie dort");
 })();
+// 2.14: zum ersten Mal in einer Halle
+(function () {
+  function sp(tag, halle) { return { beginn: "2026-" + tag + "T18:00:00+01:00", halle: halle }; }
+  var l = [sp("11-01", "A"), sp("11-08", "A"), sp("11-15", "B"), sp("11-22", "A"), sp("11-29", "B")], neu = sp("12-20", "C");
+  gleich(new Date(P.hallenErstmals(l, neu)).toISOString().slice(0, 10), "2026-11-01", "erstes Mal: seit dem aeltesten Spiel");
+  gleich(P.hallenErstmals(l, sp("12-20", "B")), null, "schon dort gewesen");
+  gleich(P.hallenErstmals(l.slice(1), neu), null, "zu wenige Spiele, um das zu sagen");
+  gleich(P.hallenErstmals(l.concat(sp("12-13", "C")), neu), null, "zwei kommende dort: nur das erste ist das erste Mal");
+  gleich(typeof P.hallenErstmals(l.concat(sp("12-28", "C")), neu), "number", "ein spaeteres zaehlt nicht");
+  var loch = l.slice(); loch.luecke = true;
+  gleich(P.hallenErstmals(loch, neu), null, "keine Antwort ist nicht nie");
+})();
+// 2.14: Suche und Auswahl im Archiv
+(function () {
+  function sp(saison, paarung, halle, slug, rolle) { return { saison: saison, paarung: paarung, liga: "U15", halle: halle, besetzung: [{ slug: slug, name: "Muster, Kim", rolle: rolle }] }; }
+  var l = [sp("2026/27", "Bären – Luchse", "Nord", "a", "HSR"), sp("2025/26", "Bären – Wölfe", "Nord", "a", "LSR"), sp("2024/25", "Dachse – Bären", "Ost", "a", "HSR"), sp("2024/25", "Bären – Füchse", "Ost", "b", "SR")];
+  function v(w) { var x = P.archivVerdeckt(l, w); return x ? x.mehr + " " + x.art : "nichts"; }
+  gleich(P.archivFilter(l, { q: "baeren", wer: "a" }).length, 3, "Archiv: ae findet ä, nur eigene");
+  gleich(P.archivFilter(l, { r: "SR" }).length, 1, "Archiv: Rolle bei allen Kollegen");
+  gleich(v({ q: "baren", s: "2026/27", wer: "a" }), "2 saison", "Archiv: in anderen Saisons");
+  gleich(v({ q: "baren", h: "Nord", wer: "a" }), "1 filter", "Archiv: andere Halle");
+  gleich(v({ q: "baren", s: "2026/27", h: "Nord", wer: "a" }), "2 filter", "Archiv: Saison und Halle");
+  gleich(v({ q: "baren", wer: "a" }), "nichts", "Archiv: nichts verdeckt");
+  gleich(v({ q: "", s: "2026/27" }), "nichts", "Archiv: ohne Suche");
+  function m(f, da) { return P.planMarkenListe(f, da || { m: true, h: true, v: true }).map(function (x) { return x[1]; }).join("|"); }
+  gleich(m({ m: true, l: ["U15", "U17"], q: "abends" }), "nur meine|Abends|U15|U17", "Marken");
+  gleich(m({ m: true, v: true }, {}), "", "Marken: ausgeblendete Schalter zaehlen nicht");
+})();
 
 // Version 1.81: Paarung in zwei Stuecken, "Mit ..."
 gleich(JSON.stringify(P.paarungTeile("EC Probe – EV Muster 1b")), '["EC Probe","EV Muster 1b"]', "Paarung am Strich geteilt");

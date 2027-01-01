@@ -7034,11 +7034,31 @@
   /* ----- 2.13: Suche und Kurzmenue ----- */
   /* Feste Farben: in ::highlight kennen aeltere Browser keine Variablen */
   ::highlight(suchwort) { background-color:#ffd95e; color:#14181f; }
-  #plan-liste > .plan-verdeckt { display:flex; align-items:center; min-height:44px; padding:0; font-size:var(--s-m); white-space:normal; text-align:left; grid-column:1 / -1; }
+  #plan-liste > .plan-verdeckt, #archiv-liste > .plan-verdeckt { display:flex; align-items:center; min-height:44px; padding:0; font-size:var(--s-m); white-space:normal; text-align:left; grid-column:1 / -1; }
   .kurz-zeile { justify-content:flex-start; gap:12px; }
   .frage-wahl > .kurz-zeile > svg.i { flex:none; color:var(--akzent); }
   /* Langes Druecken oeffnet das Menue, nicht die Lupe des Handys */
   @media (hover:none) { .druckbar { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; } }
+  /* Version 2.14: gesetzte Filter als Marken, Tagesleiste wandert mit */
+  .filter-marken { align-items:center; gap:var(--halb); padding:var(--halb) 0; }
+  .filter-marken.versteckt { display:none; }
+  .ligen .chip.filter-marke { position:relative; flex:none; gap:6px; min-height:36px; padding:0 10px 0 12px; border-color:transparent; background-color:var(--akzent-hell); color:var(--text); font-family:inherit; }
+  .chip.filter-marke::after { content:""; position:absolute; inset:-4px 0; }
+  .chip.filter-marke span { font-size:var(--s-l); line-height:1; color:var(--dim); }
+  .filter-marken-alle { flex:none; min-height:44px; font-size:var(--s-s); }
+  #plan.tag-folgt #plan-woche { position:sticky; top:var(--filter-hoehe, 110px); z-index:4; background-color:var(--bg); box-shadow:0 -3px 0 var(--bg); }
+  html.kopf-klein #plan.tag-folgt #plan-woche { top:calc(var(--filter-hoehe, 110px) + var(--mini-h)); }
+  /* z-index wirkt im Raster auch ohne position: die Ueberschrift lag sonst auf der Leiste */
+  #plan.tag-folgt .tag { position:static; z-index:auto; }
+  :root[data-design="neu"] .woche button.sicht { background-color:var(--akzent); color:var(--akzent-text); }
+  :root[data-design="neu"] .woche button.sicht i:not(.keins) { background-color:currentColor; }
+  @media (prefers-reduced-motion:no-preference) { .woche button { transition:background-color .2s, color .2s; } }
+  body.druck-plan #plan-marken { display:none; }
+  .halle-erstmals > p { margin:0 0 var(--halb); }
+  .halle-erstmals .textknopf { display:inline-flex; align-items:center; min-height:44px; }
+  .ort-zuordnen-zeile.halle-uebernehmen { flex:1 1 100%; flex-wrap:wrap; }
+  .ort-zuordnen-zeile.halle-uebernehmen select { flex:1 1 100%; }
+  .ort-zuordnen-zeile.halle-uebernehmen button { flex:1 1 0; padding:0 var(--abstand-s); border-radius:var(--radius-m); font-size:var(--s-m); font-weight:700; }
 </style>
 </head>
 <body>
@@ -7163,6 +7183,7 @@
       </div>
     </div>
     <div class="ligen plan-ansichten versteckt" id="plan-ansichten" role="group" aria-label="Meine Ansichten"></div>
+    <div class="ligen filter-marken versteckt" id="plan-marken" role="group" aria-label="Gesetzte Filter"></div>
     <div class="woche" id="plan-woche"></div>
     <div id="plan-wochenansicht" class="versteckt"></div>
     <div id="plan-monat" class="versteckt"></div>
@@ -7595,6 +7616,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.13"></script>
+<script src="app.js?v=2.14"></script>
 </body>
 </html>

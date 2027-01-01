@@ -15,6 +15,14 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.14", datum: "01.01.2027", leise: true, punkte: [
+      "Spielplan: Über der Liste steht, was gefiltert ist, etwa „nur meine ×“. Ein Tipp nimmt es weg",
+      "Spielplan: Die Tagesleiste bleibt beim Scrollen oben und markiert den Tag, den du gerade siehst",
+      "Archiv und Kollegen: Das Suchwort ist in den Treffern markiert. Das Archiv sagt auch, wenn es in anderen Saisons mehr gibt",
+      "Spielseite: Eine frische Korrektur an Halle oder Uhrzeit steht sofort da, auch wenn du sie aus einer Mitteilung öffnest",
+      ["Spielseite: Wird woanders gespielt, schlägst du die richtige Halle aus der Liste vor", "halle_vorschlag"],
+      ["Spielseite: Zum ersten Mal in einer Halle? Dann stehen Hallenhinweise und Anfahrt ganz oben", "halle_erstmals"]
+    ] },
     { version: "2.13", datum: "30.12.2026", leise: true, punkte: [
       "Zurück von der Spielseite: Sie schrumpft wieder in die Karte, von der du kommst, und die Karte leuchtet kurz auf",
       "Suche im Spielplan sagt, wenn weitere Treffer verdeckt sind, etwa in vergangenen Spielen, und zeigt sie auf Tipp",
@@ -478,6 +486,9 @@
     ["spieltag_kette", "Zwei Spiele an einem Tag", "Hast du am selben Tag mehrere Spiele, zeigt die große Karte sie untereinander, mit Fahrt und Zeit dazwischen. Unter „Diese Woche“ und „Danach“ stehen sie dann nicht noch einmal", false, "beta"],
     // Version 2.13
     ["kurzmenue", "Kurzmenü an der Spielkarte", "Lange auf eine Spielkarte drücken (am Rechner Rechtsklick) öffnet Route, Kalender, Notiz, Abrechnung und Teilen, ohne die Spielseite", false, "beta"],
+    // Version 2.14
+    ["halle_vorschlag", "Andere Halle vorschlagen", "Wird woanders gespielt, wählt man auf der Spielseite die richtige Halle aus der Liste. Der Vorschlag geht an die Pflege, die ihn für das eine Spiel oder für den Verein übernimmt", false, "beta"],
+    ["halle_erstmals", "Zum ersten Mal in einer Halle", "Hast du in einer Halle noch nie gepfiffen, sagt es die Spielseite und zeigt Hallenhinweise und Anfahrt ganz oben", false, "beta"],
     ["hallen_besuche", "Deine Besuche je Halle", "Auf der Hallenseite steht, wie oft du dort schon gepfiffen hast und wann zuletzt. Ein Tipp zeigt die Spiele im Archiv", false, "beta"],
     ["nutzung", "Nutzung zählen", "Wie oft welche Seite und Funktion gebraucht wird, als Summe je Woche, ohne Namen, Gerät und Uhrzeit. Gezählt wird erst nach der Freigabe, Admins nie. Jeder kann es unter Einstellungen → Daten für sich abschalten", false, "beta"]
   ];
@@ -489,7 +500,7 @@
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard", "kurzmenue"]],
     ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline"]],
-    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_herkunft", "hallen_besuche"]],
+    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "halle_herkunft", "hallen_besuche", "halle_erstmals"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
@@ -531,7 +542,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["halle_vorschlag", "Andere Halle vorgeschlagen", "tat", "halle_vorschlag"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
@@ -962,6 +973,14 @@
       .catch(function () { return null; });
   }
 
+  // Beim Start laufen zwei Ladevorgaenge. Der erste ohne Neuzeichnen konnte
+  // die Halle aendern, waehrend die Spielseite schon stand, und der zweite fand
+  // nichts Neues mehr: bis 2.13 blieb dann die alte Halle oder Uhrzeit stehen.
+  var korrekturUngezeigt = false;
+  function terminStand() {
+    return JSON.stringify(((daten && daten.spiele) || []).map(function (s) {
+      return [kennungVon(s), s.beginn, s.treffpunkt, s.halle, !!(s.korrektur && s.korrektur.abgesagt), (s.besetzung || []).map(function (b) { return b.name; })]; }));
+  }
   function korrekturenLaden(neuZeichnen) {
     return holeCfg().then(function (cfg) {
       cfg = cfg || {};
@@ -976,8 +995,10 @@
       if (!zeilen) return false;
       var neu = {}; zeilen.forEach(function (z) { neu[z.kennung] = z; });
       var anders = JSON.stringify(neu) !== JSON.stringify(korrekturen);
+      var vorher = terminStand();
       korrekturen = neu; korrekturenAnwenden();
-      if (anders && neuZeichnen) ruhigNeu(ausHash);
+      if (vorher !== terminStand()) korrekturUngezeigt = true;
+      if ((anders || korrekturUngezeigt) && neuZeichnen) { korrekturUngezeigt = false; ruhigNeu(ausHash); }
       return anders;
     }).catch(function () { return false; });
   }
@@ -1111,7 +1132,9 @@
       if ((neu || hinweisNeu) && neuZeichnen) ruhigNeu(ausHash);
     }).catch(function () {});
   }
-  document.addEventListener("mg-betreiber", function () { betreiberLaden(true); });
+  // Auch die Korrekturen: die Pflege aendert dort Halle und Ausblenden
+  function betreiberNeu() { return betreiberLaden(true).then(function () { return korrekturenLaden(false); }); }
+  document.addEventListener("mg-betreiber", betreiberNeu);
   // Wer hat es angelegt? Mit mehreren Obmaennern ist "vom Betreiber" zu
   // ungenau - der Vorname reicht, der Nachname steht ohnehin daneben.
   function vonWem(s) {
@@ -3020,7 +3043,7 @@
   function spielOrdnen(inhalt, art) {
     var r = spielReihe(spielWahl(), art);
     var karten = [].filter.call(inhalt.children, function (k) { return k._karte; });
-    karten.forEach(function (k) { k._rang = r.o.indexOf(k._karte); k.classList.toggle("ausgeblendet", r.aus.indexOf(k._karte) >= 0); });
+    karten.forEach(function (k) { k._rang = k._karte === inhalt._zuerst ? -0.5 : r.o.indexOf(k._karte); k.classList.toggle("ausgeblendet", r.aus.indexOf(k._karte) >= 0); });
     var ende = [].filter.call(inhalt.children, function (k) { return k._rang === undefined; })[0] || null;
     karten.sort(function (a, b) { return a._rang - b._rang; }).forEach(function (k) { inhalt.insertBefore(k, ende); });
   }
@@ -3140,8 +3163,8 @@
     var nb = meins ? eigeneNachbarn(kennung) : null;
     if (nb && nb.von > 1) kopf.appendChild(blaetterLeiste(nb));
 
-    var inhalt = el("spiel-inhalt"); inhalt.innerHTML = "";
-    var symbole = { "Spielbericht": "i-balken", "Vorgeschichte": "i-list", "Regeln für dieses Spiel": "i-buch", "Anfahrt": "i-route", "Halle": "i-pin", "Gespann": "i-users", "Besetzung": "i-users", "Tauschoptionen": "i-swap", "Ersatz finden": "i-users", "Abgegeben": "i-swap", "Weiteres": "i-list", "Spieltag-Checkliste": "i-check", "Änderungsverlauf": "i-clock", "Dokumente": "i-note", "Nach dem Spiel": "i-euro", "Notizen": "i-mappe", "Absprachen": "i-chat", "Halle bewerten": "i-pin", "Korrigieren": "i-shield" };
+    var inhalt = el("spiel-inhalt"); inhalt.innerHTML = ""; inhalt._zuerst = null;
+    var symbole = { "Spielbericht": "i-balken", "Vorgeschichte": "i-list", "Regeln für dieses Spiel": "i-buch", "Anfahrt": "i-route", "Halle": "i-pin", "Zum ersten Mal hier": "i-pin", "Gespann": "i-users", "Besetzung": "i-users", "Tauschoptionen": "i-swap", "Ersatz finden": "i-users", "Abgegeben": "i-swap", "Weiteres": "i-list", "Spieltag-Checkliste": "i-check", "Änderungsverlauf": "i-clock", "Dokumente": "i-note", "Nach dem Spiel": "i-euro", "Notizen": "i-mappe", "Absprachen": "i-chat", "Halle bewerten": "i-pin", "Korrigieren": "i-shield" };
     // Fassung 368: ist das eigene Spiel vorbei, geht es um Abrechnung,
     // Dokumente und Bewertung. Die stehen dann oben, der Rest zugeklappt
     // darunter. Manche Karten kommen erst, wenn Daten da sind - deshalb
@@ -3337,6 +3360,7 @@
       var box = tauschBereich(s, personMit(profil.slug)); ta.appendChild(box); box.open = true;
     }
     if (meins && !s.vergangen && funktion("ersatz") && sitzungVorhanden() && personMit(profil.slug)) ersatzKarte(karteAbschnitt("Ersatz finden"), s, personMit(profil.slug));
+    if (meins && !s.vergangen && funktion("halle_erstmals") && sitzungVorhanden()) erstmalsPruefen(s, inhalt, art, karteAbschnitt);
     // Selbst abgegeben: ganz oben, damit man es auf einer fremden Spielseite findet
     var abgabe = !meins && !s.vergangen && sitzungVorhanden() ? abgabeVonMir(s) : null;
     if (abgabe) { var abk = karteAbschnitt("Abgegeben"); abk._rang = -1; inhalt.insertBefore(abk, inhalt.firstChild); abgabeKarte(abk, s, abgabe); }
@@ -5905,6 +5929,7 @@
         if (!liste.length) punkt.className = "keins";
         else if (profil && liste.some(function (sp) { return sp.besetzung.some(function (x) { return x.slug === profil.slug; }); })) punkt.className = "ich";
         b.appendChild(wt); b.appendChild(nr); b.appendChild(punkt);
+        b.setAttribute("data-datum", key);
         b.title = liste.length ? liste.length + (liste.length === 1 ? " Spiel" : " Spiele") : "keine Spiele";
         b.addEventListener("click", function () {
           planFertig();
@@ -5917,6 +5942,32 @@
     }
   }
 
+  // 2.14: die Leiste bleibt stehen und markiert den Tag, der gerade oben zu
+  // sehen ist. Hinter den 14 Tagen steht dort nichts mehr: dann gibt sie den
+  // Platz frei, und der Zeitraumkopf klebt wieder (Klasse "tag-folgt").
+  function planTagSicht() {
+    var leiste = el("plan-woche"), sek = el("plan");
+    if (sek.classList.contains("versteckt") || leiste.classList.contains("versteckt")) return;
+    var karten = el("plan-liste").querySelectorAll("[data-spiel]");
+    var linie = document.querySelector("#plan .filterleiste").getBoundingClientRect().bottom + leiste.offsetHeight + 8;
+    // Halbierend gesucht: bei 500 Karten waere alles zu messen je Bild zu viel
+    var a = 0, b = karten.length;
+    while (a < b) { var m = (a + b) >> 1; if (karten[m].getBoundingClientRect().bottom > linie) b = m; else a = m + 1; }
+    var k = karten[Math.min(a, karten.length - 1)], key = k && k._spielDaten ? new Date(k._spielDaten.beginn).toDateString() : "";
+    var neu = key ? leiste.querySelector('[data-datum="' + key + '"]') : null, alt = leiste.querySelector(".sicht");
+    sek.classList.toggle("tag-folgt", !!neu);
+    if (neu === alt) return;
+    if (alt) { alt.classList.remove("sicht"); alt.removeAttribute("aria-current"); }
+    if (!neu) return;
+    neu.classList.add("sicht"); neu.setAttribute("aria-current", "true");
+    leiste.scrollTo({ left: neu.offsetLeft - leiste.offsetLeft - (leiste.clientWidth - neu.offsetWidth) / 2, behavior: alt && darfBewegen() ? "smooth" : "auto" });
+  }
+  var tagSichtBald = false;
+  window.addEventListener("scroll", function () {
+    if (tagSichtBald) return;
+    tagSichtBald = true; requestAnimationFrame(function () { tagSichtBald = false; planTagSicht(); });
+  }, { passive: true });
+
   // Sprung zu einer Karte im Plan: unter Filterleiste und - sobald man
   // weiter als 90 px scrollt - unter die schmale Kopfleiste.
   function planSprung(h) {
@@ -5925,7 +5976,8 @@
     if (y > 90 && miniKopf) y -= miniKopf.offsetHeight;
     // Der Zeitraumkopf klebt ueber der Liste und deckte die Karte sonst ab
     var kopf = el("plan-liste").querySelector(".tag");
-    if (kopf) y -= kopf.offsetHeight;
+    if (el("plan-woche").querySelector('[data-datum="' + h.getAttribute("data-tag") + '"]')) y -= el("plan-woche").offsetHeight;
+    else if (kopf) y -= kopf.offsetHeight;
     window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
   }
   // Fassung 329: Monatsleiste ueber dem Spielplan - je Monat die Zahl der
@@ -6084,6 +6136,47 @@
     return text(a) === text(b);
   }
   var PLAN_SCHNELL = { wochenende: "Wochenende", woche: "Nächste 7 Tage", abends: "Abends", frueh: "Früh" };
+  // ---- Gesetzte Filter als Marken ueber der Liste (2.14) -----------------
+  // da: welche Schalter gerade ueberhaupt etwas tun. Ohne DOM, im Test.
+  function planMarkenListe(f, da) {
+    var l = [];
+    if (f.m && da.m) l.push(["m", "nur meine"]);
+    if (f.h && da.h) l.push(["h", "meine Hallen"]);
+    if (f.o) l.push(["o", "unbesetzt"]);
+    if (f.q) l.push(["q", PLAN_SCHNELL[f.q] || f.q]);
+    (f.l || []).forEach(function (g) { l.push(["l:" + g, g]); });
+    if (f.v && da.v) l.push(["v", "mit vergangenen"]);
+    return l;
+  }
+  function planMarkeWeg(k) {
+    if (k.indexOf("l:") === 0) delete ligenWahl[k.slice(2)];
+    else if (k === "q") schnellWahl = null;
+    else {
+      el({ m: "plan-meine", h: "plan-hallen", o: "plan-offen", v: "plan-vergangene" }[k]).checked = false;
+      if (k === "m") { meineVonHand = true; schreiben("plan-meine-aus", "1"); }
+    }
+    planTag = null; planBewegt();
+  }
+  function planMarkenRendern() {
+    var box = el("plan-marken"), f = planStand();
+    function da(id) { return !el(id).parentNode.classList.contains("versteckt"); }
+    var l = planMarkenListe(f, { m: da("plan-meine"), h: da("plan-hallen"), v: da("plan-vergangene") });
+    // Ist eine gemerkte Ansicht aktiv, sagt die schon, was gefiltert ist
+    if (funktion("plan_ansichten") && planAnsichten().some(function (a) { return planStandGleich(a.f, f); })) l = [];
+    box.innerHTML = ""; box.classList.toggle("versteckt", !l.length);
+    l.forEach(function (m) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "chip filter-marke";
+      b.appendChild(document.createTextNode(m[1]));
+      var x = document.createElement("span"); x.setAttribute("aria-hidden", "true"); x.textContent = "×"; b.appendChild(x);
+      b.setAttribute("aria-label", "Filter „" + m[1] + "“ wegnehmen");
+      b.addEventListener("click", function () { planMarkeWeg(m[0]); });
+      box.appendChild(b);
+    });
+    if (l.length > 1) {
+      var alle = document.createElement("button"); alle.type = "button"; alle.className = "textknopf filter-marken-alle"; alle.textContent = "Alle weg";
+      alle.addEventListener("click", planFilterLeeren); box.appendChild(alle);
+    }
+  }
   // Vorschlag fuer den Namen aus dem, was gefiltert ist
   function planAnsichtName(f) {
     var t = [];
@@ -6311,6 +6404,7 @@
     el("plan-wochenansicht").classList.toggle("versteckt", modus !== "woche");
     el("plan-vergangene").parentNode.classList.toggle("versteckt", modus === "monat" || modus === "woche");
     el("plan-heute").classList.toggle("versteckt", modus === "monat" || modus === "woche");
+    planMarkenRendern();
     if (modus === "monat") { el("plan-woche").classList.add("versteckt"); zeigeMonat(); return; }
     if (modus === "woche") { el("plan-woche").classList.add("versteckt"); zeigeWochenansicht(); return; }
     zeigeWoche();
@@ -6393,6 +6487,7 @@
     var fk = el("plan-filter-fertig");
     if (fk) fk.textContent = "Fertig \u00b7 " + treffer + (treffer === 1 ? " Spiel" : " Spiele") + " zeigen";
     if (!treffer) ziel.appendChild(planLeer(!!f || treffer !== gesamt, gesamt, verdeckt));
+    planTagSicht();
   }
   // "Nichts gefunden." sagt nur, dass man weitersuchen muss. Im neuen
   // Design steht hier, warum die Liste leer ist und wo es weitergeht.
@@ -8852,7 +8947,7 @@
   // Leeres Geruest statt null: der Mitgliederbereich soll auch dann seinen
   // Anmeldeschirm zeichnen koennen, wenn noch keine Daten geladen sind.
   var LEER = { personen: [], spiele: [], hallen: {}, adressen: {}, hallen_hinweise: {}, saison: "", titel: "Einteilungen" };
-  function mitgliederKontext() { return { fassung: APP_VERSION, wacheFrei: wacheFrei, wacheMerken: wacheMerken, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: function () { return betreiberLaden(true); }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  function mitgliederKontext() { return { fassung: APP_VERSION, wacheFrei: wacheFrei, wacheMerken: wacheMerken, markenNeu: markenNeu, markenSetzen: markenSetzen, ohneZeichen: ohneZeichen, suchtextVon: suchtextVon, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: betreiberNeu, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -8885,6 +8980,39 @@
       n++; if (letzte === null || t > letzte) letzte = t;
     });
     return { n: n, letzte: letzte };
+  }
+  // 2.14 (Beta "halle_erstmals"): seit wann das Archiv eigene Spiele kennt,
+  // wenn darunter keines in dieser Halle ist, sonst null. Mit weniger als fuenf
+  // Spielen sagt "noch nie" nichts, und vor dem Archiv war jeder schon wo.
+  function hallenErstmals(spiele, s) {
+    var davor = (spiele || []).filter(function (x) { return x.halle && new Date(x.beginn) < new Date(s.beginn); });
+    if (!s.halle || (spiele || []).luecke || davor.length < 5 || davor.some(function (x) { return x.halle === s.halle; })) return null;
+    return Math.min.apply(null, davor.map(function (x) { return new Date(x.beginn).getTime(); }));
+  }
+  function hallenBekannt() { try { var l = JSON.parse(lesen("hallen-bekannt") || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function erstmalsPruefen(s, inhalt, art, karteAbschnitt) {
+    if (!s.halle || !profil || !profil.slug || hallenBekannt().indexOf(s.halle) >= 0) return;
+    var anker = inhalt.firstChild;
+    Promise.all([archivSpiele(profil.slug, false), ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })]).then(function (r) {
+      var seit = hallenErstmals(r[0], s);
+      if (seit === null || !r[1].session) return;
+      return window.Mitglieder.extrasLaden([s]).then(function () {
+        // Inzwischen eine andere Spielseite
+        if (!anker || anker.parentNode !== inhalt) return;
+        var k = karteAbschnitt("Zum ersten Mal hier", betaMarke("halle_erstmals")); k._rang = -1; k.classList.add("halle-erstmals");
+        inhalt.insertBefore(k, inhalt.firstChild);
+        var p = document.createElement("p");
+        p.textContent = "Dein erstes Spiel in dieser Halle, soweit es die App weiß: Sie kennt deine Spiele seit " + new Date(seit).toLocaleDateString("de-DE", { month: "long", year: "numeric", timeZone: "Europe/Berlin" }) + ".";
+        k.appendChild(p);
+        if (funktion("hallen")) k.appendChild(window.Mitglieder.hallenKurz(s.halle));
+        var weg = document.createElement("button"); weg.type = "button"; weg.className = "textknopf"; weg.textContent = "Kenne ich schon";
+        weg.addEventListener("click", function () { schreiben("hallen-bekannt", JSON.stringify(hallenBekannt().concat(s.halle))); k.remove(); });
+        k.appendChild(weg);
+        // Wer die Karten umsortiert hat, findet die Anfahrt hier trotzdem oben
+        inhalt._zuerst = "anfahrt";
+        if (funktion("spielseite")) spielOrdnen(inhalt, art);
+      });
+    }).catch(function () {});
   }
   function besucheText(b) {
     var am = new Date(b.letzte).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
@@ -9319,8 +9447,11 @@
   // Alle Spiele einer Person (oder aller) aus jeder Quelle, jedes einmal,
   // neueste zuerst. Bis Fassung 356 stand das in zeigeArchiv(); das
   // Stempelheft braucht dieselbe Liste, nicht eine zweite Fassung davon.
+  // luecke an der Liste (2.14): eine der Quellen gab keine Antwort. Wer daraus
+  // schliesst, dass etwas nie war, fragt das vorher ab.
   function archivSpiele(slug, alle) {
-    var karte = {};
+    var karte = {}, luecke = false;
+    function fehlt() { luecke = true; }
     function merge(e) { archivMerge(karte, e); }
     // 1) Datenfenster
     (daten.spiele || []).forEach(function (s) {
@@ -9356,15 +9487,17 @@
             if (!alle && !bes.some(function (b) { return b.slug === slug; })) return;
             merge({ kennung: saisonKennung(z), beginn: z[0], liga: z[1], paarung: z[2], halle: z[3], system: bes.length, besetzung: bes, saison: sn });
           });
-        }).catch(function () {});
+        }).catch(fehlt);
       }));
-    }).catch(function () {}));
+    }).catch(fehlt));
     // 4) Datenbank (angemeldet)
     if (sitzungVorhanden()) laeufe.push(ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) { return st.eingerichtet && st.session ? window.Mitglieder.archivAusDb(alle) : null; })
       .then(function (zeilen) { (zeilen || []).forEach(function (z) { merge({ kennung: z.kennung, beginn: z.beginn, liga: z.liga, paarung: z.paarung, halle: z.halle, system: z.system, besetzung: z.besetzung || [], saison: z.saison, manuell: z.manuell }); }); }).catch(function () {}));
     return Promise.all(laeufe).then(function () {
       archivKorrigieren(karte, slug, alle);
-      return Object.keys(karte).map(function (k) { return karte[k]; }).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; });
+      var liste = Object.keys(karte).map(function (k) { return karte[k]; }).sort(function (a, b) { return a.beginn < b.beginn ? 1 : -1; });
+      liste.luecke = luecke;
+      return liste;
     });
   }
   // ------------------------------------------------ Spielbericht (1.20)
@@ -10412,7 +10545,7 @@
     }
   }
   function halleMelden(s, ort) {
-    if (!funktion("halle_melden") || s.manuell || !halleImPlan(s)) return;
+    if (!(funktion("halle_melden") || funktion("halle_vorschlag")) || s.manuell || !halleImPlan(s)) return;
     var platz = document.createElement("div"); platz.className = "halle-melden"; ort.appendChild(platz);
     ladeMitglieder().then(function (M) {
       return M.bereit(mitgliederKontext()).then(function (st) { if (st.eingerichtet && st.session && M.halleFalschKnopf) M.halleFalschKnopf(s, platz, kennungVon(s)); });
@@ -11360,13 +11493,17 @@
   // aber verschiedene Lagen: einmal hilft nur Warten, einmal ein Griff.
   // Wie bei den Aenderungen gilt das in beiden Designs - es ist Hilfe,
   // keine Gestaltung.
-  function archivLeer(imArchiv, gefiltert) {
+  function archivLeer(imArchiv, gefiltert, verdeckt) {
     // Wer waehrend des Ladens ins Suchfeld tippt, loest ein Rendern aus,
     // bevor etwas da ist. "Noch keine Spiele im Archiv" waere dann schlicht
     // gelogen - es weiss ja noch niemand.
     if (!archivStand.geladen) return leerZustand("Das Archiv wird noch geladen …");
     if (!imArchiv) return leerZustand("Noch keine Spiele im Archiv. Es füllt sich mit jedem stündlichen Lauf; esrw.de selbst zeigt nur wenige Tage.");
     if (!gefiltert) return leerZustand("Kein Spiel gefunden.");
+    if (verdeckt) return leerZustand(
+      (verdeckt.mehr === 1 ? "Ein Treffer" : verdeckt.mehr + " Treffer")
+        + (verdeckt.art === "saison" ? ", aber nur in anderen Saisons." : ", aber der Filter verdeckt " + (verdeckt.mehr === 1 ? "ihn." : "sie.")),
+      { label: "Zeigen", fn: function () { archivVerdecktZeigen(verdeckt.art); } }, "i-suche");
     return leerZustand("Kein Treffer unter " + imArchiv + (imArchiv === 1 ? " Spiel" : " Spielen") + " im Archiv. Die Filter oben schränken die Liste ein.",
       { label: "Filter zurücksetzen", fn: function () { archivFilterSetzen({}); } });
   }
@@ -11444,21 +11581,38 @@
     l = [q].concat(l.filter(function (x) { return x !== q; })).slice(0, 3);
     schreiben("archiv-suchen", JSON.stringify(l)); archivChips();
   }
+  // w: { q, s, l, r, h, wer }. Ohne DOM, im Test. "ae" findet seit 2.14 auch "ä"
+  function archivFilter(spiele, w) {
+    return spiele.filter(function (s) {
+      if (w.s && s.saison !== w.s) return false;
+      if (w.l && s.liga !== w.l) return false;
+      if (w.h && s.halle !== w.h) return false;
+      var ich = w.wer ? s.besetzung.filter(function (b) { return b.slug === w.wer; })[0] : null;
+      if (w.wer && !ich) return false;
+      if (w.r && (ich ? ich.rolle !== w.r : !s.besetzung.some(function (b) { return b.rolle === w.r; }))) return false;
+      return !w.q || suchtextVon((s.liga || "") + " " + s.paarung + " " + (s.halle || "") + " " + s.besetzung.map(function (b) { return b.name; }).join(" ")).indexOf(w.q) >= 0;
+    });
+  }
+  // Wie planVerdeckt(): was die Suche faende, die Auswahl aber verdeckt
+  function archivVerdeckt(spiele, w) {
+    if (!w.q || w.q.length < 2) return null;
+    function zahl(x) { return archivFilter(spiele, Object.assign({}, w, x)).length; }
+    var da = zahl({}), mehr = zahl({ s: "", l: "", r: "", h: "" }) - da;
+    return mehr ? { mehr: mehr, art: w.s && zahl({ s: "" }) - da === mehr ? "saison" : "filter" } : null;
+  }
+  function archivVerdecktZeigen(art) {
+    var f = archivFilterStand();
+    archivFilterSetzen(art === "saison" ? Object.assign(f, { s: "" }) : { q: f.q });
+  }
   function archivRendern() {
     var liste = el("archiv-liste"); liste.innerHTML = "";
     var altBk = el("archiv").querySelector(".balken.karte"); if (altBk) altBk.remove();
     var slug = profil && profil.slug, alle = archivStand.modus === "alle";
     var f = ohneZeichen(el("archiv-suche").value), sn = el("archiv-saison").value, lg = el("archiv-liga").value, rl = el("archiv-rolle").value, hl = el("archiv-halle").value, ps = alle ? el("archiv-person").value : "";
     var wer = alle ? (ps || null) : slug;
-    var treffer = archivStand.spiele.filter(function (s) {
-      if (sn && s.saison !== sn) return false;
-      if (lg && s.liga !== lg) return false;
-      if (hl && s.halle !== hl) return false;
-      if (wer && !s.besetzung.some(function (b) { return b.slug === wer; })) return false;
-      if (rl) { var ich = wer ? s.besetzung.filter(function (b) { return b.slug === wer; })[0] : null; if (ich ? ich.rolle !== rl : !s.besetzung.some(function (b) { return b.rolle === rl; })) return false; }
-      if (f && ohneZeichen((s.liga || "") + " " + s.paarung + " " + (s.halle || "") + " " + s.besetzung.map(function (b) { return b.name; }).join(" ")).indexOf(f) < 0) return false;
-      return true;
-    });
+    var wahl = { q: f, s: sn, l: lg, r: rl, h: hl, wer: wer };
+    var treffer = archivFilter(archivStand.spiele, wahl), verdeckt = archivVerdeckt(archivStand.spiele, wahl);
+    markenNeu();
     // Kennzahlen
     var z = el("archiv-zahlen"); z.innerHTML = "";
     var rollen = {}, km = 0, hsr = 0;
@@ -11506,7 +11660,13 @@
     c2.appendChild(ikone("i-teilen"));
     c2.appendChild(document.createTextNode(navigator.share ? "Liste teilen" : "Liste kopieren"));
     c2.addEventListener("click", function () { archivTeilen(treffer, wer); }); ex.appendChild(c2);
-    if (!treffer.length) { liste.appendChild(archivLeer(archivStand.spiele.length, gefiltert)); return; }
+    if (!treffer.length) { liste.appendChild(archivLeer(archivStand.spiele.length, gefiltert, verdeckt)); return; }
+    if (verdeckt) {
+      var vk = document.createElement("button"); vk.type = "button"; vk.className = "textknopf plan-verdeckt";
+      vk.textContent = verdeckt.mehr + (verdeckt.mehr === 1 ? " weiterer " : " weitere ") + (verdeckt.art === "saison" ? "in anderen Saisons" : "vom Filter verdeckt") + " ›";
+      vk.addEventListener("click", function () { archivVerdecktZeigen(verdeckt.art); });
+      liste.appendChild(vk);
+    }
     var monat = null, box = null, n = 0, jetzt = new Date();
     // Ticketabrisse (Extra): nur das eigene Archiv - "alle Spiele aller
     // Kollegen" sind keine Andenken und Tausende Zeilen lang
@@ -11551,6 +11711,7 @@
         var tn = document.createElement("small"); tn.className = "ticket-nr"; tn.textContent = "Nr. " + spielNr(s.kennung); tx.appendChild(tn);
       }
       box.appendChild(zl); n++;
+      if (f) markenSetzen(zl, f);
     });
     liste.appendChild(ex);
   }
@@ -17173,7 +17334,7 @@
         if (o.korrekturen !== undefined) korrekturen = o.korrekturen;
         if (o.rechner !== undefined) rechner = o.rechner;
       },
-      zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel, halleLautVerband: halleLautVerband, hallenAbgleich: hallenAbgleich, hallenBesuche: hallenBesuche, besucheText: besucheText,
+      zuordnungFuer: zuordnungFuer, vereinSchluessel: vereinSchluessel, halleLautVerband: halleLautVerband, hallenAbgleich: hallenAbgleich, hallenBesuche: hallenBesuche, hallenErstmals: hallenErstmals, planMarkenListe: planMarkenListe, archivFilter: archivFilter, archivVerdeckt: archivVerdeckt, besucheText: besucheText,
       mitteilungIkone: mitteilungIkone, mitteilungGruppe: mitteilungGruppe, mitteilungGruppeArt: mitteilungGruppeArt,
       aendRolle: aendRolle, aendOhneRolle: aendOhneRolle, aendName: aendName, aendFeldText: aendFeldText,
       aendUeberschrift: aendUeberschrift, aendAbstand: aendAbstand, aendZusammenfassung: aendZusammenfassung, abstandText: abstandText, nachbarIn: nachbarIn, rangFolge: rangFolge, rollenErklaerung: rollenErklaerung, rollenLegende: rollenLegende, kalTitelRolle: kalTitelRolle, kalBlatt: kalBlatt, kalAlarmMinuten: kalAlarmMinuten,

@@ -1727,6 +1727,9 @@ window.AdminTeil = function (kern) {
   // Halle, die im Text stehen; nur ein eindeutiger Bester zaehlt, sonst
   // waehlt die Pflege selbst.
   function hallAusHinweis(text, namen) {
+    // Aus der Liste gewaehlt (2.14): der Name steht woertlich da
+    var genau = String(text || "").trim();
+    if ((namen || []).indexOf(genau) >= 0) return genau;
     var tw = nameWoerter(text);
     if (!tw.length) return null;
     var punkte = {};
@@ -2324,7 +2327,22 @@ window.AdminTeil = function (kern) {
       if (!x.ort || x.was.indexOf(kern.HALLE_FALSCH) !== 0) return null;
       var wahl = hallenWahl(), t = hallAusHinweis((x.was.split("Richtig: ")[1] || ""), hallenNamen);
       wahl.setAttribute("aria-label", "Halle für " + x.ort); if (t) wahl.value = t;
-      return h("span", { class: "ort-zuordnen-zeile" }, [wahl, h("button", { type: "button", class: "anfrage", text: "Zuordnen", onclick: function () {
+      // 2.14: meistens ist nur das eine Spiel verlegt. Dann gehoert eine
+      // Korrektur an das Spiel und nicht an den Verein, sonst zoegen alle
+      // seine Heimspiele mit um. Bei 120 Zeichen ist die Adresse gekappt.
+      var kennung = (x.m.seite || "").length < 120 ? (String(x.m.seite || "").match(/^#spiel\/(.+)$/) || [])[1] : "";
+      var eins = kennung ? h("button", { type: "button", class: "anfrage", text: "Nur dieses Spiel", onclick: function () {
+        if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
+        var jetzt = new Date().toISOString(), halle = wahl.value;
+        eins.disabled = true;
+        speichern(kern.sb.from("spiel_korrekturen").upsert({ kennung: kennung, halle: halle, von: kern.profil.name || kern.profil.slug, geaendert: jetzt }, { onConflict: "kennung" })).then(function (r) {
+          if (r && r.error) throw r.error;
+          return Promise.resolve(kern.sb.from("rueckmeldungen").update({ erledigt: jetzt, antwort: "Danke! Für das Spiel steht jetzt " + halle + " in der App.", antwort_am: jetzt }).eq("id", x.m.id));
+        }).then(function (r) { if (r && r.error) throw r.error; return betreiberNeu(); })
+          .then(function () { kurzMeldung("Spiel → " + halle + " ✓ In der App sofort, im Kalender beim nächsten Lauf.", "gut"); neu(); })
+          .catch(function (e) { eins.disabled = false; meldung("Nicht übernommen: " + fehlerText(e), "warn"); });
+      } }) : null;
+      return h("span", { class: "ort-zuordnen-zeile halle-uebernehmen" }, [wahl, eins, h("button", { type: "button", class: eins ? "mg-neben" : "anfrage", text: eins ? "Alle Heimspiele" : "Zuordnen", title: "Gilt für jedes Spiel von " + x.ort, onclick: function () {
         if (!wahl.value) { meldung("Erst eine Halle wählen.", "warn"); return; }
         hinweise[x.ort] = [x.m.id];
         speichern(kern.sb.from("vereine_extra").upsert({ verein: x.ort, halle: wahl.value, von: kern.profil.name || kern.profil.slug }, { onConflict: "verein" })).then(function (r) {

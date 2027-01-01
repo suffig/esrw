@@ -41,7 +41,10 @@ async function debHolen() {
     let gefunden = [];
     for (let n = 1; n <= VERSUCHE && !gefunden.length; n++) {
       try {
-        await seite.goto(BASIS + "/?hl_group=" + gruppe, { waitUntil: "domcontentloaded" });
+        const a = await seite.goto(BASIS + "/?hl_group=" + gruppe, { waitUntil: "domcontentloaded" });
+        // Seit 30.12.2026 steht dort ein Schutz gegen automatische Abrufe. Den
+        // umgehen wir nicht: sagen, was ist, und die Seite in Ruhe lassen.
+        if (a && (a.status() === 403 || a.status() === 429)) { console.error(`FEHLER: ${BASIS} laesst automatische Abrufe nicht zu (HTTP ${a.status()}). Nicht umgehen, sondern beim DEB nachfragen.`); process.exit(1); }
         await seite.waitForSelector(".hl-catbox a[href*='hl_div=']", { timeout: GEDULD });
         gefunden = await seite.evaluate(debRunden);
       } catch (e) { console.log(`${gruppe}  ${e.message.split("\n")[0]}`); await warte(PAUSE * 2); }

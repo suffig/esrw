@@ -295,9 +295,11 @@ gleich(P.rechnungDateiname("2026/006", ""),
 
 // ------------------------------------------------- Rechnungsnummern
 abschnitt("Rechnungsnummer vorschlagen");
+// Ohne Spiel gilt das laufende Jahr: fest eingetragen war der Test am 1. Januar rot
+var JAHR = new Date().getFullYear();
 grundstellung({ profil: { einstellungen: {}, rechnung: {} },
-                rechnungListe: [{ nummer: "2026-005" }, { nummer: "2026-002" }] });
-gleich(P.nummerVorschlag({}), "2026-006", "ohne eigenen Zaehler die naechste nach der hoechsten");
+                rechnungListe: [{ nummer: JAHR + "-005" }, { nummer: JAHR + "-002" }] });
+gleich(P.nummerVorschlag({}), JAHR + "-006", "ohne eigenen Zaehler die naechste nach der hoechsten");
 // 1.60: aus dem Papierkorb zurueck - eine vergebene Nummer gibt es nie zweimal
 var rl = [{ nummer: "2026-001" }, { nummer: "2026-002" }, { nummer: "2025-009" }];
 gleich([P.rueckNummer("2026-003", rl), P.rueckNummer("2026-001", rl), P.rueckNummer("2025-009", rl), P.rueckNummer("frei", rl), P.rueckNummer("2026-001", [])].join("|"),
@@ -305,11 +307,14 @@ gleich([P.rueckNummer("2026-003", rl), P.rueckNummer("2026-001", rl), P.rueckNum
 // Der gespeicherte Zaehler ist eine Ansage: wer von 005 auf 002 zurueck
 // will, soll 002 bekommen. Vorher gewann immer die hoechste vergebene.
 grundstellung({ profil: { einstellungen: {}, rechnung: { nummer: 2 } },
-                rechnungListe: [{ nummer: "2026-005" }] });
-gleich(P.nummerVorschlag({}), "2026-002", "gesetzter Zaehler gewinnt, auch wenn er kleiner ist");
+                rechnungListe: [{ nummer: JAHR + "-005" }] });
+gleich(P.nummerVorschlag({}), JAHR + "-002", "gesetzter Zaehler gewinnt, auch wenn er kleiner ist");
 grundstellung({ profil: { einstellungen: {}, rechnung: { praefix: "RG-2000-" } },
                 rechnungListe: [] });
-gleich(P.nummerVorschlag({}), "RG-2026-001", "das Jahr im eigenen Praefix wird nachgezogen");
+gleich(P.nummerVorschlag({}), "RG-" + JAHR + "-001", "das Jahr im eigenen Praefix wird nachgezogen");
+// Der erste Januar: alter Zaehler ohne nummer_fuer, letzte Rechnung vom Vorjahr
+grundstellung({ profil: { einstellungen: {}, rechnung: { nummer: 6 } }, rechnungListe: [{ nummer: (JAHR - 1) + "-005" }] });
+gleich(P.nummerVorschlag({}), JAHR + "-001", "neues Jahr beginnt bei eins");
 grundstellung({ profil: { einstellungen: {}, rechnung: {} }, rechnungListe: [],
                 rechnungWahl: { k9: { beginn: "2024-03-01T19:30:00" } } });
 gleich(P.nummerVorschlag({ kennungen: ["k9"] }), "2024-001", "das Jahr kommt vom Spiel, nicht von heute");
@@ -912,6 +917,7 @@ abschnitt("Vereine mit Tippfehler");
   gleich(P.hallAusHinweis("Das ist das Eissportzentrum am Möhnesee", nm), "Eissportzentrum Möhnesee", "Hinweis: Möhnesee");
   gleich(P.hallAusHinweis("der eisschuppen in lippstadt", nm), "Der Eisschuppen Lippstadt", "Hinweis: Lippstadt klein geschrieben");
   gleich(P.hallAusHinweis("Eishalle am Bahnhof", nm), null, "Hinweis ohne bekannte Halle");
+  gleich(P.hallAusHinweis("Eishalle Muster", ["Eishalle Muster 2", "Eishalle Muster"]), "Eishalle Muster", "aus der Liste gewaehlt: woertlich");
   function hg(id, heim, quelle) { return { id: id, paarung: heim + " - Gast", halle: "Alt", halle_quelle: quelle || "verein" }; }
   function heimV(x) { return x.paarung.split(" - ")[0]; }
   var stand = { gut: [hg("1", "EC Teils")], anders: [{ spiel: hg("2", "EC Falsch"), ort: "Ort A", hallen: ["A"] }, { spiel: hg("3", "EC Falsch"), ort: "Ort A", hallen: ["A"] },
