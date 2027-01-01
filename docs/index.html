@@ -7074,6 +7074,12 @@
   .vorschlag-zeile small.meta { display:block; margin-top:2px; }
   .vorschlag-zeile > .mg-neben { flex:1 1 100%; }
   .vorschlag-zahl { margin-right:6px; padding:0 6px; border-radius:var(--radius-pille); background-color:var(--akzent); color:var(--akzent-text); font-size:var(--s-xs); font-weight:800; }
+  /* Version 2.21: Scanner, Aufnahme verwerfen und angefangener Scan */
+  .scanner-weg { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:1; min-height:44px; padding:0 20px; border:1px solid rgba(255,255,255,.35); border-radius:var(--radius-pille);
+    background-color:rgba(0,0,0,.72); color:#fff; font:inherit; font-size:var(--s-m); font-weight:700; white-space:nowrap; cursor:pointer; }
+  .scanner-frage p.klein { margin:-4px 0 8px; font-weight:500; font-size:var(--s-m); color:rgba(255,255,255,.85); }
+  /* Reiter im Mitgliederbereich: auf 320 px fehlten vier Pixel, und "Admin" stand allein in einer zweiten Zeile */
+  @media (max-width:350px) { .mg-untertabs > button > svg.i { display:none; } }
   /* Version 2.20: Seite im Scanner vergroessern, Stichwoerter ueber der Notiz */
   .scanner-gross { overflow:hidden; }
   .scanner-gross img { cursor:zoom-in; }
@@ -7720,6 +7726,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.20"></script>
+<script src="app.js?v=2.21"></script>
 </body>
 </html>

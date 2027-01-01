@@ -15,6 +15,12 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.21", datum: "01.01.2027", leise: true, punkte: [
+      "Scanner: Kommt ein Anruf dazwischen oder schließt sich die App, lässt sich der angefangene Scan fortsetzen, zwei Tage lang",
+      "Scanner: warnt vor einem Lichtfleck auf dem Blatt",
+      "Scanner: Eine misslungene Aufnahme ist mit einem Tipp auf „Seite verwerfen“ wieder weg",
+      "Schmale Handys: Die Reiter im Mitgliederbereich passen in eine Zeile"
+    ] },
     { version: "2.20", datum: "01.01.2027", leise: true, punkte: [
       "Scanner: nimmt von drei Bildern das schärfste und wartet, solange das Bild noch verwackelt ist",
       "Scanner: sagt, wenn eine Seite unscharf ist, statt sie still zu sichern",

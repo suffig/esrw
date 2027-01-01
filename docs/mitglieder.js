@@ -537,7 +537,9 @@ window.Mitglieder = (function () {
     // Kurzregeln (1.96): kein Name darin, aber nur fuer Freigeschaltete
     "kurzregeln",
     // Rechnungen vom letzten Laden (2.08), mit Anschrift und Betrag
-    "mg_rechnungen_stand"];
+    "mg_rechnungen_stand",
+    // Wann ein angefangener Scan zuletzt abgelegt wurde (2.21)
+    "scan-entwurf"];
   // Darf auch beim naechsten Konto bleiben: nichts davon sagt etwas ueber die Person
   var VOM_GERAET = ["thema", "funktionen", "install-weg", "sw-neu", "vollbild-an", "vollbild-zu", "geraet-konto"];
   // Beim Abmelden bleibt, was noch nicht gespeichert werden konnte (mg_queue,
@@ -549,9 +551,14 @@ window.Mitglieder = (function () {
       return VOM_GERAET.indexOf(k) < 0 && !/^sb-.*-auth-token/.test(k) && k.indexOf("mock") !== 0;
     });
   }
+  // Ein angefangener Scan bleibt hoechstens zwei Tage (ENTWURF_TAGE in scan.js)
+  try {
+    var scanSeit = parseInt(localStorage.getItem("scan-entwurf"), 10);
+    if (scanSeit && Date.now() - scanSeit > 2 * 864e5) { indexedDB.deleteDatabase("esrw-scan-entwurf"); localStorage.removeItem("scan-entwurf"); }
+  } catch (e) {}
   function geraetLeeren(anderesKonto) {
     try { geraetSchluessel(Object.keys(localStorage), anderesKonto).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
-    try { indexedDB.deleteDatabase("esrw-push"); if (anderesKonto) indexedDB.deleteDatabase("esrw-scans"); } catch (e) {}
+    try { indexedDB.deleteDatabase("esrw-push"); indexedDB.deleteDatabase("esrw-scan-entwurf"); if (anderesKonto) indexedDB.deleteDatabase("esrw-scans"); } catch (e) {}
     return (window.caches ? caches.delete("esrw-daten") : Promise.resolve()).catch(function () {});
   }
   var wechselLaeuft = false;
@@ -3345,7 +3352,7 @@ window.Mitglieder = (function () {
     if (!scannerGeladen) {
       scannerGeladen = new Promise(function (ok, nein) {
         if (window.Scan) return ok(window.Scan);
-        var s = document.createElement("script"); s.src = "scan.js?v=3";
+        var s = document.createElement("script"); s.src = "scan.js?v=4";
         s.onload = function () { ok(window.Scan); };
         s.onerror = function () { scannerGeladen = null; nein(new Error("scan.js nicht ladbar")); };
         document.head.appendChild(s);
@@ -3355,9 +3362,10 @@ window.Mitglieder = (function () {
   }
   // Liefert eine Datei (JPEG, bei mehreren Seiten PDF) oder null. Mit
   // belege darf jede Seite ein eigener Beleg sein: dann eine Liste.
-  function scannen(titel, belege) {
+  // sp: zu welchem Spiel, damit ein angefangener Scan nicht beim falschen landet
+  function scannen(titel, belege, sp) {
     return ladeScanner().then(function (S) {
-      return S.oeffnen({ titel: titel, belege: !!belege, datum: belege ? belegDatum : null, pdf: function (bilder) { return ladeRechnung().then(function (R) { return R.blatt([], null, bilder); }); } });
+      return S.oeffnen({ titel: titel, belege: !!belege, konto: session ? session.user.id : null, spiel: sp ? { kennung: sp.kennung || echteKennung(kennungVon(sp)), paarung: sp.paarung || "" } : null, datum: belege ? belegDatum : null, pdf: function (bilder) { return ladeRechnung().then(function (R) { return R.blatt([], null, bilder); }); } });
     }).catch(function (e) { meldung("Der Scanner ließ sich nicht öffnen: " + (e && e.message ? e.message : e), "warn"); return null; });
   }
   function ladeRechnung() {
@@ -5794,7 +5802,7 @@ window.Mitglieder = (function () {
       var scan = h("button", { type: "button", class: "mg-haupt dok-scan", title: "Mit der Kamera scannen: Ränder weg, gerade gezogen, mehrere Seiten werden ein PDF" }, [ikone("i-kamera"), " Scannen"]);
       scan.addEventListener("click", function () {
         var art = DOK_ARTEN.filter(function (a) { return a[0] === dokArtGewaehlt; })[0];
-        scannen(art ? art[1] + " scannen" : "Dokument scannen").then(function (f) {
+        scannen(art ? art[1] + " scannen" : "Dokument scannen", false, sp).then(function (f) {
           if (!f) return;
           scan.disabled = true; knopf.disabled = true;
           Promise.resolve(dokumentHochladen(sp, f, dokArtGewaehlt, neuLaden)).then(function () {
@@ -8896,7 +8904,7 @@ window.Mitglieder = (function () {
   function belegZaehlt(art) { return art !== "Tanken"; }
   function belegAufnehmen(sp, zeile) {
     var stapel = fn("beleg_stapel");
-    return scannen("Beleg scannen", stapel).then(function (f) {
+    return scannen("Beleg scannen", stapel, sp).then(function (f) {
       if (!f) return false;
       return stapel ? belegeAblegen(f, sp, zeile) : belegHochladen(sp, f, zeile);
     });
@@ -12574,7 +12582,7 @@ window.Mitglieder = (function () {
         wohin("Was scannst du?").then(function (art) {
           if (typeof art !== "string") return;
           if (art === "beleg") { belegAufnehmen(belegSp, null).then(function (ok) { if (ok) neu(); }); return; }
-          scannen(DOK_ARTEN.filter(function (a) { return a[0] === art; })[0][1] + " scannen").then(function (f) { if (f) ablegen(f, art); });
+          scannen(DOK_ARTEN.filter(function (a) { return a[0] === art; })[0][1] + " scannen", false, belegSp).then(function (f) { if (f) ablegen(f, art); });
         });
       } }, [ikone("i-kamera"), h("span", { text: "Scannen" })]),
       h("label", {}, [ikone("i-plus"), h("span", { text: "Foto" }), feld]),

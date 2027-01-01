@@ -407,6 +407,10 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   Wer die Grenze ändert, prüft auch ganz verwischte Schrift: die sah bei der ersten Fassung wie ein leeres Blatt aus.
 * **Stichwörter über der Notiz** (2.20, Beta `notiz_knoepfe`): `notizKnoepfe(ta, beginn)` an beiden Notizfeldern
   (Spielseite, Spielmappe). Uhrzeit nur rund ums Spiel, gefragt wird nach der Nummer, nie nach dem Namen.
+* **Angefangener Scan** (2.21): liegt in der IndexedDB `esrw-scan-entwurf`, nur wenn `oeffnen()` ein `konto` bekommt.
+  `scannen(titel, belege, sp)` gibt das Spiel mit, damit er nicht still beim falschen landet; eine neue Stelle
+  tut das auch. Solange `fragtNoch` gilt, löscht kein Schließen den Entwurf (`schliessen(null, true)`).
+* **Lichtfleck** (2.21): `lichtfleck()` in `scan.js` hält die Automatik höchstens 2,6 Sekunden auf.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

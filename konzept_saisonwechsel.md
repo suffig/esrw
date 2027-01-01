@@ -74,6 +74,7 @@ Termin, Gespann-Chat und die Saisondateien der Sicherung.
 | Eigener Vorschlag zu Halle oder Uhrzeit (seit 2.16, Beta) | wenn man ihn ändert oder zurückzieht, nur solange er ungeprüft ist |
 | „Stimmt noch“ an einem Hallenhinweis (seit 2.03, Beta) | sobald der Text geändert oder der Hinweis gelöscht wird |
 | Tägliche Sicherung | nach 35 Tagen, die vom Monatsersten nach zwei Jahren |
+| Angefangener Scan auf dem Gerät (seit 2.21) | nach dem Sichern oder Verwerfen sofort, sonst nach 2 Tagen, beim Abmelden immer |
 | Gesicherte Belege, Scans und Fotos | nach 90 Tagen; das Original bleibt |
 
 **Nur, wenn es jemand selbst tut:**

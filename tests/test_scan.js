@@ -17,7 +17,7 @@ function gleich(a, b, was) { pruefe(JSON.stringify(a) === JSON.stringify(b), was
 
 var W = 240, H = 320, SCHRAEG = [[44, 40], [196, 58], [214, 270], [26, 288]];
 function zufall(s) { return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
-// opt: { tisch, q, schatten, hand, maser, balken, zeilen, b, h }
+// opt: { tisch, q, schatten, hand, maser, balken, zeilen, b, h, fleck: [x, y, radius], seite (Fenster), licht }
 function foto(opt) {
   var b = opt.b || W, h = opt.h || H, z = zufall(opt.samen || 7), d = new Uint8ClampedArray(b * h * 4), q = opt.q;
   var inv = q && S.homographie(q, [[0, 0], [1, 0], [1, 1], [0, 1]]);
@@ -36,7 +36,8 @@ function foto(opt) {
       if (q && u > -0.015 && u < 1.02 && v > -0.015 && v < 1.02) c = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
     }
     if (opt.hand && Math.hypot(px, py - h * 0.6) < b * 0.24) c = [205, 150, 122];
-    var li = opt.schatten ? 0.5 + 0.5 / (1 + Math.exp(-(px / b - 0.5) * 12)) : 0.95, r = (z() + z() - 1) * 8;
+    var li = opt.schatten ? 0.5 + 0.5 / (1 + Math.exp(-(px / b - 0.5) * 12)) : opt.seite ? 0.62 + 0.6 * px / b : opt.licht || 0.95, r = (z() + z() - 1) * 8;
+    if (opt.fleck) { var fa = Math.hypot(px - opt.fleck[0], py - opt.fleck[1]) / opt.fleck[2]; r += 420 * Math.exp(-fa * fa * 1.6); }
     d[i] = c[0] * li + r; d[i + 1] = c[1] * li + r; d[i + 2] = c[2] * li + r; d[i + 3] = 255;
   }
   return d;
@@ -167,6 +168,23 @@ console.log("\nScharf oder verwackelt (Version 2.20)");
   gleich(S.schaerfe(Uint8Array.from({ length: n * n }, function () { return 220 + (z() - 0.5) * 16; }), n, n), null, "leeres Blatt: keine Aussage");
   var r = S.seiteRechnen(foto({ tisch: [58, 50, 46], q: [[88, 80], [392, 116], [428, 540], [52, 576]], b: 480, h: 640 }), { b: 480, h: 640, suchen: true, filter: "dokument", max: 800 });
   pruefe(r.scharf > S.UNSCHARF, "eine fertige Seite traegt ihren Wert", r.scharf);
+})();
+
+console.log("\nLichtfleck und angefangener Scan (Version 2.21)");
+(function () {
+  function fleck(opt) { opt.tisch = opt.tisch || [92, 78, 66]; opt.q = SCHRAEG; var r = S.sucheImBild(foto(opt), W, H); return [!!r.q, r.fleck]; }
+  gleich(fleck({ licht: 0.8, fleck: [110, 150, 28] }), [true, true], "Lampe spiegelt sich im Blatt");
+  gleich(fleck({ licht: 0.85, fleck: [150, 90, 20] }), [true, true], "kleiner Fleck weiter oben");
+  gleich(fleck({}), [true, false], "gleichmaessig hell: kein Fleck");
+  gleich(fleck({ licht: 1.15 }), [true, false], "rundum sehr hell: kein Fleck");
+  gleich(fleck({ seite: true }), [true, false], "Fenster von der Seite: kein Fleck");
+  gleich(fleck({ schatten: true, tisch: [120, 96, 74] }), [true, false], "halb im Schatten: kein Fleck");
+  var A = [[60, 60], [180, 60], [180, 240], [60, 240]], t0 = 5000000, z = {}, wann = null, lage = "";
+  for (var t = t0; t < t0 + 6000 && !wann; t += 100) { var r = S.verfolgen(z, { q: A, guete: 0.9, licht: 120, inhalt: null, b: W, h: H, fleck: true }, t, true); if (!lage || r.lage === "fleck") lage = r.lage; if (r.ausloesen) wann = t; }
+  pruefe(lage === "fleck" && wann - t0 >= 3000 && wann - t0 <= 4200, "ein Fleck haelt die Automatik auf, aber nicht ewig", lage + " " + (wann - t0));
+  var k = { konto: "u1", zeit: t0, seiten: [{ id: "a" }] }, TAG = 864e5;
+  gleich([S.entwurfGilt(k, "u1", t0 + TAG), S.entwurfGilt(k, "u2", t0 + 1000), S.entwurfGilt(k, null, t0), S.entwurfGilt(k, "u1", t0 + 2 * TAG + 1), S.entwurfGilt({ konto: "u1", zeit: t0, seiten: [] }, "u1", t0), S.entwurfGilt(null, "u1", t0)],
+    [true, false, false, false, false, false], "angefangener Scan: nur dasselbe Konto, hoechstens zwei Tage");
 })();
 
 console.log("\nErgebnis: " + gut + " richtig, " + fehler.length + " falsch");
