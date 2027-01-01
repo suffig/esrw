@@ -950,6 +950,20 @@ abschnitt("Vereine mit Tippfehler");
   gleich(vw(bu[0], 2, 14, "Halle Alt"), "Halle|Halle Alt|Halle Ost|false", "Halle alt und neu");
   gleich(vw(bu[0], 2, 14, "Halle Ost"), "Halle|Halle Ost|Halle Ost|true", "steht schon so");
   gleich(vw(bu[4], 2, 14, "Halle Ost"), null, "freier Text hat kein neu");
+  // Version 2.19: was "Erledigt" an einem Vorschlag aendert
+  function vp(x, halle, luecke, wahl) { var p = P.vorschlagPlan(x, { beginn: new Date(2027, 0, 3, 14, 0).toISOString(), halle: halle }, ["Halle Ost", "Halle West"], luecke, wahl);
+    return p && [p.kennung || p.verein || "", p.felder ? Object.keys(p.felder).join("+") : "", p.was || "", p.fertig ? "fertig" : p.fehlt ? "fehlt" : ""].join("|"); }
+  gleich(vp(bu[3], "Alt"), "x|beginn+treffpunkt|So. 03.01., 15:30 Uhr|", "Erledigt setzt das Bully am Spiel");
+  gleich(vp(bu[0], "Alt"), "x|halle|Halle Ost|", "Erledigt setzt die Halle an dem einen Spiel, nicht am Verein");
+  gleich(vp(bu[0], "Alt", true), "x|halle|Halle Ost|", "falsche Halle bleibt Sache des Spiels");
+  gleich(vp(bu[0], "Halle Ost"), "||Halle Ost|fertig", "steht schon so: nur abhaken");
+  gleich(vp(bu[0], "Alt", false, "Halle West"), "x|halle|Halle West|", "von Hand gewaehlt geht vor");
+  var unklar = P.vorschlaegeBuendeln([{ id: 8, seite: "#spiel/x", geraet: "Hallenhinweis", text: "Halle für „EC Muster“: stimmt nicht (Alt, Spiel am Sa. 02.01.). Richtige Halle nicht bekannt." },
+    { id: 9, seite: "#spiel/x", geraet: "Hallenhinweis", text: "Halle für „Musterstadt“: Halle Ost" }, { id: 10, seite: "#start", geraet: "Hallenhinweis", text: "frei" }]);
+  gleich(vp(unklar[0], "Alt"), "|||fehlt", "ohne Halle im Vorschlag muss die Pflege waehlen");
+  gleich(vp(unklar[1], "", true), "Musterstadt||Halle Ost|", "Ort ohne Halle: gilt fuer alle Spiele dort");
+  gleich(vp(unklar[2], ""), null, "ohne Spiel gibt es nichts zu aendern");
+  gleich(vs({ erledigt: "x", antwort: "Danke! „EC Muster“ ist jetzt Halle Ost zugeordnet. Gut gesehen!" }), "übernommen|Halle Ost|", "uebernommen, mit eigenem Satz dahinter");
   gleich(P.laufLage({ k: "deb", aus: true }, { zeit: "2026-01-01" }, { ergebnis: "failure" }, new Date()).art, "aus", "abgeschalteter Lauf ist nicht rot");
   gleich(P.hallAusHinweis("Möhnesee oder Lippstadt, weiß nicht", nm), null, "zwei gleich gute: keine Wahl");
 })();

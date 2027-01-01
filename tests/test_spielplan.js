@@ -2485,6 +2485,10 @@ console.log("\nVersion 2.16: Tagesansicht");
   gleich(n.davor + "|" + n.danach, "null|null", "sonst nichts");
 })();
 
+console.log("\nVersion 2.19: Wettersymbol");
+gleich([[0, 0, true], [1, 0, false], [3, 0, true], [45, 0, true], [61, 0, true], [61, 0.2, true], [73, 0, true], [81, 0, true], [86, 0, true], [96, 0, true]]
+  .map(function (x) { return P.wetterZeichen(x[0], x[1], x[2]).slice(2); }).join(), "sun,mond,wolke,nebel,regen,schnee,schnee,regen,schnee,gewitter", "je Wetterlage ein Zeichen");
+
 // ------------------------------------------------------------- Ergebnis
 //
 // Ganz am Ende: bis Fassung 358 stand das vor den Faellen ab 344, und was

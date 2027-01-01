@@ -7074,6 +7074,17 @@
   .vorschlag-zeile small.meta { display:block; margin-top:2px; }
   .vorschlag-zeile > .mg-neben { flex:1 1 100%; }
   .vorschlag-zahl { margin-right:6px; padding:0 6px; border-radius:var(--radius-pille); background-color:var(--akzent); color:var(--akzent-text); font-size:var(--s-xs); font-weight:800; }
+  /* Version 2.19: Stand an zugeklappten Karten, Notiz zur Halle, Vorschlaege */
+  .abschnitt-stand { display:none; margin-left:auto; font-size:var(--s-s); font-weight:500; color:var(--dim); white-space:nowrap; }
+  .abschnitt-karte.zu > h4.abschnitt-kopf > .abschnitt-stand { display:inline; }
+  .abschnitt-karte.zu > h4.abschnitt-kopf:has(> .abschnitt-stand)::after { margin-left:4px; }
+  .notiz-halle { display:flex; align-items:flex-start; gap:10px; min-height:44px; margin-top:8px; padding:10px 12px; border-radius:var(--radius-m); background-color:var(--akzent-hell); color:var(--text); text-decoration:none; font-size:var(--s-m); overflow-wrap:anywhere; }
+  .notiz-halle > svg.i { flex:none; width:18px; height:18px; margin-top:2px; color:var(--akzent); }
+  .notiz-halle > span:not(.beta-marke) { flex:1 1 auto; min-width:0; }
+  .notiz-halle small { display:block; font-size:var(--s-s); color:var(--dim); }
+  .vorschlag-feld { display:flex; flex-direction:column; gap:6px; margin:8px 0; }
+  .vorschlag-feld > .mg-select { width:100%; }
+
   /* Version 2.18: Gruppen in "Weiteres", Marke in der Kollegenliste */
   .karten-gruppe { margin:14px 0 0; font-size:var(--s-s); font-weight:600; color:var(--dim); }
   .abschnitt-karte h4 + .karten-gruppe { margin-top:4px; }
@@ -7165,6 +7176,12 @@
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.2 16.5 15.8 7.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+  <symbol id="i-mond" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/></symbol>
+  <symbol id="i-wolke" viewBox="0 0 24 24"><path d="M7 18a4.3 4.3 0 0 1 .3-8.6 5.5 5.5 0 0 1 10.6 1.2A3.8 3.8 0 0 1 17.6 18z"/></symbol>
+  <symbol id="i-regen" viewBox="0 0 24 24"><path d="M7 15.5a3.8 3.8 0 0 1 .3-7.6 5 5 0 0 1 9.6 1 3.4 3.4 0 0 1 .1 6.6zM8.5 18.5l-1 2.5M12.5 18.5l-1 2.5M16.5 18.5l-1 2.5"/></symbol>
+  <symbol id="i-schnee" viewBox="0 0 24 24"><path d="M7 15.5a3.8 3.8 0 0 1 .3-7.6 5 5 0 0 1 9.6 1 3.4 3.4 0 0 1 .1 6.6zM8 19h.01M12 19h.01M16 19h.01M10 21.5h.01M14 21.5h.01"/></symbol>
+  <symbol id="i-nebel" viewBox="0 0 24 24"><path d="M5 8h14M3 12h14M7 16h14M5 20h10"/></symbol>
+  <symbol id="i-gewitter" viewBox="0 0 24 24"><path d="M7 15.5a3.8 3.8 0 0 1 .3-7.6 5 5 0 0 1 9.6 1 3.4 3.4 0 0 1 .1 6.6zM12.5 15.5l-2 3.2h3l-2 3.3"/></symbol>
   <symbol id="i-empty" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M9 14h6"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
   <symbol id="i-laden" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></symbol>
@@ -7696,6 +7713,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.18"></script>
+<script src="app.js?v=2.19"></script>
 </body>
 </html>

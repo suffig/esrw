@@ -394,6 +394,13 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Hell und dunkel** nur noch unter Einstellungen → Aussehen (2.17), nicht mehr im Kopf.
 * **„Weiteres“ in zwei Gruppen** (2.18): eine neue Zeile dort gehört unter „Abrechnung“ oder unter
   „Spiel“ (`gruppenTitel()`). Die Überschriften stehen nur da, wenn es beide Gruppen gibt, nach dem Spiel nie.
+* **„Erledigt“ an einem Vorschlag ändert das Spiel** (2.19, Vorgabe des Betreibers), unter „Gemeldete Probleme“
+  wie unter „Hallen und Zuordnung“. Was sich ändert, sagt `vorschlagPlan()` (ohne DOM, im Abrechnungstest),
+  geschrieben wird nur über `vorschlagUebernehmen()`: erst ändern, dann abhaken. Ohne Änderung: „Bleibt so“.
+  Eine falsche Halle gilt dort nur für das eine Spiel, nie für alle Heimspiele.
+* **Stand an zugeklappten Karten** (2.19): `karteStand(karte, text)` auf der Spielseite, kurz („2 Dokumente“).
+  Der Titel der Karte steht nicht allein im `h4`: wer ihn liest, lässt `.abschnitt-stand` weg.
+* **Notiz zur Halle** (2.19, Beta `notiz_halle`): `notizZurHalle(s)`, nur eigene Notizen früherer Spiele.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

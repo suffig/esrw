@@ -5826,6 +5826,7 @@ window.Mitglieder = (function () {
           return;
         }
         var zeilen = (r && r.data) || [];
+        if (sp.stand) sp.stand(zeilen.length);
         if (!zeilen.length) box.appendChild(h("p", { class: "meta dok-leer", text: "Noch nichts angeheftet." }));
         var liste = h("div", { class: "dok-liste" }), eigene = false;
         zeilen.forEach(function (z) {
@@ -10627,7 +10628,7 @@ window.Mitglieder = (function () {
   function vorschlagStand(z) {
     var t = String(z.text || ""), m = /Richtig: ([\s\S]+)$/.exec(t), a = String(z.antwort || "");
     var r = { art: z.geraet === "Zeithinweis" ? "zeit" : "halle", wert: m ? m[1].trim() : "", lage: "offen", marke: "wird geprüft", text: "" };
-    if (a.indexOf(VORSCHLAG_JA) === 0 || /^Danke! „.+“ ist jetzt .+ zugeordnet\.$/.test(a)) { r.lage = "gut"; r.marke = "übernommen"; }
+    if (a.indexOf(VORSCHLAG_JA) === 0 || /^Danke! „.+“ ist jetzt .+ zugeordnet\./.test(a)) { r.lage = "gut"; r.marke = "übernommen"; }
     // Dahinter steht seit 2.16 manchmal ein Grund
     else if (a.indexOf(VORSCHLAG_NEIN) === 0) { r.lage = "fertig"; r.marke = "bleibt so"; r.text = a.slice(VORSCHLAG_NEIN.length).trim(); }
     else if (a) { r.lage = "fertig"; r.marke = "beantwortet"; r.text = a; }
@@ -11853,6 +11854,19 @@ window.Mitglieder = (function () {
       return alleSeiten(function () { return sb.from("spielnotizen").select("kennung,paarung,text,beginn").eq("user_id", session.user.id).order("id"); })
         .then(function (r) { return (r && r.data) || []; });
     }).catch(function () { return []; });
+  }
+
+  // Version 2.19 (Beta "notiz_halle"): die eigene Notiz vom letzten Spiel in
+  // derselben Halle. Nur eigene Zeilen, und nur von frueheren Spielen.
+  function notizZurHalle(s) {
+    return bereit().then(function (st) {
+      if (!st.eingerichtet || !session || !s.halle) return null;
+      return Promise.resolve(sb.from("spielnotizen").select("kennung,paarung,text,beginn").eq("user_id", session.user.id).eq("halle", s.halle)
+        .lt("beginn", s.beginn).order("beginn", { ascending: false }).limit(3)).then(function (r) {
+        if (r && r.error) throw r.error;
+        return ((r && r.data) || []).filter(function (n) { return n.kennung !== kennungVon(s) && String(n.text || "").trim(); })[0] || null;
+      });
+    });
   }
 
   function notizSpeichern(spiel, text) {
@@ -15358,7 +15372,7 @@ window.Mitglieder = (function () {
            sperrenAm: sperrenAm, gesuchAnlegen: gesuchAnlegen, offeneAbrechnungen: offeneAbrechnungen,
            offeneRechnungen: offeneRechnungen, geldZeigen: geldZeigen,
            jahresmappeStand: jahresmappeStand, jahresmappeZeigen: jahresmappeZeigen,
-           extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, hallenKurz: hallenKurz, heimat: heimat, obmann: obmann, termine: termine,
+           notizZurHalle: notizZurHalle, extrasLaden: extrasLaden, spielExtras: spielExtras, abfahrt: abfahrt, zaehler: zaehler, hallenHinweise: hallenHinweise, hallenKurz: hallenKurz, heimat: heimat, obmann: obmann, termine: termine,
            einstellungenSpeichern: einstellungenSpeichern, radar: radar, angebotMachen: angebotMachen,
            kontakteFuer: kontakteFuer, nummernFuer: nummernFuer, hinweisAnzahl: hinweisAnzahl, kontoRendern: kontoRendern, kontaktVon: kontaktVon, istAdmin: istAdmin, adminRecht: adminRecht, tresorSchluessel: tresorSchluessel, tresorArchivSchluessel: tresorArchivSchluessel, hallenBewertung: hallenBewertung, hallenSteckbrief: hallenSteckbrief, meineBewertungen: meineBewertungen, hallenWertungen: hallenWertungen, bewPuck: bewPuck, puckLeiste: puckLeiste, adminSprung: adminSprung, ortZuordnenFeld: ortZuordnenFeld, halleFalschKnopf: halleFalschKnopf, fehlerMelden: fehlerMelden, gesehenLaden: gesehenLaden, gesehenMelden: gesehenMelden, spielStatusLaden: spielStatusLaden, spielStatusSetzen: spielStatusSetzen, statistikLaden: statistikLaden, kontoKurz: kontoKurz, geraetLeeren: geraetLeeren, rechnungSprung: rechnungSprung, rechnungOeffnen: rechnungOeffnen, korrekturSpeichern: korrekturSpeichern, spielManuellLoeschen: spielManuellLoeschen,
            mitfahrtenFuer: mitfahrtenFuer, mitfahrtSetzen: mitfahrtSetzen, istDeb: istDeb, umwegText: umwegText, umwegRoute: umwegRoute, fahrZeiten: fahrZeiten, mitfahrtBlock: mitfahrtBlock, telefonVon: telefonVon, spielzeiten: spielzeiten, rechnungEinlesen: rechnungEinlesen, bilder: bilder, bildVon: bildVon, vitrinen: vitrinen, vitrineVon: vitrineVon, abzeichenMelden: abzeichenMelden, abzeichenSeltenheit: abzeichenSeltenheit, rufnameVon: rufnameVon, wohnortVon: wohnortVon, vorschlaegeFuer: vorschlaegeFuer, abrechnungSprung: abrechnungSprung, archivAusDb: archivAusDb, wohnortEigen: wohnortEigen, notizenFuerSuche: notizenFuerSuche, zugang: zugang, darfKorrigieren: darfKorrigieren, ersatzDaten: ersatzDaten, rechnungZurueck: rechnungZurueck, antrittsstaerken: antrittsstaerken,

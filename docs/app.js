@@ -15,6 +15,11 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.19", datum: "01.01.2027", leise: true, punkte: [
+      "Spielseite: Zugeklappte Karten sagen rechts, was drinsteht, zum Beispiel „2 Dokumente“ oder „1 Änderung“",
+      "Wetter: eigenes Symbol für Sonne, Wolken, Regen, Schnee, Nebel und Gewitter",
+      ["Spielseite: Deine Notiz vom letzten Spiel in derselben Halle steht gleich bei der Anfahrt", "notiz_halle"]
+    ] },
     { version: "2.18", datum: "01.01.2027", leise: true, punkte: [
       "Kollegen: Neben dem Namen steht als Marke, wann ihr das nächste Mal zusammen pfeift",
       "Spielseite: „Weiteres“ ist geteilt in „Abrechnung“ und „Spiel“"
@@ -508,6 +513,8 @@
     // Version 2.14
     ["halle_vorschlag", "Andere Halle vorschlagen", "Wird woanders gespielt, wählt man auf der Spielseite die richtige Halle aus der Liste. Der Vorschlag geht an die Pflege, die ihn für das eine Spiel oder für den Verein übernimmt", false, "beta"],
     ["halle_erstmals", "Zum ersten Mal in einer Halle", "Hast du in einer Halle noch nie gepfiffen, sagt es die Spielseite und zeigt Hallenhinweise und Anfahrt ganz oben", false, "beta"],
+    // Version 2.19
+    ["notiz_halle", "Notiz vom letzten Mal", "Hast du beim letzten Spiel in einer Halle etwas notiert, steht es auf der Spielseite gleich bei der Anfahrt. Sehen kannst das nur du", false, "beta"],
     // Version 2.16
     ["plan_tag", "Tagesansicht im Spielplan", "Neben Karten und Liste gibt es „Tag“: die Spiele eines Tages nach Hallen auf einer Zeitachse, mit dem Hinweis, wie viele gleichzeitig laufen", false, "beta"],
     ["route_heim", "Nach dem Spiel nach Hause", "Nach dem Abpfiff führt „Route“ auf der Spielseite nach Hause statt zur Halle, bei zwei Spielen am Tag zur nächsten. Auf Start steht dafür oben eine Zeile", false, "beta"],
@@ -526,7 +533,7 @@
     ["Ligen und Spielplan", "Tabellen, Vorgeschichte und alle Spiele in einer Liste",
       ["ligaseite", "vorgeschichte", "gesamtplan", "liganamen", "vereinnamen", "plan_ansichten", "plan_standard", "plan_tag", "kurzmenue"]],
     ["Abrechnung", "Belege mit Betrag, Scans, Spielmappe, Jahresmappe und die ruhigere Ansicht", ["abrechnung_ruhig", "jahresmappe", "abrechnung_kommend", "abrechnung_werkzeuge", "beleg_stapel", "beleg_bilder", "seite_nachreichen", "seiten_ordnen", "mappe_scans", "mappe_leiste", "km_halle", "rechnungen_offline"]],
-    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "zeit_vorschlag", "vorschlag_zurueck", "halle_herkunft", "hallen_besuche", "halle_erstmals", "route_heim"]],
+    ["Kollegen und Hallen", "Ersatz suchen, Telefonliste, Hallenhinweise", ["ersatz_mehrere", "kollegen_az", "hallen_bis", "hallen_eigene", "hinweis_stimmt", "hinweis_symbole", "halle_melden", "halle_vorschlag", "zeit_vorschlag", "vorschlag_zurueck", "halle_herkunft", "hallen_besuche", "halle_erstmals", "route_heim", "notiz_halle"]],
     ["Design", "Wie Spiele, Zahlen und Blätter aussehen", ["spielseite", "absprachen_zeilen", "kopf_spiel", "start_anpassen", "paarung_umbruch", "diagramme", "ziffern", "blatt_ziehen", "spieltag_karte", "spieltag_kette", "aenderung_karte"]],
     ["Regeln und eigene Daten", "Kurzregeln, Vergehen nachschlagen, Papierkorb, „Meine Daten“", ["kurzregeln", "kurz_lage", "strafcodes", "papierkorb", "meinedaten"]],
     ["Für Admins", "Davon merken Mitglieder auch nach der Freigabe kaum etwas", ["admin_warnung", "alte_geraete", "nutzung"]]
@@ -568,7 +575,7 @@
     ["info", "Info und Termine", "seite", "info"], ["profil", "Profil", "seite"], ["statistik", "Statistik", "seite", "statistik"],
     ["archiv", "Archiv", "seite", "archiv"], ["aenderungen", "Änderungen", "seite", "aenderungen"], ["karte", "Hallenkarte", "seite", "hallen"],
     ["halle", "Hallenseite", "seite", "hallen"], ["mitfahren", "Mitfahren", "seite", "mitfahren"], ["regeln", "Regeln", "seite", "regeln"],
-    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["halle_vorschlag", "Andere Halle vorgeschlagen", "tat", "halle_vorschlag"], ["zeit_vorschlag", "Andere Uhrzeit vorgeschlagen", "tat", "zeit_vorschlag"], ["plan_tag", "Tagesansicht im Spielplan", "tat", "plan_tag"], ["route_heim", "Nach dem Spiel nach Hause", "tat", "route_heim"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
+    ["rechner", "Strafrechner", "seite", "rechner"], ["kurzregeln", "Kurzregel aufgeklappt", "tat", "kurzregeln"], ["kurz_lage", "Kurzregeln nach Lage", "tat", "kurz_lage"], ["halle_vorschlag", "Andere Halle vorgeschlagen", "tat", "halle_vorschlag"], ["zeit_vorschlag", "Andere Uhrzeit vorgeschlagen", "tat", "zeit_vorschlag"], ["plan_tag", "Tagesansicht im Spielplan", "tat", "plan_tag"], ["route_heim", "Nach dem Spiel nach Hause", "tat", "route_heim"], ["notiz_halle", "Notiz vom letzten Mal geöffnet", "tat", "notiz_halle"], ["hallen_eigene", "Hallenhinweis bearbeitet", "tat", "hallen_eigene"], ["seite_nachreichen", "Seite nachgereicht", "tat", "seite_nachreichen"], ["seiten_ordnen", "Seiten geordnet", "tat", "seiten_ordnen"], ["mappe_scans", "Spielmappe als PDF", "tat", "mappe_scans"], ["mappe_leiste", "Leiste in der Spielmappe", "tat", "mappe_leiste"], ["hinweis_stimmt", "Hallenhinweis bestätigt", "tat", "hinweis_stimmt"], ["halle_melden", "Falsche Halle gemeldet", "tat", "halle_melden"], ["hallen_besuche", "Eigene Spiele einer Halle", "tat", "hallen_besuche"], ["km_halle", "Kilometer zur neuen Halle übernommen", "tat", "km_halle"], ["liga", "Ligaseite", "seite", "ligaseite"], ["strafen", "Strafen im Verband", "seite", "strafstatistik"],
     ["rekorde", "Rekorde", "seite", "rekorde"], ["bericht", "Spielbericht", "seite", "spielbericht"], ["spiele", "Kompletter Spielplan", "seite", "gesamtplan"],
     ["mehr", "Mehr", "seite"], ["einstellungen", "Einstellungen", "seite"], ["versionen", "Was ist neu", "seite"],
     ["k_anfahrt", "Spielseite: Anfahrt", "tat"], ["k_gespann", "Spielseite: Gespann", "tat", "gespann"], ["k_checkliste", "Spieltag-Checkliste", "tat", "checkliste"],
@@ -2858,7 +2865,7 @@
     if (diff < -3 || diff > 60) return Promise.resolve(null);
     var key = koord[0].toFixed(2) + "," + koord[1].toFixed(2);
     var lauf = wetterCache[key] || (wetterCache[key] = fetch("https://api.open-meteo.com/v1/forecast?latitude=" + key.split(",")[0] + "&longitude=" + key.split(",")[1] +
-      "&hourly=temperature_2m,precipitation,snowfall,weather_code&timezone=Europe%2FBerlin&forecast_days=3").then(function (r) { return r.json(); }).catch(function () { return null; }));
+      "&hourly=temperature_2m,precipitation,snowfall,weather_code,is_day&timezone=Europe%2FBerlin&forecast_days=3").then(function (r) { return r.json(); }).catch(function () { return null; }));
     return lauf.then(function (j) {
       var h = j && j.hourly; if (!h) return null;
       var stunde = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) + "T" + ("0" + d.getHours()).slice(-2) + ":00";
@@ -2872,8 +2879,16 @@
       // wetter_puffer() in push_senden.py - Push und App nennen sonst
       // zwei verschiedene Abfahrten.
       var pf = wetterPuffer(temp, regen, schnee, code);
-      return { text: text, warnt: warnt, puffer: pf[0], grund: pf[1] };
+      return { text: text, warnt: warnt, puffer: pf[0], grund: pf[1], zeichen: wetterZeichen(code, schnee, !h.is_day || h.is_day[i] !== 0) };
     });
+  }
+  function wetterZeichen(code, schnee, tag) {
+    if (schnee > 0 || (code >= 71 && code <= 77) || code === 85 || code === 86) return "i-schnee";
+    if (code >= 95) return "i-gewitter";
+    if (code >= 51) return "i-regen";
+    if (code === 45 || code === 48) return "i-nebel";
+    if (code === 0 || code === 1) return tag ? "i-sun" : "i-mond";
+    return "i-wolke";
   }
   function wetterPuffer(temp, regen, schnee, code) {
     if (schnee > 0) return [20, "Schnee"];
@@ -2898,7 +2913,7 @@
     wetterFuer(koord, zeit).then(function (w) {
       if (!w) { z.remove(); return; }
       if (w.warnt) z.classList.add("warnt");
-      z.appendChild(ikone(w.warnt ? "i-bell" : "i-sun"));
+      z.appendChild(ikone(w.zeichen));
       z.appendChild(document.createTextNode((wann || "Wetter an der Halle") + ": " + w.text));
     });
     return z;
@@ -3248,6 +3263,14 @@
     var neu = funktion("spielseite"), art = s.vergangen ? "nach" : "vor";
     inhalt.classList.toggle("spiel-geordnet", neu);
     var RANG = ["Nach dem Spiel", "Spielbericht", "Vorgeschichte", "Dokumente", "Halle bewerten", "Notizen", "Gespann", "Anfahrt", "Regeln für dieses Spiel", "Änderungsverlauf", "Korrigieren"];
+    // Version 2.19: was drinsteht, rechts im Kopf. Zu sehen nur zugeklappt,
+    // aufgeklappt steht es ja darunter.
+    function karteStand(k, text) {
+      var h4 = k.querySelector("h4"), e = h4 && h4.querySelector(".abschnitt-stand");
+      if (!h4) return;
+      if (!e) { e = document.createElement("span"); e.className = "abschnitt-stand"; h4.appendChild(e); }
+      e.textContent = text;
+    }
     function karteAbschnitt(titel, marke) {
       var k = document.createElement("div"); k.className = "karte abschnitt-karte"; k._titel = titel;
       var rang = danach ? RANG.indexOf(titel) : -1, zu = rang > RANG.indexOf("Halle bewerten");
@@ -3291,6 +3314,24 @@
       var oh = document.createElement("div"); oh.className = "hinweis offiziell"; oh.style.marginTop = "8px"; oh.appendChild(ikone("i-pin"));
       var os = document.createElement("span"); var ob = document.createElement("span"); ob.className = "offiziell-badge"; ob.textContent = "Offiziell"; os.appendChild(ob); os.appendChild(document.createTextNode(t)); oh.appendChild(os); ort.appendChild(oh);
     });
+    // Der Platz steht gleich da: die Antwort kommt, wenn darunter schon alles steht
+    if (meins && !s.vergangen && s.halle && funktion("notiz_halle") && sitzungVorhanden()) {
+      var nh = document.createElement("div"); ort.appendChild(nh);
+      ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
+        .then(function () { return window.Mitglieder.notizZurHalle(s); })
+        .then(function (n) {
+          if (!n) { nh.remove(); return; }
+          var t = n.text.replace(/\s+/g, " ").trim();
+          var na = document.createElement("a"); na.className = "notiz-halle"; na.href = "#mitglieder/notizen/" + encodeURIComponent(n.kennung);
+          na.appendChild(ikone("i-note"));
+          var ns = document.createElement("span"), nk = document.createElement("small");
+          nk.textContent = amStueck("Deine Notiz vom " + datumKurz(new Date(n.beginn)) + (n.paarung ? " · " + n.paarung : ""));
+          ns.appendChild(nk); ns.appendChild(document.createTextNode(t.length > 160 ? t.slice(0, 157).trim() + " …" : t));
+          na.appendChild(ns); var nm = betaMarke("notiz_halle"); if (nm) na.appendChild(nm);
+          na.addEventListener("click", function () { nutzen("notiz_halle"); });
+          nh.appendChild(na);
+        }).catch(function () { nh.remove(); });
+    }
     // Fassung 346: Halle unbekannt, aber esrw.de nennt den Ort ("in
     // Soest") - dann wenigstens die Route in den Ort, statt gar keiner
     if (!s.halle && s.ort_hinweis) {
@@ -3434,7 +3475,11 @@
       var ta = karteAbschnitt("Tauschoptionen");
       var box = tauschBereich(s, personMit(profil.slug)); ta.appendChild(box); box.open = true;
     }
-    if (meins && !s.vergangen && funktion("ersatz") && sitzungVorhanden() && personMit(profil.slug)) ersatzKarte(karteAbschnitt("Ersatz finden"), s, personMit(profil.slug));
+    if (meins && !s.vergangen && funktion("ersatz") && sitzungVorhanden() && personMit(profil.slug)) {
+      var ek = karteAbschnitt("Ersatz finden"), gefragt = ersatzSumme(ersatzStaende(ersatzMerkLesen(), kennungVon(s)));
+      if (gefragt) karteStand(ek, gefragt);
+      ersatzKarte(ek, s, personMit(profil.slug));
+    }
     if (meins && !s.vergangen && funktion("halle_erstmals") && sitzungVorhanden()) erstmalsPruefen(s, inhalt, art, karteAbschnitt);
     // Selbst abgegeben: ganz oben, damit man es auf einer fremden Spielseite findet
     var abgabe = !meins && !s.vergangen && sitzungVorhanden() ? abgabeVonMir(s) : null;
@@ -3514,7 +3559,8 @@
           if (!st.eingerichtet || !st.session || !window.Mitglieder.dokumenteZeile) { dokKarte.classList.add("versteckt"); return; }
           dokKarte.appendChild(window.Mitglieder.dokumenteZeile({
             kennung: kennungVon(s), beginn: s.beginn, paarung: s.paarung,
-            gespann: (s.besetzung || []).map(function (b) { return b.slug; }).filter(Boolean)
+            gespann: (s.besetzung || []).map(function (b) { return b.slug; }).filter(Boolean),
+            stand: function (n) { karteStand(dokKarte, n === 0 ? "noch keine" : n === 1 ? "1 Dokument" : n + " Dokumente"); }
           }));
         }).catch(function () { dokKarte.classList.add("versteckt"); });
     }
@@ -3532,7 +3578,9 @@
         }
         return;
       }
-      spielberichtKarte(karteAbschnitt("Spielbericht", betaMarke("spielbericht")), z);
+      var sbK = karteAbschnitt("Spielbericht", betaMarke("spielbericht"));
+      karteStand(sbK, z.tore_heim + ":" + z.tore_gast);
+      spielberichtKarte(sbK, z);
     });
     // Version 1.22 (Beta): wie stehen die beiden in der Tabelle, wie gingen
     // die letzten Duelle aus
@@ -3547,6 +3595,7 @@
       var meine = (pl || []).filter(function (e) { return e.kennung && e.kennung === kennungVon(s); });
       if (!meine.length) return;
       var vb = karteAbschnitt("Änderungsverlauf"); var vl = document.createElement("div"); vl.className = "verlauf";
+      karteStand(vb, meine.length === 1 ? "1 Änderung" : meine.length + " Änderungen");
       meine.sort(function (a, b) { return a.stand < b.stand ? 1 : -1; }).forEach(function (e) {
         var z = document.createElement("div"); z.className = "eintrag";
         var namen = { neu: "Neu eingeteilt", geaendert: "Geändert", gespann: "Gespann gewechselt", entfallen: e.weiter ? "Nicht mehr eingeteilt" : "Abgesetzt" };
@@ -3591,12 +3640,17 @@
     var lauf = inhalt._lauf = {};
     if (sitzungVorhanden()) ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); })
       .then(function (st) { return st.eingerichtet && st.session && window.Mitglieder.darfKorrigieren ? window.Mitglieder.darfKorrigieren() : false; })
-      .then(function (ja) { if (ja && inhalt._lauf === lauf) korrekturFormular(s, karteAbschnitt("Korrigieren")); }).catch(function () {});
+      .then(function (ja) { if (ja && inhalt._lauf === lauf) {
+        var kk2 = karteAbschnitt("Korrigieren");
+        if (s._orig) karteStand(kk2, "ist korrigiert");
+        korrekturFormular(s, kk2);
+      } }).catch(function () {});
     function sprungNeu() {
       var karten = Array.prototype.slice.call(inhalt.querySelectorAll(":scope > .karte"));
       var punkte = karten.map(function (k) {
         var h4 = k.querySelector("h4"); if (!h4 || k.classList.contains("versteckt")) return null;
-        var titel = h4.textContent.replace(/\s*\d+\/\d+$/, "").replace(/\s*\(.*\)$/, "").trim();
+        var stand = h4.querySelector(".abschnitt-stand");
+        var titel = (stand ? h4.textContent.slice(0, -stand.textContent.length || undefined) : h4.textContent).replace(/\s*\d+\/\d+$/, "").replace(/\s*\(.*\)$/, "").trim();
         return [k, kurzTitel(titel)];
       }).filter(Boolean);
       sprungleiste("spiel-sprung", "spiel", punkte);
@@ -17638,7 +17692,7 @@
       ersatzPruefen: ersatzPruefen, ersatzFolge: ersatzFolge, ersatzKurz: ersatzKurz, ersatzInfo: ersatzInfo, ersatzKmText: ersatzKmText, abgabeVonMir: abgabeVonMir,
       ersatzTag: ersatzTag, ersatzSpielSatz: ersatzSpielSatz,
       ersatzAnfrageText: ersatzAnfrageText, ersatzMerken: ersatzMerken, ersatzStaende: ersatzStaende,
-      ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, BETA_PAKETE: BETA_PAKETE, FUNKTION_GRUPPEN: FUNKTION_GRUPPEN, funktionGruppen: funktionGruppen, NUTZUNG: NUTZUNG, NUTZ_KARTEN: NUTZ_KARTEN, nutzSeite: nutzSeite, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, funktionBraucht: funktionBraucht,
+      wetterZeichen: wetterZeichen, ersatzSumme: ersatzSumme, ersatzStandText: ersatzStandText, VERSIONEN: VERSIONEN, BETA_PAKETE: BETA_PAKETE, FUNKTION_GRUPPEN: FUNKTION_GRUPPEN, funktionGruppen: funktionGruppen, NUTZUNG: NUTZUNG, NUTZ_KARTEN: NUTZ_KARTEN, nutzSeite: nutzSeite, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, funktionBraucht: funktionBraucht,
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,
