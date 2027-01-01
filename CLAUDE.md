@@ -383,6 +383,15 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Tagesansicht** (2.16, Beta `plan_tag`): `tagesPlan()` und `tagNachbarn()` rechnen ohne DOM,
   `zeigeTagansicht()` zeichnet. Eine neue Ansicht im Spielplan gehört in `planModus()`,
   `zeigePlan()` (`ohneListe`), ins Wischen und in die Pfeiltasten.
+* **Woche und „Danach“ auf Start** (2.17): `wochenZeilen(w)` sagt, welche Spiele unter der Woche
+  stehen, `inDieserWoche(p)` nimmt genau die aus „Danach“. Wer das eine ändert, ändert das andere mit,
+  sonst fehlt ein Spiel ganz.
+* **Nach dem Abpfiff** (2.17, Beta `route_heim`): `wegDanach()` rechnet ohne DOM, `zielDanach(s)` liefert
+  die Adresse. Ab dem Bully zeigt die große Karte schon das nächste Spiel, deshalb die eigene Zeile
+  `heimwegZeile()`.
+* **Leere Absprachen** (2.17): `thema(…, leer)` in `spielExtras()` macht aus einer leeren Zeile einen Knopf.
+  Eine Klasse mit `width:100%` wie `.mg-neben` gehört nicht in eine Flex-Zeile.
+* **Hell und dunkel** nur noch unter Einstellungen → Aussehen (2.17), nicht mehr im Kopf.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

@@ -5018,7 +5018,6 @@
     border-radius:var(--radius-pille); background:var(--rot); color:#fff; font-size:var(--s-xs); font-weight:700; line-height:17px;
     text-align:center; pointer-events:none; box-shadow:0 0 0 2px var(--bg); }
   #glocke .glocke-zahl.versteckt { display:none; }
-  @media (max-width: 420px) { :root.glocke-an .kopf-knoepfe #thema { display:none; } }
   #push-verlauf .mitteilung-gruppe { padding:10px 14px 4px; font-size:var(--s-xs); font-weight:700; letter-spacing:.04em;
     text-transform:uppercase; color:var(--dim); }
   #push-verlauf .mitteilung-gruppe:not(:first-child) { border-top:1px solid var(--linie); margin-top:4px; }
@@ -7075,6 +7074,23 @@
   .vorschlag-zeile small.meta { display:block; margin-top:2px; }
   .vorschlag-zeile > .mg-neben { flex:1 1 100%; }
   .vorschlag-zahl { margin-right:6px; padding:0 6px; border-radius:var(--radius-pille); background-color:var(--akzent); color:var(--akzent-text); font-size:var(--s-xs); font-weight:800; }
+  /* Version 2.17: leere Absprachen als Knoepfe, Weg nach Hause, Woche mit Paarung */
+  .absprachen-leer { display:flex; gap:8px; padding:8px 0 2px; }
+  .absprachen-leer > button { flex:1 1 0; min-width:0; min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 6px;
+    border:1px solid var(--linie); border-radius:var(--radius-m); background-color:transparent; color:var(--text); font:inherit; font-size:var(--s-m); font-weight:600; }
+  .absprachen-leer .i { flex:none; width:16px; height:16px; color:var(--dim); }
+  .absprachen-zeilen > .versteckt, .absprachen-leer.versteckt, .absprachen-leer > .versteckt { display:none; }
+  #held .heimweg { display:flex; align-items:center; gap:12px; margin:0 0 12px; padding:10px 10px 10px 14px; }
+  .heimweg > span { flex:1 1 auto; min-width:0; }
+  .heimweg b { display:block; font-size:var(--s-l); }
+  .heimweg small { display:block; color:var(--dim); font-size:var(--s-s); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #held .heimweg > a { flex:none; width:auto; margin:0; min-height:44px; padding:0 14px; display:inline-flex; align-items:center; gap:6px; text-decoration:none; white-space:nowrap; }
+  .aktionen > a > .beta-marke { background-color:rgba(255,255,255,.2); color:#fff; }
+  details.aend-weitere > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  details.aend-weitere > summary::after { content:""; flex:none; width:7px; height:7px; margin:0 3px 0 2px; border-right:2px solid var(--dim); border-bottom:2px solid var(--dim); transform:translateY(-2px) rotate(45deg); }
+  details.aend-weitere[open] > summary::after { transform:translateY(2px) rotate(-135deg); }
+  .wk-fahrt > span:first-child > b { white-space:normal; overflow-wrap:anywhere; }
+
   /* Version 2.16: abgeschalteter Lauf, Vorschlag "alt -> neu", Tagesansicht */
   .lauf-aus .lauf-punkt { background-color:var(--dim); opacity:.5; }
   .vorschlag-wechsel { display:flex; flex-wrap:wrap; align-items:center; gap:2px var(--halb); }
@@ -7142,7 +7158,6 @@
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.2 16.5 15.8 7.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
   <symbol id="i-empty" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M9 14h6"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
   <symbol id="i-laden" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></symbol>
@@ -7174,7 +7189,6 @@
   <span class="kopf-knoepfe">
     <button type="button" class="rund versteckt" id="adminmodus" title="Admin-Modus" aria-label="Admin-Modus umschalten" aria-pressed="true"><svg class="i"><use href="#i-shield"/></svg></button>
     <button type="button" class="rund versteckt" id="glocke" title="Mitteilungen" aria-label="Mitteilungen"><svg class="i"><use href="#i-bell"/></svg><span class="glocke-zahl versteckt" id="glocke-zahl" aria-hidden="true"></span></button>
-    <button type="button" class="rund" id="thema" title="Hell / Dunkel" aria-label="Hell oder Dunkel"><svg class="i"><use href="#i-moon"/></svg></button>
     <button type="button" class="rund" id="suche-knopf" title="Spielplan durchsuchen" aria-label="Suchen"><svg class="i"><use href="#i-suche"/></svg></button>
     <button type="button" class="avatar-knopf leer" id="avatar" title="Profil und mehr" aria-label="Profil und mehr">?</button>
   </span>
@@ -7675,6 +7689,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.16"></script>
+<script src="app.js?v=2.17"></script>
 </body>
 </html>

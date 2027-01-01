@@ -11669,7 +11669,22 @@ window.Mitglieder = (function () {
     // Thema da, braucht es nichts zum Aufklappen.
     var themen = (!spiel.vergangen && mitMitfahrt ? 1 : 0) + (istIch && mitChat ? 1 : 0) + (mitNotiz ? 1 : 0);
     var inZeilen = ohneHalle && themen > 1 && fn("absprachen_zeilen"), offen = ziel._offen = ziel._offen || {}, gruppe = null;
-    function thema(key, titel, kurz, wert, frisch) {
+    // Version 2.17: wo noch nichts steht, reicht ein Knopf. Die Zeile kommt beim
+    // Antippen und geht beim Zuklappen wieder, wenn sie leer geblieben ist.
+    var knoepfe = null;
+    function leerKnopf(z, key, kurz, ist) {
+      if (!knoepfe) knoepfe = h("div", { class: "absprachen-leer" });
+      var b = h("button", { type: "button", "aria-label": kurz + ", noch leer", onclick: function () { z.open = true; stand(); } },
+        [ikone({ fahrt: "i-route", chat: "i-chat", notiz: "i-mappe" }[key]), { fahrt: "Mitfahrt", chat: "Chat", notiz: "Notiz" }[key]]);
+      function stand() {
+        var klein = !z.open && ist();
+        b.classList.toggle("versteckt", !klein); z.classList.toggle("versteckt", !klein ? false : true);
+        knoepfe.classList.toggle("versteckt", ![].some.call(knoepfe.children, function (x) { return !x.classList.contains("versteckt"); }));
+      }
+      z.addEventListener("toggle", stand);
+      knoepfe.appendChild(b); gruppe.parentNode.insertBefore(knoepfe, gruppe.nextSibling); stand();
+    }
+    function thema(key, titel, kurz, wert, frisch, leer) {
       if (!inZeilen) { innen.appendChild(h("h4", { text: titel })); return innen; }
       if (!gruppe) { gruppe = h("div", { class: "absprachen-zeilen" }); innen.appendChild(gruppe); }
       var z = faltZeile(null, kurz, wert, []);
@@ -11677,6 +11692,7 @@ window.Mitglieder = (function () {
       z.open = !!offen[key];
       z.addEventListener("toggle", function () { offen[key] = z.open; if (z.open && z._gelesen) z._gelesen(); });
       gruppe.appendChild(z);
+      if (leer) leerKnopf(z, key, kurz, leer);
       var r = z.querySelector(".falt-inhalt"); r._zeile = z; return r;
     }
     box.addEventListener("toggle", function () {
@@ -11707,7 +11723,8 @@ window.Mitglieder = (function () {
       // Fahrgemeinschaft
       if (!spiel.vergangen && mitMitfahrt) {
         var vorschlaege = wegVorschlaege(spiel, (spiel.gespann || []).map(function (g) { return g.slug; }));
-        var rF = thema("fahrt", "Fahrgemeinschaft", "Mitfahrt", mitfahrtStand(mitfahrten, meineMitfahrt, Object.keys(vorschlaege).length));
+        var rF = thema("fahrt", "Fahrgemeinschaft", "Mitfahrt", mitfahrtStand(mitfahrten, meineMitfahrt, Object.keys(vorschlaege).length), false,
+          !mitfahrten.length && !meineMitfahrt && !Object.keys(vorschlaege).length ? function () { return true; } : null);
         Object.keys(vorschlaege).forEach(function (s) {
           var g = (spiel.gespann || []).filter(function (x) { return x.slug === s; })[0], v = vorschlaege[s]; if (!g) return;
           var vorn = v.richtung === "ich" ? anzeigeName(g.name, g.slug) + " (" + (v.ort || "Wohnort geteilt") + ") liegt auf deinem Weg"
@@ -11730,7 +11747,7 @@ window.Mitglieder = (function () {
       // Gespann-Notizen: nur fuer die, die im Spiel stehen
       if (istIch && mitChat) {
         // Der Titel brach in zwei Zeilen, wer mitliest, steht darunter
-        var rC = thema("chat", "Gespann-Chat", "Gespann-Chat", kommentare.length ? kommentare.length + (kommentare.length === 1 ? " Nachricht" : " Nachrichten") + (ungelesen ? ", " + ungelesen + " neu" : "") : "noch leer", ungelesen > 0);
+        var rC = thema("chat", "Gespann-Chat", "Gespann-Chat", kommentare.length ? kommentare.length + (kommentare.length === 1 ? " Nachricht" : " Nachrichten") + (ungelesen ? ", " + ungelesen + " neu" : "") : "noch leer", ungelesen > 0, kommentare.length ? null : function () { return true; });
         rC.appendChild(h("p", { class: "meta", text: "Lesen nur die Kollegen in diesem Spiel, sie bekommen Push."
           + (kommentare.length ? "" : " Zum Beispiel „Ich bringe die Pucks“ oder „Bin 10 Min. später“.") }));
         // Verlauf wie ein kleiner Chat: eigene Nachrichten rechts, neue markiert
@@ -11777,12 +11794,19 @@ window.Mitglieder = (function () {
       // Private Notiz
       if (mitNotiz) {
         var entw = entwuerfe()[kennung], nt = String((entw != null ? entw : notiz && notiz.text) || "").replace(/\s+/g, " ").trim();
-        var rN = thema("notiz", "Meine Notiz (nur für mich)", "Meine Notiz", nt ? (nt.length > 24 ? nt.slice(0, 22).trim() + " …" : nt) : "noch leer");
-        var ta = h("textarea", { rows: "3", placeholder: "Vorkommnisse, Strafen, Lernpunkte …", maxlength: "4000" });
+        var ta = null;
+        var rN = thema("notiz", "Meine Notiz (nur für mich)", "Meine Notiz", nt ? (nt.length > 24 ? nt.slice(0, 22).trim() + " …" : nt) : "noch leer", false,
+          nt ? null : function () { return !(ta && ta.value.trim()); });
+        ta = h("textarea", { rows: "3", placeholder: "Vorkommnisse, Strafen, Lernpunkte …", maxlength: "4000" });
         // Ein Entwurf liegt vor, wenn das Speichern beim letzten Mal nicht
         // durchkam oder die App mittendrin geschlossen wurde
         var entwurf = entwuerfe()[kennung];
         ta.value = entwurf != null ? entwurf : (notiz ? notiz.text : "");
+        // Der Stand in der Zeile gilt sonst nur bis zum ersten Buchstaben
+        if (rN._zeile) ta.addEventListener("input", function () {
+          var t = ta.value.replace(/\s+/g, " ").trim();
+          rN._zeile._wert.textContent = t ? (t.length > 24 ? t.slice(0, 22).trim() + " …" : t) : "noch leer";
+        });
         var fuss = h("p", { class: "meta", text: entwurf != null && entwurf !== (notiz ? notiz.text : "")
           ? "Ungespeicherter Entwurf von diesem Gerät. Er geht beim nächsten Tippen raus."
           : "Speichert von selbst. Alles zum Spiel: Spielmappe." });

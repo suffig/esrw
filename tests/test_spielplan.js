@@ -2453,6 +2453,20 @@ console.log("\nVersion 2.15: was vorher galt, betroffene Heimspiele, alter Spiel
     .map(function (x) { return x.id; }).join(), "1,2", "ein alter Spielplan zaehlt nicht mit");
 })();
 
+console.log("\nVersion 2.17: Weg nach dem Abpfiff");
+(function () {
+  function sp(std, halle) { return { beginn: new Date(2027, 0, 9, std).toISOString(), halle: halle, paarung: "A - B " + std }; }
+  function um(std, min) { return new Date(2027, 0, 9, std, min || 0).getTime(); }
+  function kurz(w) { return w ? (w.heim ? "heim" : w.spiel.halle) : "-"; }
+  var eins = sp(10, "Ost"), zwei = sp(16, "West"), tag = [eins, zwei];
+  gleich(kurz(P.wegDanach([eins], eins, um(12), 150)), "-", "waehrend des Spiels bleibt es bei der Halle");
+  gleich(kurz(P.wegDanach([eins], eins, um(12, 30), 150)), "heim", "nach dem Abpfiff nach Hause");
+  gleich(kurz(P.wegDanach([eins], eins, um(16, 30), 150)), "-", "vier Stunden danach nicht mehr");
+  gleich(kurz(P.wegDanach(tag, eins, um(13), 150)), "West", "erst das zweite Spiel");
+  gleich(kurz(P.wegDanach(tag, eins, um(19), 150)), "heim", "beide vorbei");
+  gleich(kurz(P.wegDanach([eins, sp(13, "Ost")], eins, um(12, 45), 150)), "-", "gleiche Halle, kein Weg");
+})();
+
 console.log("\nVersion 2.16: Tagesansicht");
 (function () {
   function sp(tag, std, min, halle) { return { beginn: new Date(2027, 0, tag, std, min).toISOString(), halle: halle }; }
