@@ -15,6 +15,12 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.30", datum: "02.01.2027", leise: true, punkte: [
+      "Neues Konto: Eine eigene Seite zeigt, was erledigt ist und dass nur noch die Freischaltung fehlt",
+      "Mehr: „Info“ steht nur da, wenn es eine Ankündigung gibt",
+      "Abgelaufene Ankündigungen zählen nicht mehr als ungelesen",
+      "Wer ohne Netz etwas eintrug, landete auf Start mit einem Hinweis zur Freischaltung"
+    ] },
     { version: "2.29", datum: "02.01.2027", leise: true, punkte: [
       "Anmeldung: „Anmelden“ und „Konto anlegen“ stehen gleich groß nebeneinander",
       "Strafrechner: Das Ergebnis bleibt oben stehen, während du tippst",
@@ -13141,33 +13147,6 @@
     }
     setTimeout(function () { if (lesen("tour-start")) return; tourOeffnen("start"); }, 700);
   }
-  // Nach der Registrierung: auf die Startseite, mit einem Wort dazu, was
-  // noch fehlt. Sonst landet man in einem Bereich, der noch leer ist.
-  document.addEventListener("mg-wartet", function () {
-    location.hash = "";
-    // Erst nach dem Aufbau der Startseite einhaengen - sonst raeumt sie den
-    // Hinweis gleich wieder weg.
-    setTimeout(wartehinweisZeigen, 250);
-  });
-  function wartehinweisZeigen() {
-    // Die Startseite ist der Bereich "detail" mit der Hauptspalte darin
-    var ziel = document.querySelector("#detail .spalte-haupt"); if (!ziel) return;
-    var alt = el("wartehinweis"); if (alt) alt.remove();
-    var d = document.createElement("div");
-    d.className = "hinweis warn"; d.id = "wartehinweis";
-    d.appendChild(ikone("i-lock"));
-    var t = document.createElement("span");
-    var b = document.createElement("b"); b.textContent = "Dein Konto steht.";
-    t.appendChild(b);
-    var danach = funktionsText([[null, "Einteilungen"], ["telefon", "Kollegen"], ["tausch", "Tausch"],
-      ["frei", "Verfügbarkeit"], ["hallen", "Hallen-Hinweise"]], "und");
-    var schon = funktionsText([["abrechnung", "Abrechnung"], ["notizen", "Spielmappe"], ["checkliste", "Checkliste"]], "und");
-    t.appendChild(document.createTextNode(" Jetzt schaltet der Betreiber dich frei. Danach siehst du " + danach + ". "
-      + (schon ? schon + " kannst du schon benutzen." : "")));
-    d.appendChild(t);
-    ziel.insertBefore(d, ziel.firstChild);
-    window.scrollTo(0, 0);
-  }
   // Fassung 341: die Konto-Anleitung geht nur auf Start auf. Sie kam, sobald
   // das Profil geladen war - wer zuerst auf "Abrechnung" tippte, bekam sechs
   // Schritte ueber den Pflichthinweis "Bevor es losgeht" gelegt. Auf einer
@@ -13351,6 +13330,7 @@
       .sort(function (a, b) { return z[b] - z[a] || erlaubt.indexOf(a) - erlaubt.indexOf(b); }).slice(0, 4);
   }
 
+  var infoDa = false;
   function zeigeMehr() {
     ansicht("mehr"); aktuell = null;
     // Direkt geladen steht das Recht noch nicht fest; nur ein neues Ja zeichnet neu
@@ -13420,6 +13400,8 @@
       if (wert) { var w = document.createElement("span"); w.className = "falt-wert"; w.textContent = wert; a.appendChild(w); }
       if (e[4]) { var z = document.createElement("span"); z.className = "zaehler versteckt"; a.appendChild(z); links[e[4]] = z; }
       if (e[5]) { a.classList.add("versteckt"); a._nurAdmin = true; }
+      // Ohne Ankuendigung fuehrt "Info" nur auf eine leere Seite (2.30)
+      if (e[0] === "#mitglieder/info") a.classList.toggle("versteckt", !infoDa);
       a._ziel = e[0];
       a.addEventListener("click", function () { mehrMerken(e[0]); });
       return a;
@@ -13474,6 +13456,8 @@
       .then(function (st) { if (st.eingerichtet && st.session) return window.Mitglieder.zaehler(); })
       .then(function (z) {
         if (!z) return;
+        if (z.infoDa !== undefined) infoDa = z.infoDa;
+        Array.prototype.forEach.call(liste.querySelectorAll("a.mehr-zeile"), function (a) { if (a._ziel === "#mitglieder/info") a.classList.toggle("versteckt", !infoDa); });
         if (z.admin) Array.prototype.forEach.call(liste.querySelectorAll("a"), function (a) {
           if (!a._nurAdmin) return;
           a.classList.remove("versteckt");
@@ -17282,9 +17266,11 @@
       if (!k) return holeKlartext(name, marke).catch(function () {
         // Kein Schluessel und kein Klartext: das Konto ist noch nicht
         // freigeschaltet - das soll die App auch so sagen.
-        throw new Error(sitzungVorhanden()
+        var e = new Error(sitzungVorhanden()
           ? "Dein Konto ist noch nicht freigeschaltet. Das macht der Betreiber von Hand."
           : "Bitte anmelden.");
+        e.wartet = sitzungVorhanden();
+        throw e;
       });
       startStufe(3);
       return holeDatei(name + ".bin", marke).then(function (r) {
@@ -17764,7 +17750,8 @@
     });
   }
   function startFehler(e) {
-    anmeldeschirm((e && e.message) || "Daten konnten nicht geladen werden.");
+    // Wer wartet, bekommt eine eigene Seite, die das sagt (2.30)
+    anmeldeschirm(e && e.wartet ? "" : (e && e.message) || "Daten konnten nicht geladen werden.");
     el("stand").className = "stand alt";
   }
   function datenStarten(b) {

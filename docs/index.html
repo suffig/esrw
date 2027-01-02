@@ -7207,6 +7207,17 @@
   .team-halle .anfrage { width:100%; justify-content:center; text-align:center; }
   .team-halle + .team-halle { border-top:1px solid var(--linie); }
 
+  /* Version 2.30: warten auf die Freischaltung */
+  .warte-schritte { list-style:none; margin:0 0 14px; padding:0; }
+  .warte-schritte li { display:flex; gap:12px; align-items:flex-start; padding:10px 0; }
+  .warte-schritte li + li { border-top:1px solid var(--linie); }
+  .warte-schritte li > svg.i { flex:none; width:22px; height:22px; margin-top:1px; color:var(--gut); }
+  .warte-schritte li.offen > svg.i { color:var(--akzent); }
+  .warte-schritte b { display:block; font-size:var(--s-l); font-weight:600; }
+  .warte-schritte small { color:var(--dim); font-size:var(--s-s); overflow-wrap:anywhere; }
+  .warte-abrechnung { width:100%; margin-top:10px; }
+  .warte-ab { text-align:center; }
+
   /* Version 2.29: Anmeldeseite, Strafrechner, Archiv, Blaettern im Kopf */
   /* Logo und Name stehen hier gross, der Kopf darueber sagte dasselbe noch einmal */
   html.abgemeldet:has(.anmelde-kopf) .kopf { display:none; }
@@ -7903,6 +7914,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.29"></script>
+<script src="app.js?v=2.30"></script>
 </body>
 </html>

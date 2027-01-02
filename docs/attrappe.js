@@ -139,6 +139,8 @@ window.EsrwAttrappe = (function () {
 
     return {
       _attrappe: true,
+      // Fuer den Klicktest: ein Konto, das noch auf die Freischaltung wartet
+      _wartet: localStorage.getItem("mock_wartet") === "1",
       auth: {
         getSession: function () { return Promise.resolve({ data: { session: sitzung() } }); },
         onAuthStateChange: function (f) { hoerer.push(f); return { data: { subscription: { unsubscribe: function () {} } } }; },

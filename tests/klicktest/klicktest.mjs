@@ -60,6 +60,7 @@ const BETREIBER = { name: "Betreiber", konto: true, admin: true, extras: EXTRAS,
 // Betreiber durch den Test, nie so, wie ein Mitglied sie danach bekommt.
 const BETAS = [...APP.matchAll(/^\s*\["([a-z_]+)".*"beta"\],?\s*$/gm)].map((m) => m[1]);
 const FREIGEGEBEN = { ...MITGLIED, name: "Mitglied nach Freigabe", funktionen: BETAS };
+const WARTET = { ...MITGLIED, name: "Wartet auf Freischaltung", wartet: true };
 const GAST = { name: "Ohne Konto", konto: false, admin: false, extras: [], funktionen: [] };
 
 // Antippen: was lange dauert, bekommt seinen eigenen Lauf
@@ -79,6 +80,7 @@ const LAEUFE = [
   [FREIGEGEBEN, ["#mehr", "#statistik", "#spiel/s10", "#spiel/s11", "#spiel/s0", "#liga/Senioren%20RLW", "#versionen"]],
   [FREIGEGEBEN, ["#strafen", "#rekorde", "#liga", "#bericht/b4", "#regeln"]],
   [FREIGEGEBEN, ["#einstellungen", "#mitglieder/notizen", "#mitglieder/notizen/s0", "#halle/sporthalle-nord", "#mitglieder/kollegen", "#archiv"]],
+  [WARTET, ["#mitglieder/abrechnung"]],
   // Ohne Konto zeigt jede Adresse dieselbe Anmeldeseite
   [GAST, [""]]
 ];
@@ -125,10 +127,11 @@ async function oeffnen(rolle, opt) {
     const rechnung = (id, tage, spiel, rest) => Object.assign({ id, user_id: "u1", nummer: "2026-" + id.slice(1), datum: vor(tage),
       verein: "Verein " + id, betrag: 85, kennungen: [spiel], felder: { name: "Person, Probe", verein: "Verein " + id, zeilen: [] }, gezahlt_am: null }, rest);
     localStorage.setItem("tour-konto", "1");
+    if (r.wartet) { localStorage.setItem("mock_wartet", "1"); sessionStorage.setItem("entzogen", "1"); }
     localStorage.setItem("mock_session", JSON.stringify({ id: "u1", email: "probe@example.test" }));
     localStorage.setItem("mock_funktionen", JSON.stringify(r.funktionen.map((k) => ({ schluessel: k, aktiv: true }))));
     localStorage.setItem("mock_profile", JSON.stringify([{ id: "u1", slug: "probe-person", name: "Person, Probe",
-      freigeschaltet: true, admin: r.admin, rechte: [], einstellungen,
+      freigeschaltet: !r.wartet, admin: r.admin, rechte: [], einstellungen,
       // Stand bis 1.80 unter einstellungen: der Test sah statt der Abrechnung nur "Bevor es losgeht"
       abrechnung_ok: "2026-09-01T10:00:00Z", abrechnung_ok_fassung: 99, heimat_lat: 51.25, heimat_lon: 7.15 }]));
     // Bezahlt, Spiel abgesagt, lange offen, entfallen - die vier Zeilen, die

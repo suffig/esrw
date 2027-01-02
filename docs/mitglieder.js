@@ -302,7 +302,7 @@ window.Mitglieder = (function () {
     }
     return box;
   }
-  function frei() { return !!(sb && sb._attrappe) || !!(profil && (profil.freigeschaltet || profil.admin)); }
+  function frei() { return !!(sb && sb._attrappe && !sb._wartet) || !!(profil && (profil.freigeschaltet || profil.admin)); }
   // Namen fuer Registrierung und Namenswahl. Aus den Daten, solange der
   // Tresor offen ist - und sonst aus der schlichten Liste in der Datenbank
   // (schema.sql v26), die auch ein frisches Konto lesen darf.
@@ -1194,12 +1194,57 @@ window.Mitglieder = (function () {
 
   // --------------------------------------------------------- Nach Login
 
-  // Frisch registriert: noch nicht freigeschaltet, also auf die Startseite
-  // und dort sagen, worauf man wartet.
+  // Noch nicht freigeschaltet: eine Seite, die sagt, was fehlt (2.30). Bis
+  // 2.29 ging es auf die Startseite, und dort gab es noch keine Daten.
+  // Das Ereignis dafuer hiess "mg-wartet" wie das der Eintraege ohne Netz.
+  var wartenWeg = false;
   function wartehinweis() {
-    if (frei()) return false;
-    document.dispatchEvent(new CustomEvent("mg-wartet", { detail: { name: (profil && profil.name) || "" } }));
+    if (frei() || wartenWeg) return false;
+    zeigeWarten();
     return true;
+  }
+  function wartenNachsehen(k) {
+    if (k) k.disabled = true;
+    profil = null; profilVersprechen = null;
+    return ladeProfil().then(function () {
+      if (frei()) { location.reload(); return; }
+      if (k) { k.disabled = false; kurzMeldung("Noch nicht freigeschaltet.", ""); }
+    }).catch(function (e) { if (k) { k.disabled = false; meldung("Gerade keine Antwort: " + fehlerText(e), "warn"); } });
+  }
+  // Zurueck aus der Mail oder einer anderen App: von selbst nachsehen
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && angezeigt === "warten" && session) wartenNachsehen(null);
+  });
+  function zeigeWarten() {
+    angezeigt = "warten";
+    leeren(wurzel);
+    function schritt(fertig, titel, text) {
+      return h("li", { class: fertig ? "fertig" : "offen" }, [ikone(fertig ? "i-check" : "i-clock"),
+        h("span", {}, [h("b", { text: titel }), h("small", { text: text })])]);
+    }
+    // Nur wer schon etwas eingetragen hat (Freischaltung entzogen): fuer ein
+    // neues Konto waere die Abrechnung eine leere Seite.
+    var eigene = h("button", { type: "button", class: "mg-neben warte-abrechnung versteckt", text: "Meine Abrechnung ansehen", onclick: function () {
+      wartenWeg = true; reiter = "abrechnung"; nachLogin(); window.scrollTo(0, 0);
+    } });
+    if (fn("abrechnung")) sb.from("einsaetze").select("kennung").eq("user_id", session.user.id).limit(1).then(function (r) {
+      if (r.data && r.data.length) eigene.classList.remove("versteckt");
+    }).catch(function () {});
+    wurzel.appendChild(h("div", { class: "anmelde-kopf" }, [
+      h("img", { class: "anmelde-logo", src: "logo-256.png", alt: "", width: "88", height: "88" }),
+      h("h2", { text: "Fast geschafft" }),
+      h("p", { text: "Es fehlt nur noch die Freischaltung." })
+    ]));
+    wurzel.appendChild(h("div", { class: "melde karte" }, [
+      h("ul", { class: "warte-schritte" }, [
+        schritt(true, "Konto angelegt", (profil && profil.name ? anzeigeName(profil.name, profil.slug) : "") || (session.user && session.user.email) || ""),
+        schritt(true, "E-Mail bestätigt", "Du bist angemeldet."),
+        schritt(false, "Freischaltung", "Das macht der Betreiber von Hand. Danach siehst du Spielplan, Kollegen und alles Weitere.")
+      ]),
+      h("button", { type: "button", class: "mg-haupt", text: "Nachsehen", onclick: function () { wartenNachsehen(this); } }),
+      eigene
+    ]));
+    wurzel.appendChild(h("p", { class: "meta warte-ab" }, [h("button", { type: "button", class: "textknopf", text: "Abmelden", onclick: abmelden })]));
   }
   function nachLogin() {
     angezeigt = "bereich";
@@ -1233,10 +1278,12 @@ window.Mitglieder = (function () {
         // das Profil vollstaendig, auch ohne.
         if (profil && profil.obmann) {
           document.dispatchEvent(new CustomEvent("mg-profil", { detail: { obmann: true, name: profil.name || null, einstellungen: profil.einstellungen || null } }));
+          if (wartehinweis()) return null;
           return ladeEinsaetze().then(function () { rahmen(); zeigeReiter(reiter); });
         }
         if (!profil || !profil.slug) return zeigeEinrichtung();
         document.dispatchEvent(new CustomEvent("mg-profil", { detail: { slug: profil.slug, name: profil.name, einstellungen: profil.einstellungen || null } }));
+        if (wartehinweis()) return null;
         return ladeEinsaetze().then(function () { rahmen(); zeigeReiter(reiter); });
       })
       // Hier landet auch, wenn nur die Einsaetze nicht kamen. Bis 2.06 stand
@@ -1402,12 +1449,9 @@ window.Mitglieder = (function () {
     // Profil. Den Seitennamen traegt der App-Kopf (siehe KOPFTITEL in
     // app.js), "Abmelden" steht auf der Profilseite - es war der
     // einzige Weg hinaus und haette sonst gefehlt.
-    if (!frei()) {
-      var sofort = [fn("abrechnung") ? "Abrechnung" : "", fn("notizen") ? "Spielmappe" : "", fn("push") ? "Push" : ""].filter(Boolean);
-      var spaeter = [fn("tausch") ? "Tauschbörse" : "", fn("frei") ? "Verfügbarkeit" : "", fn("hallen") ? "Hallen-Hinweise" : "", fn("gespann") ? "Kontakte" : "", fn("mitfahren") ? "Zusammen fahren" : "", fn("info") ? "Ankündigungen" : ""].filter(Boolean);
-      wurzel.appendChild(h("div", { class: "hinweis warn" }, [ikone("i-lock"),
-        h("span", { text: "Dein Konto wartet auf die Freischaltung durch den Betreiber." + (sofort.length ? " " + sofort.join(", ") + (sofort.length === 1 ? " geht" : " gehen") + " schon" : "") + (spaeter.length ? "; " + spaeter.join(", ") + (spaeter.length === 1 ? " kommt" : " kommen") + " nach der Freischaltung." : ".") })]));
-    }
+    if (!frei()) wurzel.appendChild(h("div", { class: "hinweis warn" }, [ikone("i-lock"),
+        h("span", { text: "Noch nicht freigeschaltet." }),
+        h("button", { type: "button", class: "textknopf", text: "Zurück", onclick: function () { wartenWeg = false; inhalt = null; zeigeWarten(); } })]));
     // Version 2.27: die Reiterzeile ist weg. Sie wiederholte nur den Titel,
     // alles darin steht unten in der Leiste oder unter "Mehr".
     verfuegbareReiter = ["abrechnung", "info", "tausch", "frei", "notizen", "kollegen"]
@@ -13442,9 +13486,12 @@ window.Mitglieder = (function () {
       var laeufe = [];
       if (frei() && fn("tausch")) laeufe.push(sb.from("gesuche").select("id,user_id").eq("status", "offen").gte("beginn", new Date(Date.now() - 6 * 3600000).toISOString())
         .then(function (r) { z.gesuche = (r.data || []).filter(function (g) { return g.user_id !== session.user.id; }).length; }));
-      if (frei() && fn("info")) laeufe.push(sb.from("ankuendigungen").select("id").then(function (r) {
-        var gelesen = gelesenLesen(); z.info = (r.data || []).filter(function (a) { return !gelesen[a.id]; }).length;
-      }).catch(function () {}));
+      if (frei() && fn("info")) laeufe.push(sb.from("ankuendigungen").select("id,bis,termin").then(function (r) {
+        var heute = isoTag(new Date());
+        // Was zeigeInfo() zeigen wuerde. Keine Antwort: lieber eine Zeile zu viel
+        z.infoDa = !!r.error || darf("ankuendigungen") || (r.data || []).some(function (a) { return infoGilt(a, heute); });
+        var gelesen = gelesenLesen(); z.info = (r.data || []).filter(function (a) { return infoGilt(a, heute) && !gelesen[a.id]; }).length;
+      }).catch(function () { z.infoDa = true; }));
       if (istAdminAn()) laeufe.push(sb.from("profile").select("id,freigeschaltet,admin").eq("freigeschaltet", false)
         .then(function (r) { z.wartend = (r.data || []).filter(function (p) { return !p.admin; }).length; }));
       // Fassung 339: offene Meldungen aus "Problem melden" - bisher sah
@@ -13821,6 +13868,7 @@ window.Mitglieder = (function () {
     try { localStorage.setItem("mg_gelesen", JSON.stringify(g)); } catch (e) {}
   }
 
+  function infoGilt(a, heute) { return (!a.bis || a.bis >= heute) && (!a.termin || a.termin >= heute || !!a.bis); }
   function zeigeInfo() {
     leeren(inhalt);
     inhalt.appendChild(skelett(2));
@@ -13828,7 +13876,7 @@ window.Mitglieder = (function () {
     sb.from("ankuendigungen").select("*").order("angelegt", { ascending: false }).then(function (r) {
       if (reiter !== "info") return;
       if (r.error) throw r.error;
-      var alle = (r.data || []).filter(function (a) { return (!a.bis || a.bis >= heute) && (!a.termin || a.termin >= heute || (a.bis && a.bis >= heute)); });
+      var alle = (r.data || []).filter(function (a) { return infoGilt(a, heute); });
       var gelesen = gelesenLesen();
       leeren(inhalt);
       if (darf("ankuendigungen")) inhalt.appendChild(ankuendigungFormular());

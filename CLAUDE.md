@@ -458,6 +458,9 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   was die App kann, nie etwas aus den Daten. Der Kopf der App ist auf dieser Seite ausgeblendet. Knopfnamen stehen auch in der Anleitung.
 * **Filter im Archiv** (2.29): hinter `#archiv-filter-knopf`, gesetzte als Marken in `archivMarken()`. Ein neues Feld gehört dort hinein.
 * **Strafrechner** (2.29): die Stärke steht in `.rechner-oben` und bleibt stehen, was läuft und die Erklärungen folgen unter den Mannschaften.
+* **Warten auf die Freischaltung** (2.30): `zeigeWarten()`, für jedes Konto ohne `frei()`. In der Attrappe mit `mock_wartet`. Das Ereignis
+  `mg-wartet` meint nur noch Einträge, die auf Netz warten.
+* **„Info“ unter Mehr** (2.30) steht nur da, wenn `zaehler()` `infoDa` meldet; `infoGilt()` entscheidet für Zeile und Seite.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und
