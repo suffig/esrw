@@ -2212,16 +2212,6 @@
     border-radius:50%; background:var(--warn); }
   :root[data-design="neu"] .tun .pfeil { font-size:var(--s-xl); opacity:.6; flex:none; }
 
-  /* Zeitraum statt nacktem Datum. Der Kopf gibt die Antwort schon, bevor man
-     die Liste liest - dafuer darf er groesser sein als der alte Tageskopf. */
-  :root[data-design="neu"] .tag.zeitraum { align-items:baseline;
-    text-transform:none; letter-spacing:0; color:var(--text);
-    margin:var(--abstand-l) 0 var(--abstand-s); }
-  :root[data-design="neu"] .tag.zeitraum > span:first-child { font-size:var(--s-xl); font-weight:700; }
-  :root[data-design="neu"] .tag.zeitraum > span + span { font-size:var(--s-xs);
-    color:var(--dim); font-weight:600; }
-  :root[data-design="neu"] .tag.zeitraum.heute > span:first-child { color:var(--akzent); }
-
   /* ===== Runde 23: Ligafarbe zurueckgenommen, Spielseite enger ======= */
 
   /* C2: Die groesste Flaeche jeder Spielkarte trug die Ligafarbe - einen
@@ -2760,11 +2750,6 @@
      steht jeder Text vollstaendig da, solange Platz ist, und erst bei
      Enge schrumpfen alle anteilig. */
   .leiste button { flex:1 1 auto; min-width:0; }
-
-  /* Der Tag an der Karte. Er steht vor der Uhrzeit und tritt zurueck -
-     die Uhrzeit bleibt das, was man sucht. */
-  .kopfzeile .wanntag { color:var(--dim); font-weight:700; font-size:var(--s-s);
-    white-space:nowrap; flex:none; }
 
   /* Dieselbe Ursache: die Liga-Pille stand bei langen Namen
      ("Frauen Pokal Gr.A") im rechten Rand. */
@@ -7240,6 +7225,48 @@
   .team-halle .anfrage { width:100%; justify-content:center; text-align:center; }
   .team-halle + .team-halle { border-top:1px solid var(--linie); }
 
+  /* Version 2.27: ruhiger Start, Spielseite als eine Karte, ein Kopf je Tag */
+  :root[data-design="neu"][data-ansicht] .kopf .stand.ruhig { display:none; }
+  .gruss { flex-direction:row; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 12px; }
+  .gruss small { margin-top:0; }
+  #heute > .falt-gruppe { margin-bottom:14px; }
+  #heute .checkliste label { font-weight:500; }
+  .abschnitt-stand.immer { display:inline; }
+  .abschnitt-karte > h4.abschnitt-kopf:has(> .abschnitt-stand.immer)::after { margin-left:4px; }
+  :root[data-design="neu"] #spiel #spiel-inhalt > .als-zeile { margin:0; padding:0 14px; border:1px solid var(--linie); border-bottom-width:0; border-radius:0; box-shadow:none; }
+  :root[data-design="neu"] #spiel #spiel-inhalt > .als-zeile.zeile-oben { border-top-left-radius:var(--radius); border-top-right-radius:var(--radius); }
+  :root[data-design="neu"] #spiel #spiel-inhalt > .als-zeile.zeile-unten { margin-bottom:12px; border-bottom-width:1px; border-bottom-left-radius:var(--radius); border-bottom-right-radius:var(--radius); }
+  :root[data-design="neu"] #spiel #spiel-inhalt > .als-zeile:not(.zu) { padding-bottom:14px; }
+  #spiel-inhalt > .als-zeile > h4.abschnitt-kopf { gap:10px; min-height:50px; margin:0; font-size:var(--s-l); font-weight:600; }
+  #spiel-inhalt > .als-zeile > h4.abschnitt-kopf > svg.i { width:20px; height:20px; padding:0; background:none; color:var(--dim); }
+  #spiel-inhalt > .als-zeile > h4.abschnitt-kopf::after { width:7px; height:7px; margin-right:3px; border-color:var(--dim); transform:translateY(2px) rotate(-135deg); }
+  #spiel-inhalt > .als-zeile.zu > h4.abschnitt-kopf::after { transform:translateY(-2px) rotate(45deg); }
+  #spiel-inhalt > .als-zeile > h4.abschnitt-kopf > .abschnitt-stand { font-size:var(--s-m); }
+  :root[data-design="neu"] .tag.tageskopf { align-items:baseline; margin:var(--abstand-m) 0 6px; text-transform:none; letter-spacing:0; color:var(--text); }
+  :root[data-design="neu"] .tag.tageskopf > span:first-child { font-size:var(--s-l); font-weight:700; }
+  :root[data-design="neu"] .tag.tageskopf > span + span { font-size:var(--s-s); font-weight:500; color:var(--dim); }
+  :root[data-design="neu"] .tag.tageskopf.heute > span:first-child { color:var(--akzent); }
+  .spiel.karte > .kopfzeile > .liga { margin-left:auto; }
+  .stat-legende { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 10px; }
+  #statistik .stat-legende > div { display:flex; flex:0 0 auto; align-items:baseline; gap:5px; padding:0; background:none; }
+  .stat-legende span { font-size:var(--s-m); font-weight:500; }
+  .stat-legende b { font-size:var(--s-l); font-weight:700; color:var(--text); }
+  .stat-legende small { margin:0; font-size:var(--s-s); }
+  @media (max-width: 899px) { #statistik .stat-zeilen + .karte { margin-top:12px; } }
+  /* Version 2.27: je Zeile nur das Wichtigste fett. Bis 2.26 waren im Spielplan
+     drei Viertel aller Zeichen halbfett oder fett, dann sticht nichts heraus.
+     Fett bleiben Titel, Paarung und Betrag; 600 heisst "antippen" oder Name. */
+  :root[data-design="neu"] :is(.chip, .schalter, .schalter label, .aend-feld-name, .archiv-rolle, .mappe-datum, .bew-titel, .mg-wegband-text, .bericht-fakten dd,
+    .zahl.karte > span, .woher, .aend-ueberblick, .hinweis-themen span) { font-weight:500; }
+  :root[data-design="neu"] .kopfzeile > .datum, :root[data-design="neu"] .archiv-liste .datum, :root[data-design="neu"] .mg-archivzeile small { font-weight:500; }
+  :root[data-design="neu"] .kopfzeile > .datum { font-size:var(--s-m); }
+  :root[data-design="neu"] .spiel.karte > .kopfzeile > .zeit { font-weight:600; }
+  :root[data-design="neu"] :is(.liga, .liga-name, .textknopf, .mg-neben, .anfrage, .filterknopf, .mg-auf, .datei-chip, .grosse-pillen > *, .spiel-blaettern,
+    .aend-feld b, .stat-fakten dd, .wann, .wann > *, .falt-titel, .listen-kopf, .mappe-zahlen span, .stat-teilen, .aend-mehr) { font-weight:600; }
+  :root[data-design="neu"] :is(.archiv-monat, .mappe-monat, .protokoll-tag, .mappe-paarung, .mg-untertabs button, h4.abschnitt-kopf, .stat-karte > h4, .blatt-fertig) { font-weight:700; }
+  :root[data-design="neu"] #plan-woche button > span { font-weight:500; }
+  :root[data-design="neu"] #plan-woche button > b { font-weight:700; }
+  #spiel-inhalt > .als-zeile > h4.abschnitt-kopf.abschnitt-kopf.abschnitt-kopf.abschnitt-kopf { font-weight:600; }
   /* Version 2.26 */
   .ligen-karte { margin-top:12px; }
   .ligen-karte .falt-kopf > .falt-wert { flex:none; }
@@ -7525,8 +7552,10 @@
     <p class="falt-titel">App</p>
     <div class="falt-gruppe">
       <details class="falt" id="falt-mitteilungen">
-        <summary class="falt-kopf"><b>Mitteilungen</b><span class="falt-wert"></span></summary>
+        <summary class="falt-kopf"><b>Push und Mitteilungen</b><span class="falt-wert" id="push-wert"></span></summary>
         <div class="falt-inhalt">
+    <div id="konto-push"></div>
+    <p class="listen-kopf">Zuletzt angekommen</p>
     <div id="push-verlauf"></div>
         </div>
       </details>
@@ -7560,6 +7589,9 @@
     </div>
         </div>
       </details>
+      <details class="falt falt-nest" id="falt-anpassen">
+        <summary class="falt-kopf"><b>App anpassen</b><span class="falt-wert"></span></summary>
+        <div class="falt-inhalt">
       <details class="falt" id="falt-start">
         <summary class="falt-kopf"><b>Startseite</b><span class="falt-wert"></span></summary>
         <div class="falt-inhalt">
@@ -7590,6 +7622,8 @@
         <div class="falt-inhalt">
           <p class="meta">Zum Spaß, jedes für sich einzuschalten.</p>
     <div class="karte einstellungen-liste" id="extras-wahl"></div>
+        </div>
+      </details>
         </div>
       </details>
     </div>
@@ -7822,6 +7856,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.26"></script>
+<script src="app.js?v=2.27"></script>
 </body>
 </html>

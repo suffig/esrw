@@ -440,6 +440,14 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
   (`selbstSichern()`), zu den Hörern darunter und in `zeile` (Einrichten hat weiter einen Knopf). Die Heimatadresse gilt erst, wenn sie gewählt ist,
   nur sie trägt noch `data-wache`. Was andere sofort sehen oder etwas löscht, fragt vorher.
 * **Hallenhinweise einmal** (2.26): auf der Hallenseite nur in der Liste. Den Streifen „Offiziell“ zeichnet `streifen()` nur, wenn die Liste ihn nicht hat.
+* **Keine Reiterzeile im Mitgliederbereich** (2.27): jede Seite dort braucht einen Platz in der Leiste unten oder eine Zeile unter „Mehr“,
+  sonst kommt niemand hin. Unter „Mehr“ liegen Rundgang, Anleitung, Diagnose und Melden in „Hilfe und App“, in den Einstellungen Startseite,
+  Leiste, Bereiche und Extras in „App anpassen“, der Push-Schalter in „Push und Mitteilungen“ (`#konto-push`).
+* **Zeilen auf der Spielseite** (2.27): eine Karte, die von Haus aus zu ist, trägt `als-zeile`. `zeilenVerbinden()` fasst aufeinanderfolgende
+  zu einer Karte zusammen und läuft bei jeder Änderung an `#spiel-inhalt` von selbst.
+* **Ein Kopf je Tag** (2.27): `tagesKopf(d, n)` im Spielplan, im Monat und auf der Hallenseite. Auf der Karte steht dann kein Datum mehr.
+* **Fettschrift** (2.27): 700 für Titel, Paarung und Betrag, 600 für Namen und was man antippt, sonst 500. Je Zeile nur eins davon fett.
+* **Der Stand unter dem Titel** (2.27) ist im Normalfall ausgeblendet (`ruhig`), sichtbar nur alt, offline oder mit neuer Version.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und
@@ -932,10 +940,10 @@ Die Nummer hat immer zwei Stellen hinter dem Punkt:
 * **ganz Großes** (etwa das Portal für alle): 2.00
 
 Die App liest die Nummer aus `app.js?v=` (`APP_VERSION`) und zeigt sie
-unter Mehr → App neu laden und in der Diagnose; Fehler und Meldungen
+unter Mehr → Hilfe und App und in der Diagnose; Fehler und Meldungen
 tragen sie in der Spalte `fassung` (Text). `test_versionsnummer` prüft,
 dass `index.html` und `sw.js` dieselbe Nummer nennen und `VERSIONEN`
-(Mehr → Was ist neu) mit ihr beginnt. Commits heißen
+(Mehr → Hilfe und App → Was ist neu) mit ihr beginnt. Commits heißen
 „Version 1.02: …“. In den Kommentaren bleibt „Fassung N“ für alles bis
 375 stehen – das ist Geschichte, keine Altlast.
 

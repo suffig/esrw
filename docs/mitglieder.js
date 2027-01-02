@@ -1396,37 +1396,13 @@ window.Mitglieder = (function () {
       wurzel.appendChild(h("div", { class: "hinweis warn" }, [ikone("i-lock"),
         h("span", { text: "Dein Konto wartet auf die Freischaltung durch den Betreiber." + (sofort.length ? " " + sofort.join(", ") + (sofort.length === 1 ? " geht" : " gehen") + " schon" : "") + (spaeter.length ? "; " + spaeter.join(", ") + (spaeter.length === 1 ? " kommt" : " kommen") + " nach der Freischaltung." : ".") })]));
     }
-    var leiste = h("div", { class: "mg-untertabs" });
-    var reiterListe = [["abrechnung", "Abrechnung", "i-euro"], ["info", "Info", "i-info"], ["tausch", "Tausch", "i-swap"], ["frei", "Verfügbar", "i-cal"], ["notizen", "Spielmappe", "i-mappe"], ["kollegen", "Kollegen", "i-users"]]
-      .filter(function (t) { return !REITER_FUNKTION[t[0]] || fn(REITER_FUNKTION[t[0]]); });
-    verfuegbareReiter = reiterListe.map(function (t) { return t[0]; });
-    // Einfache Ansicht: nur das Taegliche. Tausch, Verfuegbarkeit und
-    // Notizen stehen weiter unter "Mehr" und sind direkt erreichbar.
-    if (einfach()) {
-      var KERN = { abrechnung: 1, info: 1, kollegen: 1 };
-      reiterListe = reiterListe.filter(function (t) { return KERN[t[0]] || t[0] === reiter; });
-    }
-    if (istAdminAn()) reiterListe.push(["admin", "Admin", "i-shield"]);
-    else if (hatRechte()) reiterListe.push(["admin", profil && profil.obmann ? "Obmann" : "Freigaben", "i-shield"]);
-    // Was unten in der Leiste steht, braucht hier oben keinen zweiten
-    // Knopf - auf "Kollegen" standen so "Abrechnung" und "Notizen" ein
-    // zweites Mal. Der Reiter, auf dem man gerade steht, bleibt immer:
-    // sonst verschwindet die Marke unter den Fuessen. "Admin" steht nie
-    // unten und bleibt deshalb auch immer.
-    if (ctx.reiterInLeiste) {
-      reiterListe = reiterListe.filter(function (t) {
-        return t[0] === reiter || t[0] === "admin" || !ctx.reiterInLeiste(t[0]);
-      });
-    }
-    reiterListe.forEach(function (t) {
-      leiste.appendChild(h("button", { type: "button", "data-reiter": t[0], onclick: function () { adminBereich = null; adminWer = null; zeigeReiter(t[0]); } }, [ikone(t[2]), t[1], h("span", { class: "zaehler versteckt" })]));
-    });
-    // Eine Zeile mit einem einzigen Reiter sagt nichts - sie zeigt nur,
-    // wo man ohnehin ist.
-    if (reiterListe.length > 1) wurzel.appendChild(leiste);
+    // Version 2.27: die Reiterzeile ist weg. Sie wiederholte nur den Titel,
+    // alles darin steht unten in der Leiste oder unter "Mehr".
+    verfuegbareReiter = ["abrechnung", "info", "tausch", "frei", "notizen", "kollegen"]
+      .filter(function (t) { return !REITER_FUNKTION[t] || fn(REITER_FUNKTION[t]); });
     inhalt = h("div", { class: "mg-inhalt" });
     wurzel.appendChild(inhalt);
-    zaehler().then(zaehlerAnzeigen);
+    zaehler();   // meldet die Zahlen an die Leiste unten
   }
 
   // Fassung 368: Profil und "Rechnung schreiben" sind eine Seite fuer sich,
@@ -1443,11 +1419,6 @@ window.Mitglieder = (function () {
     // Die Spielmappe hat eine Unteradresse je Spiel (#mitglieder/notizen/<kennung>) - die bleibt stehen
     try { if (location.hash.indexOf("#mitglieder") === 0 && location.hash !== "#mitglieder/" + name && location.hash.indexOf("#mitglieder/" + name + "/") !== 0) history.replaceState(history.state, "", "#mitglieder/" + name); } catch (e) {}
     document.dispatchEvent(new CustomEvent("mg-reiter", { detail: { reiter: name } }));
-    Array.prototype.forEach.call(wurzel.querySelectorAll(".mg-untertabs button"), function (b) {
-      var aktiv = b.getAttribute("data-reiter") === name;
-      b.classList.toggle("aktiv", aktiv);
-      if (aktiv && b.scrollIntoView) try { b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch (e) {}
-    });
     leeren(inhalt);
     // Nach dem Wechsel oben anfangen - sonst landet man mitten im neuen Reiter
     if (window.scrollY > 260) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -10392,10 +10363,14 @@ window.Mitglieder = (function () {
     gruppe.appendChild(faltZeile(null, "Übersicht", profil.admin ? "Admin" : profil.freigeschaltet ? "freigeschaltet" : "wartet", [ueber]));
     kontoUebersicht(ueber, function () { location.hash = "mitglieder/profil"; });
     if (fn("push")) {
-      var pushZeile = faltZeile(seite ? "konto-push" : null, "Push auf diesem Gerät", "", [h("p", { text: "prüfe …" })]);
-      var pushBox = pushZeile.querySelector(".falt-inhalt");
-      pushZeile._wert.className = "status"; pushBox._status = pushZeile._wert;
-      gruppe.appendChild(pushZeile);
+      // In den Einstellungen steht der Schalter bei den Mitteilungen (2.27)
+      var pushPlatz = seite && document.getElementById("konto-push"), pushBox = h("div", {}, [h("p", { text: "prüfe …" })]);
+      if (pushPlatz) { leeren(pushPlatz); pushPlatz.appendChild(pushBox); pushBox._status = document.getElementById("push-wert"); }
+      else {
+        var pushZeile = faltZeile(null, "Push auf diesem Gerät", "", [pushBox]);
+        pushBox._status = pushZeile._wert; gruppe.appendChild(pushZeile);
+      }
+      pushBox._status.className = "status";
       pushRendern(pushBox);
     }
 
@@ -12968,7 +12943,7 @@ window.Mitglieder = (function () {
       testRechte: testRechte, testRolle: testRolle, uhr: uhr, vereinAdressenLaden: vereinAdressenLaden,
       vereinAnschrift: vereinAnschrift, vereinFehler: vereinFehler, vereinHaupt: vereinHaupt,
       vereinKanon: vereinKanon, vereinSchluessel: vereinSchluessel, vereinSpeichern: vereinSpeichern,
-      zaehler: zaehler, zaehlerAnzeigen: zaehlerAnzeigen, zahlAbNull: zahlAbNull, zeigeReiter: zeigeReiter,
+      zaehler: zaehler, zahlAbNull: zahlAbNull, zeigeReiter: zeigeReiter,
       zeilenDerSaison: zeilenDerSaison,
       get aboStand() { return aboStand; }, set aboStand(x) { aboStand = x; },
       get adminBereich() { return adminBereich; }, set adminBereich(x) { adminBereich = x; },
@@ -13476,15 +13451,6 @@ window.Mitglieder = (function () {
       return Promise.all(laeufe).then(function () { document.dispatchEvent(new CustomEvent("mg-zaehler", { detail: z })); return z; });
     }).catch(function () { return { angemeldet: true }; });
   }
-  function zaehlerAnzeigen(z) {
-    if (!wurzel) return;
-    [["tausch", z.gesuche], ["admin", (z.wartend || 0) + (z.probleme || 0) + (z.datenbank || 0)], ["info", z.info]].forEach(function (p) {
-      var b = wurzel.querySelector('.mg-untertabs button[data-reiter="' + p[0] + '"] .zaehler');
-      if (!b) return;
-      b.textContent = p[1] || ""; b.classList.toggle("versteckt", !p[1]);
-    });
-  }
-
   // ---- Datenexport und Konto loeschen
 
   // Kleiner ZIP-Schreiber (ohne Komprimierung) - reicht fuer den Datenexport
@@ -13902,7 +13868,7 @@ window.Mitglieder = (function () {
       });
       });
       gelesenMerken(alle.map(function (a) { return a.id; }));
-      zaehler().then(zaehlerAnzeigen);
+      zaehler();   // meldet die Zahl an die Leiste unten
     }).catch(function (e) { if (reiter === "info") nichtGeladen(inhalt, "Die Ankündigungen ließen sich gerade nicht laden.", e, zeigeInfo); });
   }
 

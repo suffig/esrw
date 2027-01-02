@@ -44,7 +44,7 @@ function gleich(ist, soll, beschreibung) {
   pruefe(ist === soll, beschreibung, "ist " + JSON.stringify(ist) + ", soll " + JSON.stringify(soll));
 }
 
-// Ein Tag ab heute - dieselbe Rechnung wie in zeitraum() und
+// Ein Tag ab heute - dieselbe Rechnung wie in tagTitel() und
 // tagTitel(), damit der Vergleich nicht an der Sommerzeit scheitert.
 function tagePlus(n, stunde) {
   var d = new Date();
@@ -355,7 +355,6 @@ P.setze({ korrekturen: {} });
 
 console.log("\nZeitraeume im Spielplan");
 
-gleich(P.zeitraum(tagePlus(0))[0], "heute", "heute");
 (function () {
   // Heute-Linie (2.11): genau einmal, zwischen dem letzten gespielten und dem ersten kommenden Spiel
   var t = function (x) { return { beginn: x }; }, j = new Date("2026-12-30T16:00:00");
@@ -366,38 +365,18 @@ gleich(P.zeitraum(tagePlus(0))[0], "heute", "heute");
   gleich(P.linieText(t("2027-01-02T14:00:00"), t("2027-01-03T19:00:00"), j), null, "keine Linie zwischen zwei kommenden");
   gleich(P.linieText(undefined, t("2027-01-03T19:00:00"), j), null, "keine Linie vor dem ersten Spiel der Liste");
 })();
-gleich(P.zeitraum(tagePlus(0))[1], "Heute", "und heisst so");
-gleich(P.zeitraum(tagePlus(1))[0], "morgen", "morgen");
-gleich(P.zeitraum(tagePlus(-1))[0], "war", "gestern ist vergangen");
-gleich(P.zeitraum(tagePlus(-40))[0], "war", "lange her ist auch vergangen");
+// Ein Kopf je Tag (2.27)
+var hk = P.tagesKopfText(tagePlus(0), 1), mk = P.tagesKopfText(tagePlus(1), 3);
+gleich(hk[0], "Heute · " + P.datumKurz(tagePlus(0)), "heute mit Datum");
+gleich(hk[1], "", "ein Spiel heute: rechts steht nichts");
+gleich(hk[2], true, "heute traegt die Farbe");
+gleich(mk[0].indexOf("Morgen · "), 0, "morgen");
+gleich(mk[1], "3 Spiele", "ab zwei Spielen mit Anzahl");
+gleich(P.tagesKopfText(tagePlus(5), 2)[1], "in 5 Tagen · 2 Spiele", "wie lange noch und wie viele");
+gleich(P.tagesKopfText(tagePlus(40), 1)[1], "", "weit weg: nur das Datum");
+gleich(P.tagesKopfText(tagePlus(-3), 1)[1], "", "vergangen: nur das Datum");
+gleich(P.tagesKopfText(new Date(2019, 2, 9, 12, 0), 1)[0], "Sa. 09.03.2019", "anderes Jahr steht dabei");
 
-// Alles ab uebermorgen haengt vom Wochentag ab. Statt einen Kalender
-// nachzubauen wird geprueft, was unabhaengig davon gelten muss.
-var heuteTag = new Date(); heuteTag.setHours(0, 0, 0, 0);
-var bisSo = 6 - ((heuteTag.getDay() + 6) % 7);
-
-if (bisSo >= 2) {
-  var inDerWoche = P.zeitraum(tagePlus(2))[0];
-  pruefe(inDerWoche === "we" || inDerWoche === "woche",
-         "uebermorgen liegt noch in dieser Woche", "ist " + inDerWoche);
-}
-gleich(P.zeitraum(tagePlus(bisSo + 3))[0], "naechste", "drei Tage nach Sonntag: naechste Woche");
-pruefe(P.zeitraum(tagePlus(bisSo + 40))[0].indexOf("m") === 0,
-       "weiter weg: nach Monat gruppiert", P.zeitraum(tagePlus(bisSo + 40))[0]);
-
-// Ein Wochenendtag in dieser Woche gehoert unter "Dieses Wochenende".
-for (var i = 2; i <= bisSo; i++) {
-  var d = tagePlus(i);
-  if (d.getDay() === 0 || d.getDay() === 6) {
-    gleich(P.zeitraum(d)[0], "we", "Samstag oder Sonntag dieser Woche");
-    break;
-  }
-}
-
-// Zwei Spiele am selben Tag gehoeren in dieselbe Gruppe - sonst
-// bekaeme jedes seinen eigenen Kopf.
-gleich(P.zeitraum(tagePlus(1, 9))[0], P.zeitraum(tagePlus(1, 21))[0],
-       "frueh und spaet am selben Tag: eine Gruppe");
 
 
 // --------------------------------------------------------- Tagestitel
@@ -1309,13 +1288,12 @@ console.log("\nBegruessung");
 var gSpiele = [{ beginn: "2026-11-29T14:00:00+01:00", vergangen: false }, { beginn: "2026-12-02T19:00:00+01:00", vergangen: false }];
 var gr = P.grussText(new Date(2026, 10, 27, 20, 0), "Max", gSpiele);
 gleich(gr.gruss, "Guten Abend, Max", "abends");
-gleich(gr.lage, "Nächstes Spiel in 2 Tagen. 2 Spiele in den nächsten 7 Tagen.", "Lage in einem Satz");
-gleich(P.grussText(new Date(2026, 10, 29, 8, 0), "", gSpiele).lage.indexOf("Heute ist Spieltag"), 0, "Spieltag am Morgen");
+gleich(gr.lage, "2 Spiele in 7 Tagen", "nur, was die Karte darunter nicht sagt");
 gleich(P.grussText(new Date(2026, 10, 29, 8, 0), "", gSpiele).gruss, "Guten Morgen", "ohne Namen kein Komma");
-gleich(P.grussText(new Date(2026, 10, 28, 13, 0), "Max", gSpiele).lage, "Morgen ist Spieltag. 2 Spiele in den nächsten 7 Tagen.", "morgen");
-gleich(P.grussText(new Date(2026, 11, 10, 13, 0), "Max", gSpiele).lage, "Gerade keine Einteilung.", "nichts mehr");
-gleich(P.grussText(new Date(2026, 10, 29, 15, 30), "Max", gSpiele).lage, "Dein Spiel läuft gerade.", "laufendes Spiel statt naechstes in 3 Tagen");
-gleich(P.grussText(new Date(2026, 10, 29, 18, 30), "Max", gSpiele).lage.indexOf("Nächstes Spiel"), 0, "nach drei Stunden wieder das naechste");
+gleich(P.grussText(new Date(2026, 10, 28, 13, 0), "Max", gSpiele).lage, "2 Spiele in 7 Tagen", "morgen");
+gleich(P.grussText(new Date(2026, 11, 10, 13, 0), "Max", gSpiele).lage, "Gerade keine Einteilung", "nichts mehr");
+gleich(P.grussText(new Date(2026, 10, 29, 15, 30), "Max", gSpiele).lage, "Dein Spiel läuft", "laufendes Spiel statt naechstes in 3 Tagen");
+gleich(P.grussText(new Date(2026, 10, 29, 18, 30), "Max", gSpiele).lage, "", "nach drei Stunden laeuft es nicht mehr, ein einzelnes steht auf der Karte");
 
 console.log("\nIm Auto");
 P.setze({ profil: { slug: "ich" } });

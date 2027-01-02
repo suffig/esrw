@@ -35,7 +35,7 @@ window.AdminTeil = function (kern) {
       vereinAnschrift = kern.vereinAnschrift, vereinFehler = kern.vereinFehler,
       vereinHaupt = kern.vereinHaupt, vereinKanon = kern.vereinKanon,
       vereinSchluessel = kern.vereinSchluessel, vereinSpeichern = kern.vereinSpeichern,
-      zaehler = kern.zaehler, zaehlerAnzeigen = kern.zaehlerAnzeigen, zahlAbNull = kern.zahlAbNull,
+      zaehler = kern.zaehler, zahlAbNull = kern.zahlAbNull,
       zeigeReiter = kern.zeigeReiter, zeilenDerSaison = kern.zeilenDerSaison;
 
   function seitText(iso) {
@@ -2265,7 +2265,7 @@ window.AdminTeil = function (kern) {
     }, wartet, wartet));
     if (p && !wartet) gruppe.appendChild(aktenZeile("i-bell", "Push", z.push === null ? "unbekannt" : z.push ? z.push + (z.push === 1 ? " Gerät" : " Geräte") : "aus", function (innen) {
       innen.appendChild(h("p", { class: "meta", text: z.push ? "Bekommt Änderungen aufs Handy. Mehr als die Zahl der Geräte ist hier nicht zu sehen."
-        : z.push === 0 ? "Kein Gerät angemeldet. Einschalten kann es nur der Kollege selbst: Einstellungen → Mitteilungen." : "Die Datenbank sagt es gerade nicht." }));
+        : z.push === 0 ? "Kein Gerät angemeldet. Einschalten kann es nur der Kollege selbst: Einstellungen → Push und Mitteilungen." : "Die Datenbank sagt es gerade nicht." }));
     }));
     if (z.slug && z.person) {
       var n = z.nummer;
@@ -4898,7 +4898,7 @@ window.AdminTeil = function (kern) {
       box.appendChild(adet);
       box.appendChild(hilfe([ADMIN_FUSS, "„Entfernen“ löscht die Profilzeile, nicht den Zugang selbst, "
         + "den löscht nur das Supabase-Dashboard (Authentication → Users). Dasselbe gilt für die Adresse zum Anmelden."]));
-      zaehler().then(zaehlerAnzeigen);
+      zaehler();
     }).catch(function (e) { leeren(box); box.appendChild(h("p", { class: "achtung", text: fehlerText(e) })); });
   }
 

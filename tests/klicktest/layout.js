@@ -102,6 +102,8 @@
         if (!paar && !absatz) continue;
         var x = mass(o), y = mass(u), g = y.top - x.bottom;
         if (Math.min(x.right, y.right) - Math.max(x.left, y.left) < 20) continue;
+        // Spielseite (2.27): zugeklappte Karten sind Zeilen einer gemeinsamen Karte
+        if (o.classList.contains("als-zeile") && u.classList.contains("als-zeile")) continue;
         if (absatz ? g > -2 && g < 3 && flaeche(o) : g > -30 && g < 4 && y.top > x.top + 4 && flaeche(o) && flaeche(u)) fund("Klebt", name(u) + " sitzt " + zahl(g) + " px unter " + name(o) + ort(u));
       }
     });

@@ -15,6 +15,12 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.27", datum: "02.01.2027", punkte: [
+      "Spielseite: Regeln, Änderungen und was sonst zugeklappt ist, steht in einer Karte",
+      "Spielplan: Der Tag steht einmal darüber, auf der Karte nur noch die Uhrzeit",
+      "Start: weniger Text oben, die Checkliste ist eine Zeile „Tasche packen“",
+      "Mehr und Einstellungen sind kürzer: „Hilfe und App“, „App anpassen“, „Push und Mitteilungen“"
+    ] },
     { version: "2.26", datum: "01.01.2027", leise: true, punkte: [
       "Profil: Jede Angabe speichert von selbst, den Knopf „Speichern“ braucht es nicht mehr",
       "Halle: Jeder Hinweis steht nur noch einmal da",
@@ -2806,7 +2812,7 @@
     if (lage === "an") {
       status.textContent = "an";
       text.textContent = "Beim Öffnen der App bekommst du eine Mitteilung, wenn eine Einteilung dazugekommen ist oder sich geändert hat."
-        + (funktion("push") ? " Echtes Push auch bei geschlossener App: Mehr → Konto → Push." : "");
+        + (funktion("push") ? " Echtes Push auch bei geschlossener App: Einstellungen → Push und Mitteilungen." : "");
     } else if (lage === "fragen") {
       status.textContent = "aus";
       text.textContent = "Die App meldet sich dann, wenn eine Einteilung dazukommt oder sich ändert.";
@@ -3305,6 +3311,18 @@
     var marke = betaMarke("spielseite"); if (marke) huelle.insertBefore(marke, box);
     return huelle;
   }
+  // Version 2.27: aufeinanderfolgende Zeilen sehen aus wie eine Karte. Manche
+  // kommen spaeter oder verschwinden wieder, und jeder sortiert selbst -
+  // deshalb wird bei jeder Aenderung neu geschaut, welche oben und unten liegt.
+  function zeilenVerbinden() {
+    var da = [].filter.call(el("spiel-inhalt").children, function (k) { return !k.classList.contains("versteckt") && !k.classList.contains("ausgeblendet"); });
+    da.forEach(function (k, i) {
+      if (!k.classList.contains("als-zeile")) return;
+      function zeile(x) { return !!x && x.classList.contains("als-zeile"); }
+      k.classList.toggle("zeile-oben", !zeile(da[i - 1])); k.classList.toggle("zeile-unten", !zeile(da[i + 1]));
+    });
+  }
+  if (window.MutationObserver) new MutationObserver(zeilenVerbinden).observe(el("spiel-inhalt"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   var miniSpiel = null;   // Paarung und Bully fuer die schmale Kopfleiste
   function spielRendern(s0, kennung) {
     var meins = !!(profil && profil.slug && s0.besetzung.some(function (b) { return b.slug === profil.slug; }));
@@ -3376,11 +3394,11 @@
     var RANG = ["Nach dem Spiel", "Spielbericht", "Vorgeschichte", "Notizen", "Gespann", "Anfahrt", "Regeln für dieses Spiel", "Änderungsverlauf", "Korrigieren"];
     // Version 2.19: was drinsteht, rechts im Kopf. Zu sehen nur zugeklappt,
     // aufgeklappt steht es ja darunter.
-    function karteStand(k, text) {
+    function karteStand(k, text, immer) {
       var h4 = k.querySelector("h4"), e = h4 && h4.querySelector(".abschnitt-stand");
       if (!h4) return;
       if (!e) { e = document.createElement("span"); e.className = "abschnitt-stand"; h4.appendChild(e); }
-      e.textContent = text;
+      e.textContent = text; e.classList.toggle("immer", !!immer);
     }
     function karteAbschnitt(titel, marke) {
       var k = document.createElement("div"); k.className = "karte abschnitt-karte"; k._titel = titel;
@@ -3398,6 +3416,9 @@
         var hh = document.createElement("h4"); if (symbole[titel]) hh.appendChild(ikone(symbole[titel]));
         hh.appendChild(document.createTextNode(titel)); if (marke) hh.appendChild(marke); k.appendChild(hh);
         zuklappbar(k, hh, titel, zu);
+        // Was von Haus aus zu ist, steht als Zeile in einer gemeinsamen Karte
+        // und bleibt auch aufgeklappt darin
+        if (zu) k.classList.add("als-zeile");
       }
       var vor = rang < 0 ? null : [].filter.call(inhalt.children, function (x) { return (x._rang === undefined ? 99 : x._rang) > rang; })[0] || null;
       if (rang >= 0) k._rang = rang;
@@ -3556,7 +3577,10 @@
     }
     if (meins && !s.vergangen && funktion("gespann") && sitzungVorhanden()) gesehenZeigen(wer, kennungVon(s), liste);
 
-    if (meins && !s.vergangen && funktion("checkliste")) checkliste(karteAbschnitt("Spieltag-Checkliste"), s);
+    if (meins && !s.vergangen && funktion("checkliste")) {
+      var ck = karteAbschnitt("Spieltag-Checkliste");
+      checkliste(ck, s, function (n, von) { karteStand(ck, n + "/" + von, true); });
+    }
     if (s.liga && funktion("regeln")) regelnKarte(karteAbschnitt("Regeln für dieses Spiel"), s);
 
     // Angemeldet: Hallen-Hinweise, Kontakte, Fahrgemeinschaft, Notiz
@@ -4123,16 +4147,12 @@
     var laeuft = (spiele || []).filter(function (s) {
       var b = new Date(s.beginn); return !s.vergangen && b <= jetzt && jetzt - b < 3 * 3600000;
     })[0];
-    var lage;
-    if (laeuft) lage = "Dein Spiel läuft gerade.";
-    else if (!kommend.length) lage = "Gerade keine Einteilung.";
-    else {
-      var tage = Math.round((new Date(kommend[0].beginn).setHours(0, 0, 0, 0) - heute) / 86400000);
-      lage = tage <= 0 ? "Heute ist Spieltag. Gute Fahrt!" : tage === 1 ? "Morgen ist Spieltag."
-        : "Nächstes Spiel in " + tage + " Tagen.";
-      var woche = kommend.filter(function (s) { return new Date(s.beginn) < tagePlus(heute, 7); }).length;
-      if (woche > 1) lage += " " + woche + " Spiele in den nächsten 7 Tagen.";
-    }
+    // Version 2.27: wann das naechste ist, sagt die Karte direkt darunter.
+    // Hier bleibt nur, was sie nicht sagt.
+    var lage = "", woche = kommend.filter(function (s) { return new Date(s.beginn) < tagePlus(heute, 7); }).length;
+    if (laeuft) lage = "Dein Spiel läuft";
+    else if (!kommend.length) lage = "Gerade keine Einteilung";
+    else if (woche > 1) lage = woche + " Spiele in 7 Tagen";
     return { gruss: gruss + (name ? ", " + name : ""), lage: lage };
   }
   function zeigeGruss(p, meins) {
@@ -4142,9 +4162,7 @@
     var g = grussText(new Date(), vorname(p.name), p.spiele);
     box.innerHTML = "";
     var b = document.createElement("b"); b.textContent = g.gruss; box.appendChild(b);
-    // Fassung 342: "Naechstes Spiel in 8 Tagen." stand direkt ueber der
-    // Kopfkarte mit "IN 8 TAGEN" - nur der Satz ohne Zusatz faellt weg.
-    if (/^Nächstes Spiel in \d+ Tagen\.$/.test(g.lage)) return;
+    if (!g.lage) return;
     var sm = document.createElement("small"); sm.textContent = g.lage; box.appendChild(sm);
   }
   // Wer mit wem im Auto sitzt, aus den Eintraegen von "Zusammen fahren"
@@ -4741,9 +4759,13 @@
       countdown(); h._timer = setInterval(countdown, 30000);
       h._abfahrtSetzen = function (t) { abfahrtZeit = t; countdown(); };
       if (meins && funktion("checkliste")) {
-        var cb = document.createElement("div"); cb.className = "karte abschnitt-karte";
-        var hh = document.createElement("h4"); hh.appendChild(ikone("i-check")); hh.appendChild(document.createTextNode("Checkliste für heute")); cb.appendChild(hh);
-        checkliste(cb, s); heuteBox.appendChild(cb);
+        // Version 2.27: eine Zeile. Offen bleibt sie, wenn Start sich im
+        // Hintergrund neu zeichnet - sonst ginge sie beim Packen zu.
+        var cb = document.createElement("div"); cb.className = "falt-gruppe";
+        var tz = mitZeichen(statZeile("Tasche packen", ""), "i-check"); tz.open = tascheOffen;
+        tz.addEventListener("toggle", function () { if (tz.isConnected) tascheOffen = tz.open; });
+        checkliste(tz._inhalt, s, function (n, von) { tz.querySelector(".falt-wert").textContent = n === von ? "alles dabei ✓" : n + "/" + von; });
+        cb.appendChild(tz); heuteBox.appendChild(cb);
       }
     }
     el("start-woche").classList.add("versteckt");
@@ -6021,23 +6043,18 @@
     if (diff === -1) return ["Gestern", datum, false];
     return [datum, "", false];
   }
-  // Nur im neuen Design: statt eines Kopfes je Tag ein Kopf je Zeitraum.
-  // Der Abschnittskopf beantwortet die Frage schon ("Dieses Wochenende · 2
-  // Spiele"), bevor man die Liste liest. Rueckgabe: [Schluessel, Titel].
-  function zeitraum(d) {
-    var heute = new Date(); heute.setHours(0, 0, 0, 0);
-    var tag = new Date(d); tag.setHours(0, 0, 0, 0);
-    var diff = Math.round((tag - heute) / 86400000);
-    if (diff < 0) return ["war", "Vergangen"];
-    if (diff === 0) return ["heute", "Heute"];
-    if (diff === 1) return ["morgen", "Morgen"];
-    // Tage bis zum Sonntag dieser Woche; am Montag sind es sechs.
-    var bisSo = 6 - ((heute.getDay() + 6) % 7);
-    if (diff <= bisSo) return tag.getDay() === 0 || tag.getDay() === 6
-      ? ["we", "Dieses Wochenende"] : ["woche", "Diese Woche"];
-    if (diff <= bisSo + 7) return ["naechste", "Nächste Woche"];
-    return ["m" + tag.getFullYear() + "-" + tag.getMonth(),
-            tag.toLocaleDateString("de-DE", { month: "long", year: "numeric" })];
+  // Der Kopf ueber den Spielen eines Tages: links der Tag, rechts, wie lange
+  // es noch hin ist und ab zwei Spielen die Anzahl. Steht so im Spielplan, im
+  // Monat und auf der Hallenseite.
+  function tagesKopfText(d, n) {
+    var t = tagTitel(d), a = abstandText(d.getTime()), jahr = d.getFullYear() !== new Date().getFullYear();
+    return [t[1] ? t[0] + " · " + datumKurz(d) : jahr ? t[0] : datumKurz(d),
+            [a && a.tage > 1 ? a.text : "", n > 1 ? n + " Spiele" : ""].filter(Boolean).join(" · "), t[2]];
+  }
+  function tagesKopf(d, n) {
+    var t = tagesKopfText(d, n), h = document.createElement("div"); h.className = "tag tageskopf" + (t[2] ? " heute" : "");
+    [t[0], t[1]].forEach(function (x) { var s = document.createElement("span"); s.textContent = amStueck(x); h.appendChild(s); });
+    return h;
   }
   function istMeins(s) { return !!(profil && profil.slug && s.besetzung && s.besetzung.some(function (b) { return b.slug === profil.slug; })); }
   // Von der Wochenkarte aus: Woche nur fuer diesen Besuch, die gemerkte
@@ -6396,10 +6413,10 @@
     var y = h.getBoundingClientRect().top + window.scrollY
       - (parseInt(getComputedStyle(document.documentElement).getPropertyValue("--filter-hoehe")) || 110) - 4;
     if (y > 90 && miniKopf) y -= miniKopf.offsetHeight;
-    // Der Zeitraumkopf klebt ueber der Liste und deckte die Karte sonst ab
+    // Der Tageskopf gehoert mit ins Bild, ob er klebt oder darueber steht
     var kopf = el("plan-liste").querySelector(".tag");
     if (el("plan-woche").querySelector('[data-datum="' + h.getAttribute("data-tag") + '"]')) y -= el("plan-woche").offsetHeight;
-    else if (kopf) y -= kopf.offsetHeight;
+    if (kopf) y -= kopf.offsetHeight + 20;
     window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
   }
   // Fassung 329: Monatsleiste ueber dem Spielplan - je Monat die Zahl der
@@ -6499,10 +6516,7 @@
 
     if (planTag && jeTag[planTag]) {
       var box = document.createElement("div"); box.className = "monat-tag";
-      var t = tagTitel(new Date(planTag));
-      var h = document.createElement("div"); h.className = "tag" + (t[2] ? " heute" : "");
-      var l1 = document.createElement("span"); l1.textContent = t[0]; var r1 = document.createElement("span"); r1.textContent = t[1];
-      h.appendChild(l1); h.appendChild(r1); box.appendChild(h);
+      box.appendChild(tagesKopf(new Date(planTag), jeTag[planTag].length));
       jeTag[planTag].forEach(function (s) { box.appendChild(planKarte(s, new Date(s.beginn))); });
       ziel.appendChild(box);
     }
@@ -6839,14 +6853,14 @@
     var kompakt = modus === "liste";
     ziel.classList.toggle("raster", !kompakt);
     var f = ohneZeichen(el("plan-filter").value);
-    var letzteGruppe = null, treffer = 0, heuteGesetzt = false, tagGesetzt = {};
+    var letzterTag = null, treffer = 0, heuteGesetzt = false, tagGesetzt = {};
     var heuteNull = new Date(new Date().setHours(0, 0, 0, 0));
     var spiele = planGefiltert(false), gesamt = (daten.spiele || []).filter(function (s) { return !s.vergangen || el("plan-vergangene").checked; }).length;
     zeigeMonatsleiste(spiele);
-    // Der Zeitraum-Kopf nennt die Anzahl, also vorab zaehlen.
-    var jeGruppe = {};
+    // Der Tageskopf nennt die Anzahl, also vorab zaehlen.
+    var jeTag = {};
     spiele.forEach(function (s) {
-      var k = zeitraum(new Date(s.beginn))[0]; jeGruppe[k] = (jeGruppe[k] || 0) + 1;
+      var k = new Date(s.beginn).toDateString(); jeTag[k] = (jeTag[k] || 0) + 1;
     });
 
     // In Etappen: die ersten Karten sofort, der Rest in Stuecken danach.
@@ -6868,28 +6882,22 @@
     function eins(s) {
       var beginn = new Date(s.beginn), tagKey = beginn.toDateString();
       var abHeute = beginn >= heuteNull;
-      var zr = zeitraum(beginn), frag = document.createDocumentFragment();
+      var frag = document.createDocumentFragment();
       var lt = linieText(spiele[idx - 1], s, jetzt);
       if (lt) {
         var linie = document.createElement("div"); linie.className = "heute-linie"; linie.id = "plan-linie";
         var ls = document.createElement("span"); ls.textContent = lt; linie.appendChild(ls); frag.appendChild(linie);
       }
-      if (zr[0] !== letzteGruppe) {
-        letzteGruppe = zr[0];
-        var h = document.createElement("div");
-        h.className = "tag zeitraum" + (zr[0] === "heute" ? " heute" : "");
-        var n = jeGruppe[zr[0]] || 0;
-        var gl = document.createElement("span"); gl.textContent = zr[1];
-        var gr = document.createElement("span"); gr.textContent = n + (n === 1 ? " Spiel" : " Spiele");
-        h.appendChild(gl); h.appendChild(gr);
+      if (tagKey !== letzterTag) {
+        letzterTag = tagKey;
+        var h = tagesKopf(beginn, jeTag[tagKey]);
         if (!heuteGesetzt && abHeute) { h.id = "plan-ab-heute"; heuteGesetzt = true; }
         frag.appendChild(h);
       }
-      var karte = kompakt ? planZeile(s, beginn) : planKarte(s, beginn, true);
-      // Der Wochenstreifen springt ueber [data-tag] an den Tag. Die Koepfe
-      // sind nach Zeitraum gruppiert, nicht nach Tag - also traegt die
-      // erste Karte des Tages die Marke. Gemerkt statt gesucht: die
-      // Suche lief ueber die wachsende Liste, je Karte einmal.
+      var karte = kompakt ? planZeile(s, beginn) : planKarte(s, beginn);
+      // Der Wochenstreifen springt ueber [data-tag] an den Tag. Die Marke
+      // traegt die erste Karte, nicht der Kopf: der klebt, und wo ein
+      // klebendes Element gerade steht, sagt nichts ueber seinen Platz.
       if (!tagGesetzt[tagKey]) { tagGesetzt[tagKey] = 1; karte.setAttribute("data-tag", tagKey); }
       frag.appendChild(karte);
       return frag;
@@ -7022,27 +7030,15 @@
     if (s.besetzung.length) s.besetzung.forEach(function (b) { ziel.appendChild(chip(b, s.system >= 3)); });
     else { var offen = document.createElement("span"); offen.className = "chip offen"; offen.textContent = "noch nicht besetzt"; ziel.appendChild(offen); }
   }
-  // "mitDatum" setzt der Spielplan: dort gruppiert das neue Design nur
-  // nach Zeitraum, und unter "Vergangen" stehen hundert Karten ohne
-  // jeden Hinweis, wann der Tag wechselt. Wer ueber die Hallenseite
-  // oder ein Profil kommt, hat den Tageskopf darueber - da waere es
-  // doppelt.
-  function planKarte(s, beginn, mitDatum) {
+  // Version 2.27: den Tag nennt ueberall der Kopf darueber (tagesKopf), auf
+  // der Karte steht nur die Uhrzeit. Teilen geht von der Spielseite aus.
+  function planKarte(s, beginn) {
     var d = document.createElement("div"); d.className = "spiel karte" + (s.vergangen ? " war" : "") + (istMeins(s) ? " meins" : ""); spielMarke(d, s);
     var kopf = document.createElement("div"); kopf.className = "kopfzeile";
-    if (mitDatum) {
-      var wt = document.createElement("span"); wt.className = "wanntag";
-      wt.textContent = datumKurz(beginn); kopf.appendChild(wt);
-    }
     var zeit = document.createElement("span"); zeit.className = "zeit"; zeit.textContent = uhr(beginn) + " Uhr"; kopf.appendChild(zeit);
-    // 2.09: Teilen ganz rechts. Vor der Liga sprang es je nach deren Laenge
     if (s.liga) kopf.appendChild(ligaPille(s.liga));
-    kopf.appendChild(teilenKnopf(s));
     d.appendChild(kopf);
     var paarung = document.createElement("div"); paarung.className = "paarung"; paarungSetzen(paarung, s.paarung); d.appendChild(paarung);
-    // In der Kopfzeile schob die Pille bei 375 px die Liga ueber den Rand;
-    // hinter der Paarung darf sie umbrechen
-    var ap = abstandPille(s, beginn, mitDatum); if (ap) { paarung.appendChild(document.createTextNode(" ")); paarung.appendChild(ap); }
     // Fassung 374: wie auf Start - die ganze Karte fuehrt zum Spiel, die Halle
     // ist kein eigener Link mehr, der die Tipps abfaengt.
     var wo = document.createElement("span");
@@ -7074,11 +7070,6 @@
     var titel = document.createElement("span"); if (funktion("paarung_umbruch")) { if (s.liga) titel.appendChild(document.createTextNode(s.liga + ": ")); paarungSetzen(titel, s.paarung); }
     else titel.textContent = (s.liga ? s.liga + ": " : "") + s.paarung;
     var klein = document.createElement("small");
-    // Fassung 342: unter "Vergangen" standen elf Spiele aus vier Monaten
-    // nur mit Uhrzeit. Ausser bei Heute und Morgen gehoert das Datum dazu.
-    var zr = zeitraum(beginn)[0];
-    if (zr !== "heute" && zr !== "morgen") klein.appendChild(document.createTextNode(datumKurz(beginn) + " · "));
-    var ap = abstandPille(s, beginn, true); if (ap) { klein.appendChild(ap); klein.appendChild(document.createTextNode(" · ")); }
     klein.appendChild(document.createTextNode(s.halle || "Halle unbekannt"));
     mitte.appendChild(titel); mitte.appendChild(klein); mitte.appendChild(altZeile(s, "small"));
     var wer = document.createElement("span"); wer.className = "zeile-wer"; besetzungOder(s, wer);
@@ -7384,7 +7375,7 @@
         anp.appendChild(l);
       });
       var hinweis = document.createElement("p"); hinweis.className = "meta";
-      hinweis.textContent = "Ganz ausblenden: Einstellungen → Bereiche → Abzeichen.";
+      hinweis.textContent = "Ganz ausblenden: Einstellungen → App anpassen → Bereiche.";
       anp.appendChild(hinweis);
       box.appendChild(anp);
     }
@@ -7569,23 +7560,18 @@
       i.style.flexGrow = t.n; i.title = t.k + ": " + t.n; streifen.appendChild(i);
     });
     box.appendChild(streifen);
+    // Version 2.27: je Rolle eine Zeile Text. Farbkaesten und der Satz darunter
+    // sagten dasselbe noch zweimal.
     var leg = document.createElement("div"); leg.className = "stat-legende";
     teile.forEach(function (t) {
-      var z = document.createElement("div"); z.setAttribute("data-farbe", t.farbe);
-      var punkt = document.createElement("i");
-      var b = document.createElement("b"); b.textContent = t.n;
-      var span = document.createElement("span"); span.textContent = t.k;
-      var small = document.createElement("small"); small.textContent = Math.round(t.n / summe * 100) + " % · " + t.name;
-      z.appendChild(punkt); z.appendChild(b); z.appendChild(span); z.appendChild(small); leg.appendChild(z);
+      var z = document.createElement("div"); z.setAttribute("data-farbe", t.farbe); z.title = t.name;
+      z.appendChild(document.createElement("i"));
+      var span = document.createElement("span"); span.textContent = t.k; z.appendChild(span);
+      var b = document.createElement("b"); b.textContent = t.n; z.appendChild(b);
+      var small = document.createElement("small"); small.textContent = Math.round(t.n / summe * 100) + " %"; z.appendChild(small);
+      leg.appendChild(z);
     });
     box.appendChild(leg);
-    var hsr = r.HSR || 0, lsr = r.LSR || 0, satz = [];
-    if (hsr + lsr) satz.push("Im 3er/4er-System " + Math.round(hsr / (hsr + lsr) * 100) + " % als HSR");
-    var sys = s.systeme || {};
-    var sysText = ["2", "3", "4"].filter(function (k) { return sys[k]; })
-      .map(function (k) { return sys[k] + "× im " + k + "er"; });
-    if (sysText.length) satz.push(sysText.join(" · "));
-    if (satz.length) { var m = document.createElement("p"); m.className = "meta stat-fuss"; m.textContent = satz.join(". ") + "."; box.appendChild(m); }
     return box;
   }
   // Kleine Tatsachen, die keine eigene Grafik brauchen
@@ -8687,29 +8673,6 @@
   }
   function tabDritterAnwenden() { tabsAnwenden(); }
   // Passt das Ziel eines Platzes zur gerade gezeigten Ansicht?
-  // Welche Reiter des Mitgliederbereichs stehen schon unten in der Leiste?
-  // Der Mitgliederbereich laesst sie dann oben weg, statt denselben Weg
-  // zweimal anzubieten. Die Leiste ist einstellbar - also wird gefragt und
-  // nicht geraten: legt jemand "Notizen" nach unten, verschwindet der
-  // Reiter von selbst, und umgekehrt bleibt er stehen.
-  // Achtung: inLeiste(ziel) gibt es schon weiter unten fuer die
-  // Schnellziele. Zwei Funktionsdeklarationen gleichen Namens im selben
-  // Gueltigkeitsbereich - die letzte gewinnt, und die erste ist still weg.
-  // Deshalb traegt diese hier einen eigenen Namen.
-  function reiterInLeiste(reiter) {
-    var gesucht = reiter ? "mitglieder/" + reiter : "mitglieder";
-    return PLAETZE.some(function (p) {
-      // Die gewaehlte Einstellung, nicht der gerade gezeichnete Zustand:
-      // der Mitgliederbereich baut seine Reiterzeile frueher, als
-      // tabFuerPlatz() entscheiden kann (Sitzung und Funktionen sind dann
-      // noch nicht da) - und bekam deshalb immer "steht nicht unten".
-      var w = lesen(p.schluessel) || p.standard;
-      if (w) return w === gesucht;
-      if (p.schluessel !== "tab3") return false;
-      var d = tabStandardDrei();
-      return !!d && d[0] === gesucht;
-    });
-  }
   function tabZielAktiv(ziel, name, reiter) {
     var t = String(ziel || "").split("/");
     if (!t[0]) return false;
@@ -9019,7 +8982,8 @@
     pushVerlaufHolen().then(function (erg) {
       var liste = erg.liste;
       glockeStand(liste);
-      el("falt-mitteilungen").querySelector(".falt-wert").textContent = liste.length ? String(liste.length) : "keine";
+      // Angemeldet steht dort, ob Push an ist
+      if (!(sitzungVorhanden() && funktion("push"))) el("push-wert").textContent = liste.length ? String(liste.length) : "keine";
       box.innerHTML = "";
       var sm = document.createElement("p"); sm.className = "meta";
       sm.textContent = !liste.length ? "In den letzten 14 Tagen kam keine."
@@ -9441,7 +9405,7 @@
   function mitgliederKontext() { return { fassung: APP_VERSION, wacheFrei: wacheFrei, wacheMerken: wacheMerken, markenNeu: markenNeu, markenSetzen: markenSetzen, ohneZeichen: ohneZeichen, suchtextVon: suchtextVon, hallenSlug: hallenSlug, funktionGruppen: funktionGruppen, nutzen: nutzen, nutzungRechnen: nutzungRechnen, nutzungVerlauf: nutzungVerlauf, amStueck: amStueck, paarungSetzen: paarungSetzen, kalenderwoche: kalenderwoche, betreiberNeu: betreiberNeu, heimspieleBetroffen: function (ort, halle) {
     var zuo = {}; (betreiber.vereine || []).forEach(function (z) { if (z && z.verein && z.halle) zuo[vereinSchluessel(z.verein)] = z.halle; });
     return heimspieleBetroffen(daten && daten.spiele, zuo, ort, halle, Date.now());
-  }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, seiteZurueck: seiteZurueck, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, reiterInLeiste: reiterInLeiste, appAblegen: appAblegen,
+  }, nachfrage: nachfrage, eingabe: eingabeFrage, kopierBlatt: kopierBlatt, seiteZurueck: seiteZurueck, spielNr: spielNr, abzeichen: ABZEICHEN, abzeichenStand: abzeichenStand, abzeichenSchalten: abzeichenSchalten, vitrineSetzen: vitrineSetzen, vitrineZeichen: vitrineZeichen, extraAn: extraAn, mitExtra: mitExtra, ligaFarbe: ligaFarbe, gespannKorrektur: gespannKorrektur, gespannGehoert: gespannGehoert, istAusgeblendet: istAusgeblendet, istAbgesagt: istAbgesagt, doppelteAuflosen: doppelteAuflosen, kennungVon: kennungVon, leerZustand: leerZustand, funktionGlobal: funktionGlobal, daten: daten || LEER, slug: profil && profil.slug, personMit: personMit, farbeFuer: farbeFuer, hole: hole, ikone: ikone, funktion: funktion, funktionen: FUNKTIONEN, betaPakete: BETA_PAKETE, funktionBraucht: funktionBraucht, betaMarke: betaMarke, ligaPaare: ligaPaare, vereinPaare: vereinPaare, ligaNamenNeu: ligaNamenNeu, hallenAbgleich: hallenAbgleichLaden, einstellungenSync: einstellungenSync, lesen: lesen, schreiben: schreiben, appAblegen: appAblegen,
     // Der Mitgliederbereich setzt geaenderte Anzeigenamen direkt in
     // daten ein (v59). Was gerade auf dem Schirm steht, weiss davon
     // nichts - also einmal neu zeichnen. "aktuell" ist dabei die
@@ -9557,10 +9521,8 @@
     spiele.forEach(function (sp) {
       var beginn = new Date(sp.beginn), tagKey = beginn.toDateString();
       if (tagKey !== letzterTag) {
-        letzterTag = tagKey; var t = tagTitel(beginn);
-        var h = document.createElement("div"); h.className = "tag" + (t[2] ? " heute" : "");
-        var l1 = document.createElement("span"); l1.textContent = t[0]; var r1 = document.createElement("span"); r1.textContent = t[1];
-        h.appendChild(l1); h.appendChild(r1); liste.appendChild(h);
+        letzterTag = tagKey;
+        liste.appendChild(tagesKopf(beginn, spiele.filter(function (x) { return new Date(x.beginn).toDateString() === tagKey; }).length));
       }
       liste.appendChild(planKarte(sp, beginn));
     });
@@ -12941,13 +12903,6 @@
     if (d < 0 || d > 13) return null;
     return { tage: d, text: d === 0 ? "heute" : d === 1 ? "morgen" : "in " + d + " Tagen" };
   }
-  function abstandPille(s, beginn, ohneBald) {
-    if (s.vergangen) return null;
-    var a = abstandText(beginn.getTime());
-    if (!a || (ohneBald && a.tage < 2)) return null;
-    var p = document.createElement("span"); p.className = "abstand-pille" + (a.tage < 2 ? " bald" : ""); p.textContent = a.text;
-    return p;
-  }
   function skelettKarte(hoehe) { var d = document.createElement("div"); d.className = "skelett-karte"; d.style.height = hoehe + "px"; return d; }
 
   // ---------------------------------------------------------- Anleitung
@@ -12987,7 +12942,7 @@
          + "\n\nAlles einzeln an- und abschaltbar.",
        "#einstellungen", "Zu den Einstellungen"],
       ["i-mehr", "Fertig",
-       "Unten findest du Start, Spielplan, Kollegen und Mehr.\nAusführlicher steht alles unter Mehr → Anleitung."]
+       "Unten findest du Start, Spielplan, Kollegen und Mehr.\nAusführlicher steht alles unter Mehr → Hilfe und App → Anleitung."]
     ];
     var ausfuehrlich = [
       ["i-home", "Willkommen bei der ESRW App", "Diese App zeigt dir deine Schiedsrichter-Einteilungen von esrw.de, immer aktuell, mit Halle, Treffpunkt, Route und Gespann. Ein paar kurze Schritte, dann bist du startklar."],
@@ -13002,14 +12957,14 @@
         + (funktionsWorte([["tausch", "Tauschbörse"], ["frei", "Verfügbarkeit"], ["hallen", "Hallen-Hinweise"], ["gespann", "Kontakte"]]).length
            ? " " + funktionsText([["tausch", "Tauschbörse"], ["frei", "Verfügbarkeit"], ["hallen", "Hallen-Hinweise"], ["gespann", "Kontakte"]], "und")
              + " schaltet der Betreiber nach der Freischaltung frei. Du bekommst das hier zu sehen." : "")],
-      ["i-bell", "Push einschalten", "Unter Einstellungen → Push: Änderungen an deinen Spielen, Spieltag-Erinnerung mit Wetter, Abfahrt, Termine, Wochenvorschau. Wann die Erinnerung kommt, stellst du selbst ein. Die App muss dafür auf dem Home-Bildschirm liegen.", "#einstellungen", "Push einschalten", "push"],
+      ["i-bell", "Push einschalten", "Unter Einstellungen → Push und Mitteilungen: Änderungen an deinen Spielen, Spieltag-Erinnerung mit Wetter, Abfahrt, Termine, Wochenvorschau. Wann die Erinnerung kommt, stellst du selbst ein. Die App muss dafür auf dem Home-Bildschirm liegen.", "#einstellungen", "Push einschalten", "push"],
       ["i-euro", "Abrechnung", "Jedes Spiel bekommt km und Vergütung von selbst. Am Jahresende gibt es bei den Werkzeugen den Jahresabschluss mit dem Netto, das Fahrtenbuch und die CSV fürs Finanzamt. Melden musst du nichts.\nDie Heimatadresse dafür trägst du im Konto ein (oben rechts auf dein Bild tippen).", "#mitglieder/abrechnung", "Zur Abrechnung", "abrechnung"],
       ["i-route", "Die Spielseite", "Ein Tipp auf ein Spiel: Route, Teilen, „In Kalender“" + (funktion("wetter") ? ", Wetter" : "") + ", Abfahrtszeit"
         + (funktion("checkliste") ? ", Checkliste" : "") + (funktion("chat") ? ", Gespann-Notizen" + (funktion("push") ? " (mit Push an die Kollegen)" : "") : "")
         + (funktion("mitfahren") ? ", Fahrgemeinschaft" : "") + (funktion("notizen") ? " und deine private Notiz" : "") + "."],
       ["i-swap", "Tausch und Verfügbarkeit", "Wenn freigeschaltet: Gesuche einstellen, Kollegen finden, die frei sind, Angebote annehmen."
         + (funktion("frei") ? " Unter Verfügbarkeit trägst du Sperrtage ein." : "") + " Der Radar auf Start zeigt dann passende offene Spiele.", null, null, "tausch"],
-      ["i-sun", "Alles anpassbar", "Einstellungen → Startseite: welche Bausteine auf „Start“ stehen. Bereiche, die du nicht brauchst, blendest du aus. Schrift, Farbe und Karten-App wandern mit dem Konto auf jedes Gerät.", "#einstellungen", "Einstellungen öffnen"],
+      ["i-sun", "Alles anpassbar", "Einstellungen → App anpassen: welche Bausteine auf „Start“ stehen. Bereiche, die du nicht brauchst, blendest du aus. Schrift, Farbe und Karten-App wandern mit dem Konto auf jedes Gerät.", "#einstellungen", "Einstellungen öffnen"],
       ["i-bell", "Info und Termine", "Ankündigungen vom Betreiber unter Mehr → Info. Termine (Lehrgang, Sitzung) kannst du zu- oder absagen; am Vortag kommt eine Erinnerung.", "#mitglieder/info", "Zu Info", "info"]
     ];
     // Der erste Besuch bekommt die kurze Fassung, "Mehr -> Anleitung"
@@ -13352,6 +13307,9 @@
       funktion("statistik") ? ["#statistik", "i-balken", "Statistik", "Saison, Ligen, Hallen, Partner, Saisonziel"] : null,
       funktion("aenderungen") ? ["#aenderungen", "i-list", "\u00c4nderungen", "Was sich in 14 Tagen getan hat, mit Vorher und Nachher"] : null,
       funktion("notizen") ? ["#mitglieder/notizen", "i-mappe", "Spielmappe", "Notizen, Scans, Fotos und Belege je Spiel"] : null,
+      // Steht sie nicht unten in der Leiste, muss sie hier stehen: seit 2.27
+      // gibt es keine Reiter mehr, ueber die man hinkaeme
+      funktion("abrechnung") && sitzungVorhanden() ? ["#mitglieder/abrechnung", "i-euro", "Abrechnung", "Vergütung, Kilometer, Rechnungen und offenes Geld", null, false, !!platzMit("mitglieder/abrechnung")] : null,
       funktion("abrechnung") && sitzungVorhanden() ? ["#rechnung", "i-euro", "Rechnung schreiben", "Gebührenabrechnung als PDF, die Spiele wählst du im Formular"] : null,
       funktion("regeln") ? ["#regeln", "i-buch", "Regeln", "Strafenmatrix, Spielzeiten und Bestimmungen, auch offline"] : null,
       funktion("rechner") ? ["#rechner", "i-rechner", "Strafrechner", "Wer sitzt, wer spielt: die Stärke auf dem Eis"] : null,
@@ -13377,6 +13335,7 @@
       ["Konto und App"],
       ["#einstellungen", "i-key", "Einstellungen", "Konto, Push, Startseite, Schrift, Farbe"],
       ["#mitglieder/admin", "i-shield", "Admin", "Freischaltung, Ank\u00fcndigungen", "adminzahl", true],
+      ["Hilfe und App"],
       ["#anleitung", "i-mehr", "Rundgang", "Kurzer Rundgang durch die App, gleich hier"],
       // Eine eigene Seite, keine Ansicht der App: zum Nachlesen und zum
       // Weiterschicken an jemanden, der die App noch nicht hat.
@@ -13426,6 +13385,12 @@
       gruppe = document.createElement("div"); gruppe.className = "falt-gruppe"; teil.appendChild(gruppe); liste.appendChild(teil);
     }
     eintraege.forEach(function (e, i) {
+      if (e.length === 1 && e[0] === "Hilfe und App") {
+        // Sechs Zeilen, die man selten braucht: eine zum Aufklappen (2.27)
+        var hz = mitZeichen(statZeile(e[0], "Version " + APP_VERSION), "i-mehr");
+        hz.classList.add("mehr-falt"); gruppe.appendChild(hz); gruppe = hz._inhalt;
+        return;
+      }
       if (e.length === 1) {
         gruppeNeu(e[0]);
         // Die Verbandsseiten sieht man selten an: eine Zeile statt vier
@@ -14690,6 +14655,7 @@
     bereicheRendern(); extrasRendern(); startBausteineRendern(); startOrdnungRendern(); schnellWahlRendern(); tabWahlRendern(); pushVerlaufRendern(); adminZeileRendern();
     faltWerte();
     var kb = el("konto-bereich"); kb.innerHTML = "";
+    el("konto-push").innerHTML = ""; el("push-wert").className = "falt-wert"; el("push-wert").textContent = "";
     // Ohne Konto bleibt unten nur die Sicherung
     [].forEach.call(el("konto-unten").querySelectorAll(".vom-konto"), function (z) { z.remove(); });
     if (!sitzungVorhanden()) {
@@ -15263,7 +15229,9 @@
   var CHECK_STANDARD = ["Pfeife und Ersatzpfeife", "Lizenz / Ausweis", "Trikot, Hose, Helm", "Schlittschuhe geschliffen", "Spielbericht vorbereitet", "Anfahrt geprüft, Treffpunkt im Kopf"];
   function checkVorlage() { try { var v = JSON.parse(lesen("check-vorlage") || "null"); return Array.isArray(v) && v.length ? v : CHECK_STANDARD; } catch (e) { return CHECK_STANDARD; } }
   function checkStand(kennung) { try { return JSON.parse(lesen("check:" + kennung) || "{}"); } catch (e) { return {}; } }
-  function checkliste(box, s) {
+  var tascheOffen = false;
+  // stand(gepackt, alle) schreibt, wie weit man ist - wohin, weiss der Aufrufer
+  function checkliste(box, s, sagen) {
     var kennung = kennungVon(s), vorlage = checkVorlage(), stand = checkStand(kennung);
     var wrap = document.createElement("div"); wrap.className = "checkliste";
     var fort = document.createElement("div"); fort.className = "fortschritt"; var fi = document.createElement("i"); fort.appendChild(fi);
@@ -15273,7 +15241,7 @@
       // Die Zahl steht schon im Titel - darunter nur, wenn alles gepackt ist
       fi.style.width = Math.round(n / vorlage.length * 100) + "%"; zaehler.textContent = n === vorlage.length ? "Alles gepackt ✓" : "";
       zaehler.classList.toggle("versteckt", n !== vorlage.length);
-      box.querySelector("h4").lastChild.textContent = "Spieltag-Checkliste " + n + "/" + vorlage.length;
+      sagen(n, vorlage.length);
     }
     wrap.appendChild(fort); wrap.appendChild(zaehler);
     vorlage.forEach(function (t) {
@@ -15291,7 +15259,7 @@
         var liste = neu.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
         schreiben("check-vorlage", liste.length ? JSON.stringify(liste) : null); toast("Vorlage gespeichert, gilt für alle Spiele.", "gut");
         // Bis 1.92 wurde auch der Kopf neu gebaut - ohne das Zuklappen
-        box.removeChild(wrap); checkliste(box, s);
+        box.removeChild(wrap); checkliste(box, s, sagen);
       });
     });
     wrap.appendChild(bearb); box.appendChild(wrap); aktualisieren();
@@ -16628,7 +16596,9 @@
           var ja = imNamen || norm(text(f)).indexOf(q) >= 0;
           // Steht es nur in einer Zeile, bleiben die anderen weg
           [].forEach.call(f.querySelectorAll(".einstellungen-liste > *"), function (e) {
-            e.classList.toggle("such-weg", !imNamen && norm(text(e)).indexOf(q) < 0);
+            // "Startseite" liegt in "App anpassen": auch der innere Name zaehlt
+            var innen = e.closest("details.falt"), ik = innen && innen !== f ? innen.querySelector(":scope > .falt-kopf b") : null;
+            e.classList.toggle("such-weg", !imNamen && !(ik && norm(text(ik)).indexOf(q) >= 0) && norm(text(e)).indexOf(q) < 0);
           });
           f.classList.toggle("such-weg", !ja);
           if (ja && !f.classList.contains("versteckt")) sichtbar++;
@@ -16638,6 +16608,7 @@
             var passt = !!q && norm(text(d)).indexOf(q) >= 0;
             if (passt && !d.open) { d.open = true; d._vonSuche = true; }
             else if (!passt && d._vonSuche) { d.open = false; d._vonSuche = false; }
+            d.classList.toggle("such-weg", !imNamen && !passt);
           });
           if (q && ja && !f.open) { f.open = true; f._vonSuche = true; }
           else if ((!q || !ja) && f._vonSuche) { f.open = false; f._vonSuche = false; }
@@ -17554,7 +17525,9 @@
     if (lauf) schreiben("stand-zuletzt", JSON.stringify(lauf));
     if (lauf && lauf.stand) letzterStand = new Date(lauf.stand).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     if (fassungWartet) { fassungWartetZeigen(); return; }
-    var s = el("stand"); s.className = "stand"; s.innerHTML = "";
+    // Version 2.27: unter dem Titel steht nur noch etwas, wenn es etwas zu
+    // sagen gibt (alter Stand, offline, neue Version).
+    var s = el("stand"); s.className = "stand ruhig"; s.innerHTML = "";
     var zahlen = d.spiele_gesamt + " Spiele · " + d.personen.length + " SR";
     if (lauf && lauf.stand) {
       var stand = new Date(lauf.stand), alter = (Date.now() - stand.getTime()) / 3600000, min = Math.round(alter * 60);
@@ -18000,7 +17973,7 @@
       archivMerge: archivMerge, archivKorrigieren: archivKorrigieren, saisonZeilen: saisonZeilen,
       gemeinsamArchiv: gemeinsamArchiv,
       archivSaisonAus: archivSaisonAus,
-      zeitraum: zeitraum, tagTitel: tagTitel, ligaGruppe: ligaGruppe, saisonMotiv: saisonMotiv,
+      tagesKopfText: tagesKopfText, tagTitel: tagTitel, ligaGruppe: ligaGruppe, saisonMotiv: saisonMotiv,
       planFilter: planFilter, planVerdeckt: planVerdeckt, suchStellen: suchStellen, aboAdresse: aboAdresse, tourBauen: tourBauen,
       istAndroid: istAndroid, appAblegen: appAblegen, kalenderName: kalenderName,
       suchHallen: suchHallen, suchVereine: suchVereine,
