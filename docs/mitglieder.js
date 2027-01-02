@@ -882,8 +882,11 @@ window.Mitglieder = (function () {
   function zeigeAnmeldung(modus) {
     modus = modus || "anmelden";
     angezeigt = "anmeldung";
+    // Wer zwischen Anmelden und Konto anlegen wechselt, tippt die Adresse nur einmal
+    var bisher = wurzel.querySelector(".mg-form input[type=email]");
     leeren(wurzel);
     var email = h("input", { type: "email", placeholder: "E-Mail", autocomplete: "email", required: "" });
+    if (bisher) email.value = bisher.value;
     var mailTipp = h("p", { class: "meta mail-vorschlag versteckt", "aria-live": "polite" });
     function mailTippZeigen() {
       var v = mailVorschlag(email.value);
@@ -899,7 +902,7 @@ window.Mitglieder = (function () {
     var mailTippGesehen = false;
     email.addEventListener("blur", function () { if (mailTippZeigen()) mailTippGesehen = true; });
     email.addEventListener("input", function () { if (!mailTipp.classList.contains("versteckt")) mailTippZeigen(); });
-    var pw = h("input", { type: "password", placeholder: "Passwort (mind. 8 Zeichen)",
+    var pw = h("input", { type: "password", placeholder: modus === "registrieren" ? "mindestens 8 Zeichen" : "Passwort",
                           autocomplete: modus === "registrieren" ? "new-password" : "current-password", minlength: "8" });
     // Auge im Feld: auf dem Handy vertippt man sich sonst dauernd
     var pwAuge = h("button", { type: "button", class: "pw-auge", title: "Passwort anzeigen", onclick: function () {
@@ -1009,14 +1012,14 @@ window.Mitglieder = (function () {
         nachLogin();
       }).catch(function (e) { knopf.disabled = false; meldung(String(e.message || e), "warn"); });
     } }, [
-      h("h4", { text: modus === "registrieren" ? "Konto anlegen" : modus === "vergessen" ? "Passwort vergessen"
-        : modus === "link" ? "Ohne Passwort anmelden" : "Anmelden" }),
+      modus === "vergessen" || modus === "link" ? h("h4", { text: modus === "vergessen" ? "Passwort vergessen" : "Ohne Passwort anmelden" }) : null,
       modus === "link" ? h("p", { class: "meta", style: "margin:0 0 4px", text:
         "Wir schicken dir einen Link an deine Adresse. Antippen genügt, ein Passwort brauchst du dafür nicht." }) : null,
       h("label", { class: "anmelde-label", text: "E-Mail-Adresse" }),
       email,
       mailTipp,
-      modus === "vergessen" || modus === "link" ? null : h("label", { class: "anmelde-label", text: "Passwort" }),
+      modus === "vergessen" || modus === "link" ? null : h("div", { class: "anmelde-reihe" }, [h("label", { class: "anmelde-label", text: "Passwort" }),
+        modus === "anmelden" ? h("button", { type: "button", class: "textknopf", text: "Passwort vergessen", onclick: function () { zeigeAnmeldung("vergessen"); } }) : null]),
       modus === "vergessen" || modus === "link" ? null : pwFeld,
       nameLabel,
       nameWahl,
@@ -1043,7 +1046,7 @@ window.Mitglieder = (function () {
     // Passwort nicht mehr weiss, soll nicht erst eines neu vergeben muessen.
     var ohnePasswort = modus === "anmelden" || modus === "vergessen"
       ? h("button", { type: "button", class: "mg-neben mg-ohnepw", onclick: function () { zeigeAnmeldung("link"); } },
-          [h("span", { text: "Ohne Passwort anmelden" }), h("small", { text: "Link per Mail" })])
+          [h("span", { text: "Link per Mail" }), h("small", { text: "ohne Passwort" })])
       : null;
     var mitPasskey = modus === "anmelden" && passkeyMoeglich()
       ? h("button", { type: "button", class: "mg-neben mg-ohnepw", onclick: function () {
@@ -1053,42 +1056,51 @@ window.Mitglieder = (function () {
             if (r.error) { passkeyFehler(r.error); return; }
             session = r.data.session; nachLogin();
           }).catch(function (e) { k.disabled = false; passkeyFehler(e); });
-        } }, [h("span", { text: "Mit Passkey anmelden" }), h("small", { text: "Face ID, Fingerabdruck oder Geräte-PIN" })])
+        } }, [h("span", { text: "Passkey" }), h("small", { text: "Face ID, Finger, PIN" })])
       : null;
-    var wechsel = h("p", { class: "meta mg-wechsel" }, modus === "anmelden" ? [
-      h("button", { type: "button", class: "textknopf", text: "Konto anlegen", onclick: function () { zeigeAnmeldung("registrieren"); } }),
-      " · ",
-      h("button", { type: "button", class: "textknopf", text: "Passwort vergessen", onclick: function () { zeigeAnmeldung("vergessen"); } })
-    ] : [
+    // Version 2.29: beide Wege gleich gross nebeneinander. Bis dahin war
+    // "Konto anlegen" ein Textlink, der richtige Knopf stand ganz unten.
+    function wegKnopf(ziel, text) {
+      return h("button", { type: "button", class: modus === ziel ? "an" : "", "aria-pressed": modus === ziel ? "true" : "false", text: text,
+        onclick: function () { if (modus !== ziel) { zeigeAnmeldung(ziel); window.scrollTo(0, 0); } } });
+    }
+    var wahl = modus === "anmelden" || neuesKonto
+      ? h("div", { class: "anmelde-wahl", role: "group", "aria-label": "Anmelden oder Konto anlegen" }, [wegKnopf("anmelden", "Anmelden"), wegKnopf("registrieren", "Konto anlegen")])
+      : null;
+    var wechsel = wahl ? null : h("p", { class: "meta mg-wechsel" }, [
       h("button", { type: "button", class: "textknopf", text: "Zurück zur Anmeldung", onclick: function () { zeigeAnmeldung("anmelden"); } })
     ]);
+    var auch = ohnePasswort || mitPasskey ? h("div", { class: "anmelde-auch" }, [mitPasskey, ohnePasswort].filter(Boolean)) : null;
 
+    // Ohne Anmeldung steht hier nur, was die App kann - nie etwas aus den Daten.
     wurzel.appendChild(h("div", { class: "anmelde-kopf" }, [
-      h("div", { class: "avatar-gross" }, [ikone("i-lock")]),
-      // Der App-Name steht schon im Kopf darueber - hier nicht noch einmal.
-      h("h2", { text: modus === "registrieren" ? "Konto anlegen" : "Willkommen" }),
-      h("p", { text: "Die Einteilungen, deine Abrechnung und Push, für Schiedsrichter des ESRW." })
+      h("img", { class: "anmelde-logo", src: "logo-256.png", alt: "", width: "72", height: "72" }),
+      h("h2", { text: "ESRW App" }),
+      h("p", { text: "Für die Schiedsrichter des ESRW" })
     ]));
-    wurzel.appendChild(h("div", { class: "melde karte" }, [form, ohnePasswort, mitPasskey, erneutSenden, wechsel].filter(Boolean)));
-    // Drei Schritte, mehr muss hier nicht stehen.
-    wurzel.appendChild(h("div", { class: "melde karte" }, [
-      h("h4", { text: "In drei Schritten dabei" }),
+    wurzel.appendChild(h("div", { class: "melde karte" }, [wahl, form, auch, erneutSenden, wechsel].filter(Boolean)));
+    if (neuesKonto) wurzel.appendChild(h("div", { class: "melde karte" }, [
+      h("h4", { text: "So geht es weiter" }),
       h("ol", { class: "schritte" }, [
-        h("li", {}, [h("span", {}, [h("b", { text: "Konto anlegen" }),
-          h("small", { text: "E-Mail und ein Passwort, dauert eine Minute." })])]),
         h("li", {}, [h("span", {}, [h("b", { text: "E-Mail bestätigen" }),
-          h("small", { text: "Wir schicken dir einen Link. Antippen genügt, danach bist du angemeldet." })])]),
+          h("small", { text: "Wir schicken dir einen Link. Antippen genügt." })])]),
         h("li", {}, [h("span", {}, [h("b", { text: "Freischaltung abwarten" }),
-          h("small", { text: "Der Betreiber gibt dich frei, dann siehst du Einteilungen, Abrechnung und alles Weitere." })])])
-      ]),
-      // Fassung 341: der Weg fuer Neue war ein kleiner Textlink unter dem
-      // Anmeldeformular. Hier, wo die Schritte stehen, ein richtiger Knopf.
-      modus === "anmelden" ? h("button", { type: "button", class: "mg-neben mg-neu-hier", text: "Neu hier? Konto anlegen",
-        onclick: function () { zeigeAnmeldung("registrieren"); window.scrollTo(0, 0); } }) : null,
-      h("p", { class: "meta", style: "margin:10px 0 0", text: sb && sb._attrappe
-        ? "Gerade als Attrappe im Browser, nichts geht raus."
-        : "Konto und Daten liegen bei Supabase. Jeder sieht nur seine eigenen Einträge." })
+          h("small", { text: "Der Betreiber gibt dich frei, danach siehst du alles." })])])
+      ])
     ]));
+    else if (modus === "anmelden") wurzel.appendChild(h("div", { class: "melde karte" }, [
+      h("h4", { text: "Neu hier?" }),
+      h("ul", { class: "anmelde-vorteile" }, [
+        ["i-cal", "Deine Spiele", "Wann, wo und mit wem, auch im Kalender"],
+        ["i-bell", "Sofort Bescheid", "Push bei neuen, verlegten und abgesetzten Spielen"],
+        ["i-euro", "Abrechnung", "Gebühren, Kilometer und die fertige Rechnung"]
+      ].map(function (x) { return h("li", {}, [ikone(x[0]), h("span", {}, [h("b", { text: x[1] }), h("small", { text: x[2] })])]); })),
+      h("button", { type: "button", class: "mg-haupt mg-neu-hier", text: "Konto anlegen",
+        onclick: function () { zeigeAnmeldung("registrieren"); window.scrollTo(0, 0); } })
+    ]));
+    wurzel.appendChild(h("p", { class: "meta anmelde-fuss", text: sb && sb._attrappe
+      ? "Gerade als Attrappe im Browser, nichts geht raus."
+      : "Konto und Daten liegen bei Supabase. Jeder sieht nur seine eigenen Einträge." }));
   }
 
   // Nach Registrierung / Passwort vergessen / erneut senden: eine Karte, die
@@ -10920,7 +10932,7 @@ window.Mitglieder = (function () {
             });
           });
         }).catch(function (e) { knopf.disabled = false; meldung("Meldung nicht gesendet: " + fehlerText(e), "warn"); });
-      } }, [halle && zeit ? "Halle oder Uhrzeit falsch?" : zeit ? "Andere Uhrzeit vorschlagen" : ausListe ? "Andere Halle vorschlagen" : "Halle stimmt nicht", marke ? " " : null, marke]);
+      } }, [platz._kurz ? "Stimmt nicht?" : halle && zeit ? "Halle oder Uhrzeit falsch?" : zeit ? "Andere Uhrzeit vorschlagen" : ausListe ? "Andere Halle vorschlagen" : "Halle stimmt nicht", marke ? " " : null, marke]);
       platz.appendChild(knopf);
     }
     // Kommt keine Antwort, geht das Melden trotzdem
@@ -13408,8 +13420,7 @@ window.Mitglieder = (function () {
       });
     }
     inhalt.appendChild(h("div", { class: "karte melden" }, [
-      h("p", { class: "meta", text: "Etwas stimmt nicht oder geht nicht? Ein Bildschirmfoto hilft am meisten. "
-        + "Dazu kommen von selbst: die Seite (" + seite + "), die Version " + fassung + " und dein Gerät." }),
+      h("p", { class: "meta", text: "Ein Bildschirmfoto hilft am meisten. Die Seite „" + (E.letzteSeiteName ? E.letzteSeiteName() : "Start") + "“, Version und Gerät gehen von selbst mit." }),
       h("div", { class: "mg-form" }, [feld]), wahl, vorschau,
       h("div", { class: "zweit" }, [anhaengen, senden])
     ]));

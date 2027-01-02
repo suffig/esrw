@@ -5240,7 +5240,7 @@
 
   /* ---- Nachtrag Fassung 354: Monatsstrich, Faehnchen, Zurueck zum Spiel, Statistik und Archiv ---- */
   /* hidden gegen eigene display-Regeln durchsetzen (Autorregeln schlagen das UA-Stylesheet) */
-  .rg-karte[hidden], .archiv-chips[hidden], .stat-mehr[hidden], .stat-fuss[hidden], .archiv-merken[hidden] { display:none !important; }
+  .rg-karte[hidden], .archiv-chips[hidden], .stat-mehr[hidden], .stat-fuss[hidden] { display:none !important; }
 
   /* Rechnungen: der Monatskopf ist ein Knopf - Titel, Summe, Pfeil; darunter
      der Strich: gruen bezahlt, gelb offen */
@@ -7207,6 +7207,49 @@
   .team-halle .anfrage { width:100%; justify-content:center; text-align:center; }
   .team-halle + .team-halle { border-top:1px solid var(--linie); }
 
+  /* Version 2.29: Anmeldeseite, Strafrechner, Archiv, Blaettern im Kopf */
+  /* Logo und Name stehen hier gross, der Kopf darueber sagte dasselbe noch einmal */
+  html.abgemeldet:has(.anmelde-kopf) .kopf { display:none; }
+  .anmelde-kopf { padding-top:calc(env(safe-area-inset-top) + 28px); }
+  .anmelde-kopf h2 { font-size:var(--s-2xl); }
+  .anmelde-kopf .anmelde-logo { display:block; width:88px; height:88px; margin:0 auto 12px; border-radius:var(--radius); }
+  .anmelde-wahl { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:0 0 6px; padding:4px; border-radius:var(--radius-m); background-color:var(--bg); }
+  .anmelde-wahl > button { min-height:46px; padding:6px 8px; border:0; border-radius:var(--radius-s); background:none; color:var(--dim); font-family:inherit; font-size:var(--s-l); font-weight:600; cursor:pointer; }
+  .anmelde-wahl > button.an { background-color:var(--karte); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.16); }
+  :root[data-theme="dark"] .anmelde-wahl > button.an { background-color:var(--akzent-hell); }
+  .anmelde-reihe { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .anmelde-reihe > .textknopf { min-height:44px; margin:0 0 -6px; padding:0 2px; font-size:var(--s-s); }
+  .anmelde-auch { display:flex; gap:8px; margin-top:12px; }
+  :root[data-design="neu"] .anmelde-auch > .mg-ohnepw { flex:1 1 0; width:auto; min-width:0; margin:0; }
+  .anmelde-vorteile { list-style:none; margin:0 0 14px; padding:0; }
+  .anmelde-vorteile li { display:flex; align-items:center; gap:12px; padding:9px 0; }
+  .anmelde-vorteile li > svg.i { flex:none; width:22px; height:22px; color:var(--akzent); }
+  .anmelde-vorteile b { display:block; font-size:var(--s-l); font-weight:600; }
+  .anmelde-vorteile small { color:var(--dim); font-size:var(--s-s); }
+  .anmelde-fuss { margin:14px 4px 0; text-align:center; }
+  #profil-hinweis:empty { display:none; }
+  #spiel-inhalt .halle-herkunft { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; }
+  .halle-herkunft > span { flex:1 1 150px; }
+  .halle-herkunft > .halle-melden { display:contents; }
+  .halle-herkunft .vorschlag-stand, .halle-herkunft .vorschlag-wege { flex:1 0 100%; order:2; }
+  .halle-herkunft .halle-melden > .textknopf { flex:none; margin:0; }
+  .kopf-blaettern { display:flex; align-items:center; gap:6px; margin:-8px -10px -4px 0; }
+  .kopf-blaettern > .wann { flex:1; min-width:0; }
+  .kopf-blaettern > button { flex:none; width:44px; height:44px; padding:0 0 3px; border:0; border-radius:50%; background:none; color:#fff; font-family:inherit; font-size:var(--s-2xl); line-height:1; cursor:pointer; }
+  .kopf-blaettern > button:disabled { opacity:.35; cursor:default; }
+  .rechner-oben { position:sticky; top:0; z-index:4; margin:-12px -14px 0; padding:10px 14px; border-radius:var(--radius) var(--radius) 0 0; background-color:var(--karte); box-shadow:0 1px 0 var(--linie); }
+  html.kopf-klein .rechner-oben { top:var(--mini-h); }
+  .rechner-oben .rechner-ergebnis { margin:0; padding:10px 14px; border-radius:var(--radius-m); }
+  .rechner-oben + div > .rechner-team:first-child { border-top:0; }
+  .rechner-laufend { margin-top:10px; }
+  .archiv-oben { display:flex; gap:8px; align-items:stretch; }
+  .archiv-oben > input[type="search"] { flex:1 1 0; width:auto; min-width:0; margin:0; }
+  .archiv-oben > .filterknopf { flex:none; }
+  :root[data-design="neu"] #archiv .archiv-selects { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin:0; padding:0; overflow:visible; }
+  :root[data-design="neu"] #archiv .archiv-selects select { width:100%; max-width:none; min-width:0; field-sizing:fixed; border-radius:var(--radius-m); font-weight:500; }
+  #archiv .archiv-admin:not(.versteckt) { margin-top:8px; }
+  .falt-kopf small.rekord-paarung { color:var(--text); font-size:var(--s-m); }
+
   /* Version 2.28 */
   :root[data-ansicht]:not(.abgemeldet) footer { display:none; }
   .saison-wahl { margin:8px 0 0; }
@@ -7727,18 +7770,24 @@
       <button class="textknopf zurueck" id="archiv-zurueck"><svg class="i"><use href="#i-back"/></svg>Zurück</button>
     </div>
     <div class="karte archiv-filter">
-      <input type="search" id="archiv-suche" placeholder="Verein, Halle, Liga, Kollege …" aria-label="Archiv durchsuchen" autocomplete="off">
+      <div class="archiv-oben">
+        <input type="search" id="archiv-suche" placeholder="Verein, Halle …" aria-label="Archiv durchsuchen" autocomplete="off">
+        <button type="button" class="filterknopf" id="archiv-filter-knopf" aria-expanded="false" aria-controls="archiv-filter-feld"><svg class="i"><use href="#i-list"/></svg> Filter <span class="zaehler versteckt" id="archiv-filter-zahl"></span></button>
+      </div>
+      <div class="versteckt" id="archiv-filter-feld">
       <div class="archiv-selects">
-        <select id="archiv-saison" aria-label="Saison"><option value="">Saison</option></select>
-        <select id="archiv-liga" aria-label="Liga"><option value="">Liga</option></select>
-        <select id="archiv-rolle" aria-label="Rolle"><option value="">Rolle</option><option value="SR">SR</option><option value="HSR">HSR</option><option value="LSR">LSR</option></select>
-        <select id="archiv-halle" aria-label="Halle"><option value="">Halle</option></select>
+        <select id="archiv-saison" aria-label="Saison"><option value="">Alle Saisons</option></select>
+        <select id="archiv-liga" aria-label="Liga"><option value="">Alle Ligen</option></select>
+        <select id="archiv-rolle" aria-label="Rolle"><option value="">Alle Rollen</option><option value="SR">SR</option><option value="HSR">HSR</option><option value="LSR">LSR</option></select>
+        <select id="archiv-halle" aria-label="Halle"><option value="">Alle Hallen</option></select>
       </div>
       <div class="archiv-admin versteckt" id="archiv-admin">
         <label class="mg-check"><input type="checkbox" id="archiv-alle"> Alle Spiele aller Kollegen</label>
         <select id="archiv-person" class="versteckt" aria-label="Kollege"><option value="">Kollege</option></select>
       </div>
+      </div>
     </div>
+    <div class="ligen filter-marken versteckt" id="archiv-marken" role="group" aria-label="Gesetzte Filter"></div>
     <div class="ligen schnell archiv-chips" id="archiv-chips"></div>
     <div class="zahlen archiv-zahlen" id="archiv-zahlen"></div>
     <div id="archiv-liste"></div>
@@ -7763,7 +7812,7 @@
     <div class="karte melde">
       <h4 id="gesperrt-titel">Dieser Bereich</h4>
       <p id="gesperrt-text" class="meta"></p>
-      <p class="meta">Offen ohne Konto sind der <b>Spielplan</b> und die <b>Startseite</b> mit deinem Namen. Alles andere (Archiv, Statistik, Änderungen, Zusammen fahren, Hallenkarte, Abrechnung, Notizen, Info) gibt es nach der Anmeldung. Ein Konto ist kostenlos; der Betreiber schaltet dich frei.</p>
+      <p class="meta">Zu sehen ist etwas erst nach der Anmeldung. Ein Konto ist kostenlos; der Betreiber schaltet dich frei.</p>
       <div class="zweit">
         <a class="anfrage" href="#mitglieder">Anmelden oder Konto anlegen</a>
         <a class="mg-neben" href="#plan" style="text-decoration:none;text-align:center">Zum Spielplan</a>
@@ -7854,6 +7903,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.28"></script>
+<script src="app.js?v=2.29"></script>
 </body>
 </html>

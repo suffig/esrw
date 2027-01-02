@@ -454,6 +454,10 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Karte bei „Zusammen fahren“** (2.28): nur mit Einträgen. `streckeZeigen()` zeichnet sie sonst über `_zeichnen` nach.
 * **Keine Fußzeile, wenn man angemeldet ist** (2.28): „Hilfe zu …“ (letzte Seite) und esrw.de stehen unter Mehr → Hilfe und App. Die Elemente
   im Fuß bleiben, ohne Anmeldung sieht man sie weiter.
+* **Anmeldeseite** (2.29): `zeigeAnmeldung(modus)` mit `.anmelde-wahl` (Anmelden, Konto anlegen gleich groß), darunter „Neu hier?“. Dort steht nur,
+  was die App kann, nie etwas aus den Daten. Der Kopf der App ist auf dieser Seite ausgeblendet. Knopfnamen stehen auch in der Anleitung.
+* **Filter im Archiv** (2.29): hinter `#archiv-filter-knopf`, gesetzte als Marken in `archivMarken()`. Ein neues Feld gehört dort hinein.
+* **Strafrechner** (2.29): die Stärke steht in `.rechner-oben` und bleibt stehen, was läuft und die Erklärungen folgen unter den Mannschaften.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und
