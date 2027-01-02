@@ -448,6 +448,12 @@ Fassungen vergleicht, lässt alles mit `--` weg, sonst ist jedes Element
 * **Ein Kopf je Tag** (2.27): `tagesKopf(d, n)` im Spielplan, im Monat und auf der Hallenseite. Auf der Karte steht dann kein Datum mehr.
 * **Fettschrift** (2.27): 700 für Titel, Paarung und Betrag, 600 für Namen und was man antippt, sonst 500. Je Zeile nur eins davon fett.
 * **Der Stand unter dem Titel** (2.27) ist im Normalfall ausgeblendet (`ruhig`), sichtbar nur alt, offline oder mit neuer Version.
+* **Auf Start nur Zeilen** (2.28): Änderungen, Meilenstein und Rückblick sind Aufgaben (`aufgabe()`), keine eigenen Karten. Was nur zum
+  Ansehen ist, steht auch in `AUFGABE_NUR_INFO`, dann fehlt allein die Überschrift „Zu erledigen“. Kleine Zeile darunter: `unterZeile()`.
+* **Saisonwahl ist ein Auswahlfeld** (2.28): `saisonWahl()`, überall dieselbe.
+* **Karte bei „Zusammen fahren“** (2.28): nur mit Einträgen. `streckeZeigen()` zeichnet sie sonst über `_zeichnen` nach.
+* **Keine Fußzeile, wenn man angemeldet ist** (2.28): „Hilfe zu …“ (letzte Seite) und esrw.de stehen unter Mehr → Hilfe und App. Die Elemente
+  im Fuß bleiben, ohne Anmeldung sieht man sie weiter.
 * **Was vorher galt** (2.15, Beta `aenderung_karte`): `altZeile(s)` an jeder Karte,
   vier Tage aus dem Protokoll und aus `s._orig`. Eine neue Spielkarte ruft sie auch.
 * **Ein alter Spielplan vergleicht nicht mit** (2.15): `verbandFrisch()` in `app.js` und

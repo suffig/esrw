@@ -4254,11 +4254,7 @@
   .bewertung-reihe .bew-knopf { width:44px; height:44px; border:0; background:none; color:var(--linie); cursor:pointer; padding:0; display:inline-flex; align-items:center; justify-content:center; }
 
   /* Fassung 322: Meilenstein-Karte und Kartenwechsel */
-  .meilenstein { padding:16px; background:linear-gradient(135deg, #0f3d6e, #7b3fd0); color:#fff; border:0; }   /* fest: --akzent ist im Dunkeln fast weiss */
-  .meilenstein b { display:block; font-size:var(--s-xl); font-weight:800; }
-  .meilenstein p { margin:4px 0 10px; color:rgba(255,255,255,.9); }
-  .meilenstein .zweit button { background:rgba(255,255,255,.16); color:#fff; border-color:rgba(255,255,255,.35); }
-  .meilenstein .zweit button.haupt { background:#fff; color:var(--akzent); }
+
   .karten-wechsel { display:inline-flex; align-items:center; min-height:44px; font-weight:700; margin-left:auto; }
   .stat-karte-link { margin-top:12px; min-height:44px; }
   /* Fassung 322: Einsaetze je Schiedsrichter (Pflege) */
@@ -4350,7 +4346,6 @@
 
   /* "Als Bild teilen" auf der Meilenstein-Karte: var(--akzent) ist im
      dunklen Thema hell - helle Schrift auf Weiss, Kontrast 1,3 */
-  .meilenstein .zweit button.haupt { background:#fff; color:#3b1f6e; }
 
   /* Ein Kartenabstand: 12 px wie auf Start, Profil und in der Pflege.
      Statistik und Spielseite hatten 8 px, die Kennzahlen 10 px. */
@@ -5056,19 +5051,6 @@
     background:var(--akzent); z-index:900; pointer-events:none; }
 
   /* ---- Nachtrag Fassung 349: Banner, Abstand, Hinweise, Haken, Testlinie ---- */
-  #held .aend-banner { display:flex; align-items:center; gap:12px; padding:12px 8px 12px 14px; margin:0 0 12px; color:var(--text);
-    text-decoration:none; box-shadow:inset 4px 0 0 var(--akzent), var(--schatten); }
-  #held .aend-banner.art-neu { box-shadow:inset 4px 0 0 var(--gut), var(--schatten); }
-  #held .aend-banner.art-entfallen { box-shadow:inset 4px 0 0 var(--rot), var(--schatten); }
-  #held .aend-banner .aend-ikone { flex:none; width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center;
-    justify-content:center; background:var(--warn-bg); color:var(--warn); }
-  #held .aend-banner.art-neu .aend-ikone { background:var(--gut-bg); color:var(--gut); }
-  #held .aend-banner.art-entfallen .aend-ikone { background:var(--rot-hell); color:var(--rot); }
-  #held .aend-banner .aend-ikone .i { width:18px; height:18px; }
-  #held .aend-banner-text { flex:1 1 auto; min-width:0; }
-  #held .aend-banner-text b { display:block; }
-  #held .aend-banner-text small { display:block; color:var(--dim); margin-top:2px; }
-  #held .aend-banner-zu { flex:none; width:44px; height:44px; border:0; background:none; color:var(--dim); font-size:var(--s-xl); cursor:pointer; }
   .abstand-pille { display:inline-block; padding:1px 8px; border-radius:var(--radius-pille); background:var(--akzent-hell);
     color:var(--akzent); font-size:var(--s-xs); font-weight:700; white-space:nowrap; line-height:1.5; vertical-align:middle; }
   .abstand-pille.bald { background:var(--warn-bg); color:var(--warn); }
@@ -5512,7 +5494,7 @@
   .fehlt-vermerk .textknopf { min-height:44px; margin-left:auto; padding:0 4px; }
 
   /* Extra: Torlampe */
-  .aend-ikone.ist-lampe, #held .aend-banner .aend-ikone.ist-lampe { flex:none; width:34px; height:34px; display:inline-flex; background:none; border-radius:0; }
+  .aend-ikone.ist-lampe { flex:none; width:34px; height:34px; display:inline-flex; background:none; border-radius:0; }
   .lampe { width:34px; height:34px; display:block; overflow:visible; }
   .lampe-glas { fill:#7d1a1c; stroke:#4c0d0f; stroke-width:1; }
   .lampe-spiegel path { fill:#a52a2c; }
@@ -7225,6 +7207,16 @@
   .team-halle .anfrage { width:100%; justify-content:center; text-align:center; }
   .team-halle + .team-halle { border-top:1px solid var(--linie); }
 
+  /* Version 2.28 */
+  :root[data-ansicht]:not(.abgemeldet) footer { display:none; }
+  .saison-wahl { margin:8px 0 0; }
+  .saison-wahl > select { width:100%; max-width:320px; min-height:44px; margin:0; padding:8px 30px 8px 14px; border:1px solid var(--linie);
+    border-radius:var(--radius-m); background-color:var(--karte); color:var(--text); font-family:inherit; font-size:var(--s-l); }
+  :is(#aufgaben-liste, #mitfahren-liste) .falt-kopf > b.mit-unter + .falt-wert { flex:none; }
+  .kollegen-hilfe { margin-top:14px; }
+  .halle-war { margin-top:14px; }
+  .straf-diagramm > .textknopf { margin-top:6px; }
+
   /* Version 2.27: ruhiger Start, Spielseite als eine Karte, ein Kopf je Tag */
   :root[data-design="neu"][data-ansicht] .kopf .stand.ruhig { display:none; }
   .gruss { flex-direction:row; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 12px; }
@@ -7406,10 +7398,16 @@
         <label class="schalter versteckt" id="plan-meine-label"><input type="checkbox" id="plan-meine"> nur meine Spiele</label>
         <h5 id="plan-ligen-titel">Ligen</h5>
         <div class="ligen" id="plan-ligen"></div>
-        <div class="zweit" style="margin-top:12px"><button type="button" id="plan-filter-leeren">Zurücksetzen</button><button type="button" id="plan-teilen">Teilen</button><button type="button" id="plan-drucken">Drucken</button></div>
+        <div class="zweit" style="margin-top:12px"><button type="button" id="plan-filter-leeren">Zurücksetzen</button></div>
         <div class="falt-gruppe plan-mehr">
-          <a class="falt-kopf" id="plan-aenderungen" href="#aenderungen"><b>Änderungen</b><span class="zaehler versteckt" id="plan-aend-zahl"></span></a>
-          <button type="button" class="falt-kopf" id="plan-legende"><b>Farben erklärt</b></button>
+          <details class="falt mehr-falt"><summary class="falt-kopf"><b>Weiteres</b><span class="falt-wert">Teilen, Drucken …</span></summary>
+            <div class="falt-inhalt">
+              <button type="button" class="falt-kopf" id="plan-teilen"><b>Auswahl teilen</b></button>
+              <button type="button" class="falt-kopf" id="plan-drucken"><b>Drucken</b></button>
+              <a class="falt-kopf" id="plan-aenderungen" href="#aenderungen"><b>Änderungen</b><span class="zaehler versteckt" id="plan-aend-zahl"></span></a>
+              <button type="button" class="falt-kopf" id="plan-legende"><b>Farben erklärt</b></button>
+            </div>
+          </details>
         </div>
         <div class="blatt-fertig"><button type="button" id="plan-filter-fertig">Fertig</button></div>
       </div>
@@ -7856,6 +7854,6 @@
   </div>
 </nav>
 
-<script src="app.js?v=2.27"></script>
+<script src="app.js?v=2.28"></script>
 </body>
 </html>

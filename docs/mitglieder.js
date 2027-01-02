@@ -11414,8 +11414,7 @@ window.Mitglieder = (function () {
     var name = h("span", { class: "kollegen-name" }, [h("b", { text: titel })]);
     var unter = z.kommt ? z.kommt + (z.kommt === 1 ? " Spiel demnächst" : " Spiele demnächst")
       : z.war ? (z.war === 1 ? "1 Spiel zusammen" : z.war + " Spiele zusammen") : "";
-    if (z.ohne && suche) unter = unter ? unter + " · keine Nummer" : "keine Nummer freigegeben";
-    else if (!z.ohne && !z.telefon && !z.anschrift) unter = unter || (z.bild ? "nur das Bild freigegeben" : "keine Angaben");
+    if (!z.ohne && !z.telefon && !z.anschrift) unter = unter || (z.bild ? "nur das Bild freigegeben" : "keine Angaben");
     if (unter) name.appendChild(h("small", { text: ctx.amStueck(unter) }));
     if (z.hinweis) name.appendChild(h("small", { class: "kollegen-hinweis", text: z.hinweis }));
     // Ohne Slug (eine Nummer aus der Telefonliste ohne Profil) kein Link:
@@ -11471,15 +11470,16 @@ window.Mitglieder = (function () {
     inhalt.appendChild(stand);
     inhalt.appendChild(liste);
 
-    if (fn("mitfahren")) inhalt.appendChild(h("p", { class: "meta mg-fuss mit-verweis" }, [
-      "Deine eigene Nummer und Anschrift stehen im Profil. ",
-      h("button", { type: "button", class: "textknopf", text: "Profil öffnen", onclick: function () { zeigeReiter("profil"); } })]));
-    if (istAdminAn()) inhalt.appendChild(h("p", { class: "meta mg-fuss mit-verweis" }, [
-      "Ändern kann die Liste nur der Betreiber. ",
-      h("button", { type: "button", class: "textknopf", text: "Liste pflegen",
-        onclick: function () { location.hash = "#mitglieder/admin/telefon"; } })]));
-    else inhalt.appendChild(h("p", { class: "meta mg-fuss",
-      text: "Die Liste pflegt der Betreiber. Deine eigenen Angaben gibst du selbst frei, sie gehen dann vor." }));
+    // Version 2.28: liest man einmal, deshalb zugeklappt
+    inhalt.appendChild(h("details", { class: "admin-hilfe kollegen-hilfe" }, [
+      h("summary", { text: "Woher kommen die Nummern?" }),
+      h("p", { class: "meta", text: istAdminAn() ? "Die Liste ändern nur Admins. Was Kollegen selbst freigeben, geht vor."
+        : "Die Liste pflegt der Betreiber. Was du selbst freigibst, geht vor." }),
+      h("p", { class: "meta mit-verweis" }, ["Deine eigene Nummer und Anschrift stehen im Profil. ",
+        h("button", { type: "button", class: "textknopf", text: "Profil öffnen", onclick: function () { zeigeReiter("profil"); } })]),
+      istAdminAn() ? h("p", { class: "meta mit-verweis" }, [h("button", { type: "button", class: "textknopf", text: "Liste pflegen",
+        onclick: function () { location.hash = "#mitglieder/admin/telefon"; } })]) : null
+    ].filter(Boolean)));
 
     telefonbuchLaden().then(function (d) {
       if (!liste.isConnected) return;
@@ -15298,7 +15298,8 @@ window.Mitglieder = (function () {
     var andere = (eintraege || []).filter(function (m) { return m.user_id !== session.user.id; })
       .sort(function (a, b) { return (a.art === "suche") - (b.art === "suche"); });
     var mein = (eintraege || []).filter(function (m) { return m.user_id === session.user.id; })[0];
-    if (!andere.length) box.appendChild(h("p", { class: "meta mf-niemand", text: opt.eigenes
+    if (!andere.length) box.appendChild(h("p", { class: "meta mf-niemand", text: opt.eigenes && mein
+      ? "Von den Kollegen hat noch niemand etwas eingetragen." : opt.eigenes
       ? "Noch niemand bietet oder sucht eine Mitfahrt."
       : "Niemand bietet oder sucht eine Mitfahrt." }));
     andere.forEach(function (m) { box.appendChild(mitfahrtEintrag(m, spiel, opt)); });

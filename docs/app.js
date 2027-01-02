@@ -15,6 +15,14 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.28", datum: "02.01.2027", leise: true, punkte: [
+      "Start: Änderungen an deinen Spielen stehen mit unter „Zu erledigen“, die Woche rückt nach oben",
+      "Halle: erst die kommenden Spiele, vergangene zugeklappt darunter",
+      "Spielplan: Teilen, Drucken, Änderungen und Farben liegen im Filter unter „Weiteres“",
+      "Zusammen fahren: Die Karte kommt, sobald jemand eine Fahrt eingetragen hat",
+      "Strafen im Verband: die fünf häufigsten Vergehen, der Rest auf Tipp; die Saison ist ein Auswahlfeld",
+      "Die Fußzeile ist weg, die Hilfe zur letzten Seite liegt unter Mehr → „Hilfe und App“"
+    ] },
     { version: "2.27", datum: "02.01.2027", punkte: [
       "Spielseite: Regeln, Änderungen und was sonst zugeklappt ist, steht in einer Karte",
       "Spielplan: Der Tag steht einmal darüber, auf der Karte nur noch die Uhrzeit",
@@ -4614,7 +4622,7 @@
     // _spiel: steht oben und fehlt deshalb in "Diese Woche" und "Danach"
     ziel.innerHTML = ""; ziel._spiel = null; ziel._heute = false; ziel._tag = null;
     if (istEigen(p.slug)) saisonMotivZeigen(ziel);
-    if (istEigen(p.slug)) { aendBanner(ziel); heimwegZeile(ziel, p); }
+    if (istEigen(p.slug)) heimwegZeile(ziel, p);
     var heute = new Date(); heute.setHours(0, 0, 0, 0);
     var kommend = p.spiele.filter(function (s) {
       if (s.vergangen) return false;
@@ -5038,35 +5046,30 @@
 
   // ----------------------------------------------------- Nachtrag-Hinweis
 
-  // Meilensteine (Fassung 322): beim 10., 25., 50., 100. ... Spiel eine
-  // Karte auf der eigenen Startseite, bis man sie wegtippt. Nur, wenn der
+  // Meilensteine (Fassung 322, seit 2.28 eine Zeile statt einer Karte): beim
+  // 10., 25., 50., 100. ... Spiel auf der eigenen Startseite, bis man sie antippt. Nur, wenn der
   // Meilenstein in dieser Saison erreicht wurde - wer die App mit 87
   // Spielen zum ersten Mal oeffnet, bekommt keinen Glueckwunsch zum 75.
   // Seit Fassung 365 zaehlen nachgetragene Saisons mit, deshalb geht die
   // Liste ueber 1000 hinaus.
   var MEILENSTEINE = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000];
-  function meilensteinKarte(p) {
+  function meilensteinZeile(p) {
     var s = statistikVon(p); if (!s || !s.gesamt) return null;
     var erreicht = MEILENSTEINE.filter(function (m) { return m <= s.gesamt && m > s.gesamt - (s.saison || 0); }).pop();
     if (!erreicht || String(erreicht) === lesen("meilenstein")) return null;
-    var box = document.createElement("div"); box.className = "karte meilenstein";
-    var b = document.createElement("b"); b.textContent = erreicht + " Spiele!"; box.appendChild(b);
-    var t = document.createElement("p");
-    t.textContent = (s.frueher ? "Dein " + erreicht + ". Einsatz ist gepfiffen, deine nachgetragenen Saisons mitgezählt"
-        : "Dein " + erreicht + ". Einsatz steht im Archiv" + (s.erste ? ", gezählt " + seitText(s.erste) : ""))
-      + ". Glückwunsch und danke fürs Pfeifen.";
-    box.appendChild(t);
-    var reihe = document.createElement("div"); reihe.className = "zweit";
-    var teilen = document.createElement("button"); teilen.type = "button"; teilen.className = "haupt"; teilen.textContent = "Als Bild teilen";
-    teilen.addEventListener("click", function () { rueckblickBild(p, teilen); });
-    var weg = document.createElement("button"); weg.type = "button"; weg.textContent = "Ausblenden";
-    weg.addEventListener("click", function () { schreiben("meilenstein", String(erreicht)); box.remove(); });
-    reihe.appendChild(teilen); reihe.appendChild(weg); box.appendChild(reihe);
     if (lesen("meilenstein-gefeiert") !== String(erreicht)) {
       schreiben("meilenstein-gefeiert", String(erreicht));
       setTimeout(pucksRegen, 450);
     }
-    return box;
+    var text = s.frueher ? "Dein " + erreicht + ". Einsatz ist gepfiffen, deine nachgetragenen Saisons mitgezählt."
+      : "Dein " + erreicht + ". Einsatz ist gepfiffen.";
+    var z = statZeile(erreicht + " Spiele!", "", function () {
+      schreiben("meilenstein", String(erreicht));
+      aufgabe("meilenstein", null);
+      nachfrage({ titel: erreicht + " Spiele!", text: text, ja: "Als Bild teilen", nein: "Schließen" })
+        .then(function (ja) { if (ja) rueckblickBild(p, document.createElement("button")); });
+    });
+    return unterZeile(mitZeichen(z, "i-balken"), "Ansehen und als Bild teilen");
   }
   // Fassung 329: Nachfrage als Blatt von unten. o: Text (erster Absatz
   // wird Titel) oder { titel, text, liste, zahl, ja, nein, art }.
@@ -5288,7 +5291,9 @@
   // App". Jede Zeile hat ihren festen Platz und wird einzeln gesetzt oder
   // weggenommen: die Quellen antworten verschieden schnell, und beim stillen
   // Nachladen soll nichts springen oder zuklappen.
-  var AUFGABEN = ["halle", "ausgetragen", "abrechnen", "rechnungen", "jahresmappe", "konten", "probleme", "datenbank", "betrieb", "einrichtung", "neu"];
+  var AUFGABEN = ["aenderungen", "halle", "ausgetragen", "abrechnen", "rechnungen", "jahresmappe", "konten", "probleme", "datenbank", "betrieb", "einrichtung", "meilenstein", "rueckblick", "neu"];
+  // Zum Ansehen, nicht zum Erledigen: stehen nur solche da, fehlt die Ueberschrift
+  var AUFGABE_NUR_INFO = ["aenderungen", "meilenstein", "rueckblick", "neu"];
   function aufgabe(name, zeile) {
     var liste = el("aufgaben-liste");
     function platz(n) { return liste.querySelector(':scope > [data-aufgabe="' + n + '"]'); }
@@ -5302,8 +5307,7 @@
     if (alt) alt.remove();
     var da = aufgabenKuerzen(liste);
     el("aufgaben").classList.toggle("versteckt", !da);
-    // Neues zu lesen ist keine Aufgabe - allein steht es ohne Ueberschrift
-    el("aufgaben-titel").classList.toggle("versteckt", da === 1 && !!platz("neu"));
+    el("aufgaben-titel").classList.toggle("versteckt", da === AUFGABE_NUR_INFO.filter(platz).length);
   }
   // Version 2.24: drei Zeilen, der Rest auf Tipp. Dringendes geht vor, die
   // Reihenfolge bleibt. Ab vier waere die Zeile "1 weitere" so hoch wie das,
@@ -5339,10 +5343,17 @@
     var w = document.createElement("span"); w.className = "falt-wert" + (dringend ? " achtung" : ""); w.textContent = wert || ""; a.appendChild(w);
     return mitZeichen(a, zeichen);
   }
+  // Zweite, kleinere Zeile unter dem Namen
+  function unterZeile(zeile, text) {
+    var b = zeile.querySelector(".falt-kopf > b") || zeile.querySelector("b"); b.className = "mit-unter";
+    var k = document.createElement("small"); k.textContent = text; b.appendChild(k);
+    return zeile;
+  }
   function zeigeNachtrag(p) {
     var ziel = el("nachtrag"), lauf = ziel._lauf = {};
     ziel.innerHTML = "";
     if (!profil || profil.slug !== p.slug) { AUFGABEN.forEach(function (n) { aufgabe(n, null); }); return; }
+    aendAufgabe(ziel, lauf);
     // Halle bewerten: das eigene Spiel der letzten drei Tage, wenn die
     // Halle von mir noch keine Bewertung hat
     var jetztMs = Date.now();
@@ -5358,10 +5369,8 @@
         : aufgabeZeile("i-pin", "Halle bewerten", frisch.halle, "#spiel/" + encodeURIComponent(kennungVon(frisch)), false,
           function () { bewertenSprung = true; }));
     }).catch(function () {});
-    if (profil && profil.slug === p.slug && funktion("statistik")) {
-      var mk = meilensteinKarte(p); if (mk) ziel.appendChild(mk);
-      var rh = rueckblickHinweis(p); if (rh) ziel.appendChild(rh);
-    }
+    aufgabe("meilenstein", funktion("statistik") ? meilensteinZeile(p) : null);
+    aufgabe("rueckblick", funktion("statistik") ? rueckblickHinweis(p) : null);
     if (!funktion("abrechnung")) { aufgabe("abrechnen", null); aufgabe("rechnungen", null); aufgabe("ausgetragen", null); aufgabe("jahresmappe", null); return; }
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (st) {
       if (!st.eingerichtet || !st.session) return;
@@ -6703,10 +6712,7 @@
     var z = el("plan-aend-zahl"); if (!z || !sitzungVorhanden()) return;
     holeProtokoll().then(function (pl) {
       var gesehen = parseInt(lesen("aenderungen-gesehen") || "0", 10) || 0;
-      var frisch = (pl || []).filter(function (e) {
-        if (!e.stand || new Date(e.stand).getTime() <= gesehen) return false;
-        return !(profil && profil.slug) || e.slug === profil.slug;
-      }).length;
+      var frisch = aendZahl(pl, gesehen);
       z.textContent = frisch > 9 ? "9+" : String(frisch);
       z.classList.toggle("versteckt", !frisch);
     }).catch(function () {});
@@ -7519,21 +7525,15 @@
       schreiben("rueckblick-gesehen", saison || "");
     }).catch(function () { if (huelle.isConnected) wischen(); });
   }
-  // Ab April eine Karte auf der eigenen Startseite, bis man den
-  // Rueckblick einmal angesehen oder die Karte weggetippt hat.
+  // Ab April eine Zeile auf der eigenen Startseite, bis man den Rueckblick
+  // einmal angesehen hat. Er steht danach weiter in der Statistik.
   function rueckblickHinweis(p) {
     var m = new Date().getMonth();
     if (m < 3 || m > 5 || !p.statistik || !p.statistik.saison || lesen("rueckblick-gesehen") === (daten.saison || "")) return null;
-    var box = document.createElement("div"); box.className = "karte meilenstein rb-hinweis";
-    var b = document.createElement("b"); b.textContent = "Deine Saison " + (daten.saison || ""); box.appendChild(b);
-    var t = document.createElement("p"); t.textContent = p.statistik.saison + " Spiele: Dein Rückblick zum Durchwischen ist fertig."; box.appendChild(t);
-    var reihe = document.createElement("div"); reihe.className = "zweit";
-    var an = document.createElement("button"); an.type = "button"; an.className = "haupt"; an.textContent = "Rückblick ansehen";
-    an.addEventListener("click", function () { box.remove(); rueckblickStory(p); });
-    var weg = document.createElement("button"); weg.type = "button"; weg.textContent = "Später";
-    weg.addEventListener("click", function () { schreiben("rueckblick-gesehen", daten.saison || ""); box.remove(); });
-    reihe.appendChild(an); reihe.appendChild(weg); box.appendChild(reihe);
-    return box;
+    var z = statZeile("Deine Saison " + (daten.saison || ""), "", function () {
+      schreiben("rueckblick-gesehen", daten.saison || ""); aufgabe("rueckblick", null); rueckblickStory(p);
+    });
+    return unterZeile(mitZeichen(z, "i-balken"), p.statistik.saison + " Spiele, dein Rückblick ist fertig");
   }
 
   // ---- Bausteine der Statistikseite (Fassung 320)
@@ -9247,6 +9247,9 @@
     archiv: "mehr", aenderungen: "kalender", regeln: "mehr", rechner: "mehr", mitglieder: "loslegen",
     "mitglieder/abrechnung": "abrechnung", "mitglieder/rechnung": "abrechnung", "mitglieder/kollegen": "profil",
     "mitglieder/konto": "profil", "mitglieder/melden": "hilfe", "mitglieder/notizen": "mehr", "mitglieder/info": "mehr" };
+  // Angemeldet steht die Fusszeile nicht mehr da (2.28), die Hilfe zur
+  // letzten Seite liegt unter Mehr -> Hilfe und App
+  var hilfeZuletzt = null;
   function hilfeSetzen(name, reiter) {
     var a = el("hilfe-seite"); if (!a) return;
     if (!a._gemerkt) {
@@ -9256,6 +9259,7 @@
     }
     var k = HILFE_KAPITEL[name + "/" + reiter] || HILFE_KAPITEL[name] || "";
     a.href = "tutorial/" + (k ? "#" + k : "");
+    if (name !== "mehr") hilfeZuletzt = k && name !== "auswahl" && name !== "detail" ? { ziel: a.getAttribute("href"), von: location.hash, titel: name === "spiel" ? "Spielseite" : titelAnpassen() } : null;
   }
   var letzteAnsicht = "auswahl";
   // Fassung 341: aus dem Spielplan geoeffnet, stand unten "Start" markiert -
@@ -9517,15 +9521,28 @@
     // gerade nichts ansteht, ist das Archiv die richtige Antwort.
     if (!spiele.length) liste.appendChild(leerZustand("Im Datenfenster steht kein Spiel in dieser Halle. Was dort war, zeigt das Archiv.",
       { label: "Zum Archiv", href: "#archiv" }));
-    var letzterTag = null;
-    spiele.forEach(function (sp) {
-      var beginn = new Date(sp.beginn), tagKey = beginn.toDateString();
-      if (tagKey !== letzterTag) {
-        letzterTag = tagKey;
-        liste.appendChild(tagesKopf(beginn, spiele.filter(function (x) { return new Date(x.beginn).toDateString() === tagKey; }).length));
-      }
-      liste.appendChild(planKarte(sp, beginn));
-    });
+    // Version 2.28: erst was kommt. Was war, liegt darunter, das Neueste vorn.
+    function spieleNach(ziel, liste) {
+      var letzterTag = null;
+      liste.forEach(function (sp) {
+        var beginn = new Date(sp.beginn), tagKey = beginn.toDateString();
+        if (tagKey !== letzterTag) {
+          letzterTag = tagKey;
+          ziel.appendChild(tagesKopf(beginn, liste.filter(function (x) { return new Date(x.beginn).toDateString() === tagKey; }).length));
+        }
+        ziel.appendChild(planKarte(sp, beginn));
+      });
+    }
+    var war = spiele.filter(function (sp) { return sp.vergangen; }).reverse();
+    var kommt = spiele.filter(function (sp) { return !sp.vergangen; });
+    spieleNach(liste, kommt);
+    if (spiele.length && !kommt.length) { var nix = document.createElement("p"); nix.className = "meta"; nix.textContent = "Gerade ist hier kein Spiel angesetzt."; liste.appendChild(nix); }
+    if (war.length) {
+      var wg = document.createElement("div"); wg.className = "falt-gruppe halle-war";
+      var wz = mitZeichen(statZeile("Vergangene Spiele", String(war.length)), "i-clock");
+      wz.addEventListener("toggle", function () { if (wz.open && !wz._inhalt.firstChild) spieleNach(wz._inhalt, war); });
+      wg.appendChild(wz); liste.appendChild(wg);
+    }
     // Angemeldet: eigene Strecke und Hallen-Hinweise
     ladeMitglieder().then(function (M) { return M.bereit(mitgliederKontext()); }).then(function (stt) {
       if (!stt.eingerichtet || !stt.session) {
@@ -9576,6 +9593,13 @@
   // gestrichelt der direkte Weg - und darunter in einem Satz, was der
   // Umweg kostet und wann man los muss.
   function streckeZeigen(s, k, v, knopf) {
+    // Ohne Eintraege steht die Karte nicht da (2.28) - fuer eine Strecke kommt sie
+    var kd = el("mitfahren-karte");
+    if (!mitfahrKarte && kd._zeichnen) {
+      var malen = kd._zeichnen; kd._zeichnen = null;
+      malen().then(function () { if (mitfahrKarte) streckeZeigen(s, k, v, knopf); });
+      return;
+    }
     if (!mitfahrKarte || !window.L) { toast("Die Karte lädt noch. Gleich noch einmal tippen.", ""); return; }
     if (knopf) { knopf.disabled = true; knopf.textContent = "rechnet …"; }
     window.Mitglieder.umwegRoute(s, k.slug, v.richtung).then(function (r) {
@@ -9606,7 +9630,8 @@
   function zeigeMitfahren() {
     ansicht("mitfahren"); aktuell = null; window.scrollTo(0, 0);
     var liste = el("mitfahren-liste"); liste.innerHTML = "";
-    var kd = el("mitfahren-karte"); kd.classList.add("versteckt");
+    var kd = el("mitfahren-karte"); kd.classList.add("versteckt"); kd._zeichnen = null;
+    if (mitfahrKarte) { mitfahrKarte.remove(); mitfahrKarte = null; }
     if (!profil || !profil.slug || !personMit(profil.slug)) { liste.appendChild(leerZustand("Erst deinen Namen wählen.", { label: "Namen wählen", fn: function () { zeigeAuswahl(false); location.hash = ""; } })); return; }
     if (!sitzungVorhanden()) { var a = document.createElement("a"); a.href = "#mitglieder"; a.className = "hinweis"; a.style.display = "flex"; a.style.textDecoration = "none"; a.style.color = "inherit"; a.appendChild(ikone("i-lock")); var t = document.createElement("span"); t.textContent = "Anmelden, um Mitfahrten zu sehen, anzubieten oder zu suchen ›"; a.appendChild(t); liste.appendChild(a); return; }
     var me = personMit(profil.slug), bis = Date.now() + 14 * 86400000;
@@ -9753,8 +9778,8 @@
       // Karte: Hallen der naechsten Spiele, Zuhause
       var punkte = meine.filter(function (s) { return daten.hallen && daten.hallen[s.halle]; });
       if (!punkte.length && !heim) return;
-      kd.classList.remove("versteckt");
-      ladeLeaflet().then(function (L) {
+      if (leere.length < gruppen.length) karteMalen(); else kd._zeichnen = karteMalen;
+      function karteMalen() { kd.classList.remove("versteckt"); return ladeLeaflet().then(function (L) {
         if (mitfahrKarte) { mitfahrKarte.remove(); mitfahrKarte = null; }
         mitfahrEbene = null;
         kd.innerHTML = "";
@@ -9786,7 +9811,7 @@
         }
         einpassen2();
         setTimeout(einpassen2, 250);
-      }).catch(function () { kd.classList.add("versteckt"); });
+      }).catch(function () { kd.classList.add("versteckt"); }); }
     }).catch(function () { if (liste._lauf === lauf) { liste.innerHTML = ""; liste.appendChild(leerZustand("Mitfahrten konnten nicht geladen werden.")); } });
   }
 
@@ -10170,7 +10195,15 @@
   // Erst ab zwei Saisons gibt es etwas zu waehlen
   function saisonWahl(saisons, gewaehlt, fn, mitAllen) {
     if (!saisons || saisons.length < 2) return null;
-    return wahlReihe("Saison", saisons.map(function (s) { return [s, s]; }).concat(mitAllen ? [["", "Alle"]] : []), gewaehlt, fn);
+    // Version 2.28: ein Feld statt einer Knopfreihe, die jedes Jahr laenger wird
+    var r = document.createElement("div"); r.className = "saison-wahl";
+    var w = document.createElement("select"); w.className = "mg-select"; w.setAttribute("aria-label", "Saison");
+    saisons.map(function (s) { return [s, "Saison " + s]; }).concat(mitAllen ? [["", "Alle Saisons"]] : []).forEach(function (e) {
+      var o = document.createElement("option"); o.value = e[0]; o.textContent = e[1]; o.selected = e[0] === gewaehlt; w.appendChild(o);
+    });
+    w.addEventListener("change", function () { fn(w.value); });
+    r.appendChild(w);
+    return r;
   }
   // ---- Vorgeschichte der Paarung (1.22)
   function saisonBeginnMs(iso) {
@@ -11292,15 +11325,21 @@
           { name: "Gast", wert: st.seiten[1], text: (100 - heimPz) + " %", farbe: "var(--viz-2)" }
         ], "So verteilen sich die " + st.strafen.toLocaleString("de-DE") + " Strafen auf die Mannschaften.");
       }
-      var top = st.vergehen.slice(0, 10);
-      if (st.vergehen.length > 10) {
-        var rest = st.vergehen.slice(10), rn = rest.reduce(function (x, v) { return x + v.anzahl; }, 0);
-        top.push({ name: "Übrige " + rest.length, anzahl: rn, anteil: rn / st.vergehen.reduce(function (x, v) { return x + v.anzahl; }, 0), rest: true });
-      }
-      balkenDiagramm(abschnitt("Häufigste Vergehen", true), top.map(function (v) {
-        return { name: v.name, unter: v.regel ? "Regel " + v.regel.nr : "", wert: v.anzahl, text: prozent(v.anteil), zusatz: v.anzahl + "×",
-          ziel: v.regel ? v.regel.url : null, extern: true, blass: v.rest };
-      }), "Anteil an allen Strafen, dahinter wie oft. Ein Tipp öffnet die Regel.");
+      // Fuenf reichen zum Ansehen, der Rest auf Tipp (2.28). Dieselbe Karte,
+      // damit alle Balken denselben Massstab behalten.
+      var vk = abschnitt("Häufigste Vergehen", true);
+      (function vergehen(alle) {
+        vk.innerHTML = "";
+        balkenDiagramm(vk, st.vergehen.slice(0, alle ? undefined : 5).map(function (v) {
+          return { name: v.name, unter: v.regel ? "Regel " + v.regel.nr : "", wert: v.anzahl, text: prozent(v.anteil), zusatz: v.anzahl + "×",
+            ziel: v.regel ? v.regel.url : null, extern: true };
+        }), "Anteil an allen Strafen, dahinter wie oft. Ein Tipp öffnet die Regel.");
+        if (st.vergehen.length <= 6) return;
+        var mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "textknopf"; mehr.setAttribute("aria-expanded", alle ? "true" : "false");
+        mehr.textContent = alle ? "Weniger zeigen" : "Alle " + st.vergehen.length + " Vergehen zeigen";
+        mehr.addEventListener("click", function () { vergehen(!alle); });
+        vk.appendChild(mehr);
+      })(st.vergehen.length <= 6);
       balkenDiagramm(abschnitt("Strafarten", true), st.arten.map(function (x) {
         return { name: x.name, wert: x.anzahl, text: prozent(x.anteil), zusatz: x.anzahl + "×" };
       }), "Wie schwer die Strafen waren, von klein bis Spieldauer.");
@@ -12840,12 +12879,19 @@
     return kennung ? (daten.spiele || []).filter(function (x) { return kennungVon(x) === kennung; })[0] || null : null;
   }
   // Fassung 349: eine Aenderung am eigenen Spiel steht oben auf der
-  // Startseite, bis man die Aenderungsseite gesehen oder das Banner
-  // weggetippt hat. Bisher stand sie nur als Zahl am Knopf im Spielplan -
+  // Startseite, bis man die Aenderungsseite gesehen hat (seit 2.28 als
+  // Zeile unter "Zu erledigen" statt als eigenes Banner). Bisher stand sie nur als Zahl am Knopf im Spielplan -
   // wer den Push verpasste, sah eine Verlegung erst am Spieltag.
-  function aendBanner(ziel) {
-    if (!sitzungVorhanden() || !profil || !profil.slug || gesperrtFuerMich("#aenderungen")) return;
-    var platz = document.createElement("div"); ziel.insertBefore(platz, ziel.firstChild);
+  // Spiele mit einer Aenderung seit "ab", nicht die einzelnen Eintraege:
+  // sonst stand im Filter eine 6 und auf Start "4 Aenderungen"
+  function aendZahl(pl, ab) {
+    return aendBuendeln((pl || []).filter(function (e) {
+      if (!e.stand || new Date(e.stand).getTime() <= ab) return false;
+      return !(profil && profil.slug) || e.slug === profil.slug;
+    }).map(function (x) { return Object.assign({}, x, { zeit: x.stand }); })).length;
+  }
+  function aendAufgabe(ziel, lauf) {
+    if (!sitzungVorhanden() || !profil || !profil.slug || gesperrtFuerMich("#aenderungen")) { aufgabe("aenderungen", null); return; }
     holeProtokoll().then(function (pl) {
       var gesehen = parseInt(lesen("aenderungen-gesehen") || "0", 10) || 0;
       var jetzt = Date.now(), grenze = Math.max(gesehen, jetzt - 7 * 86400000);
@@ -12856,37 +12902,24 @@
         var sp = spielAusDaten(e.kennung), t = sp ? new Date(sp.beginn).getTime() : spielZeitAus(e.kennung);
         return !t || t > jetzt - 3 * 3600000;
       });
-      if (!meine.length || !platz.isConnected) return;
+      if (ziel._lauf !== lauf) return;
+      if (!meine.length) { aufgabe("aenderungen", null); return; }
       var bd = aendBuendeln(meine.map(function (x) { return Object.assign({}, x, { zeit: x.stand }); }));
       var e = bd[0].kopf, eins = bd.length === 1;
-      var a = document.createElement("a"); a.className = "aend-banner karte art-" + (eins ? e.art : "geaendert"); a.href = "#aenderungen";
-      var ik = document.createElement("span"); ik.className = "aend-ikone"; ik.appendChild(ikone(eins ? (AEND_IKONE[e.art] || "i-swap") : "i-swap")); a.appendChild(ik);
-      var t = document.createElement("span"); t.className = "aend-banner-text";
-      var b = document.createElement("b");
-      b.textContent = eins ? aendUeberschrift({ art: e.art, felder: e.felder, rollen: [aendRolle(e.text)] }) : bd.length + " Änderungen an deinen Spielen";
-      t.appendChild(b);
-      var sm = document.createElement("small");
-      sm.textContent = eins
+      var a = aufgabeZeile(eins ? (AEND_IKONE[e.art] || "i-swap") : "i-swap",
+        eins ? aendUeberschrift({ art: e.art, felder: e.felder, rollen: [aendRolle(e.text)] }) : bd.length + " Änderungen",
+        "neu", "#aenderungen", true);
+      unterZeile(a, amStueck(eins
         ? [aendOhneRolle(e.text)].concat((e.felder || []).map(function (f) { var x = aendFeldText(f); return x.feld + " " + (x.vorher ? x.vorher + " → " : "") + x.nachher; })).join(" · ")
-        : aendZusammenfassung(bd.map(function (b) { return b.kopf; }));
-      t.appendChild(sm); a.appendChild(t);
-      var zu = document.createElement("button"); zu.type = "button"; zu.className = "aend-banner-zu";
-      zu.setAttribute("aria-label", "Gesehen, ausblenden"); zu.textContent = "×";
-      zu.addEventListener("click", function (ev) {
-        ev.preventDefault(); ev.stopPropagation();
-        schreiben("aenderungen-gesehen", String(Date.now()));
-        // Nur wenn das Banner die Aenderung selbst nannte, nicht bei
-        // "3 Änderungen an deinen Spielen"
-        if (eins) gesehenAusListe(bd[0].alle.map(function (x) { return { art: x.art, felder: x.felder, kennung: x.kennung, zeit: x.zeit, slugs: [x.slug] }; }));
-        if (a.parentNode) a.parentNode.removeChild(a);
-      });
-      a.appendChild(zu);
-      platz.appendChild(a);
+        : aendZusammenfassung(bd.map(function (b) { return b.kopf; }))));
+      aufgabe("aenderungen", a);
       // Extra "Torlampe": eine neue Einteilung schaltet sie ein, einmal.
-      // Danach bleibt sie dunkel am Banner, bis es weggetippt ist.
+      // Danach bleibt sie dunkel in der Zeile, bis man die Aenderungen sieht.
       var neue = meine.filter(function (x) { return x.art === "neu" || x.art === "angelegt"; });
       if (neue.length) mitExtra("lampe", function (E) {
         if (!a.isConnected) return;
+        var ik = document.createElement("span"); ik.className = "aend-ikone";
+        a.replaceChild(ik, a.firstChild);
         var st = Math.max.apply(null, neue.map(function (x) { return new Date(x.stand).getTime(); }));
         E.lampe(a, ik, { schluessel: String(st), frisch: st > (parseInt(lesen("lampe-gezeigt") || "0", 10) || 0),
           gezeigt: function () { schreiben("lampe-gezeigt", String(st)); } });
@@ -13343,7 +13376,8 @@
       ["#versionen", "i-bell", "Was ist neu", "Alle Neuigkeiten, je Version"],
       ["#status", "i-check", "Diagnose", "F\u00fcr die Fehlersuche"],
       ["#neu-laden", "i-neuladen", "App neu laden", "Version " + APP_VERSION + ". Holt die neueste, wenn etwas alt aussieht"],
-      sitzungVorhanden() ? ["#mitglieder/melden", "i-chat", "Problem melden", "Mit Bildschirmfoto, Seite und Version gehen mit"] : null
+      sitzungVorhanden() ? ["#mitglieder/melden", "i-chat", "Problem melden", "Mit Bildschirmfoto, Seite und Version gehen mit"] : null,
+      [el("quelle").href, "i-route", "Daten von esrw.de", "Die Einteilungen beim Verband. Dort steht, was gilt"]
     ];
     var links = {};
     eintraege = eintraege.filter(Boolean).filter(function (e) { return e.length === 1 || !gesperrtFuerMich(e[0]); });
@@ -13389,6 +13423,11 @@
         // Sechs Zeilen, die man selten braucht: eine zum Aufklappen (2.27)
         var hz = mitZeichen(statZeile(e[0], "Version " + APP_VERSION), "i-mehr");
         hz.classList.add("mehr-falt"); gruppe.appendChild(hz); gruppe = hz._inhalt;
+        if (hilfeZuletzt && typeof hilfeZuletzt.titel === "string" && hilfeZuletzt.titel) {
+          var hl = zeile([hilfeZuletzt.ziel, "i-info", "Hilfe zu „" + hilfeZuletzt.titel + "“", "Das Kapitel der Anleitung zur letzten Seite"]), vonHier = hilfeZuletzt.von;
+          hl.addEventListener("click", function () { try { sessionStorage.setItem("hilfe-von", vonHier); } catch (x) {} });
+          gruppe.appendChild(hl);
+        }
         return;
       }
       if (e.length === 1) {
@@ -14616,18 +14655,12 @@
     if (!sitzungVorhanden()) return;
     holeProtokoll().then(function (pl) {
       var grenze = Date.now() - 14 * 86400000;
-      var meine = (pl || []).filter(function (e) {
-        if (!e.stand || new Date(e.stand).getTime() < grenze) return false;
-        return !(profil && profil.slug) || e.slug === profil.slug;
-      }).length;
+      var meine = aendZahl(pl, grenze);
       setze("#aenderungen", meine ? meine + " neue" : "");
       // Was seit dem letzten Besuch dazugekommen ist, faellt auf
       var gesehen = parseInt(lesen("aenderungen-gesehen") || "0", 10) || 0;
       if (!gesehen) return;
-      var frisch = (pl || []).filter(function (e) {
-        if (!e.stand || new Date(e.stand).getTime() <= gesehen) return false;
-        return !(profil && profil.slug) || e.slug === profil.slug;
-      }).length;
+      var frisch = aendZahl(pl, gesehen);
       var a = Array.prototype.filter.call(liste.querySelectorAll("a"), function (x) { return x._ziel === "#aenderungen"; })[0];
       var p = a && a.querySelector(".falt-wert");
       if (frisch && p) { p.textContent = frisch + " neu"; p.classList.add("frisch"); }
@@ -17322,11 +17355,9 @@
         if (!m || !Object.keys(m).length) return false;
         statistikDb = m; statistikEinmischen();
         // Die Startseite steht beim Start schon, bevor die Statistik da
-        // ist - die Meilenstein-Karte kaeme sonst erst beim naechsten Mal.
+        // ist - die Meilenstein-Zeile kaeme sonst erst beim naechsten Mal.
         var nt = el("nachtrag"), ich = profil && personMit(profil.slug);
-        if (nt && ich && funktion("statistik") && !nt.querySelector(".meilenstein")) {
-          var mk = meilensteinKarte(ich); if (mk) nt.insertBefore(mk, nt.firstChild);
-        }
+        if (nt && ich && funktion("statistik") && aktuell && aktuell.slug === ich.slug) aufgabe("meilenstein", meilensteinZeile(ich));
         return true;
       })
       .catch(function () { return false; });
