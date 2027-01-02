@@ -15,6 +15,9 @@
   // zu sehen ist - fuer Admins mit der Marke "Beta", fuer alle anderen erst
   // nach der Freigabe.
   var VERSIONEN = [
+    { version: "2.31", datum: "02.01.2027", leise: true, punkte: [
+      "Version 2.30 kam nicht überall vollständig an"
+    ] },
     { version: "2.30", datum: "02.01.2027", leise: true, punkte: [
       "Neues Konto: Eine eigene Seite zeigt, was erledigt ist und dass nur noch die Freischaltung fehlt",
       "Mehr: „Info“ steht nur da, wenn es eine Ankündigung gibt",

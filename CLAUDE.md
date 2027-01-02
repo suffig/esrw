@@ -941,6 +941,11 @@ Version hochzählen (`app.js?v=1.01` in `docs/index.html` und
 `git pull --rebase && git push`, dann warten, bis www.esrw.app die neue
 Version ausliefert (`curl -sL`, ohne `-L` kommt nur die 301).
 
+**Nie eine Datei mit der neuen Nummer abrufen, bevor die Startseite sie nennt**
+(2.31): Cloudflare merkt sich `mitglieder.js?v=…` vier Stunden. Wer zu früh
+prüft, legt den alten Inhalt unter der neuen Nummer ab, und alle bekommen eine
+gemischte App. Erst `app.js?v=` in der Startseite, dann den Rest.
+
 ### Versionsnummern (seit 1.01, Vorgabe des Betreibers)
 
 Bis Fassung 375 zählte jede Runde eine Fassung hoch; danach kam 1.01.
